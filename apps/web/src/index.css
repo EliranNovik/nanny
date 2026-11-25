@@ -1304,6 +1304,28 @@
     padding-top: 0;
   }
 
+  /*
+   * Guest feed uses the window as its scroller. Body is normally its own
+   * scroll box with overscroll-behavior: none, which swallows the wheel
+   * before the page can move. Hand scrolling back to the document.
+   */
+  html:has([data-community-feed-guest]) {
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  html:has([data-community-feed-guest])::-webkit-scrollbar {
+    display: none;
+  }
+
+  html:has([data-community-feed-guest]) body {
+    overflow: visible;
+    overscroll-behavior: auto;
+  }
+
   /* Guest post detail: no header or sidebar, so don't reserve their space. */
   .app-main-scroll-pad:has([data-guest-post-detail]) {
     padding-top: 0;
@@ -1346,7 +1368,8 @@
     margin-bottom: 0;
   }
 
-  .app-main-scroll-pad:has([data-page-frame="isolated-feed-post"]) .app-main-card {
+  .app-main-scroll-pad:has([data-page-frame="isolated-feed-post"]) .app-main-card,
+  .app-main-scroll-pad:has([data-guest-post-detail]) .app-mobile-scroll-top-clearance > div {
     display: flex;
     min-height: 0;
     height: auto;
@@ -1354,6 +1377,14 @@
     flex: 1 1 auto;
     flex-direction: column;
     overflow: hidden;
+  }
+
+  [data-page-frame="isolated-feed-post"] main {
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
   }
   }
 
@@ -1411,13 +1442,13 @@
       padding-inline-start: 0;
     }
 
-    /* Guest community feed: hide page + panel scrollbars (scroll still works). */
-    body:has([data-community-feed-guest]) {
+    /* Guest community feed: scrollbar stays hidden on the document scroller. */
+    html:has([data-community-feed-guest]) {
       scrollbar-width: none;
       -ms-overflow-style: none;
     }
 
-    body:has([data-community-feed-guest])::-webkit-scrollbar {
+    html:has([data-community-feed-guest])::-webkit-scrollbar {
       display: none;
     }
 
