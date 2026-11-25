@@ -2,11 +2,13 @@ import { supabaseAdmin } from "../supabase";
 import {
   brandMarkImageUrl,
   buildShareOgHtml,
+  categoryIconImageUrl,
   parseGeneratedCopy,
   parseShareUuid,
   publicProfileMediaRenderUrl,
   resolveShareDescription,
   resolveShareTitle,
+  shareCategoryId,
   type ShareOgMeta,
   webAppOrigin,
 } from "./shareOgCommon";
@@ -60,7 +62,7 @@ export async function fetchProfilePostOgMeta(
   const { data: post, error } = await supabaseAdmin
     .from("profile_posts")
     .select(
-      "id, author_id, caption, created_at, post_type_id, post_metadata, ai_generated_copy, media_type, storage_path",
+      "id, author_id, caption, created_at, post_type_id, post_metadata, custom_category, ai_generated_copy, media_type, storage_path",
     )
     .eq("id", cleanId)
     .maybeSingle();
@@ -94,9 +96,17 @@ export async function fetchProfilePostOgMeta(
     storage_path: post.storage_path as string | null,
     post_metadata: post.post_metadata,
   });
+  const categoryImage = categoryIconImageUrl(
+    origin,
+    shareCategoryId({
+      postTypeId: post.post_type_id as string | null,
+      postMetadata,
+      customCategory: post.custom_category as string | null,
+    }),
+  );
   const imageUrl = imagePath
     ? publicProfileMediaRenderUrl(imagePath)
-    : brandMarkImageUrl(origin);
+    : categoryImage || brandMarkImageUrl(origin);
 
   const canonicalUrl = origin
     ? `${origin}/posts/${encodeURIComponent(cleanId)}`

@@ -499,7 +499,7 @@ export function LandingCreamHero({ onFindHelp, onOfferHelp, ctaRef, className }:
             </span>
           </a>
           <a
-            href="https://groups.google.com/g/tebnu/c/hZGy5mYo9dk"
+            href="https://play.google.com/store/apps/details?id=com.tebnu.app"
             target="_blank"
             rel="noopener noreferrer"
             className="flex h-8 items-center gap-1.5 rounded-[0.5rem] border border-white bg-black px-2 text-left text-white shadow-sm transition hover:bg-zinc-900 active:scale-[0.98] sm:h-10 sm:gap-2 sm:border-2 sm:px-2.5"

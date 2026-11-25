@@ -1165,7 +1165,7 @@ export default function MessagesPage() {
                             }
                             className={cn(
                               convo.other_user_profile?.is_admin &&
-                                "scale-[1.65] object-contain",
+                                "!object-cover !object-center scale-100",
                             )}
                           />
                           <AvatarFallback className={cn("text-lg font-bold", inboxAvatarFallbackClass(convo.other_user_id))}>

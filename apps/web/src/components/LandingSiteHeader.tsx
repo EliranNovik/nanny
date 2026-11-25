@@ -388,33 +388,31 @@ export function LandingSiteHeader({
     leftLogoTextClassName,
   );
 
-  const headerBrandMark = isFeedChrome || heroOverlay ? (
-    <span
-      className={cn(
-        "flex items-center gap-0",
-        heroOverlay &&
-          "md:rounded-full md:bg-white/90 md:p-1 md:shadow-[0_0_0_1px_rgba(24,24,27,0.06),0_8px_20px_-14px_rgba(24,24,27,0.4)] md:backdrop-blur-md",
-      )}
-    >
+  const headerBrandMark = heroOverlay ? (
+    <img
+      src={BRAND_LOGO_SRC}
+      alt=""
+      className="h-10 w-10 rounded-full object-cover shadow-[0_8px_18px_-10px_rgba(180,70,30,0.55)] ring-1 ring-black/10 sm:h-11 sm:w-11 md:h-12 md:w-12"
+      loading="eager"
+      decoding="async"
+    />
+  ) : isFeedChrome ? (
+    <span className="flex items-center gap-2">
       <img
         src={BRAND_LOGO_SRC}
         alt=""
-        className={cn("h-10 w-auto sm:h-12 md:h-14 lg:h-16", heroOverlay && "md:h-14 lg:h-16")}
+        className="h-10 w-10 rounded-full object-cover shadow-[0_8px_18px_-10px_rgba(180,70,30,0.55)] ring-1 ring-black/10 sm:h-11 sm:w-11 md:h-12 md:w-12"
         loading="eager"
         decoding="async"
       />
-      {heroOverlay ? null : (
       <span
         className={cn(
-          "hidden -ml-1 text-lg font-black tracking-tight md:inline md:-ml-1.5 md:text-xl lg:text-2xl",
+          "hidden text-lg font-black tracking-tight md:inline md:text-xl lg:text-2xl",
           landingHeaderInkClass,
-          heroWhiteInk &&
-            "md:text-white md:drop-shadow-[0_1px_8px_rgba(0,0,0,0.45)]",
         )}
       >
         tebnu
       </span>
-      )}
     </span>
   ) : (
     <span className={landingBrandTextClass}>Tebnu</span>

@@ -53,6 +53,7 @@ import type { DiscoverHomeCategoryFilter, DiscoverHomeListingSort } from "@/lib/
 import { isOtherHelpSubcategoryId, EMPTY_LISTING_FILTERS } from "@/lib/discoverHomeCategoryFilter";
 import type { DiscoverHomeListingFilters } from "@/lib/discoverHomeCategoryFilter";
 import { DISCOVER_PRIMARY_HERO_IMAGES } from "@/components/discover/discoverHomeHeroImages";
+import { BRAND_LOGO_SRC } from "@/lib/brandLogo";
 import { recordFirstMeaningfulAction } from "@/lib/sessionConversionAnalytics";
 import { matchesCommunityRequestsIncoming } from "@/lib/communityRequestsNotificationFilter";
 import { useDiscoverLiveAvatars } from "@/hooks/data/useDiscoverFeed";
@@ -106,6 +107,35 @@ const heroHeadlineClassName =
 
 const heroSubClassName =
   "max-w-[28rem] text-[14px] font-normal leading-relaxed text-white/75 sm:text-[15px] md:text-[16px]";
+
+function DiscoverHeroBrandMark({
+  className,
+  logoClassName,
+}: {
+  className?: string;
+  logoClassName?: string;
+}) {
+  return (
+    <span
+      className={cn(
+        "pointer-events-none inline-flex items-center gap-2",
+        className,
+      )}
+    >
+      <img
+        src={BRAND_LOGO_SRC}
+        alt=""
+        className={cn(
+          "h-10 w-10 shrink-0 rounded-full object-cover shadow-[0_8px_18px_-6px_rgba(0,0,0,0.5)]",
+          logoClassName,
+        )}
+      />
+      <span className="text-[17px] font-black lowercase leading-none tracking-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)] md:text-[20px]">
+        tebnu
+      </span>
+    </span>
+  );
+}
 
 /** Soft multi-stop fade so the photo melts into the solid color panel. */
 function heroColorFadeStyle(
@@ -764,7 +794,7 @@ export function DiscoverHomeActionFirst({
     if (!isInActive24hGoLiveWindow) return null;
     const liveUntil = freelancerLiveCountdownTarget(freelancerLiveMeta);
     return (
-      <div className="pointer-events-none absolute right-6 top-6 z-[21] hidden md:block">
+      <div className="pointer-events-none absolute end-[12.5rem] top-5 z-[21] hidden md:block">
         <div className="inline-flex items-center gap-2 rounded-md border border-white/20 bg-black/35 px-2.5 py-1.5 text-[11px] font-medium tracking-wide text-white backdrop-blur-sm">
           <span className="relative flex h-2 w-2 shrink-0" aria-hidden>
             <span className="absolute inset-0 animate-ping rounded-full bg-emerald-400/70 motion-reduce:animate-none" />
@@ -1068,6 +1098,8 @@ export function DiscoverHomeActionFirst({
           </div>
           <div className="absolute inset-x-0 top-2.5 z-20 flex items-center justify-between gap-2 px-3">
             {renderHeroModeSwitch()}
+            <div className="flex shrink-0 items-center gap-2">
+              <DiscoverHeroBrandMark />
             {!isHire ? (
               <button
                 type="button"
@@ -1078,6 +1110,7 @@ export function DiscoverHomeActionFirst({
                 <Search className="h-5 w-5" strokeWidth={2.25} aria-hidden />
               </button>
             ) : null}
+            </div>
           </div>
           <div className="absolute inset-x-0 bottom-2.5 z-10 flex flex-col gap-2">
             <div className="px-4">
@@ -1196,6 +1229,10 @@ export function DiscoverHomeActionFirst({
                   className="absolute inset-y-0 start-0 z-[5] w-[70%]"
                   style={heroColorFadeStyle("hire", isRtl)}
                 />
+                <DiscoverHeroBrandMark
+                  className="absolute end-5 top-5 z-[26]"
+                  logoClassName="h-12 w-12 md:h-14 md:w-14"
+                />
 
                 <div className={heroStackClassName}>
                   <div
@@ -1242,6 +1279,10 @@ export function DiscoverHomeActionFirst({
                 <div
                   className="absolute inset-y-0 start-0 z-[5] w-[70%]"
                   style={heroColorFadeStyle("work", isRtl)}
+                />
+                <DiscoverHeroBrandMark
+                  className="absolute end-5 top-5 z-[26]"
+                  logoClassName="h-12 w-12 md:h-14 md:w-14"
                 />
 
                 <div className={heroStackClassName}>

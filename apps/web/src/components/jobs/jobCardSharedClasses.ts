@@ -70,6 +70,15 @@ export const EXPLORE_PAGE_CARD_HOVER = cn(
   "dark:hover:shadow-xl dark:hover:shadow-black/35",
 );
 
+/** Soft drop shadow for My requests and My offers boxes. */
+export const MY_POSTED_CARD_SHADOW = cn(
+  "!shadow-[0_10px_28px_-10px_rgba(24,24,27,0.22),0_2px_8px_-2px_rgba(24,24,27,0.08)]",
+  "hover:!shadow-[0_16px_34px_-10px_rgba(24,24,27,0.28)]",
+  "active:!shadow-[0_8px_18px_-10px_rgba(24,24,27,0.18)]",
+  "dark:!shadow-[0_14px_32px_-12px_rgba(0,0,0,0.62)]",
+  "dark:hover:!shadow-[0_18px_40px_-12px_rgba(0,0,0,0.72)]",
+);
+
 /** Image / map tile on explore job cards — light: inset grey, no ring; dark: subtle border. */
 export const EXPLORE_PAGE_CARD_THUMB = cn(
   "relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl border-0 bg-zinc-100 shadow-none ring-0",

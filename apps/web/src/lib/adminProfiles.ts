@@ -1,9 +1,10 @@
+import { BRAND_LOGO_SRC } from "@/lib/brandLogo";
 import { supabase } from "@/lib/supabase";
 
 export const NOT_ADMIN_PROFILE_FILTER =
   "is_admin.eq.false,is_admin.is.null";
 export const SUPPORT_TEAM_NAME = "Support Team";
-export const SUPPORT_TEAM_AVATAR_URL = "/Tebnu mobile logo.png";
+export const SUPPORT_TEAM_AVATAR_URL = BRAND_LOGO_SRC;
 
 type AdminAwareProfile = {
   id?: string;

@@ -76,8 +76,8 @@ const HOME_LISTING_GRID_CLASS =
 
 function RequestCardSkeleton() {
   return (
-    <div className="flex items-center gap-3 overflow-hidden rounded-[20px] bg-white pe-3 shadow-[0_5px_20px_rgba(15,23,42,0.08)] dark:bg-[#1d1f21] md:flex-col md:items-stretch md:pe-0">
-      <div className="h-[112px] w-[112px] shrink-0 animate-pulse bg-zinc-200 dark:bg-zinc-800 md:aspect-[4/3] md:h-auto md:w-full" />
+    <div className="flex h-[10rem] items-stretch gap-3 overflow-hidden rounded-[20px] bg-white pe-3 shadow-[0_5px_20px_rgba(15,23,42,0.08)] dark:bg-[#1d1f21] md:h-auto md:flex-col md:pe-0">
+      <div className="w-[9.25rem] shrink-0 self-stretch animate-pulse bg-zinc-200 dark:bg-zinc-800 md:aspect-[4/3] md:w-full md:self-auto" />
       <div className="min-w-0 flex-1 space-y-2 py-1 md:px-4 md:pb-4 md:pt-3.5">
         <div className="h-6 w-24 animate-pulse rounded-full bg-emerald-100 dark:bg-emerald-500/15" />
         <div className="h-4 w-4/5 animate-pulse rounded bg-zinc-200 dark:bg-zinc-700" />
@@ -161,10 +161,10 @@ function NearbyRequestRow({
           onOpen();
         }
       }}
-      className="group flex w-full cursor-pointer items-center gap-2.5 overflow-hidden rounded-[20px] bg-white p-0 pe-2 text-left md:flex-col md:items-stretch md:gap-0 md:pe-0 shadow-[0_5px_20px_rgba(15,23,42,0.08)] outline-none transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_26px_rgba(15,23,42,0.12)] focus-visible:ring-2 focus-visible:ring-emerald-500/70 focus-visible:ring-offset-2 dark:bg-[#1d1f21] dark:shadow-none"
+      className="group flex h-[10rem] w-full cursor-pointer items-stretch gap-2.5 overflow-hidden rounded-[20px] bg-white p-0 pe-2 text-left md:h-auto md:flex-col md:gap-0 md:pe-0 shadow-[0_5px_20px_rgba(15,23,42,0.08)] outline-none transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_26px_rgba(15,23,42,0.12)] focus-visible:ring-2 focus-visible:ring-emerald-500/70 focus-visible:ring-offset-2 dark:bg-[#1d1f21] dark:shadow-none"
     >
-      <div className="relative h-[88px] w-[88px] shrink-0 overflow-hidden bg-zinc-200 dark:bg-zinc-800 md:aspect-[4/3] md:h-auto md:w-full">
-        <img src={image} alt="" className="h-full w-full object-cover transition-transform duration-500 md:group-hover:scale-[1.04]" loading="lazy" />
+      <div className="relative w-[9.25rem] shrink-0 self-stretch overflow-hidden bg-zinc-200 dark:bg-zinc-800 md:aspect-[4/3] md:w-full md:self-auto">
+        <img src={image} alt="" className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 md:group-hover:scale-[1.04]" loading="lazy" />
         <ListingImageSaveButton
           saved={saved}
           busy={saveBusy}
@@ -179,7 +179,7 @@ function NearbyRequestRow({
           </span>
         ) : null}
       </div>
-      <div className="min-w-0 w-0 flex-1 basis-0 md:w-auto md:px-4 md:pt-3.5">
+      <div className="flex min-w-0 w-0 flex-1 basis-0 flex-col justify-center py-3 md:w-auto md:px-4 md:py-0 md:pt-3.5">
         <span className="mb-1 flex min-w-0 items-center gap-1.5">
           <Avatar className="h-6 w-6 md:h-7 md:w-7">
             <AvatarImage src={authorPhoto ?? undefined} alt="" />
@@ -225,7 +225,7 @@ function NearbyRequestRow({
           </p>
         ) : null}
       </div>
-      <div className="flex shrink-0 flex-col gap-1.5 md:mx-4 md:mb-4 md:mt-3 md:flex-row md:gap-2">
+      <div className="flex shrink-0 flex-col justify-center gap-1.5 self-center md:mx-4 md:mb-4 md:mt-3 md:w-auto md:flex-row md:self-stretch md:gap-2">
         <button
           type="button"
           disabled={accepted || accepting}

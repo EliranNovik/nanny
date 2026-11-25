@@ -13,17 +13,16 @@ interface ContactUsButtonProps {
   variant?: "floating" | "dock";
 }
 
+const TEBNU_WHATSAPP_CHAT = "https://chat.whatsapp.com/HcXggYu7iD47kldkMbfzYb";
+
 export function ContactUsButton({
-  phoneNumber = "972541234567",
   className,
-  message = "Hi Tebnu! I have a question about your services.",
   variant = "floating",
 }: ContactUsButtonProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
-  const whatsappUrl = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`;
 
   useEffect(() => {
     if (!open) return;
@@ -63,7 +62,7 @@ export function ContactUsButton({
         )}
       >
         <a
-          href={whatsappUrl}
+          href={TEBNU_WHATSAPP_CHAT}
           target="_blank"
           rel="noopener noreferrer"
           onClick={() => setOpen(false)}

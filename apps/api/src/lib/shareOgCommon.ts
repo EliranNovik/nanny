@@ -42,7 +42,64 @@ export function webAppOrigin(): string {
 }
 
 export function brandMarkImageUrl(origin: string): string {
-  return origin ? `${origin}/brand-mark.png` : "";
+  return origin ? `${origin}/tebnu-mark.png` : "";
+}
+
+const CATEGORY_ICON_IDS = new Set([
+  "cleaning",
+  "cooking",
+  "pickup_delivery",
+  "nanny",
+  "home_maintenance",
+  "other_help",
+  "beauty_personal_care",
+  "heavy_lifting_moving",
+  "coaching_lessons",
+  "shopping_errands",
+  "pet_help",
+  "elderly_help",
+  "paperwork_bureaucracy",
+  "event_help",
+  "technical_help",
+  "digital_creative",
+  "religious_community",
+]);
+
+function metaString(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+/** Category used on a post or request that has no photo of its own. */
+export function shareCategoryId(input: {
+  postTypeId?: string | null;
+  postMetadata?: Record<string, unknown> | null;
+  serviceType?: string | null;
+  customCategory?: string | null;
+  serviceDetails?: Record<string, unknown> | null;
+}): string | null {
+  const meta = input.postMetadata;
+  const details = input.serviceDetails;
+  const primary =
+    input.postTypeId === "offer_service"
+      ? metaString(meta?.service) ?? metaString(meta?.category) ?? metaString(input.serviceType)
+      : metaString(meta?.category) ?? metaString(meta?.service) ?? metaString(input.serviceType);
+  const custom =
+    metaString(meta?.custom_category) ??
+    metaString(meta?.other_type) ??
+    metaString(input.customCategory) ??
+    metaString(details?.other_type);
+  if (primary === "other_help" && custom && CATEGORY_ICON_IDS.has(custom)) return custom;
+  if (primary && CATEGORY_ICON_IDS.has(primary)) return primary;
+  if (custom && CATEGORY_ICON_IDS.has(custom)) return custom;
+  return null;
+}
+
+export function categoryIconImageUrl(
+  origin: string,
+  categoryId: string | null | undefined,
+): string | null {
+  if (!origin || !categoryId || !CATEGORY_ICON_IDS.has(categoryId)) return null;
+  return `${origin}/images/share-category/${categoryId}.jpg`;
 }
 
 export function publicProfileMediaObjectUrl(storagePath: string): string {

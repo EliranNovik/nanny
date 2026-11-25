@@ -29,6 +29,7 @@ import {
 import React, { useState, useRef, useEffect } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { LandingSiteHeader } from "@/components/LandingSiteHeader";
+import { BRAND_LOGO_SRC } from "@/lib/brandLogo";
 import { WhatIsTebnuDialog } from "@/components/WhatIsTebnuDialog";
 import { ContactUsButton } from "@/components/ContactUsButton";
 import { Footer } from "@/components/Footer";
@@ -854,7 +855,7 @@ export default function LandingPage() {
                               />
                               <span className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-white bg-white shadow-sm">
                                 <img
-                                  src="/Tebnu mobile logo.png"
+                                  src={BRAND_LOGO_SRC}
                                   alt=""
                                   className="h-3 w-3 object-contain"
                                 />
@@ -959,7 +960,7 @@ export default function LandingPage() {
                   <div className="relative h-11 w-11 shrink-0">
                     <img src="/images/how-it-works/helper-notification-avatar.webp" alt="" className="h-full w-full rounded-full object-cover" />
                     <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-white shadow-sm">
-                      <img src="/Tebnu mobile logo.png" alt="" className="h-5 w-5 object-contain" />
+                      <img src={BRAND_LOGO_SRC} alt="" className="h-5 w-5 object-cover" />
                     </span>
                   </div>
                   <div className="min-w-0">

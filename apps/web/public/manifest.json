@@ -10,19 +10,19 @@
   "scope": "/",
   "icons": [
     {
-      "src": "/brand-mark.png",
+      "src": "/tebnu-mark.png",
       "sizes": "any",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "/brand-mark.png",
+      "src": "/tebnu-mark.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "/brand-mark.png",
+      "src": "/tebnu-mark.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
@@ -36,14 +36,14 @@
       "short_name": "New Job",
       "description": "Create a new job request",
       "url": "/client/create-job",
-      "icons": [{ "src": "/brand-mark.png", "sizes": "192x192" }]
+      "icons": [{ "src": "/tebnu-mark.png", "sizes": "192x192" }]
     },
     {
       "name": "Messages",
       "short_name": "Messages",
       "description": "View your messages",
       "url": "/messages",
-      "icons": [{ "src": "/brand-mark.png", "sizes": "192x192" }]
+      "icons": [{ "src": "/tebnu-mark.png", "sizes": "192x192" }]
     }
   ]
 }

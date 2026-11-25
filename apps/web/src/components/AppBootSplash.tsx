@@ -13,7 +13,7 @@ export function AppBootSplashLogo({
       alt=""
       decoding="async"
       className={cn(
-        "w-auto max-w-[min(280px,85vw)] h-auto max-h-[40vh] object-contain motion-safe:animate-pulse",
+        "h-24 w-24 rounded-[1.4rem] object-cover shadow-md sm:h-28 sm:w-28 motion-safe:animate-pulse",
         className,
       )}
     />

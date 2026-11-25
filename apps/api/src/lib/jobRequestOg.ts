@@ -2,10 +2,12 @@ import { supabaseAdmin } from "../supabase";
 import {
   brandMarkImageUrl,
   buildShareOgHtml,
+  categoryIconImageUrl,
   parseGeneratedCopy,
   parseShareUuid,
   resolveShareDescription,
   resolveShareTitle,
+  shareCategoryId,
   type ShareOgMeta,
   webAppOrigin,
 } from "./shareOgCommon";
@@ -21,7 +23,7 @@ export async function fetchJobRequestOgMeta(
   const { data: row, error } = await supabaseAdmin
     .from("job_requests")
     .select(
-      "id, client_id, service_type, location_city, created_at, when_timeframe, time_duration, budget_min, budget_max, budget_rate_type, notes, ai_generated_copy, status",
+      "id, client_id, service_type, service_details, location_city, created_at, when_timeframe, time_duration, budget_min, budget_max, budget_rate_type, notes, ai_generated_copy, status",
     )
     .eq("id", cleanId)
     .maybeSingle();
@@ -49,7 +51,19 @@ export async function fetchJobRequestOgMeta(
   });
 
   const origin = webAppOrigin();
-  const imageUrl = brandMarkImageUrl(origin);
+  const details =
+    row.service_details && typeof row.service_details === "object" && !Array.isArray(row.service_details)
+      ? (row.service_details as Record<string, unknown>)
+      : null;
+  const imageUrl =
+    categoryIconImageUrl(
+      origin,
+      shareCategoryId({
+        postTypeId: "request_help",
+        serviceType: row.service_type as string | null,
+        serviceDetails: details,
+      }),
+    ) || brandMarkImageUrl(origin);
   const canonicalUrl = origin
     ? `${origin}/requests/${encodeURIComponent(cleanId)}`
     : `/requests/${encodeURIComponent(cleanId)}`;

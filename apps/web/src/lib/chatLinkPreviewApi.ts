@@ -95,7 +95,7 @@ async function fetchChatLinkPreviewUncached(
         title: "Tebnu – Your Helper for Home & Life",
         description:
           "Find trusted local helpers, discover community support, or offer your skills.",
-        image: "https://www.tebnu.com/images/landing-hero-babysitting.jpg",
+        image: "https://www.tebnu.com/images/landing-hero-og.jpg",
         imageToken: null,
         siteName: "tebnu.com",
       };

@@ -3221,7 +3221,7 @@ export default function ChatPage({
                                 src={otherUser?.photo_url || undefined}
                                 className={cn(
                                   otherUser?.is_admin &&
-                                    "scale-[1.65] object-contain",
+                                    "!object-cover !object-center scale-100",
                                 )}
                               />
                               <AvatarFallback className="bg-primary/10 text-[11px] font-bold text-primary">
@@ -3312,7 +3312,7 @@ export default function ChatPage({
                                 src={otherUser?.photo_url || undefined}
                                 className={cn(
                                   otherUser?.is_admin &&
-                                    "scale-[1.65] object-contain",
+                                    "!object-cover !object-center scale-100",
                                 )}
                               />
                               <AvatarFallback className="bg-primary/10 text-[11px] font-bold text-primary md:text-[10px]">
@@ -3545,7 +3545,7 @@ export default function ChatPage({
                               src={otherUser?.photo_url || undefined}
                               className={cn(
                                 otherUser?.is_admin &&
-                                  "scale-[1.65] object-contain",
+                                  "!object-cover !object-center scale-100",
                               )}
                             />
                             <AvatarFallback className="bg-primary/10 text-[11px] font-bold text-primary md:text-[10px]">

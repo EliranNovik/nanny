@@ -1090,7 +1090,7 @@ export function BottomNav() {
                 className="inline-flex h-11 items-center gap-2 rounded-full border border-zinc-200 bg-zinc-50 py-1 pe-2.5 ps-1 shadow-sm transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800"
                 aria-haspopup="menu"
                 aria-expanded={brandMenuOpen}
-                aria-label="Tebnu account"
+                aria-label={`${appMenuUserLabel} account`}
               >
                 <Avatar className="h-8 w-8 shrink-0 border border-black/10 dark:border-white/15">
                   <AvatarImage src={profile?.photo_url ?? undefined} alt="" className="object-cover" />
@@ -1098,18 +1098,9 @@ export function BottomNav() {
                     {(profile?.full_name ?? user?.email ?? "U").slice(0, 2).toUpperCase()}
                   </AvatarFallback>
                 </Avatar>
-                <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-white dark:bg-zinc-950">
-                  <img
-                    src={BRAND_LOGO_SRC}
-                    alt=""
-                    className="h-7 w-7 object-contain"
-                    loading="eager"
-                    decoding="async"
-                  />
-                </span>
                 {desktopBrandCollapsed ? null : (
-                  <span className="text-[15px] font-black lowercase tracking-tight text-zinc-900 dark:text-white">
-                    tebnu
+                  <span className="max-w-[10rem] truncate text-[15px] font-semibold tracking-tight text-zinc-900 dark:text-white">
+                    {appMenuUserLabel}
                   </span>
                 )}
                 <ChevronDown className={cn("h-3.5 w-3.5 text-zinc-500 transition-transform", brandMenuOpen && "rotate-180")} />
@@ -1220,7 +1211,7 @@ export function BottomNav() {
                   aria-expanded={adminAccountMenuOpen}
                 >
                   <span className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full bg-white ring-1 ring-zinc-200 dark:ring-zinc-700">
-                    <img src="/Tebnu mobile logo.png" alt="" className="h-10 w-10 scale-125 object-contain" />
+                    <img src={BRAND_LOGO_SRC} alt="" className="h-10 w-10 object-cover" />
                   </span>
                   <span className="text-sm font-bold text-zinc-800 dark:text-zinc-100">Admin</span>
                   <ChevronDown className="me-1 h-4 w-4 text-zinc-500" />

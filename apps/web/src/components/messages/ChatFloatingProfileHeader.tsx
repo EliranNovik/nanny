@@ -56,7 +56,7 @@ export function ChatFloatingProfileHeader({
             <Avatar className="h-16 w-16 bg-white shadow-md ring-1 ring-slate-200">
               <AvatarImage
                 src={photoUrl || undefined}
-                className="scale-[1.65] object-contain"
+                className="!object-cover !object-center scale-100"
               />
               <AvatarFallback>TB</AvatarFallback>
             </Avatar>

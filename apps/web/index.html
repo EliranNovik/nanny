@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="/brand-mark.png" />
+    <link rel="icon" type="image/png" href="/tebnu-mark.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     
     <!-- PWA Meta Tags -->
@@ -31,11 +31,11 @@
     <meta property="og:site_name" content="Tebnu" />
     <meta property="og:title" content="Tebnu - Your Helper for Home &amp; Life" />
     <meta property="og:description" content="Tebnu is a local help app. Find trusted helpers for home, childcare, cooking, errands, and more — or offer your skills nearby." />
-    <meta property="og:image" content="https://www.tebnu.com/images/landing-hero-babysitting.jpg" />
-    <meta property="og:image:secure_url" content="https://www.tebnu.com/images/landing-hero-babysitting.jpg" />
+    <meta property="og:image" content="https://www.tebnu.com/images/landing-hero-og.jpg" />
+    <meta property="og:image:secure_url" content="https://www.tebnu.com/images/landing-hero-og.jpg" />
     <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1152" />
-    <meta property="og:image:height" content="864" />
+    <meta property="og:image:height" content="603" />
     <meta property="og:image:alt" content="Help is closer than you think" />
     <meta property="og:locale" content="en_US" />
     <meta property="og:locale:alternate" content="he_IL" />
@@ -44,7 +44,7 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Tebnu - Your Helper for Home &amp; Life" />
     <meta name="twitter:description" content="Tebnu is a local help app. Find trusted helpers for home, childcare, cooking, errands, and more — or offer your skills nearby." />
-    <meta name="twitter:image" content="https://www.tebnu.com/images/landing-hero-babysitting.jpg" />
+    <meta name="twitter:image" content="https://www.tebnu.com/images/landing-hero-og.jpg" />
     <meta name="twitter:image:alt" content="Help is closer than you think" />
 
     <script type="application/ld+json">
@@ -56,7 +56,7 @@
           "@id": "https://www.tebnu.com/#organization",
           "name": "Tebnu",
           "url": "https://www.tebnu.com/",
-          "logo": "https://www.tebnu.com/brand-mark.png",
+          "logo": "https://www.tebnu.com/tebnu-mark.png",
           "email": "info@tebnu.com"
         },
         {
@@ -76,9 +76,9 @@
     <link rel="manifest" href="/manifest.json" />
     
     <!-- Apple Touch Icons -->
-    <link rel="apple-touch-icon" href="/brand-mark.png" />
-    <link rel="apple-touch-icon" sizes="192x192" href="/brand-mark.png" />
-    <link rel="apple-touch-icon" sizes="512x512" href="/brand-mark.png" />
+    <link rel="apple-touch-icon" href="/tebnu-mark.png" />
+    <link rel="apple-touch-icon" sizes="192x192" href="/tebnu-mark.png" />
+    <link rel="apple-touch-icon" sizes="512x512" href="/tebnu-mark.png" />
     
     <!-- Fonts. Non-blocking so the first screen is not held on the stylesheet. -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -90,7 +90,7 @@
 
     <link rel="preload" as="image" href="/images/landing-hero-babysitting.jpg" fetchpriority="high" />
     
-    <title>Tebnu - Your Helper for Home & Life</title>
+    <title>Tebnu</title>
   </head>
   <body>
     <div id="root">
@@ -118,9 +118,14 @@
           align-items: center;
           color: #09090b;
         }
-        #boot-splash .brand img { height: 5.5rem; width: auto; }
+        #boot-splash .brand img {
+          height: 4.25rem;
+          width: 4.25rem;
+          border-radius: 1.15rem;
+          object-fit: cover;
+        }
         #boot-splash .brand b {
-          margin-left: -0.35rem;
+          margin-left: 0.85rem;
           font-weight: 900;
           font-size: 2.35rem;
           letter-spacing: -0.045em;
@@ -170,8 +175,8 @@
         @keyframes boot-spin { to { transform: rotate(360deg); } }
         @media (min-width: 768px) {
           #boot-splash .stage { gap: 1.75rem; }
-          #boot-splash .brand img { height: 7.5rem; }
-          #boot-splash .brand b { margin-left: -0.45rem; font-size: 3.15rem; }
+          #boot-splash .brand img { height: 5.5rem; width: 5.5rem; border-radius: 1.4rem; }
+          #boot-splash .brand b { margin-left: 1rem; font-size: 3.15rem; }
           #boot-splash .loader {
             width: 18rem;
             height: 12.5rem;
@@ -186,7 +191,7 @@
       <div id="boot-splash">
         <div class="stage">
           <div class="brand">
-            <img src="/brand-mark.png" alt="" />
+            <img src="/tebnu-mark.png" alt="" />
             <b>tebnu</b>
           </div>
           <div class="loader" aria-hidden="true">

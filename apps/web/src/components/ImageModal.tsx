@@ -110,7 +110,7 @@ export function ImageModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-[95vw] h-[95vh] p-0 flex flex-col bg-black/95 overflow-hidden">
+      <DialogContent className="!inset-0 !left-0 !top-0 !h-[100dvh] !w-screen !max-w-none !translate-x-0 !translate-y-0 flex flex-col gap-0 !rounded-none !border-0 !bg-black p-0 !shadow-none !outline-none !ring-0 overflow-hidden">
         <VisuallyHidden.Root>
           <DialogTitle>Image Viewer</DialogTitle>
           <DialogDescription>
@@ -119,7 +119,7 @@ export function ImageModal({
           </DialogDescription>
         </VisuallyHidden.Root>
         {/* Top Bar - Download and Share */}
-        <div className="flex items-center justify-between p-4 border-b border-white/10 flex-shrink-0">
+        <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between p-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
           <div className="flex items-center gap-2">
             <Button
               variant="ghost"
@@ -149,7 +149,7 @@ export function ImageModal({
         </div>
 
         {/* Main Image Area */}
-        <div className="flex-1 flex items-center justify-center relative min-h-0 p-4 overflow-hidden">
+        <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
           {/* Navigation Arrows */}
           {allImages.length > 1 && (
             <>
@@ -186,15 +186,14 @@ export function ImageModal({
             <img
               src={currentImg.attachment_url}
               alt={currentImg.attachment_name || "Image"}
-              className="max-w-full max-h-full object-contain rounded-lg"
-              style={{ maxHeight: "calc(95vh - 200px)" }}
+              className="h-full w-full object-contain"
             />
           </div>
         </div>
 
         {/* Bottom Panel - All Images */}
         {allImages.length > 1 && (
-          <div className="border-t border-white/10 p-4 flex-shrink-0">
+          <div className="absolute inset-x-0 bottom-0 z-20 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
             <ScrollArea className="w-full">
               <div className="flex gap-2 pb-2">
                 {allImages.map((img, index) => (

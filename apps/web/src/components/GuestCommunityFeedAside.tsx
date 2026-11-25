@@ -152,7 +152,7 @@ export function GuestCommunityFeedAside({
                 </span>
               </a>
               <a
-                href="https://groups.google.com/g/tebnu/c/hZGy5mYo9dk"
+                href="https://play.google.com/store/apps/details?id=com.tebnu.app"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex h-10 items-center gap-1.5 rounded-lg border-2 border-white bg-black px-2 text-left text-white transition hover:bg-zinc-900 active:scale-[0.98]"

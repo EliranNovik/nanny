@@ -6,6 +6,7 @@ import {
   EXPLORE_PAGE_CARD_HOVER,
   EXPLORE_PAGE_CARD_SURFACE,
   EXPLORE_PAGE_CARD_THUMB,
+  MY_POSTED_CARD_SHADOW,
 } from "@/components/jobs/jobCardSharedClasses";
 import { categoryIllustrationSrc } from "@/lib/discoverCategoryTileIcons";
 import { cn } from "@/lib/utils";
@@ -144,6 +145,7 @@ export function ExploreMyPostedRequests({
                     "group relative w-full rounded-2xl px-4 py-3.5 text-left",
                     EXPLORE_PAGE_CARD_SURFACE,
                     EXPLORE_PAGE_CARD_HOVER,
+                    MY_POSTED_CARD_SHADOW,
                     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50",
                   )}
                 >

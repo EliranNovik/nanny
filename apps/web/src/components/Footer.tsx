@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { BRAND_LOGO_SRC } from "@/lib/brandLogo";
-import { ShieldCheck, Instagram, Facebook, Twitter } from "lucide-react";
+import { ShieldCheck, Instagram, Facebook, Twitter, Youtube, Linkedin } from "lucide-react";
+import { TelegramIcon, TikTokIcon, WhatsAppIcon } from "@/components/BrandIcons";
 import { useTranslation } from "react-i18next";
 
 export function Footer() {
@@ -22,23 +23,86 @@ export function Footer() {
                 alt="Tebnu"
                 className="h-14 w-auto transition-transform duration-500 group-hover/footer-logo:scale-105"
               />
-              <span className="text-2xl font-black tracking-tighter bg-gradient-to-r from-emerald-600 via-emerald-500 to-lime-500 bg-clip-text text-transparent drop-shadow-[0_1px_0_rgba(0,0,0,0.06)] dark:drop-shadow-none">
+              <span className="text-2xl font-black tracking-tighter text-primary">
                 Tebnu
               </span>
             </Link>
             <p className="text-slate-400 font-medium leading-relaxed max-w-xs">
               {t("footer.description")}
             </p>
-            <div className="flex gap-4">
-              <button className="h-10 w-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center hover:bg-primary/20 hover:border-primary/50 transition-all">
+            <div className="flex flex-wrap gap-3">
+              <a
+                href="https://www.instagram.com/tebnu_com/"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Instagram"
+                className="h-10 w-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center hover:bg-primary/20 hover:border-primary/50 transition-all"
+              >
                 <Instagram className="w-5 h-5 text-slate-300" />
-              </button>
-              <button className="h-10 w-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center hover:bg-primary/20 hover:border-primary/50 transition-all">
+              </a>
+              <a
+                href="https://www.facebook.com/groups/1030872452773051"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Facebook"
+                className="h-10 w-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center hover:bg-primary/20 hover:border-primary/50 transition-all"
+              >
                 <Facebook className="w-5 h-5 text-slate-300" />
-              </button>
-              <button className="h-10 w-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center hover:bg-primary/20 hover:border-primary/50 transition-all">
+              </a>
+              <a
+                href="https://t.me/tebnucom"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Telegram"
+                className="h-10 w-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center hover:bg-primary/20 hover:border-primary/50 transition-all"
+              >
+                <TelegramIcon size={20} className="text-slate-300" />
+              </a>
+              <a
+                href="https://x.com/tebnu_com"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="X"
+                className="h-10 w-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center hover:bg-primary/20 hover:border-primary/50 transition-all"
+              >
                 <Twitter className="w-5 h-5 text-slate-300" />
-              </button>
+              </a>
+              <a
+                href="https://www.youtube.com/channel/UCCpk55cUsehbHyp7HVhpXtw/community"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="YouTube"
+                className="h-10 w-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center hover:bg-primary/20 hover:border-primary/50 transition-all"
+              >
+                <Youtube className="w-5 h-5 text-slate-300" />
+              </a>
+              <a
+                href="https://www.linkedin.com/company/tebnu/about/?viewAsMember=true"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="LinkedIn"
+                className="h-10 w-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center hover:bg-primary/20 hover:border-primary/50 transition-all"
+              >
+                <Linkedin className="w-5 h-5 text-slate-300" />
+              </a>
+              <a
+                href="https://www.tiktok.com/@tebnu.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="TikTok"
+                className="h-10 w-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center hover:bg-primary/20 hover:border-primary/50 transition-all"
+              >
+                <TikTokIcon size={18} className="text-slate-300" />
+              </a>
+              <a
+                href="https://chat.whatsapp.com/HcXggYu7iD47kldkMbfzYb"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="WhatsApp"
+                className="h-10 w-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center hover:bg-primary/20 hover:border-primary/50 transition-all"
+              >
+                <WhatsAppIcon size={20} className="text-slate-300" />
+              </a>
             </div>
             <div className="flex flex-wrap gap-2.5">
               <a
@@ -54,7 +118,7 @@ export function Footer() {
                 </span>
               </a>
               <a
-                href="https://groups.google.com/g/tebnu/c/hZGy5mYo9dk"
+                href="https://play.google.com/store/apps/details?id=com.tebnu.app"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex h-11 items-center gap-2 rounded-[0.6rem] border-2 border-white bg-black px-2.5 text-left text-white transition hover:bg-zinc-900 active:scale-[0.98]"

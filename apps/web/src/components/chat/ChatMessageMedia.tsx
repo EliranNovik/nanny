@@ -52,17 +52,24 @@ function MediaLoadingOverlay() {
 
 function mediaShellClass(isLandscape: boolean | null, flushBottom: boolean) {
   return cn(
-    "relative w-full overflow-hidden rounded-2xl",
+    "relative max-w-full min-w-[11rem] overflow-hidden rounded-2xl",
     flushBottom && "rounded-b-none",
     "border border-slate-200/80 bg-zinc-100/90 shadow-md",
     flushBottom && "border-b-0 shadow-none",
     "dark:border-white/10 dark:bg-zinc-900/80",
     !flushBottom && "transition duration-300 hover:scale-[1.01] active:scale-[0.99]",
-    isLandscape === null &&
-      "aspect-[4/3] min-h-[16rem] max-h-[min(62vh,520px)]",
-    isLandscape === false && "aspect-[3/4] max-h-[min(72vh,640px)]",
+    isLandscape === null && "aspect-[4/3] w-72 min-h-[16rem]",
+    isLandscape === false && "max-h-[min(72vh,640px)]",
     isLandscape === true && "max-h-[min(58vh,520px)]",
   );
+}
+
+/** Definite pixel width. A percentage here collapses to 0 inside the shrink-to-fit chat row. */
+function mediaFrameWidth(dims: MediaDimensions, isLandscape: boolean) {
+  const ratio = dims.width / Math.max(1, dims.height);
+  const heightCap = isLandscape ? 520 : 640;
+  const widthCap = isLandscape ? 840 : 560;
+  return Math.max(180, Math.min(widthCap, Math.round(heightCap * ratio)));
 }
 
 function mediaObjectClass() {
@@ -101,14 +108,12 @@ export function ChatMessageMedia({
   const isLandscape = dims ? dims.width > dims.height : null;
 
   const shellStyle = {
-    ...(dims
-      ? ({
+    ...(dims && isLandscape !== null
+      ? {
           aspectRatio: `${dims.width} / ${dims.height}`,
-          width: isLandscape
-            ? `min(${flushBottom ? "840px" : "100%, 840px"}, calc(min(58vh, 520px) * ${dims.width / dims.height}))`
-            : `min(${flushBottom ? "560px" : "100%, 560px"}, calc(min(72vh, 640px) * ${dims.width / dims.height}))`,
+          width: `${mediaFrameWidth(dims, isLandscape)}px`,
           maxWidth: "100%",
-        } as const)
+        }
       : {}),
     ...(flushBottom
       ? { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }
@@ -141,9 +146,12 @@ export function ChatMessageMedia({
         setShownSrc(entry.url);
         setDims({ width: entry.width, height: entry.height });
         setLoaded(true);
+        setFailed(false);
       })
       .catch(() => {
-        if (!cancelled) setFailed(true);
+        if (cancelled) return;
+        // The optimized copy failed. Keep showing the original file.
+        setShownSrc((current) => current || src);
       });
     return () => {
       cancelled = true;
@@ -218,15 +226,14 @@ export function ChatMessageMedia({
 
       {!loaded && !failed ? <MediaLoadingOverlay /> : null}
 
-      {shownSrc ? (
       <img
-        src={shownSrc}
+        src={shownSrc || src}
         alt={alt || "Attachment"}
         decoding="async"
         className={cn(
           "absolute inset-0",
           objectClass,
-          loaded ? "opacity-100" : "opacity-0",
+          failed ? "opacity-0" : "opacity-100",
         )}
         onLoad={(e) => {
           const img = e.currentTarget;
@@ -234,10 +241,17 @@ export function ChatMessageMedia({
             setDims({ width: img.naturalWidth, height: img.naturalHeight });
           }
           setLoaded(true);
+          setFailed(false);
         }}
-        onError={() => setFailed(true)}
+        onError={() => {
+          if (shownSrc && shownSrc !== src) {
+            setShownSrc(src);
+            setLoaded(false);
+            return;
+          }
+          setFailed(true);
+        }}
       />
-      ) : null}
 
       {failed ? <MediaFailedNotice onRetry={retry} /> : null}
 

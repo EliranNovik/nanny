@@ -82,7 +82,7 @@ export function ChatSimpleHeader({
             <Avatar className="h-9 w-9 bg-white shadow-sm ring-1 ring-slate-200">
               <AvatarImage
                 src={photoUrl || undefined}
-                className="scale-[1.65] object-contain"
+                className="!object-cover !object-center scale-100"
               />
               <AvatarFallback>TB</AvatarFallback>
             </Avatar>

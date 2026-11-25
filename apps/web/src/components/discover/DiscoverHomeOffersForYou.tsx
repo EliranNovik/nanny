@@ -33,8 +33,8 @@ function HomeListingCardSkeleton({ tone }: { tone: "orange" | "emerald" }) {
   const accent = tone === "orange" ? "bg-orange-100 dark:bg-orange-500/15" : "bg-emerald-100 dark:bg-emerald-500/15";
   const button = tone === "orange" ? "bg-orange-200/80 dark:bg-orange-500/25" : "bg-emerald-200/80 dark:bg-emerald-500/25";
   return (
-    <div className="flex items-center gap-3 overflow-hidden rounded-[20px] bg-white pe-3 shadow-[0_5px_20px_rgba(15,23,42,0.08)] dark:bg-[#1d1f21] md:flex-col md:items-stretch md:pe-0">
-      <div className="h-[112px] w-[112px] shrink-0 animate-pulse bg-zinc-200 dark:bg-zinc-800 md:aspect-[4/3] md:h-auto md:w-full" />
+    <div className="flex h-[10rem] items-stretch gap-3 overflow-hidden rounded-[20px] bg-white pe-3 shadow-[0_5px_20px_rgba(15,23,42,0.08)] dark:bg-[#1d1f21] md:h-auto md:flex-col md:pe-0">
+      <div className="w-[9.25rem] shrink-0 self-stretch animate-pulse bg-zinc-200 dark:bg-zinc-800 md:aspect-[4/3] md:w-full md:self-auto" />
       <div className="min-w-0 flex-1 space-y-2 py-1 md:px-4 md:pb-4 md:pt-3.5">
         <div className={cn("h-6 w-24 animate-pulse rounded-full", accent)} />
         <div className="h-4 w-4/5 animate-pulse rounded bg-zinc-200 dark:bg-zinc-700" />
@@ -360,16 +360,16 @@ export function DiscoverHomeOffersForYou({
                   }
                 }}
                 className={cn(
-                  "group flex w-full cursor-pointer items-center gap-2.5 overflow-hidden rounded-[20px] p-0 pe-2 text-left md:h-auto md:flex-col md:items-stretch md:gap-0 md:self-stretch md:pe-0",
+                  "group flex h-[10rem] w-full cursor-pointer items-stretch gap-2.5 overflow-hidden rounded-[20px] p-0 pe-2 text-left md:h-auto md:flex-col md:gap-0 md:self-stretch md:pe-0",
                   "bg-white shadow-[0_5px_20px_rgba(15,23,42,0.08)] outline-none transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_26px_rgba(15,23,42,0.12)] active:opacity-80 dark:bg-[#1d1f21] dark:shadow-none",
                   "focus-visible:ring-2 focus-visible:ring-orange-500/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                 )}
               >
-                <div className="relative h-[88px] w-[88px] shrink-0 overflow-hidden bg-zinc-200 dark:bg-zinc-800 md:aspect-[4/3] md:h-auto md:w-full">
+                <div className="relative w-[9.25rem] shrink-0 self-stretch overflow-hidden bg-zinc-200 dark:bg-zinc-800 md:aspect-[4/3] md:w-full md:self-auto">
                   <img
                     src={listingImageUrl}
                     alt=""
-                    className="h-full w-full object-cover object-center transition-transform duration-500 md:group-hover:scale-[1.04]"
+                    className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-500 md:group-hover:scale-[1.04]"
                     loading="lazy"
                     decoding="async"
                   />
@@ -431,7 +431,7 @@ export function DiscoverHomeOffersForYou({
                 </div>
 
                 <ChevronRight
-                  className="h-6 w-6 shrink-0 text-zinc-300 rtl-flip-icon dark:text-zinc-600 sm:h-5 sm:w-5 md:hidden"
+                  className="h-6 w-6 shrink-0 self-center text-zinc-300 rtl-flip-icon dark:text-zinc-600 sm:h-5 sm:w-5 md:hidden"
                   strokeWidth={2}
                   aria-hidden
                 />
