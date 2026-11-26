@@ -118,6 +118,7 @@ import {
   SharedPostLandingPage,
   SharedRequestLandingPage,
 } from "@/pages/SharedContentLandingPage";
+import GroupInviteLandingPage from "@/pages/GroupInviteLandingPage";
 import KycVerificationPage from "@/pages/KycVerificationPage";
 import { KycGateProvider } from "@/context/KycGateContext";
 import { GuestAuthPromptProvider } from "@/context/GuestAuthPromptContext";
@@ -478,6 +479,8 @@ function AppRoutes() {
         />
         <Route path="/posts/:id" element={<SharedPostLandingPage />} />
         <Route path="/requests/:id" element={<SharedRequestLandingPage />} />
+        <Route path="/groups/:id/invite" element={<GroupInviteLandingPage />} />
+        <Route path="/groups/:id" element={<GroupInviteLandingPage />} />
         <Route path="/p/:id" element={<LegacySharedPostRedirect />} />
         <Route path="/r/:id" element={<LegacySharedRequestRedirect />} />
         {/* Client routes */}

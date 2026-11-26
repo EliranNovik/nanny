@@ -28,6 +28,10 @@
           {
             "/": "/requests/*",
             "comment": "Tebnu help requests"
+          },
+          {
+            "/": "/groups/*",
+            "comment": "Group chat invites"
           }
         ]
       }
