@@ -57,6 +57,7 @@ import {
   AiWriteButton,
   type AiPostType,
 } from "@/components/compose/AiPostWriterDialog";
+import { DescribeHelpFromPhotoButton } from "@/components/compose/DescribeHelpFromPhotoButton";
 import { cn, noFieldSpinnerClass } from "@/lib/utils";
 import {
   mobileSheetSafePaddingBottom,
@@ -2975,6 +2976,14 @@ export function ComposeModal({
                     </div>
                   </>
                 )}
+
+                {selectedPostTypeId === "request_help" ? (
+                  <DescribeHelpFromPhotoButton
+                    category={requestHelpCategory}
+                    disabled={submitting}
+                    onDescription={(description) => setCaption(description.slice(0, 500))}
+                  />
+                ) : null}
 
                 {aiPostType ? (
                   <AiWriteButton

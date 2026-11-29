@@ -55,6 +55,18 @@ export function supportBotModel(): string {
   return process.env.OPENAI_SUPPORT_MODEL?.trim() || "gpt-6.1-sol";
 }
 
+/**
+ * Optional faster model for photo → short help description.
+ * Falls back to the shared support model when unset.
+ */
+export function helpPhotoDescribeModel(): string {
+  return (
+    process.env.OPENAI_HELP_PHOTO_MODEL?.trim() ||
+    process.env.OPENAI_SUPPORT_MODEL?.trim() ||
+    "gpt-6.1-sol"
+  );
+}
+
 export function supportBotConfigured(): boolean {
   return Boolean(loadOpenAiApiKey());
 }

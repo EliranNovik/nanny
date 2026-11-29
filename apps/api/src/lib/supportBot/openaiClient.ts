@@ -14,7 +14,20 @@ export class SupportBotError extends Error {
 
 export type OpenAiContentPart =
   | { type: "text"; text: string }
-  | { type: "image_url"; image_url: { url: string } };
+  | {
+      type: "image_url";
+      image_url: { url: string; detail?: "low" | "high" | "auto" };
+    };
+
+export type ChatCompletionOptions = {
+  /** Default true for support/quality. Photo describe uses plain text for speed. */
+  json?: boolean;
+  /** Caps output (and for reasoning models, leaves room for thinking). */
+  maxCompletionTokens?: number;
+  timeoutMs?: number;
+  /** Override the shared support model when a faster vision model is configured. */
+  model?: string;
+};
 
 export type OpenAiChatMessage = {
   role: "system" | "user" | "assistant";
@@ -99,6 +112,7 @@ export async function streamChatCompletion(
 
 export async function createSupportChatCompletion(
   messages: OpenAiChatMessage[],
+  options: ChatCompletionOptions = {},
 ): Promise<string> {
   const apiKey = loadOpenAiApiKey();
   if (!apiKey) {
@@ -108,21 +122,28 @@ export async function createSupportChatCompletion(
     );
   }
 
+  const hasVision = messages.some((message) => Array.isArray(message.content));
+  const json = options.json !== false;
+  const body: Record<string, unknown> = {
+    model: options.model?.trim() || supportBotModel(),
+    // GPT-6.1 Sol always reasons, so temperature is not accepted.
+    reasoning_effort: "low",
+    messages,
+  };
+  if (json) body.response_format = { type: "json_object" };
+  if (typeof options.maxCompletionTokens === "number") {
+    body.max_completion_tokens = options.maxCompletionTokens;
+  }
+
   const response = await fetch(CHAT_COMPLETIONS_URL, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
-      model: supportBotModel(),
-      // GPT-6.1 Sol always reasons, so temperature is not accepted.
-      reasoning_effort: "low",
-      response_format: { type: "json_object" },
-      messages,
-    }),
+    body: JSON.stringify(body),
     signal: AbortSignal.timeout(
-      messages.some((message) => Array.isArray(message.content)) ? 60_000 : 45_000,
+      options.timeoutMs ?? (hasVision ? 60_000 : 45_000),
     ),
   });
 

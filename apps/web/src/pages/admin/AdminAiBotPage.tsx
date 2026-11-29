@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Bot,
   BookOpen,
+  Camera,
   ChevronDown,
   Loader2,
   MessageSquareQuote,
@@ -117,11 +118,16 @@ export default function AdminAiBotPage() {
   const [deleting, setDeleting] = useState(false);
   const [activeSlide, setActiveSlide] = useState(0);
   const [expandedKinds, setExpandedKinds] = useState<Partial<Record<EntryKind, boolean>>>({});
-  const [section, setSection] = useState<"chat" | "quality">("chat");
+  const [section, setSection] = useState<"chat" | "quality" | "photo">("chat");
   const [capOpen, setCapOpen] = useState(false);
   const [dailyCap, setDailyCap] = useState("20");
   const [capMissing, setCapMissing] = useState(false);
   const [capSaving, setCapSaving] = useState(false);
+  const [photoEnabled, setPhotoEnabled] = useState(true);
+  const [photoMaxUses, setPhotoMaxUses] = useState("5");
+  const [photoMissing, setPhotoMissing] = useState(false);
+  const [photoLoading, setPhotoLoading] = useState(false);
+  const [photoSaving, setPhotoSaving] = useState(false);
   const carouselRef = useRef<HTMLElement>(null);
   const editorRef = useRef<HTMLElement>(null);
   const capMenuRef = useRef<HTMLDivElement>(null);
@@ -178,6 +184,68 @@ export default function AdminAiBotPage() {
     }
   }, []);
 
+  const loadPhotoSettings = useCallback(async () => {
+    setPhotoLoading(true);
+    const { data, error } = await supabase
+      .from("help_photo_describer_settings")
+      .select("enabled, max_uses_per_user")
+      .eq("id", 1)
+      .maybeSingle();
+    setPhotoLoading(false);
+    if (error) {
+      setPhotoMissing(error.code === "42P01" || error.code === "PGRST205");
+      return;
+    }
+    setPhotoMissing(false);
+    if (data) {
+      setPhotoEnabled(data.enabled !== false);
+      if (typeof data.max_uses_per_user === "number") {
+        setPhotoMaxUses(String(data.max_uses_per_user));
+      }
+    }
+  }, []);
+
+  const savePhotoSettings = async () => {
+    const value = Number(photoMaxUses);
+    if (!Number.isInteger(value) || value < 0 || value > 500) {
+      addToast({
+        title: "Enter a whole number from 0 to 500",
+        description: "Use 0 for no limit on photo descriptions.",
+        variant: "error",
+      });
+      return;
+    }
+    setPhotoSaving(true);
+    const { error } = await supabase.from("help_photo_describer_settings").upsert({
+      id: 1,
+      enabled: photoEnabled,
+      max_uses_per_user: value,
+      updated_by: user?.id ?? null,
+      updated_at: new Date().toISOString(),
+    });
+    setPhotoSaving(false);
+    if (error) {
+      addToast({
+        title: "Could not save photo describe settings",
+        description:
+          error.code === "42P01" || error.code === "PGRST205"
+            ? "Run db/sql/171_help_photo_describer.sql in Supabase first."
+            : error.message,
+        variant: "error",
+      });
+      return;
+    }
+    setPhotoMissing(false);
+    addToast({
+      title: photoEnabled
+        ? value === 0
+          ? "Photo describe is on with no limit"
+          : `Photo describe is on · ${value} uses per person`
+        : "Photo describe is off",
+      variant: "success",
+    });
+  };
+
   const saveCap = async () => {
     const value = Number(dailyCap);
     if (!Number.isInteger(value) || value < 0 || value > 500) {
@@ -216,6 +284,7 @@ export default function AdminAiBotPage() {
   const load = useCallback(async () => {
     setLoading(true);
     void loadCap();
+    void loadPhotoSettings();
     const { data, error } = await supabase
       .from("support_bot_knowledge")
       .select("id, kind, title, body, enabled, sort_order, updated_at")
@@ -233,7 +302,7 @@ export default function AdminAiBotPage() {
     }
     setTableMissing(false);
     setEntries((data ?? []) as KnowledgeEntry[]);
-  }, [addToast, loadCap]);
+  }, [addToast, loadCap, loadPhotoSettings]);
 
   useEffect(() => {
     void load();
@@ -374,11 +443,12 @@ export default function AdminAiBotPage() {
     <div className="admin-page min-h-screen bg-zinc-100 pb-10 dark:bg-zinc-950 md:h-[calc(100dvh-4rem)] md:min-h-0 md:overflow-y-auto">
       <div className="w-full px-2 py-6 md:px-4 lg:px-6 xl:px-8">
         <div className="mb-6 flex flex-wrap items-center gap-1 md:mb-8">
-          <nav className="flex items-center gap-1" aria-label="AI tools">
+          <nav className="flex flex-wrap items-center gap-1" aria-label="AI tools">
             {(
               [
                 ["chat", "AI chat bot"],
                 ["quality", "Quality manager"],
+                ["photo", "Photo describe"],
               ] as const
             ).map(([id, label]) => {
               const selected = section === id;
@@ -389,6 +459,7 @@ export default function AdminAiBotPage() {
                   onClick={() => {
                     setSection(id);
                     if (id !== "chat") setCapOpen(false);
+                    if (id === "photo") void loadPhotoSettings();
                   }}
                   aria-current={selected ? "page" : undefined}
                   className={cn(
@@ -398,6 +469,7 @@ export default function AdminAiBotPage() {
                       : "text-zinc-400 hover:text-zinc-600 dark:text-zinc-500 dark:hover:text-zinc-300",
                     selected && id === "chat" && "decoration-orange-500",
                     selected && id === "quality" && "decoration-sky-600",
+                    selected && id === "photo" && "decoration-emerald-600",
                   )}
                 >
                   {label}
@@ -463,6 +535,78 @@ export default function AdminAiBotPage() {
 
         {section === "quality" ? (
           <AdminQualityManager />
+        ) : section === "photo" ? (
+          <section className={cn(cardClass, "max-w-xl p-5 sm:p-6")}>
+            <div className="mb-1 flex items-center gap-2">
+              <Camera className="h-6 w-6 text-emerald-600" />
+              <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-50">
+                Photo → description
+              </h2>
+            </div>
+            <p className="text-sm text-zinc-500 dark:text-zinc-400">
+              When someone posts a help request, they can send a photo and their category.
+              The AI writes a short description of what they need. Each person has a lifetime
+              limit so the feature stays fair.
+            </p>
+
+            {photoMissing ? (
+              <p className="mt-4 rounded-xl border border-dashed border-zinc-200 px-3 py-4 text-sm text-zinc-600 dark:border-zinc-700 dark:text-zinc-300">
+                Run{" "}
+                <code className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-800">
+                  db/sql/171_help_photo_describer.sql
+                </code>{" "}
+                in the Supabase SQL editor, then reload this page.
+              </p>
+            ) : photoLoading ? (
+              <div className="flex justify-center py-10">
+                <Loader2 className="h-5 w-5 animate-spin text-zinc-400" />
+              </div>
+            ) : (
+              <div className="mt-5 space-y-5">
+                <label className="flex items-center justify-between gap-3 rounded-xl bg-zinc-50 px-4 py-3 dark:bg-zinc-950/60">
+                  <span className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">
+                    Tool is on
+                  </span>
+                  <Switch checked={photoEnabled} onCheckedChange={setPhotoEnabled} />
+                </label>
+
+                <div>
+                  <label
+                    className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-zinc-500"
+                    htmlFor="photo-max-uses"
+                  >
+                    Uses per person
+                  </label>
+                  <p className="mb-2 text-sm text-zinc-500 dark:text-zinc-400">
+                    How many times one person can use photo describe. 0 means no limit. Default is 5.
+                  </p>
+                  <input
+                    id="photo-max-uses"
+                    inputMode="numeric"
+                    value={photoMaxUses}
+                    onChange={(e) =>
+                      setPhotoMaxUses(e.target.value.replace(/[^\d]/g, "").slice(0, 3))
+                    }
+                    className="h-11 w-28 rounded-xl border border-zinc-200 bg-white px-3 text-center text-sm font-bold tabular-nums text-zinc-900 outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => void savePhotoSettings()}
+                  disabled={photoSaving}
+                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  {photoSaving ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Save className="h-4 w-4" />
+                  )}
+                  Save settings
+                </button>
+              </div>
+            )}
+          </section>
         ) : tableMissing ? (
           <div className={cn(cardClass, "p-6 text-sm text-zinc-700 dark:text-zinc-300")}>
             The knowledge table is not set up yet. Run{" "}

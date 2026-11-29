@@ -4,6 +4,10 @@ import type { AuthenticatedRequest } from "../middleware/auth";
 import { supportBotConfigured } from "../lib/supportBot/env";
 import { SupportBotError } from "../lib/supportBot/openaiClient";
 import { runPostWriter } from "../lib/supportBot/postWriter";
+import {
+  describeHelpFromImage,
+  HelpPhotoDescriberLimitError,
+} from "../lib/helpPhotoDescriber/describeHelpFromImage";
 
 export const aiRouter = Router();
 
@@ -108,5 +112,72 @@ aiRouter.post("/post-writer", async (req, res) => {
   } finally {
     clearInterval(ping);
     res.end();
+  }
+});
+
+const describeHelpSchema = z.object({
+  category: z.string().min(1).max(80),
+  image: z
+    .string()
+    .min(32)
+    .max(1_500_000)
+    .refine(
+      (value) => value.startsWith("data:image/") || value.startsWith("https://"),
+      "Images must be photos",
+    ),
+  /** App/UI language so the description matches the person writing the request. */
+  language: z.string().max(16).optional(),
+});
+
+/**
+ * Turns a help-request photo + category into a short description.
+ * Lifetime uses per person are capped in Admin → AI Bot → Photo describe.
+ */
+aiRouter.post("/describe-help", async (req, res) => {
+  const userId = (req as AuthenticatedRequest).user.id;
+  const parsed = describeHelpSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      error: "Add a clear photo of what you need help with, and choose a category.",
+    });
+    return;
+  }
+  if (!supportBotConfigured()) {
+    res.status(503).json({ error: "Photo description is not available right now." });
+    return;
+  }
+
+  try {
+    const result = await describeHelpFromImage({
+      userId,
+      category: parsed.data.category,
+      image: parsed.data.image,
+      language: parsed.data.language,
+    });
+    res.json(result);
+  } catch (err) {
+    if (err instanceof HelpPhotoDescriberLimitError) {
+      if (err.code === "disabled") {
+        res.status(403).json({ error: err.message });
+        return;
+      }
+      if (err.code === "limit") {
+        res.status(429).json({
+          error: err.message,
+          used: err.used ?? null,
+          max: err.max ?? null,
+        });
+        return;
+      }
+    }
+    const message =
+      err instanceof SupportBotError
+        ? "We couldn't describe that photo. Try another photo or write it yourself."
+        : "Something went wrong. Please try again.";
+    console.error(
+      "[HelpPhotoDescriber] Failed:",
+      err instanceof Error ? err.message : err,
+    );
+    res.status(503).json({ error: message });
   }
 });

@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { AiPostWriterDialog, AiWriteButton } from "@/components/compose/AiPostWriterDialog";
+import { DescribeHelpFromPhotoButton } from "@/components/compose/DescribeHelpFromPhotoButton";
 import {
   Dialog,
   DialogContent,
@@ -1489,6 +1490,12 @@ export default function CreateJobPage() {
                 <p className="text-sm text-muted-foreground">
                   {t("createJob.additional.hint")}
                 </p>
+                <DescribeHelpFromPhotoButton
+                  category={jobData.service_type}
+                  onDescription={(description) =>
+                    updateField("additional_notes", description)
+                  }
+                />
                 <AiWriteButton
                   onClick={() => setAiWriterOpen(true)}
                   hint={t("aiWriter.ctaHintRequest", {

@@ -96,10 +96,10 @@ const VALID_TIME_DURATIONS = [
 ] as const;
 
 const VALID_WHEN_TIMEFRAMES = [
-  "now", "today", "tomorrow", "this_week", "custom",
+  "now", "today", "tomorrow", "this_week", "not_sure", "custom",
 ] as const;
 
-const VALID_BUDGET_RATE_TYPES = ["per_hour", "fixed"] as const;
+const VALID_BUDGET_RATE_TYPES = ["per_hour", "fixed", "volunteer"] as const;
 
 const CreateJobSchema = z.object({
   service_type: z.enum(VALID_SERVICE_TYPES),
@@ -117,9 +117,10 @@ const CreateJobSchema = z.object({
   location_city: z.string().min(1).max(200),
   location_lat: z.number().min(-90).max(90).optional().nullable(),
   location_lng: z.number().min(-180).max(180).optional().nullable(),
-  start_at: z.string().datetime().optional(),
-  when_timeframe: z.enum(VALID_WHEN_TIMEFRAMES).optional(),
-  custom_when_at: z.string().datetime().optional(),
+  // Expo "Leave open" omits these; web may still send JSON null.
+  start_at: z.string().datetime().optional().nullable(),
+  when_timeframe: z.enum(VALID_WHEN_TIMEFRAMES).optional().nullable(),
+  custom_when_at: z.string().datetime().optional().nullable(),
   languages_pref: z.array(z.string().max(50)).max(10).default([]),
   requirements: z.array(z.string().max(100)).max(20).default([]),
   budget_min: z.number().int().min(0).max(100_000).optional().nullable(),
