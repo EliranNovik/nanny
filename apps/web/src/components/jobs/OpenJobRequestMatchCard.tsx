@@ -17,6 +17,7 @@ import {
 import { cn } from "@/lib/utils";
 import type { PublicProfileGalleryRow } from "@/components/helpers/HelperResultProfileCard";
 import { publicProfileMediaPublicUrl } from "@/lib/publicProfileMedia";
+import { jobRequestImageUrls } from "@/lib/openHelpRequestFeedPost";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/components/ui/toast";
 import { supabase } from "@/lib/supabase";
@@ -304,13 +305,13 @@ export function OpenJobRequestMatchCard({
     [row.client_photo_url, gallery],
   );
   // Images uploaded to the job request (stored as public URLs in service_details.images)
-  const jobImages = useMemo(() => {
-    const imgs = (row.service_details as Record<string, unknown> | null)?.images;
-    if (!Array.isArray(imgs)) return [] as string[];
-    return (imgs as unknown[]).filter(
-      (u): u is string => typeof u === "string" && u.trim().length > 0,
-    );
-  }, [row.service_details]);
+  const jobImages = useMemo(
+    () =>
+      jobRequestImageUrls(
+        (row.service_details as Record<string, unknown> | null) ?? null,
+      ),
+    [row.service_details],
+  );
 
   const heroSlides = useMemo(() => {
     if (jobImages.length > 0) {

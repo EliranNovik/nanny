@@ -18,6 +18,12 @@ export type PostScreen = {
   reviewId: string | null;
 };
 
+export type PublishedPostReviewResult = {
+  decision: "allow" | "flag" | "block";
+  note: string;
+  retracted: boolean;
+};
+
 /** Shrink a photo so the review can see it. Video is skipped by the caller. */
 export async function imageFileForReview(file: File): Promise<string | null> {
   if (!file.type.startsWith("image/")) return null;
@@ -104,4 +110,34 @@ export async function saveQualityFlag(
   } catch (err) {
     console.warn("[quality] flag was not saved", err);
   }
+}
+
+/**
+ * After a post is already live: run quality review in the background.
+ * Blocks retract the post; flags are stored for admins. Failures are ignored
+ * so a down reviewer never undoes a successful publish.
+ */
+export function schedulePublishedPostReview(
+  input: {
+    postType: string;
+    title: string;
+    text: string;
+    images: string[];
+    profilePostId?: string;
+    communityPostId?: string;
+  },
+  onBlocked?: (note: string) => void,
+): void {
+  if (!input.profilePostId && !input.communityPostId) return;
+  void apiPost<PublishedPostReviewResult>("/api/quality/review-published", input)
+    .then((result) => {
+      if (result.decision === "block") {
+        onBlocked?.(
+          result.note.trim() || "Please adjust the wording or the photo, then try again.",
+        );
+      }
+    })
+    .catch((err) => {
+      console.warn("[quality] post-publish review skipped", err);
+    });
 }

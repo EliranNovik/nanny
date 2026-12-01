@@ -112,20 +112,29 @@ function NearbyRequestRow({
   onToggleSave: () => void;
 }) {
   const { t, i18n } = useTranslation();
-  const attachment =
-    jobRequestImageUrls(
-      (row.service_details as Record<string, unknown> | null | undefined) ?? null,
-    )[0] ?? null;
   const authorPhoto = row.client_photo_url?.trim() || null;
-  // Prefer request media, then profile photo; otherwise same category
-  // illustration as the home filter row (matches Offers for you).
+  const categoryArt = categoryIllustrationSrc(
+    row.service_type,
+    helpCategoryIdFromServiceDetails(row.service_details),
+  );
+  // Prefer request media, then profile photo, then category art.
+  // Keep a list so a broken upload (video/HEIC/404) falls through instead of
+  // leaving the grey empty box.
+  const imageCandidates = [
+    ...jobRequestImageUrls(
+      (row.service_details as Record<string, unknown> | null | undefined) ?? null,
+    ),
+    authorPhoto,
+    categoryArt,
+  ].filter((src, index, all): src is string => Boolean(src) && all.indexOf(src) === index);
+  const [imageIndex, setImageIndex] = useState(0);
+  // Reset when the request (or its media list) changes so a stale index
+  // can't leave the hero blank after list refresh.
+  useEffect(() => {
+    setImageIndex(0);
+  }, [row.id, imageCandidates.join("|")]);
   const image =
-    attachment ||
-    authorPhoto ||
-    categoryIllustrationSrc(
-      row.service_type,
-      helpCategoryIdFromServiceDetails(row.service_details),
-    );
+    imageIndex < imageCandidates.length ? imageCandidates[imageIndex]! : null;
   const category = postServiceCategoryLabel(
     row.service_type,
     helpCategoryIdFromServiceDetails(row.service_details),
@@ -164,7 +173,16 @@ function NearbyRequestRow({
       className="group flex h-[10rem] w-full cursor-pointer items-stretch gap-2.5 overflow-hidden rounded-[20px] bg-white p-0 pe-2 text-left md:h-auto md:flex-col md:gap-0 md:pe-0 shadow-[0_5px_20px_rgba(15,23,42,0.08)] outline-none transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_26px_rgba(15,23,42,0.12)] focus-visible:ring-2 focus-visible:ring-emerald-500/70 focus-visible:ring-offset-2 dark:bg-[#1d1f21] dark:shadow-none"
     >
       <div className="relative w-[9.25rem] shrink-0 self-stretch overflow-hidden bg-zinc-200 dark:bg-zinc-800 md:aspect-[4/3] md:w-full md:self-auto">
-        <img src={image} alt="" className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 md:group-hover:scale-[1.04]" loading="lazy" />
+        {image ? (
+          <img
+            key={image}
+            src={image}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 md:group-hover:scale-[1.04]"
+            loading="lazy"
+            onError={() => setImageIndex((i) => i + 1)}
+          />
+        ) : null}
         <ListingImageSaveButton
           saved={saved}
           busy={saveBusy}

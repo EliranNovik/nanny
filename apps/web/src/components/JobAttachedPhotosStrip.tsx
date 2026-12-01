@@ -1,17 +1,18 @@
 import { useState } from "react";
 import { ImageLightboxModal } from "@/components/ImageLightboxModal";
+import { jobRequestImageUrls } from "@/lib/openHelpRequestFeedPost";
 import { cn } from "@/lib/utils";
 
-/** Same source as JobDetailsModal: `job.service_details.images` (public URLs). */
+/** Same source as JobDetailsModal / discover cards: `job.service_details.images`. */
 export function jobAttachmentImageUrls(
   job:
-    | { service_details?: { images?: unknown } | null }
+    | { service_details?: Record<string, unknown> | { images?: unknown } | null }
     | null
     | undefined,
 ): string[] {
-  const raw = job?.service_details?.images;
-  if (!Array.isArray(raw)) return [];
-  return raw.filter((u): u is string => typeof u === "string" && u.length > 0);
+  const details = job?.service_details;
+  if (!details || typeof details !== "object") return [];
+  return jobRequestImageUrls(details as Record<string, unknown>);
 }
 
 interface JobAttachedPhotosStripProps {

@@ -117,7 +117,7 @@ const CreateJobSchema = z.object({
   location_city: z.string().min(1).max(200),
   location_lat: z.number().min(-90).max(90).optional().nullable(),
   location_lng: z.number().min(-180).max(180).optional().nullable(),
-  // Expo "Leave open" omits these; web may still send JSON null.
+  // Expo "I am flexible" (not_sure) omits these; web may still send JSON null.
   start_at: z.string().datetime().optional().nullable(),
   when_timeframe: z.enum(VALID_WHEN_TIMEFRAMES).optional().nullable(),
   custom_when_at: z.string().datetime().optional().nullable(),
@@ -298,31 +298,6 @@ jobsRouter.post("/", async (req: Request, res: Response): Promise<void> => {
     console.error("[JobsAPI] Post copy generation failed:", copyErr);
   }
 
-  // Find matching candidates
-  console.log("[JobsAPI] Finding candidates for job:", j.id);
-  const candidates = await findCandidates(j, 30);
-  console.log("[JobsAPI] Found", candidates.length, "matching candidates");
-
-  if (candidates.length > 0) {
-    const rows = candidates.map((fid) => ({
-      job_id: j.id,
-      freelancer_id: fid,
-      status: "pending" as const,
-    }));
-    const { error: notifError } = await supabaseAdmin
-      .from("job_candidate_notifications")
-      .insert(rows);
-
-    if (notifError) {
-      console.error("[JobsAPI] Error creating notifications:", notifError);
-      res.status(500).json({ error: `Failed to create notifications: ${notifError.message}` });
-      return;
-    }
-    console.log("[JobsAPI] Created", candidates.length, "notifications");
-  } else {
-    console.log("[JobsAPI] No matching candidates found");
-  }
-
   const starts = new Date();
   const ends = new Date(starts.getTime() + (j.confirm_window_seconds || 90) * 1000);
 
@@ -335,7 +310,32 @@ jobsRouter.post("/", async (req: Request, res: Response): Promise<void> => {
     })
     .eq("id", j.id);
 
+  // Return before candidate matching so create/post UX is not blocked on the query.
   res.json({ job_id: j.id, confirm_ends_at: ends.toISOString() });
+
+  void (async () => {
+    try {
+      console.log("[JobsAPI] Finding candidates for job:", j.id);
+      const candidates = await findCandidates(j, 30);
+      console.log("[JobsAPI] Found", candidates.length, "matching candidates");
+      if (candidates.length === 0) return;
+      const rows = candidates.map((fid) => ({
+        job_id: j.id,
+        freelancer_id: fid,
+        status: "pending" as const,
+      }));
+      const { error: notifError } = await supabaseAdmin
+        .from("job_candidate_notifications")
+        .insert(rows);
+      if (notifError) {
+        console.error("[JobsAPI] Error creating notifications:", notifError);
+        return;
+      }
+      console.log("[JobsAPI] Created", candidates.length, "notifications");
+    } catch (matchErr) {
+      console.error("[JobsAPI] Background matching failed:", matchErr);
+    }
+  })();
 });
 
 // POST /from-community-post — CLIENT hires from a community post

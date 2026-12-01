@@ -609,6 +609,9 @@ function translateLocationPart(t: TFunction, part: string): string {
 }
 
 export function feedRateTypeLabel(t: TFunction, rateType?: string | null): string {
+  if (rateType === "volunteer") {
+    return t("feed.budget.volunteer", { defaultValue: "Volunteer" });
+  }
   return rateType === "per_hour"
     ? t("feed.budget.perHour")
     : t("feed.budget.fixedPrice");

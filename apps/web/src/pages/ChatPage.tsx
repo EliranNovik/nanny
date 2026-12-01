@@ -52,6 +52,12 @@ import {
   Calendar,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  REQUEST_HELP_HIDDEN_DETAIL_KEYS,
+  requestHelpSuggestionChips,
+  requestHelpSuggestionTitle,
+} from "@/lib/requestHelpSuggestionDisplay";
+import { postServiceCategoryLabel } from "@/lib/serviceCategories";
 import { glassBadgeClass, glassIconButtonClass } from "@/lib/glassBadge";
 import { useToast } from "@/components/ui/toast";
 import { WhatsAppIcon, TelegramIcon } from "@/components/BrandIcons";
@@ -2103,11 +2109,27 @@ export default function ChatPage({
         </div>
       );
 
+    const record =
+      details && typeof details === "object"
+        ? (details as Record<string, unknown>)
+        : null;
+    const chips = requestHelpSuggestionChips(serviceType, record);
+    if (chips.length > 0) {
+      return (
+        <>
+          {chips.map((chip) => (
+            <div key={chip.key} className="flex items-center gap-2">
+              <AlignLeft className="w-4 h-4 text-orange-500 flex-shrink-0" />
+              <span className="font-medium text-foreground text-sm">{chip.label}</span>
+            </div>
+          ))}
+        </>
+      );
+    }
+
     const formatValue = (val: any) => {
       if (typeof val !== "string") return String(val);
-      // Replace underscore between digits with a hyphen, rest of underscores with spaces
       let formatted = val.replace(/(\d)_(\d)/g, "$1-$2").replace(/_/g, " ");
-      // For special keys, 'plus' -> '+'
       if (formatted.includes("plus")) {
         formatted = formatted.replace("plus", "+");
       }
@@ -2160,24 +2182,20 @@ export default function ChatPage({
       );
     }
 
-    // fallback for generic JSON object
     return (
       <>
         {Object.entries(details).map(([key, value]) => {
-          if (key === "custom") return null; // handled separately inside the main return
-          // hide raw coordinates if they exist
-          if (
-            key === "from_lat" ||
-            key === "from_lng" ||
-            key === "to_lat" ||
-            key === "to_lng"
-          )
-            return null;
+          if (key === "custom") return null;
+          if (REQUEST_HELP_HIDDEN_DETAIL_KEYS.has(key.toLowerCase())) return null;
+          if (typeof value === "object") return null;
+          if (typeof value === "boolean") return null;
+          const text = formatValue(value);
+          if (!text || text === "n/a") return null;
           return (
             <div key={key} className="flex items-center gap-2">
               <AlignLeft className="w-4 h-4 text-orange-500 flex-shrink-0" />
               <span className="font-medium text-foreground capitalize text-sm">
-                {formatValue(value)} {key.replace(/_/g, " ")}
+                {text}
               </span>
             </div>
           );
@@ -2200,13 +2218,16 @@ export default function ChatPage({
   }
 
   function formatJobTitle(job: Job): string {
-    if (job.service_type === "cleaning") return "Cleaning";
-    if (job.service_type === "cooking") return "Cooking";
-    if (job.service_type === "pickup_delivery") return "Pickup & Delivery";
-    if (job.service_type === "nanny") return "Nanny";
-    if (job.service_type === "other_help") return "Other Help";
+    const details =
+      job.service_details && typeof job.service_details === "object"
+        ? (job.service_details as Record<string, unknown>)
+        : null;
+    const fromSuggestions = requestHelpSuggestionTitle(job.service_type, details);
+    if (fromSuggestions) return fromSuggestions;
 
-    return `Nanny – ${Number(job.children_count) || 0} kid${Number(job.children_count) !== 1 ? "s" : ""} (${job.children_age_group && job.children_age_group !== "null" ? formatAgeGroup(job.children_age_group) : "N/A"})`;
+    const otherType =
+      typeof details?.other_type === "string" ? details.other_type : null;
+    return postServiceCategoryLabel(job.service_type, otherType);
   }
 
   // Primitives only — `job` identity changes on every realtime `setJob({ ...job })` (stage, etc.),
@@ -2883,12 +2904,13 @@ export default function ChatPage({
                                 </div>
                               )}
 
-                              {(Number(job.children_count) > 0 ||
-                                job.service_type === "nanny") && (
+                              {job.service_type === "nanny" &&
+                                Number(job.children_count) > 0 &&
+                                job.children_age_group !== "n/a" && (
                                 <div className="flex items-center gap-2.5">
                                   <Baby className="w-4 h-4 text-orange-500 shrink-0" />
                                   <span className="text-sm font-medium text-black dark:text-white">
-                                    {Number(job.children_count) || 0}{" "}
+                                    {Number(job.children_count)}{" "}
                                     {job.children_age_group
                                       ? `(${formatAgeGroup(job.children_age_group as string)})`
                                       : ""}{" "}

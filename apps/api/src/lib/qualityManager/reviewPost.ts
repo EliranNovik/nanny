@@ -116,17 +116,21 @@ export async function reviewPost(input: {
       ].join("\n"),
     },
     ...input.images.slice(0, 3).map(
-      (url): OpenAiContentPart => ({ type: "image_url", image_url: { url } }),
+      (url): OpenAiContentPart => ({
+        type: "image_url",
+        image_url: { url, detail: "low" },
+      }),
     ),
   ];
   const messages: OpenAiChatMessage[] = [
     { role: "system", content: instructions(notes.standards, notes.categories) },
     { role: "user", content: parts },
   ];
+  const completionOpts = { maxCompletionTokens: 400, timeoutMs: 25_000 };
 
   let raw: string;
   try {
-    raw = await createSupportChatCompletion(messages);
+    raw = await createSupportChatCompletion(messages, completionOpts);
   } catch (err) {
     if (!input.images.length || !(err instanceof SupportBotError)) throw err;
     const textOnly: OpenAiChatMessage[] = [
@@ -136,7 +140,7 @@ export async function reviewPost(input: {
         content: parts.filter((part) => part.type === "text"),
       },
     ];
-    raw = await createSupportChatCompletion(textOnly);
+    raw = await createSupportChatCompletion(textOnly, completionOpts);
   }
 
   let parsed: z.infer<typeof responseSchema>;

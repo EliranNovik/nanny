@@ -43,6 +43,13 @@ import { SwipeDecisionLayer } from "@/components/discover/SwipeDecisionLayer";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
 import { useToast } from "@/components/ui/toast";
+import { formatOpenHelpRequestBudget, prettyDurationLabel } from "@/lib/openHelpRequestDisplay";
+import {
+  REQUEST_HELP_HIDDEN_DETAIL_KEYS,
+  readSuggestionSlugs,
+  requestHelpSuggestionChips,
+} from "@/lib/requestHelpSuggestionDisplay";
+import { REQUEST_HELP_FOLLOW_UP_LABELS } from "@/lib/requestHelpSuggestionLabels";
 
 interface JobDetailsModalProps {
   isOpen: boolean;
@@ -275,8 +282,13 @@ export function JobDetailsModal({
   if (!job) return null;
 
   const isCommunityPostJob = Boolean(job.community_post_id);
-  const hideNannyPlaceholders =
-    isCommunityPostJob && job.service_type !== "nanny";
+  const serviceDetails =
+    job.service_details && typeof job.service_details === "object"
+      ? (job.service_details as Record<string, unknown>)
+      : null;
+  const hasSuggestionFlow = Array.isArray(serviceDetails?.suggestion_slugs);
+  // Never invent nanny stats outside real nanny requests.
+  const hideNannyPlaceholders = job.service_type !== "nanny";
 
   const getServiceIcon = (serviceType?: string) => {
     if (serviceType === "cleaning")
@@ -315,12 +327,16 @@ export function JobDetailsModal({
   const jobNotesText =
     typeof job.notes === "string" && job.notes.trim() ? job.notes.trim() : "";
   const budgetLabel =
-    job.budget_min != null || job.budget_max != null
-      ? [job.budget_min, job.budget_max]
-          .filter((v) => v != null && v !== "")
-          .map(String)
-          .join(" – ")
-      : "";
+    formatOpenHelpRequestBudget({
+      budget_min: job.budget_min,
+      budget_max: job.budget_max,
+      budget_rate_type: job.budget_rate_type,
+      service_details: serviceDetails,
+    }) || "";
+  const suggestionChips = requestHelpSuggestionChips(job.service_type, serviceDetails);
+  const durationLabel = prettyDurationLabel(job.time_duration, {
+    hideDefaultMobileDuration: hasSuggestionFlow,
+  });
 
   /** Plain text + full-width hero — used for every job modal surface. */
   const incomingSimple = true;
@@ -485,15 +501,15 @@ export function JobDetailsModal({
           >
             <span className="break-words">{job.location_city}</span>
           </JobDetailRow>
-          <JobDetailRow
-            simple={incomingSimple}
-            label="Duration"
-            icon={<Hourglass className="h-4 w-4" strokeWidth={2} />}
-          >
-            <span className="capitalize">
-              {clean(job.time_duration) || "Flexible"}
-            </span>
-          </JobDetailRow>
+          {durationLabel ? (
+            <JobDetailRow
+              simple={incomingSimple}
+              label="Duration"
+              icon={<Hourglass className="h-4 w-4" strokeWidth={2} />}
+            >
+              <span className="capitalize">{durationLabel}</span>
+            </JobDetailRow>
+          ) : null}
           {job.start_at && (
             <JobDetailRow
               simple={incomingSimple}
@@ -508,7 +524,10 @@ export function JobDetailsModal({
               })}
             </JobDetailRow>
           )}
-          {job.care_type && !hideNannyPlaceholders && (
+          {job.care_type &&
+            !hideNannyPlaceholders &&
+            String(job.care_type).toLowerCase() !== "occasional" &&
+            String(job.care_type).toLowerCase() !== "n/a" && (
             <JobDetailRow
               simple={incomingSimple}
               label="Care type"
@@ -517,7 +536,9 @@ export function JobDetailsModal({
               {clean(job.care_type)}
             </JobDetailRow>
           )}
-          {job.children_count > 0 && !hideNannyPlaceholders && (
+          {Number(job.children_count) > 0 &&
+            !hideNannyPlaceholders &&
+            job.children_age_group !== "n/a" && (
             <JobDetailRow
               simple={incomingSimple}
               label="Children"
@@ -529,7 +550,8 @@ export function JobDetailsModal({
                 : ""}
             </JobDetailRow>
           )}
-          {job.care_frequency && (
+          {job.care_frequency &&
+            !(hasSuggestionFlow && job.care_frequency === "one_time") && (
             <JobDetailRow
               simple={incomingSimple}
               label="Frequency"
@@ -619,29 +641,39 @@ export function JobDetailsModal({
               </Link>
             </JobDetailRow>
           )}
-          {job.service_details &&
-            Object.entries(job.service_details).map(([key, value]) => {
+          {suggestionChips.map((chip) => {
+            const isTaskSlug = readSuggestionSlugs(serviceDetails).includes(chip.key);
+            const rowLabel = isTaskSlug
+              ? "Task"
+              : REQUEST_HELP_FOLLOW_UP_LABELS[chip.key] || clean(chip.key);
+            return (
+              <JobDetailRow
+                key={chip.key}
+                simple={incomingSimple}
+                label={rowLabel}
+                icon={<AlignLeft className="h-4 w-4" strokeWidth={2} />}
+                colSpanFull={chip.label.length > 48}
+              >
+                {chip.label}
+              </JobDetailRow>
+            );
+          })}
+          {suggestionChips.length === 0 &&
+            serviceDetails &&
+            Object.entries(serviceDetails).map(([key, value]) => {
+              if (REQUEST_HELP_HIDDEN_DETAIL_KEYS.has(key.toLowerCase())) return null;
               if (key === "custom" || key === "images") return null;
-              if (
-                key === "from_lat" ||
-                key === "from_lng" ||
-                key === "to_lat" ||
-                key === "to_lng"
-              )
-                return null;
               if (
                 key === "care_type" ||
                 key === "children_count" ||
                 key === "care_frequency"
               )
                 return null;
-              if (
-                isCommunityPostJob &&
-                (key === "source" || key === "community_post_id")
-              )
-                return null;
+              if (typeof value === "object") return null;
+              if (typeof value === "boolean") return null;
 
               const strVal = clean(String(value));
+              if (!strVal || strVal === "n/a") return null;
               return (
                 <JobDetailRow
                   key={key}

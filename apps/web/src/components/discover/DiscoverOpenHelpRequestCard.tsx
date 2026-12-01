@@ -468,12 +468,18 @@ export function DiscoverOpenHelpRequestCard({
   const clientFirstName = firstName(clientName);
   const [heroIndex, setHeroIndex] = useState(0);
   const heroCandidates = [
-    jobAttachmentImageUrls({
-      service_details: row.service_details ?? undefined,
-    })[0] ?? null,
+    ...jobAttachmentImageUrls({
+      service_details: (row.service_details as Record<string, unknown> | null) ?? undefined,
+    }),
     pickupStaticMapUrl(row.service_details),
-  ].filter((src): src is string => Boolean(src));
-  const heroSrc = heroCandidates[heroIndex] ?? null;
+    resolveClientPhotoUrl(row.client_photo_url),
+    categoryIllustrationSrc(
+      row.service_type,
+      helpCategoryIdFromServiceDetails(row.service_details),
+    ),
+  ].filter((src, index, all): src is string => Boolean(src) && all.indexOf(src) === index);
+  const heroSrc =
+    heroIndex < heroCandidates.length ? heroCandidates[heroIndex]! : null;
 
   const shellClass = cn(
     "flex flex-col",
@@ -522,6 +528,7 @@ export function DiscoverOpenHelpRequestCard({
         <div className="relative aspect-[16/9] w-full overflow-hidden rounded-[1.75rem] bg-zinc-200 dark:bg-zinc-800">
           {heroSrc ? (
             <img
+              key={heroSrc}
               src={heroSrc}
               alt=""
               className="h-full w-full object-cover object-center"
@@ -848,9 +855,19 @@ export function DiscoverMyOpenRequestCard({
   ).toUpperCase();
   const postedLabel = timeAgo(row.created_at);
   const showAccepted = acceptedCount > 0 || acceptedHelpers.length > 0;
-  const heroImageUrl = jobAttachmentImageUrls({
-    service_details: row.service_details ?? undefined,
-  })[0] ?? null;
+  const [heroIndex, setHeroIndex] = useState(0);
+  const heroCandidates = [
+    ...jobAttachmentImageUrls({
+      service_details: (row.service_details as Record<string, unknown> | null) ?? undefined,
+    }),
+    resolveClientPhotoUrl(row.client_photo_url),
+    categoryIllustrationSrc(
+      row.service_type,
+      helpCategoryIdFromServiceDetails(row.service_details),
+    ),
+  ].filter((src, index, all): src is string => Boolean(src) && all.indexOf(src) === index);
+  const heroImageUrl =
+    heroIndex < heroCandidates.length ? heroCandidates[heroIndex]! : null;
   const requestTitle = openHelpRequestDescription(row, t) || openHelpRequestTitle(row, t);
   const expired = isOpenHelpRequestWhenExpired(row.when_timeframe, row.created_at);
 
@@ -950,14 +967,23 @@ export function DiscoverMyOpenRequestCard({
           className,
         )}
       >
-        <div className="relative aspect-[16/9] w-full overflow-hidden rounded-[1.75rem]">
-          <img
-            src={heroImageUrl}
-            alt=""
-            className="h-full w-full object-cover"
-            loading="lazy"
-            decoding="async"
-          />
+        <div className="relative aspect-[16/9] w-full overflow-hidden rounded-[1.75rem] bg-zinc-200 dark:bg-zinc-800">
+          {heroImageUrl ? (
+            <img
+              key={heroImageUrl}
+              src={heroImageUrl}
+              alt=""
+              className="h-full w-full object-cover"
+              loading="lazy"
+              decoding="async"
+              onError={() => setHeroIndex((i) => i + 1)}
+            />
+          ) : (
+            <DiscoverRequestHeroPlaceholder
+              serviceType={row.service_type}
+              serviceDetails={row.service_details}
+            />
+          )}
 
           <span
             className="absolute left-2 top-2 z-10 inline-flex max-w-[75%] items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-[12px] font-bold uppercase tracking-[0.12em] text-white backdrop-blur-sm"

@@ -5,6 +5,10 @@ import {
   formatOpenHelpRequestWhen,
   prettyDurationLabel,
 } from "@/lib/openHelpRequestDisplay";
+import {
+  REQUEST_HELP_HIDDEN_DETAIL_KEYS,
+  requestHelpSuggestionChips,
+} from "@/lib/requestHelpSuggestionDisplay";
 
 export type IsolatedFeedDetailKind =
   | "location"
@@ -42,27 +46,14 @@ function asTrimmedString(value: unknown): string | null {
 }
 
 const SKIP_DETAIL_KEYS = new Set([
-  "from_lat",
-  "from_lng",
-  "to_lat",
-  "to_lng",
-  "fromlat",
-  "fromlng",
-  "tolat",
-  "tolng",
-  "pickup_lat",
-  "pickup_lng",
-  "dropoff_lat",
-  "dropoff_lng",
+  ...REQUEST_HELP_HIDDEN_DETAIL_KEYS,
   "from_address",
   "to_address",
   "fromaddress",
   "toaddress",
-  "images",
-  "media_items",
-  "other_type",
-  "renewed_at",
-  "renewedat",
+  "cleaning_type",
+  "kids_count",
+  "people_count",
 ]);
 
 const NOTE_KEYS = new Set([
@@ -86,15 +77,31 @@ function kindForServiceKey(key: string): IsolatedFeedDetailKind {
 
 function serviceDetailRows(
   details: Record<string, unknown> | null | undefined,
+  serviceType?: string | null,
 ): IsolatedFeedDetailRow[] {
   if (!details) return [];
   const rows: IsolatedFeedDetailRow[] = [];
+
+  // Prefer curated suggestion / follow-up chips from the mobile request flow.
+  const suggestionChips = requestHelpSuggestionChips(serviceType, details);
+  if (suggestionChips.length > 0) {
+    for (const chip of suggestionChips) {
+      rows.push({
+        key: `sd-${chip.key}`,
+        kind: kindForServiceKey(chip.key),
+        value: chip.label,
+      });
+    }
+    return rows;
+  }
+
   for (const [rawKey, rawValue] of Object.entries(details)) {
     const key = rawKey.trim();
     if (!key || SKIP_DETAIL_KEYS.has(key.toLowerCase())) continue;
     if (NOTE_KEYS.has(key.toLowerCase())) continue;
     if (rawValue == null || rawValue === "") continue;
     if (Array.isArray(rawValue)) continue;
+    if (typeof rawValue === "object") continue;
     if (typeof rawValue === "boolean") {
       rows.push({
         key: `sd-${key}`,
@@ -105,6 +112,8 @@ function serviceDetailRows(
     }
     const stringVal = asTrimmedString(rawValue);
     if (!stringVal) continue;
+    // Skip fake community-hire leftovers.
+    if (stringVal === "n/a" || stringVal.toLowerCase() === "occasional") continue;
     const label = humanize(key).replace(/\bcount\b/gi, "").trim();
     rows.push({
       key: `sd-${key}`,
@@ -208,10 +217,22 @@ export function isolatedFeedDetailRows(input: {
     }
   }
 
+  const detailsForChips =
+    row?.service_details ??
+    (metadata?.service_details && typeof metadata.service_details === "object"
+      ? (metadata.service_details as Record<string, unknown>)
+      : metadata &&
+          (Array.isArray(metadata.suggestion_slugs) || metadata.follow_up || metadata.task_summary)
+        ? (metadata as Record<string, unknown>)
+        : null);
+  const hasSuggestionFlow = Array.isArray(detailsForChips?.suggestion_slugs);
+
   const durationToken =
     asTrimmedString(row?.time_duration) ||
     asTrimmedString(metadata?.time_duration);
-  const duration = prettyDurationLabel(durationToken);
+  const duration = prettyDurationLabel(durationToken, {
+    hideDefaultMobileDuration: hasSuggestionFlow,
+  });
   if (duration) {
     push({
       key: "duration",
@@ -228,7 +249,8 @@ export function isolatedFeedDetailRows(input: {
   }
 
   const careType = asTrimmedString(row?.care_type);
-  if (careType) {
+  // Hide community-hire placeholder "occasional" / "n/a".
+  if (careType && careType.toLowerCase() !== "occasional" && careType.toLowerCase() !== "n/a") {
     push({
       key: "careType",
       kind: "careType",
@@ -238,7 +260,8 @@ export function isolatedFeedDetailRows(input: {
   }
 
   const frequency = asTrimmedString(row?.care_frequency);
-  if (frequency) {
+  // Mobile request-help always sends one_time — only show when it adds meaning.
+  if (frequency && !(hasSuggestionFlow && frequency === "one_time")) {
     push({
       key: "frequency",
       kind: "frequency",
@@ -247,12 +270,12 @@ export function isolatedFeedDetailRows(input: {
     });
   }
 
-  for (const extra of serviceDetailRows(
-    row?.service_details ??
-      (metadata?.service_details && typeof metadata.service_details === "object"
-        ? (metadata.service_details as Record<string, unknown>)
-        : null),
-  )) {
+  const serviceType =
+    row?.service_type ||
+    (typeof metadata?.category === "string" ? metadata.category : null) ||
+    (typeof metadata?.service_type === "string" ? metadata.service_type : null);
+
+  for (const extra of serviceDetailRows(detailsForChips, serviceType)) {
     push(extra);
   }
 

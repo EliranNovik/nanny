@@ -1,4 +1,8 @@
 import { postServiceCategoryLabel } from "@/lib/serviceCategories";
+import {
+  isRequestHelpVolunteering,
+  requestHelpSuggestionTitle,
+} from "@/lib/requestHelpSuggestionDisplay";
 
 export type AdminJobPresentation = {
   status: string;
@@ -8,6 +12,10 @@ export type AdminJobPresentation = {
     other_type?: string | null;
     custom_category?: string | null;
     subcategory?: string | null;
+    task_summary?: string | null;
+    suggestion_slugs?: string[];
+    follow_up?: Record<string, unknown>;
+    volunteering?: boolean;
   } | null;
   latest_cancellation?: { reason: string } | null;
   budget_min?: number | null;
@@ -30,6 +38,11 @@ const REASONS: Record<string, string> = {
 };
 
 export function adminJobCategory(job: AdminJobPresentation): string {
+  const suggestion = requestHelpSuggestionTitle(
+    job.service_type,
+    (job.service_details as Record<string, unknown> | null | undefined) ?? null,
+  );
+  if (suggestion) return suggestion;
   const category = job.service_type || job.care_type;
   const detail =
     job.service_details?.other_type ||
@@ -52,6 +65,14 @@ export function adminJobCancellationReason(job: AdminJobPresentation): string {
 }
 
 export function adminJobBudget(job: AdminJobPresentation): string {
+  if (
+    isRequestHelpVolunteering(
+      (job.service_details as Record<string, unknown> | null | undefined) ?? null,
+      job.budget_rate_type,
+    )
+  ) {
+    return "Volunteer";
+  }
   const min = job.budget_min;
   const max = job.budget_max;
   if (min == null && max == null) return "No rate specified";

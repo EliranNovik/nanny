@@ -3,6 +3,7 @@ export type RequestHelpTimeframe =
   | "today"
   | "tomorrow"
   | "this_week"
+  | "not_sure"
   | "custom";
 
 export const REQUEST_HELP_WHEN_OPTIONS: {
@@ -13,6 +14,7 @@ export const REQUEST_HELP_WHEN_OPTIONS: {
   { id: "today", label: "Today" },
   { id: "tomorrow", label: "Tomorrow" },
   { id: "this_week", label: "This week" },
+  { id: "not_sure", label: "I am flexible" },
   { id: "custom", label: "Custom" },
 ];
 
@@ -74,6 +76,7 @@ export function requestHelpWhenLabel(metadata: {
     today: "Today",
     tomorrow: "Tomorrow",
     this_week: "This week",
+    not_sure: "I am flexible",
     custom: "Custom",
   };
   return labels[metadata.timeframe] ?? metadata.timeframe.replace(/_/g, " ");

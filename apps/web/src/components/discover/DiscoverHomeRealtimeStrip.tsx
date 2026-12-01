@@ -29,6 +29,7 @@ import { useGuestAuthPrompt } from "@/context/GuestAuthPromptContext";
 import { useKycGate } from "@/context/KycGateContext";
 import { supabase } from "@/lib/supabase";
 import { publicProfileMediaPublicUrl } from "@/lib/publicProfileMedia";
+import { jobRequestImageUrls } from "@/lib/openHelpRequestFeedPost";
 import type { PublicProfileGalleryRow } from "@/components/helpers/HelperResultProfileCard";
 import {
   useDiscoverLiveAvatars,
@@ -1585,11 +1586,10 @@ function formatDurationDisplayForStrip(raw: string | null | undefined): string |
 }
 
 function extractJobRequestPhotoUrls(serviceDetails: unknown): string[] {
-  if (!serviceDetails || typeof serviceDetails !== "object") return [];
-  const images = (serviceDetails as { images?: unknown }).images;
-  if (!Array.isArray(images)) return [];
-  return images.filter(
-    (u): u is string => typeof u === "string" && u.trim().length > 0,
+  return jobRequestImageUrls(
+    serviceDetails && typeof serviceDetails === "object"
+      ? (serviceDetails as Record<string, unknown>)
+      : null,
   );
 }
 

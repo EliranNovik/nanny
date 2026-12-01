@@ -160,8 +160,7 @@ import {
   mapProfilePostTypeToCopyType,
 } from "@/utils/postTextTemplates";
 import { parseGeneratedPostCopy, type GeneratedPostCopy } from "@/lib/generatedPostCopy";
-import { QualityBlockNotice } from "@/components/quality/QualityBlockNotice";
-import { reviewImages, saveQualityFlag, screenPost } from "@/lib/qualityReview";
+import { schedulePublishedPostReview } from "@/lib/qualityReview";
 import {
   feedPostDescription,
   feedLocationDisplayLabel,
@@ -1617,7 +1616,6 @@ export function ComposeModal({
   const [tagResults, setTagResults] = useState<ProfileSnippet[]>([]);
   const [taggedUsers, setTaggedUsers] = useState<ProfileSnippet[]>([]);
   const [submitting, setSubmitting] = useState(false);
-  const [qualityBlockNote, setQualityBlockNote] = useState<string | null>(null);
   const [postTypes, setPostTypes] = useState<{ id: string; name: string; emoji: string; color: string }[]>([]);
   const [selectedPostTypeId, setSelectedPostTypeId] = useState<string | null>(null);
 
@@ -1752,7 +1750,6 @@ export function ComposeModal({
     setCommunityTitle("");
     setCustomCategory("");
     setCustomCategoryText("");
-    setQualityBlockNote(null);
   }
 
   function handleClose() {
@@ -1945,9 +1942,6 @@ export function ComposeModal({
     }
     setSubmitting(true);
     try {
-      const images = await reviewImages(
-        composeMedia.filter((item) => item.kind === "image").map((item) => item.file),
-      );
       const reviewTitle =
         selectedPostTypeId === "community"
           ? communityTitle
@@ -1956,35 +1950,23 @@ export function ComposeModal({
             : trimmedCustomCategory ||
               (selectedPostTypeId === "request_help" ? requestHelpCategory : offerServiceCategory);
       const reviewText = [caption.trim(), trimmedCustomCategory].filter(Boolean).join("\n");
-      const screen = await screenPost({
-        postType: selectedPostTypeId,
-        title: reviewTitle,
-        text: reviewText,
-        images,
-      });
-      if (screen.blockedNote) {
-        setQualityBlockNote(screen.blockedNote);
-        return;
-      }
-      setQualityBlockNote(null);
-      const flaggedReviewId = screen.reviewId;
 
-      const uploadedMedia: ProfilePostMediaItem[] = [];
-
-      for (const item of composeMedia) {
-        const ext =
-          item.file.name.split(".").pop()?.toLowerCase() ??
-          (item.kind === "image" ? "jpg" : "mp4");
-        const path = `${user.id}/${crypto.randomUUID()}.${ext}`;
-        const { error: upErr } = await supabase.storage
-          .from(PUBLIC_PROFILE_MEDIA_BUCKET)
-          .upload(path, item.file, {
-            upsert: false,
-            contentType: item.file.type || undefined,
-          });
-        if (upErr) throw upErr;
-        uploadedMedia.push({ storage_path: path, media_type: item.kind });
-      }
+      const uploadedMedia: ProfilePostMediaItem[] = await Promise.all(
+        composeMedia.map(async (item) => {
+          const ext =
+            item.file.name.split(".").pop()?.toLowerCase() ??
+            (item.kind === "image" ? "jpg" : "mp4");
+          const path = `${user.id}/${crypto.randomUUID()}.${ext}`;
+          const { error: upErr } = await supabase.storage
+            .from(PUBLIC_PROFILE_MEDIA_BUCKET)
+            .upload(path, item.file, {
+              upsert: false,
+              contentType: item.file.type || undefined,
+            });
+          if (upErr) throw upErr;
+          return { storage_path: path, media_type: item.kind } satisfies ProfilePostMediaItem;
+        }),
+      );
 
       const primaryMedia = uploadedMedia[0] ?? null;
       const savedCustomCategory = usesOtherHelpCategory ? trimmedCustomCategory : null;
@@ -2163,8 +2145,28 @@ export function ComposeModal({
         insertedProfilePostId = insertedPost?.id ?? null;
       }
 
-      if (flaggedReviewId && insertedProfilePostId) {
-        await saveQualityFlag(flaggedReviewId, { profilePostId: insertedProfilePostId });
+      if (insertedProfilePostId) {
+        const reviewImages = uploadedMedia
+          .filter((item) => item.media_type === "image")
+          .slice(0, 3)
+          .map((item) => publicProfileMediaPublicUrl(item.storage_path));
+        schedulePublishedPostReview(
+          {
+            postType: selectedPostTypeId,
+            title: reviewTitle,
+            text: reviewText,
+            images: reviewImages,
+            profilePostId: insertedProfilePostId,
+          },
+          (note) => {
+            addToast({
+              title: "Post was removed",
+              description: note,
+              variant: "warning",
+            });
+            onPosted(undefined);
+          },
+        );
       }
 
       addToast({ title: "Post shared!", variant: "success" });
@@ -2602,7 +2604,6 @@ export function ComposeModal({
 
   const composeScrollFields = (
     <>
-            {qualityBlockNote ? <QualityBlockNotice note={qualityBlockNote} /> : null}
             <div className="flex items-center gap-2.5">
               <Avatar className="h-10 w-10">
                 <AvatarImage src={authorProfile.photo_url ?? undefined} />

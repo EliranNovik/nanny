@@ -24,11 +24,21 @@ import {
 } from "@/lib/localizedListingCopy";
 import { feedLocationDisplayLabel } from "@/lib/globalFeedPostUi";
 import { postServiceCategoryLabel } from "@/lib/serviceCategories";
+import {
+  isRequestHelpVolunteering,
+  requestHelpSuggestionDetailLine,
+  requestHelpSuggestionTitle,
+} from "@/lib/requestHelpSuggestionDisplay";
 
-export function prettyDurationLabel(label: string | null | undefined): string | null {
+export function prettyDurationLabel(
+  label: string | null | undefined,
+  opts?: { hideDefaultMobileDuration?: boolean },
+): string | null {
   if (!label) return null;
   const trimmed = String(label).trim();
   if (!trimmed) return null;
+  // Mobile request-help defaults skipped duration to 1_2_hours — hide that noise.
+  if (opts?.hideDefaultMobileDuration && trimmed === "1_2_hours") return null;
   return trimmed.replace(/(\d)_(\d)/g, "$1-$2").replace(/_/g, " ");
 }
 
@@ -36,7 +46,11 @@ export function formatOpenHelpRequestBudget(job: {
   budget_min?: number | null;
   budget_max?: number | null;
   budget_rate_type?: string | null;
+  service_details?: Record<string, unknown> | null;
 }): string | null {
+  if (isRequestHelpVolunteering(job.service_details, job.budget_rate_type)) {
+    return "Volunteer";
+  }
   const min = job.budget_min;
   const max = job.budget_max;
   if (min == null && max == null) return null;
@@ -76,6 +90,7 @@ export function openHelpRequestWhenBadgeLabel(
     today: "Today",
     tomorrow: "Tomorrow",
     this_week: "This week",
+    not_sure: "I am flexible",
     custom: "Custom",
   };
   return labels[timeframe] ?? timeframe.replace(/_/g, " ");
@@ -159,9 +174,17 @@ export function openHelpRequestTitle(
   },
   t?: TFunction,
 ): string {
-  // Prefer author free text when present (same as offers-for-you cards).
+  const suggestionTitle = requestHelpSuggestionTitle(
+    job.service_type,
+    job.service_details,
+  );
+  if (suggestionTitle) return suggestionTitle;
+
+  const hasSuggestionFlow = Array.isArray(job.service_details?.suggestion_slugs);
+  // Prefer author free text when present — but not for the new suggestion
+  // flow, where notes are often a long describe answer, not the card title.
   const freeText = job.notes?.trim() || "";
-  if (freeText) return freeText;
+  if (freeText && !hasSuggestionFlow) return freeText;
 
   if (t) {
     const customCategory =
@@ -188,6 +211,7 @@ export function openHelpRequestTitle(
   if (when === "today" && city) return `Need ${service} help today in ${city}`;
   if (when === "tomorrow" && city) return `Need ${service} help tomorrow in ${city}`;
   if (when === "this_week" && city) return `Need ${service} this week in ${city}`;
+  if (when === "not_sure" && city) return `Need ${service} in ${city}`;
   if (city) return `Need ${service} in ${city}`;
   return generated?.title?.trim() || serviceCategoryTitle(job.service_type ?? null);
 }
@@ -252,6 +276,10 @@ export function openHelpRequestDetailLine(job: {
 }): string | null {
   const sd = job.service_details;
   if (!sd || typeof sd !== "object") return null;
+
+  const fromSuggestions = requestHelpSuggestionDetailLine(job.service_type, sd);
+  if (fromSuggestions) return fromSuggestions;
+
   const type = (job.service_type ?? "").toLowerCase();
 
   if (type === "nanny" && typeof sd.kids_count === "string") {
@@ -277,14 +305,23 @@ export function openHelpRequestScheduleLine(job: {
   time_duration?: string | null;
   when_timeframe?: string | null;
   custom_when_at?: string | null;
+  service_details?: Record<string, unknown> | null;
 }): string | null {
-  const duration = prettyDurationLabel(job.time_duration);
+  const hasSuggestionFlow = Array.isArray(job.service_details?.suggestion_slugs);
+  const duration = prettyDurationLabel(job.time_duration, {
+    hideDefaultMobileDuration: hasSuggestionFlow,
+  });
   if (job.when_timeframe === "custom" && job.custom_when_at) {
     const parsed = new Date(job.custom_when_at);
     if (!Number.isNaN(parsed.getTime())) {
       const timePart = format(parsed, "HH:mm");
       return duration ? `${duration} · ${timePart}` : format(parsed, "h:mm a");
     }
+  }
+
+  if (job.when_timeframe === "not_sure") {
+    const flexible = "I am flexible";
+    return duration ? `${duration} · ${flexible}` : flexible;
   }
 
   if (duration) {

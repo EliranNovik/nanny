@@ -1,5 +1,5 @@
 import { supabase } from "@/lib/supabase";
-import { reviewImages, saveQualityFlag, screenPost } from "@/lib/qualityReview";
+import { schedulePublishedPostReview } from "@/lib/qualityReview";
 import {
   buildAvailabilityDisplayTitle,
   computeExpiresAtIsoFromStatus,
@@ -87,17 +87,6 @@ export async function publishCommunityAvailabilityPulse(
     area_tag: area || null,
   };
 
-  const images = input.imageFile ? await reviewImages([input.imageFile]) : [];
-  const screen = await screenPost({
-    postType: "availability",
-    title,
-    text: noteTrim,
-    images,
-  });
-  if (screen.blockedNote) {
-    return { ok: false, error: new Error(screen.blockedNote) };
-  }
-
   const { data: post, error: insErr } = await supabase
     .from("community_posts")
     .insert({
@@ -115,10 +104,8 @@ export async function publishCommunityAvailabilityPulse(
 
   if (insErr) return { ok: false, error: insErr };
   const postId = post.id as string;
-  if (screen.reviewId) {
-    await saveQualityFlag(screen.reviewId, { communityPostId: postId });
-  }
 
+  const reviewImages: string[] = [];
   const file = input.imageFile;
   if (file) {
     if (!file.type.startsWith("image/")) {
@@ -134,6 +121,7 @@ export async function publishCommunityAvailabilityPulse(
       });
     if (upErr) return { ok: false, error: upErr };
     const { data: pub } = supabase.storage.from(BUCKET).getPublicUrl(path);
+    reviewImages.push(pub.publicUrl);
     const { error: imgErr } = await supabase
       .from("community_post_images")
       .insert({
@@ -144,6 +132,14 @@ export async function publishCommunityAvailabilityPulse(
     if (imgErr)
       console.error("[publishCommunityAvailabilityPulse] image row", imgErr);
   }
+
+  schedulePublishedPostReview({
+    postType: "availability",
+    title,
+    text: noteTrim,
+    images: reviewImages,
+    communityPostId: postId,
+  });
 
   return { ok: true, postId };
 }

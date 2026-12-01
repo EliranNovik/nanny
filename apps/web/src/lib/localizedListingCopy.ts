@@ -20,6 +20,10 @@ const WHEN_I18N_KEYS: Record<string, string> = {
   this_week: "feed.filters.whenThisWeek",
 };
 
+const WHEN_FALLBACK_LABELS: Record<string, string> = {
+  not_sure: "I am flexible",
+};
+
 const REQUEST_LOOKING_KEYS = new Set([
   "cleaning",
   "cooking",
@@ -38,7 +42,8 @@ export function listingWhenLabel(
   if (!timeframe?.trim()) return "";
   if (timeframe === "custom") return customWhen?.trim() || "";
   const key = WHEN_I18N_KEYS[timeframe];
-  return key ? t(key) : timeframe.replace(/_/g, " ");
+  if (key) return t(key);
+  return WHEN_FALLBACK_LABELS[timeframe] ?? timeframe.replace(/_/g, " ");
 }
 
 export function listingCityPart(location?: string | null): string {

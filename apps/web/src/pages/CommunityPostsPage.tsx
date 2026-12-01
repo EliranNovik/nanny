@@ -43,8 +43,7 @@ import {
 } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import { CommunityPostCommentsControl } from "@/components/community/CommunityPostCommentsControl";
-import { QualityBlockNotice } from "@/components/quality/QualityBlockNotice";
-import { reviewImages, saveQualityFlag, screenPost } from "@/lib/qualityReview";
+import { schedulePublishedPostReview } from "@/lib/qualityReview";
 import {
   formatPostedAgo,
   PostTimeLeftBadge,
@@ -479,7 +478,6 @@ export default function CommunityPostsPage() {
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [qualityBlockNote, setQualityBlockNote] = useState<string | null>(null);
 
   const [availabilityStatusId, setAvailabilityStatusId] =
     useState<string>(STATUS_SELECT_EMPTY);
@@ -681,19 +679,6 @@ export default function CommunityPostsPage() {
 
     setSubmitting(true);
     try {
-      const images = await reviewImages(files.filter((file) => file.type.startsWith("image/")));
-      const screen = await screenPost({
-        postType: "availability",
-        title,
-        text: noteTrim,
-        images,
-      });
-      if (screen.blockedNote) {
-        setQualityBlockNote(screen.blockedNote);
-        return;
-      }
-      setQualityBlockNote(null);
-
       const { data: post, error: insErr } = await supabase
         .from("community_posts")
         .insert({
@@ -711,10 +696,8 @@ export default function CommunityPostsPage() {
 
       if (insErr) throw insErr;
       const postId = post.id as string;
-      if (screen.reviewId) {
-        await saveQualityFlag(screen.reviewId, { communityPostId: postId });
-      }
 
+      const reviewImageUrls: string[] = [];
       const file = files[0];
       if (file) {
         if (!file.type.startsWith("image/")) {
@@ -747,6 +730,7 @@ export default function CommunityPostsPage() {
             const { data: pub } = supabase.storage
               .from(BUCKET)
               .getPublicUrl(path);
+            reviewImageUrls.push(pub.publicUrl);
             const { error: imgErr } = await supabase
               .from("community_post_images")
               .insert({
@@ -759,6 +743,24 @@ export default function CommunityPostsPage() {
         }
       }
 
+      schedulePublishedPostReview(
+        {
+          postType: "availability",
+          title,
+          text: noteTrim,
+          images: reviewImageUrls,
+          communityPostId: postId,
+        },
+        (blockedNote) => {
+          addToast({
+            title: "Post was removed",
+            description: blockedNote,
+            variant: "warning",
+          });
+          void loadPosts();
+        },
+      );
+
       addToast({ title: "Your availability is live", variant: "success" });
       setDialogOpen(false);
       setAvailabilityStatusId(STATUS_SELECT_EMPTY);
@@ -769,7 +771,6 @@ export default function CommunityPostsPage() {
       setAreaTag("");
       setNote("");
       setFiles([]);
-      setQualityBlockNote(null);
       await loadPosts();
     } catch (err) {
       console.error(err);
@@ -897,7 +898,6 @@ export default function CommunityPostsPage() {
             </p>
           </DialogHeader>
           <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-            {qualityBlockNote ? <QualityBlockNotice note={qualityBlockNote} /> : null}
             <div className="space-y-2">
               <Label>Status</Label>
               <Select
