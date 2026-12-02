@@ -1,0 +1,292 @@
+import {
+  emailFooterAssetUrl,
+  ensureEmailFooterAssetUrls,
+  type EmailFooterAssetKey,
+} from "./emailFooterAssets";
+
+const FOOTER_MARKER = "<!-- tebnu-email-footer -->";
+
+/** Same destinations as apps/web/src/lib/appStoreLinks.ts */
+const IOS_APP_URL = "https://testflight.apple.com/join/PesFrQ2m";
+const ANDROID_APP_URL =
+  "https://play.google.com/store/apps/details?id=com.tebnu.app";
+
+export function publicSiteOrigin(): string {
+  const raw =
+    process.env.PUBLIC_WEB_URL?.trim() ||
+    process.env.WEB_APP_URL?.trim() ||
+    process.env.APP_URL?.trim() ||
+    "https://www.tebnu.com";
+  return raw.replace(/\/$/, "");
+}
+
+export function tebnuLogoAbsoluteUrl(): string {
+  return `${publicSiteOrigin()}/tebnu-mark.png`;
+}
+
+/** Same destinations as apps/web Footer.tsx */
+const SOCIAL_LINKS = [
+  {
+    key: "instagram" as const,
+    file: "social-instagram.png" as EmailFooterAssetKey,
+    label: "Instagram",
+    href: "https://www.instagram.com/tebnu_com/",
+  },
+  {
+    key: "x" as const,
+    file: "social-x.png" as EmailFooterAssetKey,
+    label: "X",
+    href: "https://x.com/tebnu_com",
+  },
+  {
+    key: "facebook" as const,
+    file: "social-facebook.png" as EmailFooterAssetKey,
+    label: "Facebook",
+    href: "https://www.facebook.com/groups/1030872452773051",
+  },
+  {
+    key: "youtube" as const,
+    file: "social-youtube.png" as EmailFooterAssetKey,
+    label: "YouTube",
+    href: "https://www.youtube.com/channel/UCCpk55cUsehbHyp7HVhpXtw/community",
+  },
+  {
+    key: "linkedin" as const,
+    file: "social-linkedin.png" as EmailFooterAssetKey,
+    label: "LinkedIn",
+    href: "https://www.linkedin.com/company/tebnu/about/?viewAsMember=true",
+  },
+];
+
+function storeButtonHtml(opts: {
+  href: string;
+  eyebrow: string;
+  title: string;
+  iconUrl: string;
+  iconAlt: string;
+}): string {
+  return `
+<a href="${opts.href}" target="_blank" style="display:inline-block;text-decoration:none;background:#000000;border:1px solid rgba(255,255,255,0.7);border-radius:8px;padding:6px 10px 6px 8px;">
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
+    <tr>
+      <td style="vertical-align:middle;padding:0 7px 0 0;">
+        <img src="${opts.iconUrl}" alt="${opts.iconAlt}" width="16" height="16" style="display:block;width:16px;height:16px;border:0;" />
+      </td>
+      <td style="vertical-align:middle;padding:0;text-align:left;">
+        <span style="display:block;color:#D1D5DB;font-size:8px;font-weight:600;letter-spacing:0.03em;line-height:1.05;text-transform:uppercase;">${opts.eyebrow}</span>
+        <span style="display:block;margin-top:1px;color:#FFFFFF;font-size:12px;font-weight:700;letter-spacing:-0.02em;line-height:1.1;">${opts.title}</span>
+      </td>
+    </tr>
+  </table>
+</a>`.trim();
+}
+
+function socialButtonHtml(opts: {
+  href: string;
+  label: string;
+  iconUrl: string;
+}): string {
+  return `
+<a href="${opts.href}" target="_blank" aria-label="${opts.label}" style="display:inline-block;width:40px;height:40px;border-radius:999px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.16);text-align:center;text-decoration:none;line-height:40px;">
+  <img src="${opts.iconUrl}" alt="${opts.label}" width="18" height="18" style="display:inline-block;width:18px;height:18px;border:0;vertical-align:middle;" />
+</a>`.trim();
+}
+
+function buildFooterBannerHtml(
+  year: number,
+  assetUrls: Partial<Record<EmailFooterAssetKey, string>>,
+): string {
+  const origin = publicSiteOrigin();
+  const logo = tebnuLogoAbsoluteUrl();
+  const appleIcon = emailFooterAssetUrl(
+    assetUrls,
+    "apple-logo.png",
+    origin,
+  );
+  const playIcon = emailFooterAssetUrl(
+    assetUrls,
+    "google-play-logo.png",
+    origin,
+  );
+  const appleBtn = storeButtonHtml({
+    href: IOS_APP_URL,
+    eyebrow: "Download on the",
+    title: "App Store",
+    iconUrl: appleIcon,
+    iconAlt: "Apple",
+  });
+  const playBtn = storeButtonHtml({
+    href: ANDROID_APP_URL,
+    eyebrow: "Get it on",
+    title: "Google Play",
+    iconUrl: playIcon,
+    iconAlt: "Google Play",
+  });
+  const socialCells = SOCIAL_LINKS.map(
+    (s, i) => `
+                      <td style="padding:0 ${i === SOCIAL_LINKS.length - 1 ? 0 : 6}px 0 0;vertical-align:middle;">
+                        ${socialButtonHtml({
+                          href: s.href,
+                          label: s.label,
+                          iconUrl: emailFooterAssetUrl(assetUrls, s.file, origin),
+                        })}
+                      </td>`,
+  ).join("");
+
+  return `
+${FOOTER_MARKER}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 0;border-collapse:collapse;width:100%;">
+  <tr>
+    <td style="padding:0;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;width:100%;background:#0B1220;border-radius:14px;overflow:hidden;">
+        <tr>
+          <td style="padding:18px 16px 16px;font-family:Inter,Arial,Helvetica,sans-serif;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;width:100%;">
+              <tr>
+                <td style="vertical-align:middle;width:48px;">
+                  <a href="${origin}" target="_blank" style="text-decoration:none;">
+                    <img src="${logo}" alt="Tebnu" width="44" height="44" style="display:block;width:44px;height:44px;border-radius:12px;border:0;" />
+                  </a>
+                </td>
+                <td style="vertical-align:middle;padding-left:10px;">
+                  <a href="${origin}" target="_blank" style="text-decoration:none;color:#F97316;font-size:18px;font-weight:800;letter-spacing:-0.03em;line-height:1.1;">Tebnu</a>
+                  <div style="margin-top:4px;color:#94A3B8;font-size:12px;line-height:1.45;">
+                    A community marketplace for finding and offering local help.
+                  </div>
+                </td>
+              </tr>
+            </table>
+
+            <div style="height:1px;background:rgba(255,255,255,0.08);margin:14px 0;"></div>
+
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;width:100%;">
+              <tr>
+                <td style="padding:0 0 8px;color:#CBD5E1;font-size:13px;line-height:1.5;">
+                  <a href="${origin}" style="color:#F8FAFC;text-decoration:none;font-weight:600;">www.tebnu.com</a>
+                  &nbsp;·&nbsp;
+                  <a href="mailto:info@tebnu.com" style="color:#F8FAFC;text-decoration:none;font-weight:600;">info@tebnu.com</a>
+                </td>
+              </tr>
+              <tr>
+                <td style="padding:0 0 12px;color:#94A3B8;font-size:12px;line-height:1.55;">
+                  <a href="${origin}/about" style="color:#94A3B8;text-decoration:none;">About</a>
+                  &nbsp;·&nbsp;
+                  <a href="${origin}/contact" style="color:#94A3B8;text-decoration:none;">Contact</a>
+                  &nbsp;·&nbsp;
+                  <a href="${origin}/privacy" style="color:#94A3B8;text-decoration:none;">Privacy</a>
+                  &nbsp;·&nbsp;
+                  <a href="${origin}/terms" style="color:#94A3B8;text-decoration:none;">Terms</a>
+                </td>
+              </tr>
+              <tr>
+                <td style="padding:0 0 14px;">
+                  <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
+                    <tr>
+${socialCells}
+                    </tr>
+                  </table>
+                </td>
+              </tr>
+              <tr>
+                <td align="center" style="padding:0 0 14px;text-align:center;">
+                  <div style="color:#94A3B8;font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;margin:0 0 8px;text-align:center;">Download the app</div>
+                  <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="border-collapse:collapse;margin:0 auto;">
+                    <tr>
+                      <td style="padding:0 4px;vertical-align:middle;text-align:center;">${appleBtn}</td>
+                      <td style="padding:0 4px;vertical-align:middle;text-align:center;">${playBtn}</td>
+                    </tr>
+                  </table>
+                </td>
+              </tr>
+              <tr>
+                <td style="padding:0;color:#64748B;font-size:11px;line-height:1.5;">
+                  &copy; ${year} Tebnu. All rights reserved.
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>`.trim();
+}
+
+/**
+ * Wrap engagement email body HTML with a Tebnu footer banner (idempotent).
+ * Full-width fluid layout for mobile mail clients.
+ */
+export async function wrapEngagementEmailHtml(bodyHtml: string): Promise<string> {
+  const body = (bodyHtml || "").trim();
+  if (!body) return body;
+  if (body.includes(FOOTER_MARKER) || body.includes("tebnu-email-footer")) {
+    return body;
+  }
+
+  const year = new Date().getFullYear();
+  const assetUrls = await ensureEmailFooterAssetUrls();
+  const footer = buildFooterBannerHtml(year, assetUrls);
+
+  // Fluid 100% width — avoid nested max-width cards that look “slim” on phones.
+  return `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="x-apple-disable-message-reformatting" />
+  <title>Tebnu</title>
+  <style type="text/css">
+    html, body { margin: 0 !important; padding: 0 !important; width: 100% !important; }
+    body { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
+    table, td { border-collapse: collapse !important; mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+    img { border: 0; outline: none; text-decoration: none; -ms-interpolation-mode: bicubic; max-width: 100% !important; height: auto !important; }
+    a { text-decoration: none; }
+    .email-shell { width: 100% !important; max-width: 100% !important; }
+    .email-body { width: 100% !important; max-width: 100% !important; }
+    @media only screen and (max-width: 620px) {
+      .email-pad { padding: 12px 12px 8px !important; }
+    }
+  </style>
+</head>
+<body style="margin:0;padding:0;width:100%;background:#FFFFFF;">
+  <table role="presentation" class="email-shell" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;width:100%;max-width:100%;background:#FFFFFF;margin:0;padding:0;">
+    <tr>
+      <td align="left" style="padding:0;width:100%;">
+        <table role="presentation" class="email-body" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;width:100%;max-width:100%;background:#FFFFFF;">
+          <tr>
+            <td class="email-pad" style="padding:16px 16px 12px;font-family:Inter,Arial,Helvetica,sans-serif;color:#111827;font-size:16px;line-height:1.55;width:100%;">
+              ${body}
+              ${footer}
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`.trim();
+}
+
+/** Plain-text counterpart for multipart emails. */
+export function appendEngagementEmailTextFooter(
+  textBody: string | null | undefined,
+): string | undefined {
+  if (!textBody?.trim()) return textBody ?? undefined;
+  if (textBody.includes("--- Tebnu ---")) return textBody;
+  const origin = publicSiteOrigin();
+  const year = new Date().getFullYear();
+  const socialLines = SOCIAL_LINKS.map((s) => `${s.label}: ${s.href}`).join("\n");
+  return `${textBody.trim()}
+
+---
+Tebnu
+A community marketplace for finding and offering local help.
+${origin}
+info@tebnu.com
+About: ${origin}/about · Contact: ${origin}/contact
+${socialLines}
+App Store: ${IOS_APP_URL}
+Google Play: ${ANDROID_APP_URL}
+© ${year} Tebnu. All rights reserved.`;
+}

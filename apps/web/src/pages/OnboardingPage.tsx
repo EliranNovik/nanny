@@ -37,6 +37,7 @@ import {
   readPendingProfile,
 } from "@/lib/pendingProfile";
 import { needsKycVerification, roleHomePath } from "@/lib/kyc";
+import { apiPost } from "@/lib/api";
 
 type Role = "client" | "freelancer";
 
@@ -617,6 +618,13 @@ export default function OnboardingPage({ embedded = false }: { embedded?: boolea
       "[OnboardingPage] Profile created successfully!",
       profileData[0],
     );
+
+    // Enroll in Engagement Center onboarding journey (best-effort)
+    try {
+      await apiPost("/api/engagement/enroll-onboarding", {});
+    } catch (enrollErr) {
+      console.warn("[OnboardingPage] Engagement enroll skipped:", enrollErr);
+    }
 
     // If freelancer, also create freelancer_profiles entry
     if (role === "freelancer") {

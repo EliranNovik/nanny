@@ -103,6 +103,9 @@ import AdminStatisticsPage from "@/pages/admin/AdminStatisticsPage";
 import AdminPostsPage from "@/pages/admin/AdminPostsPage";
 import AdminAiBotPage from "@/pages/admin/AdminAiBotPage";
 import AdminFlaggedPostsPage from "@/pages/admin/AdminFlaggedPostsPage";
+import AdminEngagementPage from "@/pages/admin/engagement/AdminEngagementPage";
+import AdminEngagementJourneyPage from "@/pages/admin/engagement/AdminEngagementJourneyPage";
+import AdminEngagementUserPage from "@/pages/admin/engagement/AdminEngagementUserPage";
 import AdminMemberPage from "@/pages/admin/AdminMemberPage";
 import AdminMemberJobsPage from "@/pages/admin/AdminMemberJobsPage";
 import AdminMemberFlagsPage from "@/pages/admin/AdminMemberFlagsPage";
@@ -876,6 +879,30 @@ function AppRoutes() {
           element={
             <ProtectedAdminRoute>
               <AdminFlaggedPostsPage />
+            </ProtectedAdminRoute>
+          }
+        />
+        <Route
+          path="/admin/engagement"
+          element={
+            <ProtectedAdminRoute>
+              <AdminEngagementPage />
+            </ProtectedAdminRoute>
+          }
+        />
+        <Route
+          path="/admin/engagement/journeys/:id"
+          element={
+            <ProtectedAdminRoute>
+              <AdminEngagementJourneyPage />
+            </ProtectedAdminRoute>
+          }
+        />
+        <Route
+          path="/admin/engagement/users/:userId"
+          element={
+            <ProtectedAdminRoute>
+              <AdminEngagementUserPage />
             </ProtectedAdminRoute>
           }
         />

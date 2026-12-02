@@ -90,6 +90,17 @@ If setting up from scratch, run migrations in this order:
 
 ---
 
+## Engagement Center (173–176)
+
+For the Lifecycle & Engagement Center, also run in order:
+
+1. `db/sql/173_engagement_foundation.sql`
+2. `db/sql/174_engagement_journeys.sql`
+3. `db/sql/175_engagement_communications.sql`
+4. `db/sql/176_engagement_email_assets_bucket.sql` (public storage for email footer icons)
+
+See `docs/ENGAGEMENT_CENTER.md` for activation steps (pause, templates, journey status).
+
 ## Need Help?
 
 If you continue to have issues:

@@ -31,6 +31,7 @@ import {
   Clock,
   Briefcase,
   Newspaper,
+  Mail,
   X,
 } from "lucide-react";
 import { useAuthenticatedShellLayout } from "@/hooks/useAuthenticatedShellLayout";
@@ -238,6 +239,13 @@ export function DesktopSidePanel() {
       href: "/admin/statistics",
       icon: BarChart3,
       activeMatch: (p: string) => p.startsWith("/admin/statistics"),
+    },
+    {
+      id: "admin-engagement",
+      label: "Engagement Center",
+      href: "/admin/engagement",
+      icon: Mail,
+      activeMatch: (p: string) => p.startsWith("/admin/engagement"),
     },
     {
       id: "admin-posts",

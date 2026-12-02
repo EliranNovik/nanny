@@ -23,6 +23,10 @@ import { translateRouter } from "./routes/translate";
 import { pushRouter } from "./routes/push";
 import { handleProcessPushQueue } from "./routes/pushCron";
 import { handleProcessTranslationQueue } from "./routes/translateProcessQueue";
+import { handleProcessEngagement } from "./routes/engagementCron";
+import { handleResendWebhook } from "./routes/engagementWebhooks";
+import { engagementRouter } from "./routes/engagement";
+import { adminEngagementRouter } from "./routes/adminEngagement";
 import { requireCronSecret } from "./middleware/cronSecret";
 import { startPushScheduler } from "./lib/push/startPushScheduler";
 import { supportBotConfigured, supportBotModel } from "./lib/supportBot";
@@ -49,6 +53,17 @@ app.post(
   handleDiditWebhook,
 );
 
+/** Resend delivery webhooks — capture raw body for optional signature checks. */
+app.post(
+  "/api/engagement/webhooks/resend",
+  express.json({
+    verify: (req, _res, buf) => {
+      (req as express.Request & { rawBody?: Buffer }).rawBody = buf;
+    },
+  }),
+  handleResendWebhook,
+);
+
 app.use(express.json({ limit: "4mb" }));
 
 // Health check
@@ -60,7 +75,7 @@ app.use("/api/og", ogJobRequestRouter);
 app.use("/api/og", ogPublicProfileRouter);
 app.use("/api/contact", contactRouter);
 
-// Translation + push queue workers — cron secret only (no user JWT)
+// Translation + push + engagement queue workers — cron secret only (no user JWT)
 app.post(
   "/api/translate/process-queue",
   requireCronSecret,
@@ -68,8 +83,15 @@ app.post(
 );
 app.use("/api/translate", translateRouter);
 app.post("/api/push/process-queue", requireCronSecret, handleProcessPushQueue);
+app.post(
+  "/api/engagement/process",
+  requireCronSecret,
+  handleProcessEngagement,
+);
 
 // Protected routes
+app.use("/api/engagement", requireUser, engagementRouter);
+app.use("/api/admin/engagement", requireUser, adminEngagementRouter);
 app.use("/api/push", requireUser, pushRouter);
 app.use("/api/kyc", requireUser, kycRouter);
 app.use("/api/jobs", requireUser, jobsRouter);

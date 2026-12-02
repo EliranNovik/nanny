@@ -1,12 +1,13 @@
 import { Router, type Request, type Response } from "express";
 import { z } from "zod";
+import { getEmailProvider } from "../lib/engagement/email/resendProvider";
+import { resolveFromEmail } from "../lib/engagement/email/resendProvider";
 import { supabaseAdmin } from "../supabase";
 
 export const contactRouter = Router();
 
 const CONTACT_TO_EMAIL = "info@tebnu.com";
 const CONTACT_FROM_EMAIL = "Tebnu Contact <info@tebnu.com>";
-const RESEND_API_URL = "https://api.resend.com/emails";
 
 const contactSchema = z.object({
   name: z.string().trim().min(1).max(120),
@@ -26,17 +27,6 @@ function escapeHtml(value: string): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
-}
-
-function contactFromEmail(): string {
-  const configured = process.env.CONTACT_FROM_EMAIL?.trim().replace(
-    /^["']|["']$/g,
-    "",
-  );
-  if (!configured) return CONTACT_FROM_EMAIL;
-  const address = configured.match(/<([^>]+)>/)?.[1] ?? configured;
-  if (/^[^@\s]+@tebnu\.com$/i.test(address)) return configured;
-  return CONTACT_FROM_EMAIL;
 }
 
 function emailBody(input: ContactInput): { subject: string; text: string; html: string } {
@@ -70,57 +60,33 @@ function emailBody(input: ContactInput): { subject: string; text: string; html: 
   return { subject, text, html };
 }
 
-async function postResend(
-  apiKey: string,
-  from: string,
-  input: ContactInput,
-  includeReplyTo: boolean,
-): Promise<{ ok: true } | { ok: false; error: string }> {
-  const { subject, text, html } = emailBody(input);
-  const res = await fetch(RESEND_API_URL, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from,
-      to: [CONTACT_TO_EMAIL],
-      ...(includeReplyTo ? { reply_to: input.email } : {}),
-      subject,
-      text,
-      html,
-    }),
-  });
-
-  if (res.ok) return { ok: true };
-
-  let detail = `Resend returned HTTP ${res.status}`;
-  try {
-    const body = (await res.json()) as { message?: string; error?: string };
-    detail = body.message || body.error || detail;
-  } catch {
-    /* keep default detail */
-  }
-  return { ok: false, error: detail };
-}
-
 async function sendContactEmail(input: ContactInput): Promise<void> {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  if (!apiKey) {
-    throw new Error("RESEND_API_KEY is not configured");
-  }
+  const { subject, text, html } = emailBody(input);
+  const provider = getEmailProvider();
+  const from = resolveFromEmail(
+    process.env.CONTACT_FROM_EMAIL?.trim() || CONTACT_FROM_EMAIL,
+  );
 
-  const from = contactFromEmail();
-  const first = await postResend(apiKey, from, input, true);
+  const first = await provider.send({
+    to: CONTACT_TO_EMAIL,
+    from,
+    replyTo: input.email,
+    subject,
+    text,
+    html,
+  });
   if (first.ok) return;
 
   const fromWasRejected = /from|domain|verify|reply/i.test(first.error);
   if (!fromWasRejected) throw new Error(first.error);
 
-  // A bad from-address or reply-to is rejected before delivery. Retry once
-  // with the verified Tebnu sender and no reply-to.
-  const second = await postResend(apiKey, CONTACT_FROM_EMAIL, input, false);
+  const second = await provider.send({
+    to: CONTACT_TO_EMAIL,
+    from: CONTACT_FROM_EMAIL,
+    subject,
+    text,
+    html,
+  });
   if (second.ok) return;
   throw new Error(second.error || first.error);
 }

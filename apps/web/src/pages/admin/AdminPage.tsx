@@ -34,6 +34,7 @@ import { adminCityLabel } from "@/lib/adminCityLabel";
 import { AdminPageSkeleton } from "@/components/admin/AdminPageSkeleton";
 import { adminJobBudget } from "@/lib/adminJobPresentation";
 import { AdminMemberLink } from "@/components/admin/AdminMemberLink";
+import { AdminEngagementPanel } from "@/pages/admin/engagement/AdminEngagementPanel";
 
 interface Job {
   id: string;
@@ -448,6 +449,7 @@ export default function AdminPage() {
               [
                 ["jobs", "Jobs"],
                 ["users", "Users"],
+                ["engagement", "Engagement"],
                 ["statistics", "Statistics"],
                 ["reports", "Reports"],
               ] as const
@@ -746,6 +748,10 @@ export default function AdminPage() {
                 )}
               </CardContent>
             </Card>
+          </TabsContent>
+
+          <TabsContent value="engagement" className="admin-overview-tab mt-6">
+            <AdminEngagementPanel />
           </TabsContent>
 
           <TabsContent value="statistics" className="admin-overview-tab mt-6">

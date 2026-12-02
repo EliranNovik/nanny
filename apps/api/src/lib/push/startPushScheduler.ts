@@ -1,9 +1,11 @@
+import { runEngagementWorker } from "../engagement/processEngagement";
 import { processTranslationJobs } from "../translate/processTranslationJobs";
 import { runPushWorker } from "./processQueue";
 import { PUSH_WORKER_VERSION, pushLog } from "./log";
 
 let timer: ReturnType<typeof setInterval> | null = null;
 let tickInFlight = false;
+let engagementTickCounter = 0;
 
 function isSchedulerEnabled(): boolean {
   const flag = process.env.PUSH_CRON_ENABLED?.trim().toLowerCase();
@@ -37,6 +39,28 @@ async function tick(): Promise<void> {
           ? translateErr.message
           : "Translation worker failed";
       console.error("[TranslateQueue] Tick failed:", translateMessage);
+    }
+
+    // Engagement worker: every ~6th push tick (~30s when interval is 5s)
+    engagementTickCounter += 1;
+    if (engagementTickCounter >= 6) {
+      engagementTickCounter = 0;
+      try {
+        const engagement = await runEngagementWorker();
+        if (
+          engagement.jobs_claimed > 0 ||
+          engagement.enrollments_evaluated > 0 ||
+          engagement.automations_enqueued > 0
+        ) {
+          console.log("[Engagement] Tick complete", engagement);
+        }
+      } catch (engagementErr: unknown) {
+        const engagementMessage =
+          engagementErr instanceof Error
+            ? engagementErr.message
+            : "Engagement worker failed";
+        console.error("[Engagement] Tick failed:", engagementMessage);
+      }
     }
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Push worker failed";
