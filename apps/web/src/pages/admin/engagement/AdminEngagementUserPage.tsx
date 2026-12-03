@@ -102,7 +102,7 @@ export default function AdminEngagementUserPage() {
         aria-hidden
         className="pointer-events-none absolute inset-x-0 top-0 h-48 bg-[radial-gradient(ellipse_at_top,_rgba(249,115,22,0.12),_transparent_55%)]"
       />
-      <div className="relative mx-auto max-w-6xl space-y-5 p-4 md:p-6 lg:p-8">
+      <div className="relative mx-auto w-full max-w-none space-y-5 px-4 py-4 md:px-6 md:py-6 lg:px-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <Button asChild variant="ghost" size="sm" className="mb-2 -ml-2 rounded-full">

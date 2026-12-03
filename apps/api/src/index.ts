@@ -26,6 +26,7 @@ import { handleProcessTranslationQueue } from "./routes/translateProcessQueue";
 import { handleProcessEngagement } from "./routes/engagementCron";
 import { handleResendWebhook } from "./routes/engagementWebhooks";
 import { engagementRouter } from "./routes/engagement";
+import { engagementUnsubscribeRouter } from "./routes/engagementUnsubscribe";
 import { adminEngagementRouter } from "./routes/adminEngagement";
 import { requireCronSecret } from "./middleware/cronSecret";
 import { startPushScheduler } from "./lib/push/startPushScheduler";
@@ -74,6 +75,7 @@ app.use("/api/og", ogProfilePostRouter);
 app.use("/api/og", ogJobRequestRouter);
 app.use("/api/og", ogPublicProfileRouter);
 app.use("/api/contact", contactRouter);
+app.use("/api/engagement/unsubscribe", engagementUnsubscribeRouter);
 
 // Translation + push + engagement queue workers — cron secret only (no user JWT)
 app.post(

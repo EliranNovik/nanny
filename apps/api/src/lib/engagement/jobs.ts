@@ -6,6 +6,7 @@ import {
 import { getEmailProvider } from "./email/resendProvider";
 import {
   appendEngagementEmailTextFooter,
+  buildRecipientUnsubscribeUrl,
   wrapEngagementEmailHtml,
 } from "./email/emailLayout";
 import { getCommunicationSettings } from "./settings";
@@ -206,12 +207,16 @@ export async function processClaimedJob(job: {
 
   const settings = await getCommunicationSettings();
   const provider = getEmailProvider();
-  const html = await wrapEngagementEmailHtml(template.html);
+  const unsubscribeUrl = buildRecipientUnsubscribeUrl(job.user_id, to);
+  const html = await wrapEngagementEmailHtml(template.html, {
+    includeExploreCta: job.communication_type_id.startsWith("WELCOME_"),
+    unsubscribeUrl,
+  });
   const result = await provider.send({
     to,
     subject: template.subject,
     html,
-    text: appendEngagementEmailTextFooter(template.text),
+    text: appendEngagementEmailTextFooter(template.text, unsubscribeUrl),
     from: settings.default_from_email,
     replyTo: settings.default_reply_to ?? undefined,
     idempotencyKey: job.dedupe_key || job.id,

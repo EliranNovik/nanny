@@ -11,6 +11,7 @@ import {
   Activity,
   ArrowUpRight,
   CheckCircle2,
+  ChevronDown,
   FlaskConical,
   Loader2,
   Mail,
@@ -20,6 +21,7 @@ import {
   Route,
   Search,
   ShieldAlert,
+  UserMinus,
   Users,
   Zap,
 } from "lucide-react";
@@ -104,14 +106,35 @@ const CHECKPOINT_LABELS: Record<number, string> = {
   14: "Final",
 };
 
-type TabId = "overview" | "test" | "journeys" | "members";
+type TabId = "overview" | "test" | "journeys" | "members" | "unsubscribed";
 
-const TABS: Array<{ id: TabId; label: string; icon: typeof Activity }> = [
-  { id: "overview", label: "Overview", icon: Activity },
-  { id: "test", label: "Test send", icon: FlaskConical },
-  { id: "journeys", label: "Journeys", icon: Route },
-  { id: "members", label: "Members", icon: Users },
+const TABS: Array<{ id: TabId; label: string; accent: string }> = [
+  { id: "overview", label: "Overview", accent: "decoration-orange-500" },
+  { id: "test", label: "Test send", accent: "decoration-violet-500" },
+  { id: "journeys", label: "Journeys", accent: "decoration-sky-600" },
+  { id: "members", label: "Members", accent: "decoration-emerald-600" },
+  { id: "unsubscribed", label: "Unsubscribed", accent: "decoration-rose-500" },
 ];
+
+type UnsubscribeRow = {
+  id: string;
+  userId: string | null;
+  email: string;
+  reason: string;
+  createdAt: string;
+  fullName: string | null;
+  photoUrl: string | null;
+  source: string | null;
+};
+
+type UnsubscribesPayload = {
+  stats: {
+    unsubscribedCount: number;
+    recipientsReached: number;
+    unsubscribeRatePercent: number;
+  };
+  unsubscribes: UnsubscribeRow[];
+};
 
 export function AdminEngagementPanel({ compact = false }: { compact?: boolean }) {
   const [loading, setLoading] = useState(true);
@@ -127,6 +150,25 @@ export function AdminEngagementPanel({ compact = false }: { compact?: boolean })
   const [expandedUserId, setExpandedUserId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState<TabId>("overview");
+  const [unsubStats, setUnsubStats] = useState<UnsubscribesPayload["stats"] | null>(
+    null,
+  );
+  const [unsubscribes, setUnsubscribes] = useState<UnsubscribeRow[]>([]);
+  const [unsubSearch, setUnsubSearch] = useState("");
+
+  const loadUnsubscribes = useCallback(async () => {
+    try {
+      const res = await apiGet<UnsubscribesPayload>(
+        "/api/admin/engagement/unsubscribes",
+      );
+      setUnsubStats(res.stats);
+      setUnsubscribes(res.unsubscribes ?? []);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to load unsubscribes",
+      );
+    }
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -145,16 +187,26 @@ export function AdminEngagementPanel({ compact = false }: { compact?: boolean })
       setJourneys(j.journeys);
       setEnrollments(e.enrollments);
       setStageCounts(e.stageCounts);
+      await loadUnsubscribes();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load engagement data");
     } finally {
       setLoading(false);
     }
-  }, [statusFilter]);
+  }, [statusFilter, loadUnsubscribes]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  const filteredUnsubscribes = useMemo(() => {
+    const q = unsubSearch.trim().toLowerCase();
+    if (!q) return unsubscribes;
+    return unsubscribes.filter((row) => {
+      const hay = `${row.fullName || ""} ${row.email} ${row.userId || ""}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [unsubscribes, unsubSearch]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -175,6 +227,37 @@ export function AdminEngagementPanel({ compact = false }: { compact?: boolean })
 
   const activeJourney = journeys.find((j) => j.status === "active");
   const paused = Boolean(settings?.emergency_pause);
+  const launchChecks = useMemo(
+    () => [
+      {
+        done: !paused,
+        title: "Sending is live",
+        detail: paused
+          ? "Resume sends from the command bar"
+          : "Emergency pause is off",
+      },
+      {
+        done: Boolean(activeJourney),
+        title: "Onboarding journey active",
+        detail: activeJourney
+          ? `${activeJourney.name} is active`
+          : "Activate a journey in the Journeys tab",
+      },
+      {
+        done: (overview?.logsCount ?? 0) > 0,
+        title: "Delivery verified",
+        detail: "Use Test send to confirm Resend + footer render",
+      },
+      {
+        done: (overview?.usersInJourney ?? 0) > 0,
+        title: "Members enrolled",
+        detail: "New signups enroll after onboarding completes",
+      },
+    ],
+    [paused, activeJourney, overview?.logsCount, overview?.usersInJourney],
+  );
+  const launchDoneCount = launchChecks.filter((c) => c.done).length;
+  const launchReady = launchDoneCount === launchChecks.length;
 
   async function togglePause() {
     if (!settings) return;
@@ -221,7 +304,7 @@ export function AdminEngagementPanel({ compact = false }: { compact?: boolean })
 
   if (loading && !overview) {
     return (
-      <div className="flex items-center justify-center rounded-3xl border border-zinc-200/80 bg-white/80 py-20 text-muted-foreground shadow-sm dark:border-zinc-800 dark:bg-zinc-900/60">
+      <div className="flex items-center justify-center rounded-3xl bg-white py-20 text-muted-foreground shadow-[0_12px_40px_-24px_rgba(15,23,42,0.35)] dark:bg-zinc-900/80">
         <Loader2 className="mr-2 h-5 w-5 animate-spin" />
         Loading engagement…
       </div>
@@ -231,195 +314,210 @@ export function AdminEngagementPanel({ compact = false }: { compact?: boolean })
   return (
     <div className="space-y-5">
       {error ? (
-        <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-200">
+        <div className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-200">
           {error}
         </div>
       ) : null}
 
-      {/* Command bar */}
-      <section className="overflow-hidden rounded-3xl border border-zinc-200/90 bg-white shadow-[0_18px_50px_-28px_rgba(15,23,42,0.35)] dark:border-zinc-800 dark:bg-zinc-900">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 px-4 py-3.5 dark:border-zinc-800 md:px-5">
-          <div className="flex flex-wrap items-center gap-2">
+      {/* Command bar — sits on page background */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide",
+              paused
+                ? "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300"
+                : "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300",
+            )}
+          >
             <span
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide",
-                paused
-                  ? "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300"
-                  : "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300",
+                "h-1.5 w-1.5 rounded-full",
+                paused ? "bg-amber-500" : "bg-emerald-500",
               )}
-            >
-              <span
-                className={cn(
-                  "h-1.5 w-1.5 rounded-full",
-                  paused ? "bg-amber-500" : "bg-emerald-500",
-                )}
-              />
-              {paused ? "Sends paused" : "Live sending"}
+            />
+            {paused ? "Sends paused" : "Live sending"}
+          </span>
+          {activeJourney ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/80 px-2.5 py-1 text-[11px] font-semibold text-zinc-700 shadow-sm dark:bg-zinc-900 dark:text-zinc-200">
+              <Route className="h-3 w-3 text-orange-500" />
+              {activeJourney.name}
             </span>
-            {activeJourney ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-2.5 py-1 text-[11px] font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
-                <Route className="h-3 w-3 text-orange-500" />
-                {activeJourney.name}
-              </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/80 px-2.5 py-1 text-[11px] font-semibold text-zinc-500 shadow-sm dark:bg-zinc-900">
+              No active journey
+            </span>
+          )}
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() => void load()}
+            className="h-9 rounded-full border-0 bg-white shadow-sm dark:bg-zinc-900"
+          >
+            <RefreshCw className={cn("mr-1.5 h-3.5 w-3.5", busy && "animate-spin")} />
+            Refresh
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() => void runWorker()}
+            className="h-9 rounded-full border-0 bg-white shadow-sm dark:bg-zinc-900"
+          >
+            <Zap className="mr-1.5 h-3.5 w-3.5" />
+            Run process
+          </Button>
+          <Button
+            size="sm"
+            disabled={busy || !settings}
+            onClick={() => void togglePause()}
+            className="h-9 rounded-full"
+            variant={paused ? "default" : "destructive"}
+          >
+            {paused ? (
+              <>
+                <Play className="mr-1.5 h-3.5 w-3.5" /> Resume
+              </>
             ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-2.5 py-1 text-[11px] font-semibold text-zinc-500 dark:bg-zinc-800">
-                No active journey
-              </span>
+              <>
+                <Pause className="mr-1.5 h-3.5 w-3.5" /> Pause
+              </>
             )}
-          </div>
+          </Button>
+          {!compact ? (
+            <Button
+              asChild
+              size="sm"
+              variant="outline"
+              className="h-9 rounded-full border-0 bg-white shadow-sm dark:bg-zinc-900"
+            >
+              <Link to="/admin/engagement">
+                Full page
+                <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
+              </Link>
+            </Button>
+          ) : null}
+        </div>
+      </div>
 
-          <div className="flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={busy}
-              onClick={() => void load()}
-              className="h-9 rounded-full"
-            >
-              <RefreshCw className={cn("mr-1.5 h-3.5 w-3.5", busy && "animate-spin")} />
-              Refresh
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={busy}
-              onClick={() => void runWorker()}
-              className="h-9 rounded-full"
-            >
-              <Zap className="mr-1.5 h-3.5 w-3.5" />
-              Run process
-            </Button>
-            <Button
-              size="sm"
-              disabled={busy || !settings}
-              onClick={() => void togglePause()}
-              className="h-9 rounded-full"
-              variant={paused ? "default" : "destructive"}
-            >
-              {paused ? (
-                <>
-                  <Play className="mr-1.5 h-3.5 w-3.5" /> Resume
-                </>
-              ) : (
-                <>
-                  <Pause className="mr-1.5 h-3.5 w-3.5" /> Pause
-                </>
+      {paused ? (
+        <div className="flex items-start gap-2 rounded-2xl bg-amber-50/90 px-4 py-3 text-sm text-amber-950 dark:bg-amber-950/30 dark:text-amber-100">
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+          <p>
+            Emergency pause is on. Queued engagement emails will not send until you
+            resume (templates still need to be approved).
+          </p>
+        </div>
+      ) : null}
+
+      {/* KPI strip */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <KpiCard
+          label="In journey"
+          value={String(overview?.usersInJourney ?? 0)}
+          hint="Active enrollments"
+          icon={Users}
+        />
+        <KpiCard
+          label="Activation 14d"
+          value={`${overview?.activationRate ?? 0}%`}
+          hint={`${overview?.activatedLast14d ?? 0} activated`}
+          icon={CheckCircle2}
+        />
+        <KpiCard
+          label="Emails logged"
+          value={String(overview?.logsCount ?? 0)}
+          hint="Last 14 days"
+          icon={Mail}
+        />
+        <KpiCard
+          label="New signups"
+          value={String(overview?.registeredLast14d ?? 0)}
+          hint="Registered last 14d"
+          icon={Activity}
+        />
+      </div>
+
+      {/* Tabs — same style as AI Bot page */}
+      <nav className="flex flex-wrap items-center gap-1" aria-label="Engagement sections">
+        {TABS.map((t) => {
+          const active = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "rounded-xl px-3 py-2 text-xl font-extrabold tracking-tight transition-colors sm:text-3xl",
+                active
+                  ? cn(
+                      "text-zinc-900 underline decoration-2 underline-offset-8 dark:text-zinc-50",
+                      t.accent,
+                    )
+                  : "text-zinc-400 hover:text-zinc-600 dark:text-zinc-500 dark:hover:text-zinc-300",
               )}
-            </Button>
-            {!compact ? (
-              <Button asChild size="sm" variant="outline" className="h-9 rounded-full">
-                <Link to="/admin/engagement">
-                  Full page
-                  <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
-                </Link>
-              </Button>
-            ) : null}
-          </div>
-        </div>
-
-        {paused ? (
-          <div className="flex items-start gap-2 border-b border-amber-100 bg-amber-50/90 px-4 py-3 text-sm text-amber-950 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-100 md:px-5">
-            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
-            <p>
-              Emergency pause is on. Queued engagement emails will not send until you
-              resume (templates still need to be approved).
-            </p>
-          </div>
-        ) : null}
-
-        {/* KPI strip */}
-        <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4 md:p-5">
-          <KpiCard
-            label="In journey"
-            value={String(overview?.usersInJourney ?? 0)}
-            hint="Active enrollments"
-            icon={Users}
-          />
-          <KpiCard
-            label="Activation 14d"
-            value={`${overview?.activationRate ?? 0}%`}
-            hint={`${overview?.activatedLast14d ?? 0} activated`}
-            icon={CheckCircle2}
-          />
-          <KpiCard
-            label="Emails logged"
-            value={String(overview?.logsCount ?? 0)}
-            hint="Last 14 days"
-            icon={Mail}
-          />
-          <KpiCard
-            label="New signups"
-            value={String(overview?.registeredLast14d ?? 0)}
-            hint="Registered last 14d"
-            icon={Activity}
-          />
-        </div>
-
-        {/* Tabs */}
-        <div className="border-t border-zinc-100 px-2 dark:border-zinc-800 md:px-3">
-          <div className="flex gap-1 overflow-x-auto py-2">
-            {TABS.map((t) => {
-              const Icon = t.icon;
-              const active = tab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setTab(t.id)}
-                  className={cn(
-                    "inline-flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-sm font-semibold transition-colors",
-                    active
-                      ? "bg-zinc-950 text-white dark:bg-white dark:text-zinc-950"
-                      : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800",
-                  )}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  {t.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </section>
+            >
+              {t.label}
+            </button>
+          );
+        })}
+      </nav>
 
       {tab === "overview" ? (
         <div className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
-          <section className="rounded-3xl border border-zinc-200/90 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 md:p-6">
-            <div className="mb-4 flex items-start justify-between gap-3">
+          <section className="rounded-3xl bg-white p-5 shadow-[0_14px_40px_-28px_rgba(15,23,42,0.4)] dark:bg-zinc-900 md:p-6">
+            <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="text-lg font-bold tracking-tight">Launch checklist</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
                   Confirm these before opening the journey to new signups.
                 </p>
               </div>
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide",
+                  launchReady
+                    ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300"
+                    : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300",
+                )}
+              >
+                {launchReady
+                  ? "Ready to launch"
+                  : `${launchDoneCount} of ${launchChecks.length} ready`}
+              </span>
             </div>
-            <ul className="space-y-3">
-              <ChecklistItem
-                done={!paused}
-                title="Sending is live"
-                detail={paused ? "Resume sends from the command bar" : "Emergency pause is off"}
+
+            <div className="mb-5 h-1.5 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
+              <div
+                className={cn(
+                  "h-full rounded-full transition-all duration-500",
+                  launchReady ? "bg-emerald-500" : "bg-orange-500",
+                )}
+                style={{
+                  width: `${(launchDoneCount / launchChecks.length) * 100}%`,
+                }}
               />
-              <ChecklistItem
-                done={Boolean(activeJourney)}
-                title="Onboarding journey active"
-                detail={
-                  activeJourney
-                    ? `${activeJourney.name} is active`
-                    : "Activate a journey in the Journeys tab"
-                }
-              />
-              <ChecklistItem
-                done={(overview?.logsCount ?? 0) > 0}
-                title="Delivery verified"
-                detail="Use Test send to confirm Resend + footer render"
-              />
-              <ChecklistItem
-                done={(overview?.usersInJourney ?? 0) > 0}
-                title="Members enrolled"
-                detail="New signups enroll after onboarding completes"
-              />
-            </ul>
-            <div className="mt-5 flex flex-wrap gap-2">
+            </div>
+
+            <ol className="relative">
+              {launchChecks.map((item, index) => (
+                <ChecklistItem
+                  key={item.title}
+                  step={index + 1}
+                  done={item.done}
+                  title={item.title}
+                  detail={item.detail}
+                  isLast={index === launchChecks.length - 1}
+                />
+              ))}
+            </ol>
+
+            <div className="mt-6 flex flex-wrap gap-2 border-t border-zinc-100 pt-5 dark:border-zinc-800">
               <Button
                 size="sm"
                 className="rounded-full"
@@ -431,7 +529,7 @@ export function AdminEngagementPanel({ compact = false }: { compact?: boolean })
               <Button
                 size="sm"
                 variant="outline"
-                className="rounded-full"
+                className="rounded-full border-0 bg-zinc-100 dark:bg-zinc-800"
                 onClick={() => setTab("journeys")}
               >
                 Manage journeys
@@ -439,7 +537,7 @@ export function AdminEngagementPanel({ compact = false }: { compact?: boolean })
             </div>
           </section>
 
-          <section className="rounded-3xl border border-zinc-200/90 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 md:p-6">
+          <section className="rounded-3xl bg-white p-5 shadow-[0_14px_40px_-28px_rgba(15,23,42,0.4)] dark:bg-zinc-900 md:p-6">
             <h2 className="text-lg font-bold tracking-tight">Stage mix</h2>
             <p className="mt-1 text-sm text-muted-foreground">
               Where members sit in the 14-day path right now.
@@ -460,7 +558,7 @@ export function AdminEngagementPanel({ compact = false }: { compact?: boolean })
                         setStageFilter(key);
                         setTab("members");
                       }}
-                      className="rounded-2xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-left transition hover:border-orange-300 hover:bg-orange-50/60 dark:border-zinc-700 dark:bg-zinc-800/60"
+                      className="rounded-2xl bg-zinc-100 px-3 py-2 text-left transition hover:bg-orange-50 dark:bg-zinc-800/80 dark:hover:bg-orange-500/10"
                     >
                       <div className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
                         {label}
@@ -471,7 +569,7 @@ export function AdminEngagementPanel({ compact = false }: { compact?: boolean })
                 })
               )}
             </div>
-            <div className="mt-5 rounded-2xl border border-dashed border-zinc-200 bg-zinc-50/80 px-4 py-3 text-xs leading-relaxed text-zinc-600 dark:border-zinc-700 dark:bg-zinc-950/40 dark:text-zinc-400">
+            <div className="mt-5 rounded-2xl bg-zinc-100/90 px-4 py-3 text-xs leading-relaxed text-zinc-600 dark:bg-zinc-950/50 dark:text-zinc-400">
               Caps: {settings?.max_engagement_per_48h ?? "—"} / 48h ·{" "}
               {settings?.max_engagement_per_7d ?? "—"} / 7d · onboarding max{" "}
               {settings?.max_onboarding_engagement ?? "—"}.
@@ -481,35 +579,34 @@ export function AdminEngagementPanel({ compact = false }: { compact?: boolean })
       ) : null}
 
       {tab === "test" ? (
-        <TemplateTestSend className="border-zinc-200/90 shadow-[0_18px_50px_-28px_rgba(15,23,42,0.28)] dark:border-zinc-800" />
+        <TemplateTestSend className="shadow-[0_18px_50px_-28px_rgba(15,23,42,0.28)]" />
       ) : null}
 
       {tab === "journeys" ? (
-        <section className="overflow-hidden rounded-3xl border border-zinc-200/90 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-          <div className="border-b border-zinc-100 px-5 py-4 dark:border-zinc-800">
+        <section className="overflow-hidden rounded-3xl bg-white shadow-[0_14px_40px_-28px_rgba(15,23,42,0.4)] dark:bg-zinc-900">
+          <div className="px-5 py-4">
             <h2 className="text-lg font-bold tracking-tight">Journeys</h2>
             <p className="mt-1 text-sm text-muted-foreground">
               Edit templates on a journey, approve copy, then activate when ready.
             </p>
           </div>
-          <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
+          <div className="space-y-2 px-3 pb-4">
             {journeys.map((journey) => {
               const isActive = journey.status === "active";
               return (
                 <div
                   key={journey.id}
-                  className="flex flex-wrap items-center justify-between gap-4 px-5 py-4"
+                  className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-zinc-50/90 px-4 py-4 dark:bg-zinc-950/40"
                 >
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="font-semibold tracking-tight">{journey.name}</h3>
                       <Badge
-                        variant="outline"
                         className={cn(
-                          "capitalize",
+                          "border-0 capitalize",
                           isActive
-                            ? "border-emerald-300 text-emerald-700"
-                            : "border-zinc-300 text-zinc-600",
+                            ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-100"
+                            : "bg-zinc-200 text-zinc-700 hover:bg-zinc-200",
                         )}
                       >
                         {journey.status}
@@ -559,47 +656,50 @@ export function AdminEngagementPanel({ compact = false }: { compact?: boolean })
       ) : null}
 
       {tab === "members" ? (
-        <section className="overflow-hidden rounded-3xl border border-zinc-200/90 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 px-5 py-4 dark:border-zinc-800">
+        <section className="overflow-hidden rounded-3xl bg-white shadow-[0_14px_40px_-28px_rgba(15,23,42,0.4)] dark:bg-zinc-900">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
             <div>
               <h2 className="text-lg font-bold tracking-tight">Members in journey</h2>
               <p className="mt-1 text-sm text-muted-foreground">
                 Stage, delivery, and pending communications for each enrollment.
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <select
-                value={statusFilter}
-                onChange={(e) =>
-                  setStatusFilter(e.target.value as "active" | "all" | "completed")
-                }
-                className="h-9 rounded-full border border-zinc-200 bg-zinc-50 px-3 text-xs font-medium dark:border-zinc-700 dark:bg-zinc-800"
-              >
-                <option value="active">Active only</option>
-                <option value="completed">Completed</option>
-                <option value="all">All statuses</option>
-              </select>
+            <div className="flex flex-wrap items-center gap-2">
               <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
+                <select
+                  value={statusFilter}
+                  onChange={(e) =>
+                    setStatusFilter(e.target.value as "active" | "all" | "completed")
+                  }
+                  className="h-10 appearance-none rounded-2xl bg-zinc-100 py-2 pl-3.5 pr-9 text-xs font-semibold text-zinc-800 outline-none ring-orange-500/30 transition focus:ring-2 dark:bg-zinc-800 dark:text-zinc-100"
+                >
+                  <option value="active">Active only</option>
+                  <option value="completed">Completed</option>
+                  <option value="all">All statuses</option>
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
+              </div>
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search name or user id"
-                  className="h-9 min-w-[200px] rounded-full border border-zinc-200 bg-zinc-50 py-2 pl-8 pr-3 text-xs dark:border-zinc-700 dark:bg-zinc-800"
+                  className="h-10 min-w-[220px] rounded-2xl bg-zinc-100 py-2 pl-9 pr-3 text-xs font-medium outline-none ring-orange-500/30 transition placeholder:text-zinc-400 focus:ring-2 dark:bg-zinc-800"
                 />
               </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-2 border-b border-zinc-100 px-5 py-3 dark:border-zinc-800">
+          <div className="flex flex-wrap gap-2 px-5 pb-3">
             <button
               type="button"
               onClick={() => setStageFilter("all")}
               className={cn(
-                "rounded-full border px-3 py-1 text-xs font-semibold transition-colors",
+                "rounded-full px-3 py-1.5 text-xs font-semibold transition-colors",
                 stageFilter === "all"
-                  ? "border-orange-500 bg-orange-50 text-orange-700"
-                  : "border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900",
+                  ? "bg-orange-500 text-white"
+                  : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300",
               )}
             >
               All stages
@@ -614,10 +714,10 @@ export function AdminEngagementPanel({ compact = false }: { compact?: boolean })
                   type="button"
                   onClick={() => setStageFilter(stageFilter === key ? "all" : key)}
                   className={cn(
-                    "rounded-full border px-3 py-1 text-xs font-semibold transition-colors",
+                    "rounded-full px-3 py-1.5 text-xs font-semibold transition-colors",
                     stageFilter === key
-                      ? "border-orange-500 bg-orange-50 text-orange-700"
-                      : "border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900",
+                      ? "bg-orange-500 text-white"
+                      : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300",
                   )}
                 >
                   {label}: {count}
@@ -628,7 +728,7 @@ export function AdminEngagementPanel({ compact = false }: { compact?: boolean })
 
           <div className="overflow-auto">
             <table className="w-full min-w-[960px] text-left text-sm">
-              <thead className="bg-zinc-50/90 text-[11px] font-bold uppercase tracking-wide text-zinc-500 dark:bg-zinc-800/60">
+              <thead className="bg-zinc-50 text-[11px] font-bold uppercase tracking-wide text-zinc-500 dark:bg-zinc-950/50">
                 <tr>
                   <th className="px-5 py-3">User</th>
                   <th className="px-4 py-3">Stage</th>
@@ -639,7 +739,7 @@ export function AdminEngagementPanel({ compact = false }: { compact?: boolean })
                   <th className="px-5 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+              <tbody className="divide-y divide-zinc-50 dark:divide-zinc-800/60">
                 {filtered.map((row) => {
                   const expanded = expandedUserId === row.userId;
                   return (
@@ -785,6 +885,121 @@ export function AdminEngagementPanel({ compact = false }: { compact?: boolean })
           </div>
         </section>
       ) : null}
+
+      {tab === "unsubscribed" ? (
+        <div className="space-y-5">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <KpiCard
+              label="Unsubscribed"
+              value={String(unsubStats?.unsubscribedCount ?? 0)}
+              hint="Stopped automated emails"
+              icon={UserMinus}
+            />
+            <KpiCard
+              label="Recipients reached"
+              value={String(unsubStats?.recipientsReached ?? 0)}
+              hint="Users who received engagement email"
+              icon={Mail}
+            />
+            <KpiCard
+              label="Unsubscribe rate"
+              value={`${unsubStats?.unsubscribeRatePercent ?? 0}%`}
+              hint="Unsubscribed ÷ recipients"
+              icon={Activity}
+            />
+          </div>
+
+          <section className="overflow-hidden rounded-3xl bg-white shadow-[0_14px_40px_-28px_rgba(15,23,42,0.4)] dark:bg-zinc-900">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+              <div>
+                <h2 className="text-lg font-bold tracking-tight">
+                  Unsubscribed members
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  People who opted out of automated engagement emails via the footer link.
+                </p>
+              </div>
+              <div className="relative min-w-[220px] flex-1 sm:max-w-xs sm:flex-none">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+                <input
+                  value={unsubSearch}
+                  onChange={(e) => setUnsubSearch(e.target.value)}
+                  placeholder="Search name or email…"
+                  className="h-10 w-full rounded-2xl bg-zinc-100 py-2 pl-9 pr-3 text-sm outline-none ring-orange-500/30 focus:ring-2 dark:bg-zinc-800"
+                />
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[640px] text-left text-sm">
+                <thead className="bg-zinc-50 text-[11px] font-bold uppercase tracking-wide text-zinc-500 dark:bg-zinc-950/60">
+                  <tr>
+                    <th className="px-5 py-3">Member</th>
+                    <th className="px-4 py-3">Email</th>
+                    <th className="px-4 py-3">Source</th>
+                    <th className="px-4 py-3">Unsubscribed</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredUnsubscribes.map((row) => (
+                    <tr
+                      key={row.id}
+                      className="border-t border-zinc-100 dark:border-zinc-800"
+                    >
+                      <td className="px-5 py-3">
+                        <div className="flex items-center gap-2.5">
+                          <Avatar className="h-8 w-8">
+                            <AvatarImage src={row.photoUrl || undefined} />
+                            <AvatarFallback>
+                              {(row.fullName || row.email || "?").slice(0, 1)}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className="min-w-0">
+                            {row.userId ? (
+                              <AdminMemberLink
+                                userId={row.userId}
+                                className="truncate font-semibold hover:underline"
+                              >
+                                {row.fullName || "Member"}
+                              </AdminMemberLink>
+                            ) : (
+                              <div className="truncate font-semibold">
+                                {row.fullName || "Unknown"}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300">
+                        {row.email}
+                      </td>
+                      <td className="px-4 py-3 capitalize text-zinc-500">
+                        {(row.source || "email footer").replace(/_/g, " ")}
+                      </td>
+                      <td className="px-4 py-3 text-zinc-500">
+                        {row.createdAt
+                          ? format(new Date(row.createdAt), "MMM d, yyyy HH:mm")
+                          : "—"}
+                      </td>
+                    </tr>
+                  ))}
+                  {filteredUnsubscribes.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={4}
+                        className="px-6 py-16 text-center text-muted-foreground"
+                      >
+                        {loading
+                          ? "Loading…"
+                          : "No unsubscribes yet."}
+                      </td>
+                    </tr>
+                  ) : null}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -801,43 +1016,72 @@ function KpiCard({
   icon: typeof Activity;
 }) {
   return (
-    <div className="rounded-2xl border border-zinc-100 bg-zinc-50/80 p-4 dark:border-zinc-800 dark:bg-zinc-950/50">
+    <div className="rounded-2xl bg-white/90 p-5 shadow-sm dark:bg-zinc-900/80">
       <div className="flex items-center justify-between gap-2">
-        <div className="text-[11px] font-bold uppercase tracking-wide text-zinc-500">
+        <div className="text-xs font-bold uppercase tracking-wide text-zinc-500 sm:text-sm">
           {label}
         </div>
-        <Icon className="h-4 w-4 text-orange-500" />
+        <Icon className="h-8 w-8 text-orange-500 sm:h-9 sm:w-9" strokeWidth={1.75} />
       </div>
-      <div className="mt-2 text-2xl font-black tracking-tight tabular-nums">{value}</div>
-      <div className="mt-1 text-xs text-muted-foreground">{hint}</div>
+      <div className="mt-3 text-3xl font-black tracking-tight tabular-nums sm:text-4xl">
+        {value}
+      </div>
+      <div className="mt-1.5 text-sm text-muted-foreground">{hint}</div>
     </div>
   );
 }
 
 function ChecklistItem({
+  step,
   done,
   title,
   detail,
+  isLast,
 }: {
+  step: number;
   done: boolean;
   title: string;
   detail: string;
+  isLast?: boolean;
 }) {
   return (
-    <li className="flex gap-3 rounded-2xl border border-zinc-100 bg-zinc-50/70 px-3.5 py-3 dark:border-zinc-800 dark:bg-zinc-950/40">
+    <li className="relative flex gap-4 pb-5 last:pb-0">
+      {!isLast ? (
+        <span
+          aria-hidden
+          className={cn(
+            "absolute start-[15px] top-8 bottom-0 w-px",
+            done ? "bg-emerald-200 dark:bg-emerald-500/30" : "bg-zinc-200 dark:bg-zinc-700",
+          )}
+        />
+      ) : null}
       <span
         className={cn(
-          "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full",
+          "relative z-[1] flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-colors",
           done
-            ? "bg-emerald-500 text-white"
-            : "border border-zinc-300 bg-white text-transparent dark:border-zinc-600 dark:bg-zinc-900",
+            ? "bg-emerald-500 text-white shadow-[0_0_0_4px_rgba(16,185,129,0.12)]"
+            : "bg-white text-zinc-400 ring-2 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-700",
         )}
       >
-        <CheckCircle2 className="h-3.5 w-3.5" />
+        {done ? <CheckCircle2 className="h-4 w-4" strokeWidth={2.25} /> : step}
       </span>
-      <div>
-        <div className="text-sm font-semibold">{title}</div>
-        <div className="text-xs text-muted-foreground">{detail}</div>
+      <div className="min-w-0 pt-0.5">
+        <div
+          className={cn(
+            "text-sm font-semibold tracking-tight",
+            done ? "text-zinc-900 dark:text-zinc-50" : "text-zinc-700 dark:text-zinc-200",
+          )}
+        >
+          {title}
+        </div>
+        <div
+          className={cn(
+            "mt-0.5 text-sm leading-snug",
+            done ? "text-zinc-500 dark:text-zinc-400" : "text-zinc-400 dark:text-zinc-500",
+          )}
+        >
+          {detail}
+        </div>
       </div>
     </li>
   );
@@ -864,7 +1108,7 @@ function EmailList({
           {items.map((item, idx) => (
             <li
               key={`${item.title}-${idx}`}
-              className="rounded-xl border border-zinc-200 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-950"
+              className="rounded-xl bg-white px-3 py-2 shadow-sm dark:bg-zinc-950"
             >
               <div className="font-medium">{item.title}</div>
               <div className="text-xs text-muted-foreground">{item.meta}</div>

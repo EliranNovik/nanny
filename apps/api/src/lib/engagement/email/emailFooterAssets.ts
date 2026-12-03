@@ -3,7 +3,7 @@ import path from "path";
 import { supabaseAdmin } from "../../../supabase";
 
 const BUCKET = "engagement-email-assets";
-const PREFIX = "footer-v1";
+const PREFIX = "footer-v2";
 
 const ASSET_FILES = [
   "apple-logo.png",
@@ -13,6 +13,7 @@ const ASSET_FILES = [
   "social-facebook.png",
   "social-youtube.png",
   "social-linkedin.png",
+  "contact-mail.png",
 ] as const;
 
 export type EmailFooterAssetKey = (typeof ASSET_FILES)[number];

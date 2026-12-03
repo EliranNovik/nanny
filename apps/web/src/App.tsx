@@ -47,6 +47,7 @@ import LoginPage from "@/pages/LoginPage";
 import LandingPage from "@/pages/LandingPage";
 import AboutPage from "@/pages/AboutPage";
 import ContactPage from "@/pages/ContactPage";
+import UnsubscribePage from "@/pages/UnsubscribePage";
 import LegalPage from "@/pages/LegalPage";
 import OnboardingPage from "@/pages/OnboardingPage";
 import CreateJobPage from "@/pages/client/CreateJobPage";
@@ -410,6 +411,7 @@ function AppRoutes() {
       <Route path="/" element={<RootRoute />} />
       <Route path="/about" element={<AboutPage />} />
       <Route path="/contact" element={<ContactPage />} />
+      <Route path="/unsubscribe" element={<UnsubscribePage />} />
       <Route path="/terms" element={<LegalPage />} />
       <Route path="/disclaimer" element={<LegalPage />} />
       <Route path="/privacy" element={<LegalPage />} />

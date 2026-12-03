@@ -11,6 +11,7 @@ import { runEngagementWorker } from "../lib/engagement/processEngagement";
 import { getEmailProvider } from "../lib/engagement/email/resendProvider";
 import {
   appendEngagementEmailTextFooter,
+  buildRecipientUnsubscribeUrl,
   wrapEngagementEmailHtml,
 } from "../lib/engagement/email/emailLayout";
 import { textToEmailHtml } from "../lib/engagement/email/templateHtml";
@@ -463,6 +464,100 @@ adminEngagementRouter.get("/logs", async (req, res: Response) => {
   res.json({ logs: data ?? [] });
 });
 
+adminEngagementRouter.get("/unsubscribes", async (_req, res: Response) => {
+  try {
+    const [{ data: rows, error }, { data: logRows, error: logError }] =
+      await Promise.all([
+        supabaseAdmin
+          .from("communication_suppressions")
+          .select("id, user_id, email, reason, details, created_at")
+          .eq("reason", "unsubscribe")
+          .order("created_at", { ascending: false })
+          .limit(500),
+        supabaseAdmin
+          .from("communication_logs")
+          .select("user_id, to_email, status")
+          .in("status", ["sent", "delivered", "opened", "clicked"])
+          .limit(5000),
+      ]);
+
+    if (error) {
+      res.status(500).json({ error: error.message });
+      return;
+    }
+    if (logError) {
+      res.status(500).json({ error: logError.message });
+      return;
+    }
+
+    const recipientIds = new Set<string>();
+    for (const row of logRows ?? []) {
+      if (row.user_id) recipientIds.add(String(row.user_id));
+      else if (row.to_email) recipientIds.add(String(row.to_email).toLowerCase());
+    }
+
+    const unsubRows = rows ?? [];
+    const userIds = [
+      ...new Set(
+        unsubRows
+          .map((r) => r.user_id)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    ];
+
+    const profilesById = new Map<
+      string,
+      { full_name: string | null; photo_url: string | null }
+    >();
+    if (userIds.length) {
+      const { data: profiles } = await supabaseAdmin
+        .from("profiles")
+        .select("id, full_name, photo_url")
+        .in("id", userIds);
+      for (const p of profiles ?? []) {
+        profilesById.set(p.id, {
+          full_name: p.full_name ?? null,
+          photo_url: p.photo_url ?? null,
+        });
+      }
+    }
+
+    const unsubscribedCount = unsubRows.length;
+    const recipientsReached = recipientIds.size;
+    const pct =
+      recipientsReached > 0
+        ? Math.round((unsubscribedCount / recipientsReached) * 1000) / 10
+        : 0;
+
+    res.json({
+      stats: {
+        unsubscribedCount,
+        recipientsReached,
+        unsubscribeRatePercent: pct,
+      },
+      unsubscribes: unsubRows.map((row) => {
+        const profile = row.user_id ? profilesById.get(row.user_id) : null;
+        return {
+          id: row.id,
+          userId: row.user_id,
+          email: row.email,
+          reason: row.reason,
+          createdAt: row.created_at,
+          fullName: profile?.full_name ?? null,
+          photoUrl: profile?.photo_url ?? null,
+          source:
+            row.details && typeof row.details === "object"
+              ? (row.details as { source?: string }).source ?? null
+              : null,
+        };
+      }),
+    });
+  } catch (err) {
+    console.error("[AdminEngagement] unsubscribes failed:", err);
+    res.status(500).json({ error: "Failed to load unsubscribes" });
+  }
+});
+
 adminEngagementRouter.get("/decisions", async (req, res: Response) => {
   const limit = Math.min(Number(req.query.limit) || 50, 200);
   const userId = typeof req.query.userId === "string" ? req.query.userId : null;
@@ -697,17 +792,10 @@ adminEngagementRouter.post("/templates/:typeId/test-send", async (req, res: Resp
     const settings = await getCommunicationSettings();
     const provider = getEmailProvider();
     const subject = `[TEST] ${template.subject}`;
-    const html = await wrapEngagementEmailHtml(
-      `<div style="padding:12px;margin:0 0 16px;border-radius:10px;background:#FFF7ED;color:#9A3412;font-family:Inter,Arial,sans-serif;font-size:13px;">This is a <strong>test send</strong> from Tebnu Engagement Center (${typeId}).</div>${
-        template.html_body ||
-        textToEmailHtml(String(template.text_body || ""))
-      }`,
-    );
-    const text = appendEngagementEmailTextFooter(
-      template.text_body
-        ? `[TEST SEND — ${typeId}]\n\n${template.text_body}`
-        : undefined,
-    );
+    const bodyHtml = `<div style="padding:12px;margin:0 0 16px;border-radius:10px;background:#FFF7ED;color:#9A3412;font-family:Inter,Arial,sans-serif;font-size:13px;">This is a <strong>test send</strong> from Tebnu Engagement Center (${typeId}).</div>${
+      template.html_body ||
+      textToEmailHtml(String(template.text_body || ""))
+    }`;
 
     const results: Array<{
       userId: string;
@@ -726,6 +814,17 @@ adminEngagementRouter.post("/templates/:typeId/test-send", async (req, res: Resp
       }
 
       const to = authUser.user.email;
+      const unsubscribeUrl = buildRecipientUnsubscribeUrl(userId, to);
+      const html = await wrapEngagementEmailHtml(bodyHtml, {
+        includeExploreCta: typeId.startsWith("WELCOME_"),
+        unsubscribeUrl,
+      });
+      const text = appendEngagementEmailTextFooter(
+        template.text_body
+          ? `[TEST SEND — ${typeId}]\n\n${template.text_body}`
+          : undefined,
+        unsubscribeUrl,
+      );
       const result = await provider.send({
         to,
         subject,
