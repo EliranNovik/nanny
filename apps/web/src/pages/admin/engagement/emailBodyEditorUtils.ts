@@ -834,19 +834,21 @@ export function insertEditorMediaHtml(
 
   root.focus();
   const selection = window.getSelection();
-  let inserted: HTMLElement | null = null;
 
-  const appendNodes = (before: Node | null = null) => {
+  const appendNodes = (before: Node | null = null): HTMLElement | null => {
+    let last: HTMLElement | null = null;
     nodes.forEach((node) => {
       const clone = node.cloneNode(true);
       if (before) root.insertBefore(clone, before);
       else root.appendChild(clone);
       if (clone.nodeType === Node.ELEMENT_NODE) {
-        inserted = clone as HTMLElement;
+        last = clone as HTMLElement;
       }
     });
+    return last;
   };
 
+  let inserted: HTMLElement | null = null;
   if (
     selection &&
     selection.rangeCount > 0 &&
@@ -862,7 +864,7 @@ export function insertEditorMediaHtml(
       ) as HTMLElement | null;
 
     if (block && root.contains(block) && block !== root) {
-      appendNodes(block.nextSibling);
+      inserted = appendNodes(block.nextSibling);
     } else {
       range.collapse(false);
       nodes.forEach((node) => {
@@ -876,7 +878,7 @@ export function insertEditorMediaHtml(
       });
     }
   } else {
-    appendNodes();
+    inserted = appendNodes();
   }
 
   // Keep a typing caret after media
@@ -892,10 +894,11 @@ export function insertEditorMediaHtml(
     root.appendChild(p);
   }
 
-  inserted?.scrollIntoView({ behavior: "smooth", block: "center" });
   if (inserted) {
+    inserted.scrollIntoView({ behavior: "smooth", block: "center" });
     inserted.classList.add("tebnu-media-flash");
-    window.setTimeout(() => inserted?.classList.remove("tebnu-media-flash"), 1200);
+    const flashEl = inserted;
+    window.setTimeout(() => flashEl.classList.remove("tebnu-media-flash"), 1200);
   }
   return inserted;
 }
