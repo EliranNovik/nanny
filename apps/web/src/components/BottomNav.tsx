@@ -507,6 +507,9 @@ export function BottomNav() {
     path === "/" ||
     path === "/about" ||
     path === "/contact" ||
+    path === "/stories" ||
+    path.startsWith("/stories/") ||
+    path === "/watch" ||
     path === "/login" ||
     path === "/onboarding" ||
     path.startsWith("/onboarding/") ||

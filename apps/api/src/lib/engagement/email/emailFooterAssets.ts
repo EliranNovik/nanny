@@ -14,6 +14,8 @@ const ASSET_FILES = [
   "social-youtube.png",
   "social-linkedin.png",
   "contact-mail.png",
+  "tebnu-mark.png",
+  "play-button.png",
 ] as const;
 
 export type EmailFooterAssetKey = (typeof ASSET_FILES)[number];
@@ -125,5 +127,32 @@ export function emailFooterAssetUrl(
   file: EmailFooterAssetKey,
   fallbackOrigin: string,
 ): string {
-  return urls[file] || `${fallbackOrigin}/email/${file}`;
+  if (urls[file]) return urls[file]!;
+  // Brand mark is served from the marketing site root, not /email/
+  if (file === "tebnu-mark.png") {
+    return `${fallbackOrigin.replace(/\/$/, "")}/tebnu-mark.png`;
+  }
+  return `${fallbackOrigin.replace(/\/$/, "")}/email/${file}`;
+}
+
+/** Absolute HTTPS URLs for logos/play icons used inside email body HTML. */
+export async function getEmailBodyAssetUrls(): Promise<{
+  logoUrl: string;
+  playUrl: string;
+}> {
+  const origin = (
+    process.env.PUBLIC_WEB_URL?.trim() ||
+    process.env.WEB_APP_URL?.trim() ||
+    process.env.APP_URL?.trim() ||
+    "https://www.tebnu.com"
+  ).replace(/\/$/, "");
+  // Never emit localhost URLs into outbound email HTML
+  const safeOrigin = /localhost|127\.0\.0\.1/i.test(origin)
+    ? "https://www.tebnu.com"
+    : origin;
+  const urls = await ensureEmailFooterAssetUrls();
+  return {
+    logoUrl: emailFooterAssetUrl(urls, "tebnu-mark.png", safeOrigin),
+    playUrl: emailFooterAssetUrl(urls, "play-button.png", safeOrigin),
+  };
 }

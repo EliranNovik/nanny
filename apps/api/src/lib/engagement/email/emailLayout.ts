@@ -18,10 +18,16 @@ export function publicSiteOrigin(): string {
     process.env.WEB_APP_URL?.trim() ||
     process.env.APP_URL?.trim() ||
     "https://www.tebnu.com";
-  return raw.replace(/\/$/, "");
+  const origin = raw.replace(/\/$/, "");
+  // Outbound email must never point assets at a local dev server
+  if (/localhost|127\.0\.0\.1/i.test(origin)) return "https://www.tebnu.com";
+  return origin;
 }
 
-export function tebnuLogoAbsoluteUrl(): string {
+export function tebnuLogoAbsoluteUrl(
+  assetUrls?: Partial<Record<EmailFooterAssetKey, string>>,
+): string {
+  if (assetUrls?.["tebnu-mark.png"]) return assetUrls["tebnu-mark.png"]!;
   return `${publicSiteOrigin()}/tebnu-mark.png`;
 }
 
@@ -99,7 +105,7 @@ function buildFooterBannerHtml(
   unsubscribeUrl?: string | null,
 ): string {
   const origin = publicSiteOrigin();
-  const logo = tebnuLogoAbsoluteUrl();
+  const logo = tebnuLogoAbsoluteUrl(assetUrls);
   const appleIcon = emailFooterAssetUrl(
     assetUrls,
     "apple-logo.png",
@@ -298,7 +304,8 @@ export async function wrapEngagementEmailHtml(
     html, body { margin: 0 !important; padding: 0 !important; width: 100% !important; height: 100% !important; }
     body { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; background: #0B1220; }
     table, td { border-collapse: collapse !important; mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
-    img { border: 0; outline: none; text-decoration: none; -ms-interpolation-mode: bicubic; max-width: 100% !important; height: auto !important; }
+    /* Do NOT force height:auto — it collapses fixed Shorts posters in Gmail */
+    img { border: 0; outline: none; text-decoration: none; -ms-interpolation-mode: bicubic; }
     a { text-decoration: none; }
     .email-shell, .email-body, .tebnu-email-footer { width: 100% !important; max-width: 100% !important; }
     @media only screen and (max-width: 620px) {

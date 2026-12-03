@@ -39,6 +39,9 @@ export class ResendEmailProvider implements EmailProvider {
       html: input.html,
       ...(input.text ? { text: input.text } : {}),
       ...(input.replyTo ? { reply_to: input.replyTo } : {}),
+      ...(input.headers && Object.keys(input.headers).length
+        ? { headers: input.headers }
+        : {}),
       ...(input.tags?.length ? { tags: input.tags } : {}),
     };
 

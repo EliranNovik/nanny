@@ -48,6 +48,9 @@ import LandingPage from "@/pages/LandingPage";
 import AboutPage from "@/pages/AboutPage";
 import ContactPage from "@/pages/ContactPage";
 import UnsubscribePage from "@/pages/UnsubscribePage";
+import StoriesLibraryPage from "@/pages/stories/StoriesLibraryPage";
+import StoryDetailPage from "@/pages/stories/StoryDetailPage";
+import WatchRedirectPage from "@/pages/stories/WatchRedirectPage";
 import LegalPage from "@/pages/LegalPage";
 import OnboardingPage from "@/pages/OnboardingPage";
 import CreateJobPage from "@/pages/client/CreateJobPage";
@@ -358,8 +361,7 @@ function PageLayoutWithHeader() {
         : "min-h-[100dvh] min-h-[-webkit-fill-available]",
     )}>
       <div className={isAdminPath ? "min-h-[100dvh] md:h-full md:min-h-0 md:overflow-hidden" : "min-h-[100dvh] min-h-[-webkit-fill-available]"}>
-        <DesktopSidePanel />
-        {/* On desktop, leave room for the fixed left panel */}
+        {/* On desktop, leave room for the fixed left panel (DesktopSidePanel is mounted in App). */}
         <div
           className={cn(
             "min-w-0 app-mobile-scroll-top-clearance",
@@ -412,6 +414,9 @@ function AppRoutes() {
       <Route path="/about" element={<AboutPage />} />
       <Route path="/contact" element={<ContactPage />} />
       <Route path="/unsubscribe" element={<UnsubscribePage />} />
+      <Route path="/stories" element={<StoriesLibraryPage />} />
+      <Route path="/stories/:slug" element={<StoryDetailPage />} />
+      <Route path="/watch" element={<WatchRedirectPage />} />
       <Route path="/terms" element={<LegalPage />} />
       <Route path="/disclaimer" element={<LegalPage />} />
       <Route path="/privacy" element={<LegalPage />} />
@@ -953,6 +958,8 @@ export default function App() {
                       <NotificationListener />
                       <IncomingRequestToastListener />
                       <AppRoutes />
+                      {/* Global so admin hamburger works on marketing pages like /stories */}
+                      <DesktopSidePanel />
                       <BottomNav />
                       <ReportIssueModal />
                       <CommunityWelcomeModal />

@@ -26,15 +26,25 @@ import {
   Search,
   Sparkles,
   Type,
+  Video,
   X,
 } from "lucide-react";
 import { TemplateTestSend } from "@/pages/admin/engagement/TemplateTestSend";
 import {
-  ANDROID_PLAY_STORE_URL,
-  IOS_TESTFLIGHT_URL,
-} from "@/lib/appStoreLinks";
+  EMAIL_EDITOR_MEDIA_CSS,
+  appendVideoBesideRow,
+  bindEditorMediaDrag,
+  editorHtmlToTextBody,
+  extractBodyImages,
+  extractBodyVideos,
+  handleEditorMediaClick,
+  insertEditorMediaHtml,
+  removeMediaUrlFromText,
+  textBodyToEditorHtml,
+  videoMarkdown,
+} from "@/pages/admin/engagement/emailBodyEditorUtils";
+import { TebnuEmailFooterPreview } from "@/pages/admin/engagement/TebnuEmailFooterPreview";
 
-const IMAGE_MD_RE = /!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/g;
 const BARE_IMAGE_LINE_RE =
   /^(https?:\/\/\S+\.(?:png|jpe?g|gif|webp)(?:\?\S*)?)$/i;
 
@@ -216,24 +226,6 @@ function renderInlineFormatted(text: string, keyPrefix: string): ReactNode[] {
   return nodes;
 }
 
-function extractBodyImages(text: string): Array<{ alt: string; url: string }> {
-  const out: Array<{ alt: string; url: string }> = [];
-  const seen = new Set<string>();
-  for (const match of text.matchAll(IMAGE_MD_RE)) {
-    if (seen.has(match[2])) continue;
-    seen.add(match[2]);
-    out.push({ alt: match[1] || "image", url: match[2] });
-  }
-  for (const line of text.split(/\n/)) {
-    const t = line.trim();
-    if (BARE_IMAGE_LINE_RE.test(t) && !seen.has(t)) {
-      seen.add(t);
-      out.push({ alt: "image", url: t });
-    }
-  }
-  return out;
-}
-
 function WelcomeEmailCtas() {
   return (
     <div className="flex flex-wrap items-center justify-center gap-2.5 py-3">
@@ -258,138 +250,6 @@ function WelcomeEmailCtas() {
         />
         Contact
       </a>
-    </div>
-  );
-}
-
-function TebnuEmailFooterBanner() {
-  const year = new Date().getFullYear();
-  return (
-    <div className="bg-[#0B1220] px-4 pb-6 pt-5 text-white">
-      <div className="flex items-center justify-center gap-2.5 text-left">
-        <img
-          src={BRAND_LOGO_SRC}
-          alt="Tebnu"
-          className="h-12 w-12 rounded-xl object-cover"
-        />
-        <div className="min-w-0">
-          <div className="text-lg font-extrabold tracking-tight text-orange-500">
-            Tebnu
-          </div>
-          <p className="mt-0.5 text-xs leading-relaxed text-slate-400">
-            Give yourself more time.
-          </p>
-        </div>
-      </div>
-      <div className="my-3 h-px bg-white/10" />
-      <div className="space-y-3 text-center text-[11px] leading-relaxed text-slate-400">
-        <div>
-          <div className="mb-2.5 text-[10px] font-bold uppercase tracking-[0.08em] text-slate-400">
-            Download the app
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-2.5">
-            <a
-              href={IOS_TESTFLIGHT_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2.5 rounded-[10px] border border-white/70 bg-black px-3 py-2.5 no-underline"
-            >
-              <img
-                src="/email/apple-logo.png"
-                alt=""
-                className="h-[22px] w-[22px] object-contain"
-              />
-              <span className="leading-none text-left">
-                <span className="block text-[10px] font-semibold uppercase tracking-wide text-zinc-300">
-                  Download on the
-                </span>
-                <span className="mt-0.5 block text-[15px] font-bold tracking-tight text-white">
-                  App Store
-                </span>
-              </span>
-            </a>
-            <a
-              href={ANDROID_PLAY_STORE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2.5 rounded-[10px] border border-white/70 bg-black px-3 py-2.5 no-underline"
-            >
-              <img
-                src="/email/google-play-logo.png"
-                alt=""
-                className="h-[22px] w-[22px] object-contain"
-              />
-              <span className="leading-none text-left">
-                <span className="block text-[10px] font-semibold uppercase tracking-wide text-zinc-300">
-                  Get it on
-                </span>
-                <span className="mt-0.5 block text-[15px] font-bold tracking-tight text-white">
-                  Google Play
-                </span>
-              </span>
-            </a>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          {(
-            [
-              {
-                href: "https://www.instagram.com/tebnu_com/",
-                label: "Instagram",
-                icon: "/email/social-instagram.png",
-              },
-              {
-                href: "https://x.com/tebnu_com",
-                label: "X",
-                icon: "/email/social-x.png",
-              },
-              {
-                href: "https://www.facebook.com/groups/1030872452773051",
-                label: "Facebook",
-                icon: "/email/social-facebook.png",
-              },
-              {
-                href: "https://www.youtube.com/channel/UCCpk55cUsehbHyp7HVhpXtw/community",
-                label: "YouTube",
-                icon: "/email/social-youtube.png",
-              },
-              {
-                href: "https://www.linkedin.com/company/tebnu/about/?viewAsMember=true",
-                label: "LinkedIn",
-                icon: "/email/social-linkedin.png",
-              },
-            ] as const
-          ).map((s) => (
-            <a
-              key={s.label}
-              href={s.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={s.label}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/5"
-            >
-              <img src={s.icon} alt="" className="h-4 w-4 object-contain" />
-            </a>
-          ))}
-        </div>
-        <div>
-          <span className="font-semibold text-slate-100">www.tebnu.com</span>
-          {" · "}
-          <span className="font-semibold text-slate-100">info@tebnu.com</span>
-        </div>
-        <div>About · Contact · Privacy · Terms</div>
-        <div>
-          <a
-            href="/unsubscribe"
-            className="font-semibold text-slate-400 no-underline"
-          >
-            Unsubscribe
-          </a>
-        </div>
-        <div className="text-slate-500">
-          © {year} Tebnu. All rights reserved.
-        </div>
-      </div>
     </div>
   );
 }
@@ -506,183 +366,6 @@ function EmailBodyPreview({ text, maxChars = 900 }: { text: string; maxChars?: n
 
 type EmailTemplate = NonNullable<CommType["email_templates"]>[number];
 
-function escapeEditorText(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-function inlineMarkdownToHtml(text: string): string {
-  let out = escapeEditorText(text);
-  out = out.replace(
-    /\[\[(lg|md|sm)\]\]([\s\S]*?)\[\[\/\1\]\]/gi,
-    (_m, size: string, inner: string) =>
-      `<span data-size="${size.toLowerCase()}" class="tebnu-size-${size.toLowerCase()}">${inner}</span>`,
-  );
-  out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-  out = out.replace(
-    /(^|[\s(])_([^_\n]+)_(?=[\s).,!?:;]|$)/g,
-    "$1<em>$2</em>",
-  );
-  return out.replace(/\n/g, "<br/>");
-}
-
-/** Convert stored template text into visual HTML for the contentEditable editor. */
-function textBodyToEditorHtml(text: string): string {
-  const normalized = text.replace(/\r\n/g, "\n").trim();
-  if (!normalized) return "<p><br/></p>";
-
-  return normalized
-    .split(/\n{2,}/)
-    .map((para) => {
-      const trimmed = para.trim();
-      if (!trimmed) return "";
-
-      const mdOnly = trimmed.match(/^!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)$/);
-      if (mdOnly) {
-        const alt = escapeEditorText(mdOnly[1] || "Email image");
-        const src = escapeEditorText(mdOnly[2]);
-        return `<p><img src="${src}" alt="${alt}" /></p>`;
-      }
-      if (BARE_IMAGE_LINE_RE.test(trimmed)) {
-        const src = escapeEditorText(trimmed);
-        return `<p><img src="${src}" alt="Email image" /></p>`;
-      }
-
-      const heading = trimmed.match(/^(#{1,3})\s+([\s\S]+)$/);
-      if (heading) {
-        const level = heading[1].length;
-        const tag = level === 1 ? "h1" : level === 2 ? "h2" : "h3";
-        return `<${tag}>${inlineMarkdownToHtml(heading[2])}</${tag}>`;
-      }
-
-      const lines = trimmed.split("\n");
-      const bulletLines = lines.filter((l) => l.trim().length > 0);
-      if (
-        bulletLines.length > 0 &&
-        bulletLines.every((l) => /^[-*]\s+/.test(l.trim()))
-      ) {
-        const items = bulletLines
-          .map((l) => {
-            const item = l.trim().replace(/^[-*]\s+/, "");
-            return `<li>${inlineMarkdownToHtml(item)}</li>`;
-          })
-          .join("");
-        return `<ul>${items}</ul>`;
-      }
-
-      const withImages = trimmed.replace(
-        new RegExp(IMAGE_MD_RE.source, "g"),
-        (_m, alt: string, src: string) =>
-          `<img src="${escapeEditorText(src)}" alt="${escapeEditorText(alt || "Email image")}" />`,
-      );
-      const parts = withImages.split(/(<img\b[^>]*>)/i);
-      const html = parts
-        .map((part) => {
-          if (/^<img\b/i.test(part)) return part;
-          return inlineMarkdownToHtml(part);
-        })
-        .join("");
-      return `<p>${html}</p>`;
-    })
-    .filter(Boolean)
-    .join("");
-}
-
-function serializeInlineNode(node: Node): string {
-  if (node.nodeType === Node.TEXT_NODE) {
-    return node.textContent || "";
-  }
-  if (node.nodeType !== Node.ELEMENT_NODE) return "";
-  const el = node as HTMLElement;
-  const tag = el.tagName.toLowerCase();
-  const inner = Array.from(el.childNodes).map(serializeInlineNode).join("");
-
-  if (tag === "strong" || tag === "b") return `**${inner}**`;
-  if (tag === "em" || tag === "i") return `_${inner}_`;
-  if (tag === "br") return "\n";
-  if (tag === "img") {
-    const src = el.getAttribute("src") || "";
-    const alt = el.getAttribute("alt") || "image";
-    return src ? `![${alt}](${src})` : "";
-  }
-  if (tag === "span" && el.dataset.size) {
-    const size = el.dataset.size;
-    return `[[${size}]]${inner}[[/${size}]]`;
-  }
-  return inner;
-}
-
-/** Convert visual editor HTML back into stored template text. */
-function editorHtmlToTextBody(root: HTMLElement): string {
-  const blocks: string[] = [];
-
-  const pushBlock = (value: string) => {
-    const trimmed = value.replace(/\u00a0/g, " ").trim();
-    if (trimmed) blocks.push(trimmed);
-  };
-
-  const walkBlocks = (nodes: NodeListOf<ChildNode> | ChildNode[]) => {
-    Array.from(nodes).forEach((node) => {
-      if (node.nodeType === Node.TEXT_NODE) {
-        const text = (node.textContent || "").trim();
-        if (text) pushBlock(text);
-        return;
-      }
-      if (node.nodeType !== Node.ELEMENT_NODE) return;
-      const el = node as HTMLElement;
-      const tag = el.tagName.toLowerCase();
-
-      if (tag === "h1") {
-        pushBlock(`# ${Array.from(el.childNodes).map(serializeInlineNode).join("")}`);
-        return;
-      }
-      if (tag === "h2") {
-        pushBlock(`## ${Array.from(el.childNodes).map(serializeInlineNode).join("")}`);
-        return;
-      }
-      if (tag === "h3") {
-        pushBlock(`### ${Array.from(el.childNodes).map(serializeInlineNode).join("")}`);
-        return;
-      }
-      if (tag === "ul" || tag === "ol") {
-        const items = Array.from(el.querySelectorAll(":scope > li")).map((li) => {
-          const text = Array.from(li.childNodes).map(serializeInlineNode).join("");
-          return `- ${text.trim()}`;
-        });
-        pushBlock(items.join("\n"));
-        return;
-      }
-      if (tag === "p" || tag === "div") {
-        const onlyImg =
-          el.childNodes.length === 1 &&
-          el.firstElementChild?.tagName.toLowerCase() === "img";
-        if (onlyImg) {
-          const img = el.firstElementChild as HTMLImageElement;
-          const src = img.getAttribute("src") || "";
-          const alt = img.getAttribute("alt") || "image";
-          if (src) pushBlock(`![${alt}](${src})`);
-          return;
-        }
-        pushBlock(Array.from(el.childNodes).map(serializeInlineNode).join(""));
-        return;
-      }
-      if (tag === "img") {
-        const src = el.getAttribute("src") || "";
-        const alt = el.getAttribute("alt") || "image";
-        if (src) pushBlock(`![${alt}](${src})`);
-        return;
-      }
-      walkBlocks(el.childNodes);
-    });
-  };
-
-  walkBlocks(root.childNodes);
-  return blocks.join("\n\n").trim();
-}
-
 function EmailPreviewCard({
   type,
   preferred,
@@ -697,6 +380,7 @@ function EmailPreviewCard({
     type.email_templates?.[0];
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const besideRowRef = useRef<HTMLElement | null>(null);
   const [editing, setEditing] = useState(false);
   const [subject, setSubject] = useState(
     template?.subject?.trim() || type.name || type.id.replace(/_/g, " "),
@@ -732,16 +416,49 @@ function EmailPreviewCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing]);
 
+  useEffect(() => {
+    if (!editing || !bodyRef.current) return;
+    const el = bodyRef.current;
+    return bindEditorMediaDrag(el, () => {
+      setBody(editorHtmlToTextBody(el));
+    });
+  }, [editing]);
+
+  useEffect(() => {
+    if (!editing || !bodyRef.current) return;
+    const el = bodyRef.current;
+    const onAddBeside = (event: Event) => {
+      const detail = (event as CustomEvent<{ row: HTMLElement }>).detail;
+      if (!detail?.row) return;
+      besideRowRef.current = detail.row;
+      fileRef.current?.click();
+    };
+    el.addEventListener("tebnu-add-video-beside", onAddBeside);
+    return () => el.removeEventListener("tebnu-add-video-beside", onAddBeside);
+  }, [editing]);
+
   const approved = template?.status === "approved";
   const previewBody =
     body.trim() ||
     "Draft template — add subject and body, then save & approve to enable sending.";
   const bodyImages = useMemo(() => extractBodyImages(body), [body]);
+  const bodyVideos = useMemo(() => extractBodyVideos(body), [body]);
 
   function syncBodyFromEditor() {
     const el = bodyRef.current;
     if (!el) return;
     setBody(editorHtmlToTextBody(el));
+  }
+
+  function removeMediaByUrl(url: string) {
+    const latest = bodyRef.current
+      ? editorHtmlToTextBody(bodyRef.current)
+      : body;
+    const next = removeMediaUrlFromText(latest, url);
+    setBody(next);
+    if (bodyRef.current) {
+      bodyRef.current.innerHTML = textBodyToEditorHtml(next);
+    }
   }
 
   function runEditorCommand(command: string, value?: string) {
@@ -782,52 +499,69 @@ function EmailPreviewCard({
       setBody((prev) => `${prev.trimEnd()}\n\n${snippet}\n`);
       return;
     }
-    el.focus();
-    const md = snippet.match(/^!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)$/);
-    if (md) {
-      document.execCommand(
-        "insertHTML",
-        false,
-        `<p><img src="${escapeEditorText(md[2])}" alt="${escapeEditorText(md[1] || "image")}" /></p>`,
-      );
-    } else {
-      document.execCommand("insertHTML", false, `<p>${escapeEditorText(snippet)}</p>`);
-    }
+    insertEditorMediaHtml(el, snippet);
     syncBodyFromEditor();
   }
 
-  async function uploadImage(file: File) {
-    if (!file.type.startsWith("image/")) {
-      setError("Choose a JPEG, PNG, WebP, or GIF image.");
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      setError("Image must be under 5 MB.");
-      return;
-    }
+  async function uploadMediaFiles(files: FileList | File[]) {
+    const list = Array.from(files);
+    if (!list.length) return;
     setUploading(true);
     setError(null);
     try {
-      const dataBase64 = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result || ""));
-        reader.onerror = () => reject(new Error("Could not read image"));
-        reader.readAsDataURL(file);
-      });
-      const res = await apiPost<{ markdown: string; url: string; alt: string }>(
-        "/api/admin/engagement/template-images",
-        {
+      for (const file of list) {
+        const isImage = file.type.startsWith("image/");
+        const isVideo =
+          file.type === "video/mp4" ||
+          file.type === "video/webm" ||
+          file.type === "video/quicktime";
+        if (!isImage && !isVideo) {
+          setError(`"${file.name}" is not a supported image or video.`);
+          continue;
+        }
+        if (isImage && file.size > 5 * 1024 * 1024) {
+          setError(`"${file.name}" must be under 5 MB.`);
+          continue;
+        }
+        if (isVideo && file.size > 12 * 1024 * 1024) {
+          setError(`"${file.name}" must be under 12 MB.`);
+          continue;
+        }
+        const dataBase64 = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ""));
+          reader.onerror = () => reject(new Error("Could not read file"));
+          reader.readAsDataURL(file);
+        });
+        const alt = file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ");
+        const res = await apiPost<{
+          markdown: string;
+          url: string;
+          alt: string;
+          kind?: string;
+        }>("/api/admin/engagement/template-images", {
           fileName: file.name,
           contentType: file.type,
           dataBase64,
-          alt: file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "),
-        },
-      );
-      insertAtCursor(res.markdown);
+          alt,
+        });
+        const besideRow = besideRowRef.current;
+        if (
+          besideRow &&
+          bodyRef.current?.contains(besideRow) &&
+          (res.kind === "video" || isVideo)
+        ) {
+          appendVideoBesideRow(besideRow, res.url, res.alt || alt);
+          syncBodyFromEditor();
+        } else {
+          insertAtCursor(res.markdown);
+        }
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Image upload failed");
+      setError(err instanceof Error ? err.message : "Upload failed");
     } finally {
       setUploading(false);
+      besideRowRef.current = null;
       if (fileRef.current) fileRef.current.value = "";
     }
   }
@@ -835,12 +569,21 @@ function EmailPreviewCard({
   function insertImageUrl() {
     const url = imageUrlDraft.trim();
     if (!/^https?:\/\//i.test(url)) {
-      setError("Paste a full https image URL.");
+      setError("Paste a full https image or video URL.");
       return;
     }
     setError(null);
-    const alt = "image";
-    insertAtCursor(`![${alt}](${url})`);
+    const isVideo =
+      /\.(mp4|webm|mov)(\?|$)/i.test(url) ||
+      /youtube\.com|youtu\.be|vimeo\.com/i.test(url);
+    const besideRow = besideRowRef.current;
+    if (isVideo && besideRow && bodyRef.current?.contains(besideRow)) {
+      appendVideoBesideRow(besideRow, url, "Watch video");
+      besideRowRef.current = null;
+      syncBodyFromEditor();
+    } else {
+      insertAtCursor(isVideo ? videoMarkdown(url) : `![image](${url})`);
+    }
     setImageUrlDraft("");
   }
 
@@ -960,14 +703,14 @@ function EmailPreviewCard({
               <input
                 ref={fileRef}
                 type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif"
+                multiple
+                accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"
                 className="hidden"
                 onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) void uploadImage(file);
+                  if (e.target.files?.length) void uploadMediaFiles(e.target.files);
                 }}
               />
-              <div className="mt-1 overflow-hidden rounded-xl bg-zinc-100 dark:bg-zinc-800">
+              <div className="mt-1 overflow-visible rounded-xl bg-zinc-100 dark:bg-zinc-800">
                 <div className="flex flex-wrap items-center gap-0.5 border-b border-zinc-200/80 px-1.5 py-1.5 dark:border-zinc-700">
                   {(
                     [
@@ -1059,11 +802,14 @@ function EmailPreviewCard({
                   <span className="mx-1 hidden h-5 w-px bg-zinc-300 sm:block dark:bg-zinc-600" />
                   <button
                     type="button"
-                    title="Add image"
-                    aria-label="Add image"
+                    title="Add images or videos (multiple)"
+                    aria-label="Add media"
                     disabled={uploading || saving}
                     onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => fileRef.current?.click()}
+                    onClick={() => {
+                      besideRowRef.current = null;
+                      fileRef.current?.click();
+                    }}
                     className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-zinc-600 transition hover:bg-white hover:text-zinc-900 disabled:opacity-50 dark:text-zinc-300 dark:hover:bg-zinc-900"
                   >
                     {uploading ? (
@@ -1072,8 +818,23 @@ function EmailPreviewCard({
                       <ImagePlus className="h-3.5 w-3.5" />
                     )}
                     <span className="hidden sm:inline">
-                      {uploading ? "Uploading…" : "Image"}
+                      {uploading ? "Uploading…" : "Media"}
                     </span>
+                  </button>
+                  <button
+                    type="button"
+                    title="Add video URL"
+                    aria-label="Add video"
+                    disabled={uploading || saving}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      besideRowRef.current = null;
+                      fileRef.current?.click();
+                    }}
+                    className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-zinc-600 transition hover:bg-white hover:text-zinc-900 disabled:opacity-50 dark:text-zinc-300 dark:hover:bg-zinc-900"
+                  >
+                    <Video className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Video</span>
                   </button>
                 </div>
                 <style>{`
@@ -1088,6 +849,7 @@ function EmailPreviewCard({
                   .tebnu-template-editor .tebnu-size-lg { font-size: 22px; font-weight: 700; line-height: 1.35; }
                   .tebnu-template-editor .tebnu-size-md { font-size: 18px; font-weight: 600; line-height: 1.4; }
                   .tebnu-template-editor .tebnu-size-sm { font-size: 13px; font-weight: 400; color: #71717a; line-height: 1.5; }
+                  ${EMAIL_EDITOR_MEDIA_CSS}
                 `}</style>
                 <div
                   ref={bodyRef}
@@ -1098,15 +860,18 @@ function EmailPreviewCard({
                   aria-label="Email body"
                   onInput={syncBodyFromEditor}
                   onBlur={syncBodyFromEditor}
-                  data-placeholder="Write the email body. Select text and use the bar for bold, size, headings, or bullets."
-                  className="tebnu-template-editor min-h-[220px] w-full resize-y overflow-y-auto bg-white px-3 py-2.5 text-sm leading-relaxed outline-none empty:before:pointer-events-none empty:before:text-zinc-400 empty:before:content-[attr(data-placeholder)] dark:bg-zinc-900 dark:empty:before:text-zinc-500"
+                  onClick={(e) => {
+                    handleEditorMediaClick(e, bodyRef.current, syncBodyFromEditor);
+                  }}
+                  data-placeholder="Write the email body. Drag media to move, or use ↑ ↓ × on each block."
+                  className="tebnu-template-editor min-h-[220px] max-h-[640px] w-full resize-y overflow-x-hidden overflow-y-auto bg-white px-3 py-2.5 text-sm leading-relaxed outline-none empty:before:pointer-events-none empty:before:text-zinc-400 empty:before:content-[attr(data-placeholder)] dark:bg-zinc-900 dark:empty:before:text-zinc-500"
                 />
               </div>
               <div className="mt-2 flex flex-wrap gap-2">
                 <input
                   value={imageUrlDraft}
                   onChange={(e) => setImageUrlDraft(e.target.value)}
-                  placeholder="Or paste an image URL"
+                  placeholder="Paste image or video URL (YouTube, Vimeo, mp4…)"
                   className="h-8 min-w-[180px] flex-1 rounded-full bg-zinc-100 px-3 text-xs outline-none ring-orange-500/30 focus:ring-2 dark:bg-zinc-800"
                 />
                 <Button
@@ -1120,27 +885,93 @@ function EmailPreviewCard({
                   Insert URL
                 </Button>
               </div>
-              {bodyImages.length ? (
+              {bodyImages.length || bodyVideos.length ? (
                 <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
                   {bodyImages.map((img) => (
-                    <button
+                    <div
                       key={img.url}
-                      type="button"
-                      title="Click to re-insert at cursor"
-                      className="shrink-0 overflow-hidden rounded-lg bg-zinc-100 dark:bg-zinc-800"
-                      onClick={() => insertAtCursor(`![${img.alt}](${img.url})`)}
+                      className="relative shrink-0 overflow-hidden rounded-lg bg-zinc-100 dark:bg-zinc-800"
                     >
-                      <img
-                        src={img.url}
-                        alt={img.alt}
-                        className="h-14 w-20 object-cover"
-                      />
-                    </button>
+                      <button
+                        type="button"
+                        title="Re-insert at cursor"
+                        className="block"
+                        onClick={() =>
+                          insertAtCursor(`![${img.alt}](${img.url})`)
+                        }
+                      >
+                        <img
+                          src={img.url}
+                          alt={img.alt}
+                          className="h-14 w-20 object-cover"
+                        />
+                      </button>
+                      <button
+                        type="button"
+                        title="Remove image"
+                        aria-label="Remove image"
+                        className="absolute right-1 top-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-zinc-900/80 text-xs font-bold text-white hover:bg-rose-600"
+                        onClick={() => removeMediaByUrl(img.url)}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                  {bodyVideos.map((vid) => (
+                    <div
+                      key={vid.url}
+                      className="relative shrink-0 overflow-hidden rounded-lg bg-[#0B1220]"
+                    >
+                      <button
+                        type="button"
+                        title="Re-insert video"
+                        className="relative block h-14 w-20"
+                        onClick={() =>
+                          insertAtCursor(
+                            videoMarkdown(
+                              vid.url,
+                              vid.label === "Watch video"
+                                ? undefined
+                                : vid.label,
+                            ),
+                          )
+                        }
+                      >
+                        <img
+                          src={`${vid.url.split("?")[0]}.jpg`}
+                          alt=""
+                          className="h-14 w-20 object-cover"
+                          onError={(e) => {
+                            const el = e.currentTarget;
+                            const frame = `${vid.url.split("?")[0]}.frame.jpg`;
+                            if (!el.dataset.triedFrame) {
+                              el.dataset.triedFrame = "1";
+                              el.src = frame;
+                              return;
+                            }
+                            el.style.display = "none";
+                          }}
+                        />
+                        <span className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-0.5 bg-black/25 text-[10px] font-bold text-white">
+                          <Video className="h-4 w-4 text-orange-400" />
+                          Video
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        title="Remove video"
+                        aria-label="Remove video"
+                        className="absolute right-1 top-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-zinc-900/80 text-xs font-bold text-white hover:bg-rose-600"
+                        onClick={() => removeMediaByUrl(vid.url)}
+                      >
+                        ×
+                      </button>
+                    </div>
                   ))}
                 </div>
               ) : null}
               <p className="mt-1 text-[11px] text-zinc-500">
-                Formatting shows live in the editor and in the sent email. Images: JPEG/PNG/WebP/GIF, max 5 MB.
+                Drag media to reorder, or use ↑ ↓ ×. Images ≤5 MB · videos ≤12 MB.
               </p>
             </div>
             {error ? (
@@ -1198,7 +1029,7 @@ function EmailPreviewCard({
                 <EmailBodyPreview text={previewBody} />
                 {type.id.startsWith("WELCOME_") ? <WelcomeEmailCtas /> : null}
               </div>
-              <TebnuEmailFooterBanner />
+              <TebnuEmailFooterPreview />
               {!approved ? (
                 <p className="flex items-center gap-1.5 bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">
                   <Sparkles className="h-3.5 w-3.5" />

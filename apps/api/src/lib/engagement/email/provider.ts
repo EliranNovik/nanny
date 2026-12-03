@@ -6,6 +6,8 @@ export type SendEmailInput = {
   from?: string;
   replyTo?: string;
   idempotencyKey?: string;
+  /** Extra RFC headers (e.g. List-Unsubscribe) — improves inbox placement. */
+  headers?: Record<string, string>;
   tags?: { name: string; value: string }[];
 };
 

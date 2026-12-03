@@ -13,6 +13,7 @@ import {
   Scale,
   Moon,
   Sun,
+  Newspaper,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -22,6 +23,7 @@ import { BRAND_LOGO_SRC } from "@/lib/brandLogo";
 import { publicProfileHeaderGlassIconBtnClass } from "@/lib/discoverHomeHeaderChrome";
 import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { AdminHeaderMenuButton } from "@/components/nav/AdminHeaderMenuButton";
 
 const COMMUNITY_FEED_PATH = "/community/feed";
 
@@ -509,6 +511,16 @@ export function LandingSiteHeader({
                 )}
               </button>
             ) : null}
+            {profile?.is_admin ? (
+              <AdminHeaderMenuButton
+                className={cn(
+                  "h-10 w-10 rounded-xl",
+                  menuIconClass,
+                  "md:inline-flex",
+                )}
+                iconClassName="h-6 w-6"
+              />
+            ) : null}
             {mobileMenuButton}
             {!isLandingGlass && !hideBrand ? (
               onBrandClick ? (
@@ -649,6 +661,17 @@ export function LandingSiteHeader({
                     </>
                   )}
                   {postFeedLinkDesktop}
+                  <Link
+                    to="/stories"
+                    className={cn(
+                      dynamicNavLinkClass,
+                      (pathname === "/stories" ||
+                        pathname.startsWith("/stories/")) &&
+                        activeTabClass,
+                    )}
+                  >
+                    {t("siteNav.newsletter")}
+                  </Link>
                 </div>
               </div>
             ) : (
@@ -682,6 +705,17 @@ export function LandingSiteHeader({
                   </>
                 )}
                 {postFeedLinkDesktop}
+                <Link
+                  to="/stories"
+                  className={cn(
+                    dynamicNavLinkClass,
+                    (pathname === "/stories" ||
+                      pathname.startsWith("/stories/")) &&
+                      activeTabClass,
+                  )}
+                >
+                  {t("siteNav.newsletter")}
+                </Link>
                 {!homeLinkRight ? (
                   <Link to="/" className={navTabClass("/")}>
                     {t("siteNav.home")}
@@ -928,6 +962,14 @@ export function LandingSiteHeader({
                 </>
               )}
               {postFeedLinkMobile}
+              <Link
+                to="/stories"
+                className="flex items-center gap-4 text-xl font-black text-slate-900 dark:text-zinc-100"
+                onClick={() => setIsMenuOpen(false)}
+              >
+                <Newspaper className="w-6 h-6 text-primary" />{" "}
+                {t("siteNav.newsletter")}
+              </Link>
               <Link
                 to="/"
                 className="flex items-center gap-4 text-xl font-black text-slate-900 dark:text-zinc-100"

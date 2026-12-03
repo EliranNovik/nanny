@@ -25,6 +25,7 @@ import {
   Users,
   Zap,
 } from "lucide-react";
+import { AdminEngagementNewsletter } from "@/pages/admin/engagement/AdminEngagementNewsletter";
 import { TemplateTestSend } from "@/pages/admin/engagement/TemplateTestSend";
 
 type OverviewPayload = {
@@ -106,11 +107,18 @@ const CHECKPOINT_LABELS: Record<number, string> = {
   14: "Final",
 };
 
-type TabId = "overview" | "test" | "journeys" | "members" | "unsubscribed";
+type TabId =
+  | "overview"
+  | "test"
+  | "newsletter"
+  | "journeys"
+  | "members"
+  | "unsubscribed";
 
 const TABS: Array<{ id: TabId; label: string; accent: string }> = [
   { id: "overview", label: "Overview", accent: "decoration-orange-500" },
   { id: "test", label: "Test send", accent: "decoration-violet-500" },
+  { id: "newsletter", label: "Newsletter", accent: "decoration-amber-500" },
   { id: "journeys", label: "Journeys", accent: "decoration-sky-600" },
   { id: "members", label: "Members", accent: "decoration-emerald-600" },
   { id: "unsubscribed", label: "Unsubscribed", accent: "decoration-rose-500" },
@@ -581,6 +589,8 @@ export function AdminEngagementPanel({ compact = false }: { compact?: boolean })
       {tab === "test" ? (
         <TemplateTestSend className="shadow-[0_18px_50px_-28px_rgba(15,23,42,0.28)]" />
       ) : null}
+
+      {tab === "newsletter" ? <AdminEngagementNewsletter /> : null}
 
       {tab === "journeys" ? (
         <section className="overflow-hidden rounded-3xl bg-white shadow-[0_14px_40px_-28px_rgba(15,23,42,0.4)] dark:bg-zinc-900">

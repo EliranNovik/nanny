@@ -1,6 +1,6 @@
 import { Router, type Response } from "express";
 import { z } from "zod";
-import { requireAdmin } from "../middleware/auth";
+import { requireAdmin, type AuthenticatedRequest } from "../middleware/auth";
 import { recomputeEngagementUserState } from "../lib/engagement/behaviour";
 import { simulateOnboardingJourney } from "../lib/engagement/simulate";
 import {
@@ -14,7 +14,15 @@ import {
   buildRecipientUnsubscribeUrl,
   wrapEngagementEmailHtml,
 } from "../lib/engagement/email/emailLayout";
-import { textToEmailHtml } from "../lib/engagement/email/templateHtml";
+import {
+  textToEmailHtml,
+  videoMarkdown,
+} from "../lib/engagement/email/templateHtml";
+import { createEmailVideoPosterFromBuffer } from "../lib/engagement/email/emailVideoPoster";
+import {
+  deterministicStorySlug,
+  slugifyStoryLabel,
+} from "../lib/engagement/email/storySlug";
 import { supabaseAdmin } from "../supabase";
 
 const EMAIL_ASSETS_BUCKET = "engagement-email-assets";
@@ -24,15 +32,35 @@ const ALLOWED_IMAGE_TYPES = new Set([
   "image/webp",
   "image/gif",
 ]);
+const ALLOWED_VIDEO_TYPES = new Set([
+  "video/mp4",
+  "video/webm",
+  "video/quicktime",
+]);
+const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+const VIDEO_MAX_BYTES = 12 * 1024 * 1024;
 
 async function ensureEmailAssetsBucket() {
   const { data: buckets } = await supabaseAdmin.storage.listBuckets();
-  if (buckets?.some((b) => b.id === EMAIL_ASSETS_BUCKET)) return;
-  await supabaseAdmin.storage.createBucket(EMAIL_ASSETS_BUCKET, {
+  const exists = buckets?.some((b) => b.id === EMAIL_ASSETS_BUCKET);
+  const opts = {
     public: true,
-    fileSizeLimit: 5 * 1024 * 1024,
-    allowedMimeTypes: ["image/jpeg", "image/png", "image/webp", "image/gif"],
-  });
+    fileSizeLimit: VIDEO_MAX_BYTES,
+    allowedMimeTypes: [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "image/gif",
+      "video/mp4",
+      "video/webm",
+      "video/quicktime",
+    ],
+  };
+  if (!exists) {
+    await supabaseAdmin.storage.createBucket(EMAIL_ASSETS_BUCKET, opts);
+    return;
+  }
+  await supabaseAdmin.storage.updateBucket(EMAIL_ASSETS_BUCKET, opts);
 }
 
 export const adminEngagementRouter = Router();
@@ -792,10 +820,10 @@ adminEngagementRouter.post("/templates/:typeId/test-send", async (req, res: Resp
     const settings = await getCommunicationSettings();
     const provider = getEmailProvider();
     const subject = `[TEST] ${template.subject}`;
-    const bodyHtml = `<div style="padding:12px;margin:0 0 16px;border-radius:10px;background:#FFF7ED;color:#9A3412;font-family:Inter,Arial,sans-serif;font-size:13px;">This is a <strong>test send</strong> from Tebnu Engagement Center (${typeId}).</div>${
+    const renderedBody =
       template.html_body ||
-      textToEmailHtml(String(template.text_body || ""))
-    }`;
+      (await textToEmailHtml(String(template.text_body || "")));
+    const bodyHtml = `<div style="padding:12px;margin:0 0 16px;border-radius:10px;background:#FFF7ED;color:#9A3412;font-family:Inter,Arial,sans-serif;font-size:13px;">This is a <strong>test send</strong> from Tebnu Engagement Center (${typeId}).</div>${renderedBody}`;
 
     const results: Array<{
       userId: string;
@@ -833,6 +861,10 @@ adminEngagementRouter.post("/templates/:typeId/test-send", async (req, res: Resp
         from: settings.default_from_email,
         replyTo: settings.default_reply_to ?? undefined,
         idempotencyKey: `test:${typeId}:${userId}:${Date.now()}`,
+        headers: {
+          "List-Unsubscribe": `<${unsubscribeUrl}>`,
+          "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+        },
         tags: [
           { name: "type", value: typeId.slice(0, 50) },
           { name: "test", value: "true" },
@@ -916,19 +948,22 @@ adminEngagementRouter.post("/template-images", async (req, res: Response) => {
       .object({
         fileName: z.string().trim().min(1).max(180),
         contentType: z.string().trim().min(3).max(80),
-        dataBase64: z.string().min(32).max(5_500_000),
+        dataBase64: z.string().min(32).max(18_000_000),
         alt: z.string().trim().max(120).optional(),
       })
       .safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: "Invalid image upload" });
+      res.status(400).json({ error: "Invalid media upload" });
       return;
     }
 
     const contentType = parsed.data.contentType.toLowerCase();
-    if (!ALLOWED_IMAGE_TYPES.has(contentType)) {
+    const isImage = ALLOWED_IMAGE_TYPES.has(contentType);
+    const isVideo = ALLOWED_VIDEO_TYPES.has(contentType);
+    if (!isImage && !isVideo) {
       res.status(400).json({
-        error: "Only JPEG, PNG, WebP, or GIF images are allowed",
+        error:
+          "Only JPEG, PNG, WebP, GIF images or MP4/WebM/MOV videos are allowed",
       });
       return;
     }
@@ -938,11 +973,16 @@ adminEngagementRouter.post("/template-images", async (req, res: Response) => {
     try {
       buffer = Buffer.from(raw, "base64");
     } catch {
-      res.status(400).json({ error: "Invalid image data" });
+      res.status(400).json({ error: "Invalid media data" });
       return;
     }
-    if (!buffer.length || buffer.length > 5 * 1024 * 1024) {
-      res.status(400).json({ error: "Image must be under 5 MB" });
+    const maxBytes = isVideo ? VIDEO_MAX_BYTES : IMAGE_MAX_BYTES;
+    if (!buffer.length || buffer.length > maxBytes) {
+      res.status(400).json({
+        error: isVideo
+          ? "Video must be under 12 MB"
+          : "Image must be under 5 MB",
+      });
       return;
     }
 
@@ -955,13 +995,19 @@ adminEngagementRouter.post("/template-images", async (req, res: Response) => {
           ? "webp"
           : contentType === "image/gif"
             ? "gif"
-            : "jpg";
+            : contentType === "video/webm"
+              ? "webm"
+              : contentType === "video/quicktime"
+                ? "mov"
+                : contentType === "video/mp4"
+                  ? "mp4"
+                  : "jpg";
     const safeBase = parsed.data.fileName
       .replace(/\.[^.]+$/, "")
       .replace(/[^a-zA-Z0-9_-]+/g, "-")
       .replace(/-+/g, "-")
       .slice(0, 48)
-      .replace(/^-|-$/g, "") || "image";
+      .replace(/^-|-$/g, "") || (isVideo ? "video" : "image");
     const path = `templates/${Date.now()}-${safeBase}.${ext}`;
 
     const { error: uploadError } = await supabaseAdmin.storage
@@ -981,16 +1027,22 @@ adminEngagementRouter.post("/template-images", async (req, res: Response) => {
       .getPublicUrl(path);
     const url = pub.publicUrl;
     const alt = parsed.data.alt?.trim() || safeBase.replace(/-/g, " ");
+    let posterUrl: string | null = null;
+    if (isVideo) {
+      posterUrl = await createEmailVideoPosterFromBuffer(buffer, path);
+    }
     res.json({
       url,
       path,
       alt,
-      markdown: `![${alt}](${url})`,
+      posterUrl,
+      kind: isVideo ? "video" : "image",
+      markdown: isVideo ? videoMarkdown(url, alt) : `![${alt}](${url})`,
     });
   } catch (err) {
     console.error("[AdminEngagement] template-images failed:", err);
     res.status(500).json({
-      error: err instanceof Error ? err.message : "Image upload failed",
+      error: err instanceof Error ? err.message : "Media upload failed",
     });
   }
 });
@@ -1014,7 +1066,7 @@ adminEngagementRouter.patch("/templates/:typeId", async (req, res: Response) => 
     const locale = parsed.data.locale || "en";
     const textBody = parsed.data.text_body;
     const htmlBody =
-      parsed.data.html_body?.trim() || textToEmailHtml(textBody);
+      parsed.data.html_body?.trim() || (await textToEmailHtml(textBody));
 
     const payload = {
       communication_type_id: typeId,
@@ -1084,4 +1136,821 @@ adminEngagementRouter.post("/templates/:typeId/approve-stub", async (req, res: R
     return;
   }
   res.json({ template: data });
+});
+
+// ── Newsletters ──────────────────────────────────────────────
+
+adminEngagementRouter.get("/newsletters", async (_req, res: Response) => {
+  try {
+    const { data, error } = await supabaseAdmin
+      .from("engagement_newsletters")
+      .select("*")
+      .order("updated_at", { ascending: false })
+      .limit(100);
+    if (error) {
+      res.status(500).json({ error: error.message });
+      return;
+    }
+    res.json({ newsletters: data ?? [] });
+  } catch (err) {
+    console.error("[AdminEngagement] newsletters list failed:", err);
+    res.status(500).json({ error: "Failed to load newsletters" });
+  }
+});
+
+adminEngagementRouter.post("/newsletters", async (req, res: Response) => {
+  try {
+    const parsed = z
+      .object({
+        name: z.string().trim().min(1).max(160).optional(),
+        subject: z.string().trim().max(300).optional(),
+        text_body: z.string().max(50000).optional(),
+      })
+      .safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: "Invalid newsletter" });
+      return;
+    }
+    const textBody = parsed.data.text_body?.trim() || "";
+    const subject = parsed.data.subject?.trim() || "";
+    const name =
+      parsed.data.name?.trim() ||
+      subject ||
+      `Newsletter ${new Date().toLocaleDateString()}`;
+    const userId = (req as AuthenticatedRequest).user?.id ?? null;
+
+    const { data, error } = await supabaseAdmin
+      .from("engagement_newsletters")
+      .insert({
+        name,
+        subject,
+        text_body: textBody,
+        html_body: textBody ? await textToEmailHtml(textBody) : null,
+        status: "draft",
+        created_by: userId,
+      })
+      .select("*")
+      .single();
+    if (error) {
+      res.status(500).json({ error: error.message });
+      return;
+    }
+    res.json({ newsletter: data });
+  } catch (err) {
+    console.error("[AdminEngagement] newsletter create failed:", err);
+    res.status(500).json({ error: "Failed to create newsletter" });
+  }
+});
+
+adminEngagementRouter.patch("/newsletters/:id", async (req, res: Response) => {
+  try {
+    const id = req.params.id;
+    const parsed = z
+      .object({
+        name: z.string().trim().min(1).max(160).optional(),
+        subject: z.string().trim().max(300).optional(),
+        text_body: z.string().max(50000).optional(),
+      })
+      .safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: "Invalid newsletter update" });
+      return;
+    }
+
+    const patch: Record<string, unknown> = {
+      updated_at: new Date().toISOString(),
+    };
+    if (parsed.data.name != null) patch.name = parsed.data.name;
+    if (parsed.data.subject != null) patch.subject = parsed.data.subject;
+    if (parsed.data.text_body != null) {
+      const textBody = parsed.data.text_body;
+      patch.text_body = textBody;
+      patch.html_body = textBody.trim()
+        ? await textToEmailHtml(textBody)
+        : null;
+    }
+
+    const { data, error } = await supabaseAdmin
+      .from("engagement_newsletters")
+      .update(patch)
+      .eq("id", id)
+      .select("*")
+      .maybeSingle();
+    if (error) {
+      res.status(500).json({ error: error.message });
+      return;
+    }
+    if (!data) {
+      res.status(404).json({ error: "Newsletter not found" });
+      return;
+    }
+    res.json({ newsletter: data });
+  } catch (err) {
+    console.error("[AdminEngagement] newsletter update failed:", err);
+    res.status(500).json({ error: "Failed to update newsletter" });
+  }
+});
+
+adminEngagementRouter.delete("/newsletters/:id", async (req, res: Response) => {
+  try {
+    const id = req.params.id;
+    const { data: existing, error: loadError } = await supabaseAdmin
+      .from("engagement_newsletters")
+      .select("id, status")
+      .eq("id", id)
+      .maybeSingle();
+    if (loadError) {
+      res.status(500).json({ error: loadError.message });
+      return;
+    }
+    if (!existing) {
+      res.status(404).json({ error: "Newsletter not found" });
+      return;
+    }
+    if (existing.status !== "draft") {
+      res.status(400).json({ error: "Only draft newsletters can be deleted" });
+      return;
+    }
+    const { error } = await supabaseAdmin
+      .from("engagement_newsletters")
+      .delete()
+      .eq("id", id);
+    if (error) {
+      res.status(500).json({ error: error.message });
+      return;
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    console.error("[AdminEngagement] newsletter delete failed:", err);
+    res.status(500).json({ error: "Failed to delete newsletter" });
+  }
+});
+
+adminEngagementRouter.get("/newsletter-recipients", async (req, res: Response) => {
+  try {
+    const limit = Math.min(Number(req.query.limit) || 200, 500);
+    const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+    const role =
+      typeof req.query.role === "string" && req.query.role !== "all"
+        ? req.query.role.trim()
+        : "";
+    const includeSuppressed = req.query.includeSuppressed === "1";
+    const uuidRe =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+    let profileQuery = supabaseAdmin
+      .from("profiles")
+      .select("id, full_name, role, photo_url, city, last_active_at, created_at")
+      .order("last_active_at", { ascending: false, nullsFirst: false })
+      .limit(Math.min(limit * 3, 900));
+
+    if (role) profileQuery = profileQuery.eq("role", role);
+    if (q) {
+      const clauses = [`full_name.ilike.%${q}%`, `city.ilike.%${q}%`];
+      if (uuidRe.test(q)) clauses.push(`id.eq.${q}`);
+      profileQuery = profileQuery.or(clauses.join(","));
+    }
+
+    const [{ data: profiles, error }, { data: suppressions }] = await Promise.all([
+      profileQuery,
+      supabaseAdmin.from("communication_suppressions").select("user_id, email"),
+    ]);
+    if (error) {
+      res.status(500).json({ error: error.message });
+      return;
+    }
+
+    const suppressedUserIds = new Set<string>();
+    const suppressedEmails = new Set<string>();
+    for (const row of suppressions ?? []) {
+      if (row.user_id) suppressedUserIds.add(String(row.user_id));
+      if (row.email) suppressedEmails.add(String(row.email).toLowerCase());
+    }
+
+    const resolved = await Promise.all(
+      (profiles ?? []).map(async (profile) => {
+        const { data: authData } = await supabaseAdmin.auth.admin.getUserById(
+          profile.id,
+        );
+        const email = authData.user?.email;
+        if (!email) return null;
+        if (q && q.includes("@") && !email.toLowerCase().includes(q.toLowerCase())) {
+          return null;
+        }
+        const suppressed =
+          suppressedUserIds.has(String(profile.id)) ||
+          suppressedEmails.has(email.toLowerCase());
+        if (!includeSuppressed && suppressed) return null;
+        return {
+          id: profile.id as string,
+          fullName: profile.full_name as string | null,
+          role: profile.role as string | null,
+          photoUrl: profile.photo_url as string | null,
+          city: profile.city as string | null,
+          lastActiveAt: profile.last_active_at as string | null,
+          email,
+          suppressed,
+        };
+      }),
+    );
+
+    const recipients = resolved.filter(Boolean).slice(0, limit);
+    res.json({
+      recipients,
+      total: recipients.length,
+      suppressedExcluded: !includeSuppressed,
+    });
+  } catch (err) {
+    console.error("[AdminEngagement] newsletter-recipients failed:", err);
+    res.status(500).json({ error: "Failed to load newsletter recipients" });
+  }
+});
+
+adminEngagementRouter.post("/newsletters/:id/send", async (req, res: Response) => {
+  try {
+    const id = req.params.id;
+    const parsed = z
+      .object({
+        userIds: z.array(z.string().uuid()).min(1).max(200),
+      })
+      .safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Select at least one recipient (max 200)." });
+      return;
+    }
+
+    const { data: newsletter, error: loadError } = await supabaseAdmin
+      .from("engagement_newsletters")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    if (loadError) {
+      res.status(500).json({ error: loadError.message });
+      return;
+    }
+    if (!newsletter) {
+      res.status(404).json({ error: "Newsletter not found" });
+      return;
+    }
+    if (!String(newsletter.subject || "").trim() || !String(newsletter.text_body || "").trim()) {
+      res.status(400).json({ error: "Subject and body are required before sending." });
+      return;
+    }
+
+    // Always rebuild from text so videos/images use current Gmail-safe markup
+    const bodyHtml = await textToEmailHtml(String(newsletter.text_body || ""));
+    if (!bodyHtml.trim()) {
+      res.status(400).json({ error: "Newsletter body could not be rendered." });
+      return;
+    }
+
+    const { data: suppressions } = await supabaseAdmin
+      .from("communication_suppressions")
+      .select("user_id, email");
+    const suppressedUserIds = new Set(
+      (suppressions ?? [])
+        .map((r) => r.user_id)
+        .filter(Boolean)
+        .map(String),
+    );
+    const suppressedEmails = new Set(
+      (suppressions ?? [])
+        .map((r) => String(r.email || "").toLowerCase())
+        .filter(Boolean),
+    );
+
+    const settings = await getCommunicationSettings();
+    const provider = getEmailProvider();
+    const subject = String(newsletter.subject);
+
+    let sent = 0;
+    let skipped = 0;
+    const failures: Array<{ userId: string; error: string }> = [];
+
+    for (const userId of [...new Set(parsed.data.userIds)]) {
+      if (suppressedUserIds.has(userId)) {
+        skipped += 1;
+        continue;
+      }
+      const { data: authUser, error: authError } =
+        await supabaseAdmin.auth.admin.getUserById(userId);
+      const to = authUser.user?.email;
+      if (authError || !to) {
+        failures.push({ userId, error: "User email not found" });
+        continue;
+      }
+      if (suppressedEmails.has(to.toLowerCase())) {
+        skipped += 1;
+        continue;
+      }
+
+      try {
+        const unsubscribeUrl = buildRecipientUnsubscribeUrl(userId, to);
+        const html = await wrapEngagementEmailHtml(bodyHtml, {
+          unsubscribeUrl,
+        });
+        const text = appendEngagementEmailTextFooter(
+          String(newsletter.text_body),
+          unsubscribeUrl,
+        );
+        const result = await provider.send({
+          to,
+          subject,
+          html,
+          text,
+          from: settings.default_from_email,
+          replyTo: settings.default_reply_to ?? undefined,
+          idempotencyKey: `newsletter:${id}:${userId}:${Date.now()}`,
+          headers: {
+            "List-Unsubscribe": `<${unsubscribeUrl}>`,
+            "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+          },
+          tags: [
+            { name: "type", value: "NEWSLETTER" },
+            { name: "newsletter_id", value: id.slice(0, 50) },
+          ],
+        });
+
+        if (!result.ok) {
+          failures.push({
+            userId,
+            error: result.error || "Send failed",
+          });
+          await supabaseAdmin.from("communication_logs").insert({
+            user_id: userId,
+            communication_type_id: "NEWSLETTER",
+            channel: "email",
+            provider: provider.name,
+            to_email: to,
+            subject,
+            status: "failed",
+          });
+          continue;
+        }
+
+        sent += 1;
+        await supabaseAdmin.from("communication_logs").insert({
+          user_id: userId,
+          communication_type_id: "NEWSLETTER",
+          channel: "email",
+          provider: provider.name,
+          provider_message_id: result.providerMessageId,
+          to_email: to,
+          subject,
+          status: "sent",
+          sent_at: new Date().toISOString(),
+          scheduled_at: new Date().toISOString(),
+        });
+      } catch (err) {
+        failures.push({
+          userId,
+          error: err instanceof Error ? err.message : "Send failed",
+        });
+      }
+    }
+
+    const now = new Date().toISOString();
+    await supabaseAdmin
+      .from("engagement_newsletters")
+      .update({
+        status: sent > 0 ? "sent" : newsletter.status,
+        last_sent_at: sent > 0 ? now : newsletter.last_sent_at,
+        last_sent_count: sent > 0 ? sent : newsletter.last_sent_count,
+        updated_at: now,
+      })
+      .eq("id", id);
+
+    const { data: updated } = await supabaseAdmin
+      .from("engagement_newsletters")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+
+    res.json({
+      ok: true,
+      sent,
+      skipped,
+      failedCount: failures.length,
+      failures,
+      newsletter: updated ?? newsletter,
+    });
+  } catch (err) {
+    console.error("[AdminEngagement] newsletter send failed:", err);
+    res.status(500).json({
+      error: err instanceof Error ? err.message : "Newsletter send failed",
+    });
+  }
+});
+
+/** Hide a video from the public Stories page (does not delete the file). */
+adminEngagementRouter.post("/watch/hide", async (req, res: Response) => {
+  try {
+    const parsed = z
+      .object({
+        videoUrl: z.string().url().max(2000),
+        note: z.string().trim().max(200).optional(),
+      })
+      .safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Invalid video URL" });
+      return;
+    }
+    const videoUrl = parsed.data.videoUrl.trim();
+    const userId = (req as AuthenticatedRequest).user?.id ?? null;
+    const { error } = await supabaseAdmin.from("engagement_watch_hidden").upsert(
+      {
+        video_url: videoUrl,
+        hidden_by: userId,
+        hidden_at: new Date().toISOString(),
+        note: parsed.data.note || null,
+      },
+      { onConflict: "video_url" },
+    );
+    if (error) {
+      res.status(500).json({ error: error.message });
+      return;
+    }
+    // Drop curated row so it no longer leads the library
+    await supabaseAdmin
+      .from("engagement_watch_videos")
+      .delete()
+      .eq("video_url", videoUrl);
+    res.json({ ok: true, videoUrl });
+  } catch (err) {
+    console.error("[AdminEngagement] watch hide failed:", err);
+    res.status(500).json({
+      error: err instanceof Error ? err.message : "Could not hide video",
+    });
+  }
+});
+
+/** Restore a video onto the public /watch page. */
+adminEngagementRouter.delete("/watch/hide", async (req, res: Response) => {
+  try {
+    const videoUrl = String(
+      req.body?.videoUrl || req.query.videoUrl || "",
+    ).trim();
+    if (!videoUrl) {
+      res.status(400).json({ error: "videoUrl required" });
+      return;
+    }
+    const { error } = await supabaseAdmin
+      .from("engagement_watch_hidden")
+      .delete()
+      .eq("video_url", videoUrl);
+    if (error) {
+      res.status(500).json({ error: error.message });
+      return;
+    }
+    res.json({ ok: true, videoUrl });
+  } catch (err) {
+    console.error("[AdminEngagement] watch unhide failed:", err);
+    res.status(500).json({
+      error: err instanceof Error ? err.message : "Could not restore video",
+    });
+  }
+});
+
+adminEngagementRouter.get("/watch/hidden", async (_req, res: Response) => {
+  try {
+    const { data, error } = await supabaseAdmin
+      .from("engagement_watch_hidden")
+      .select("video_url, hidden_at, note")
+      .order("hidden_at", { ascending: false });
+    if (error) {
+      res.status(500).json({ error: error.message });
+      return;
+    }
+    res.json({ hidden: data ?? [] });
+  } catch (err) {
+    console.error("[AdminEngagement] watch hidden list failed:", err);
+    res.status(500).json({ error: "Failed to load hidden videos" });
+  }
+});
+
+/** Add a video to the public Tebnu Stories library. */
+adminEngagementRouter.post("/watch/videos", async (req, res: Response) => {
+  try {
+    const parsed = z
+      .object({
+        label: z.string().trim().max(120).optional(),
+        videoUrl: z.string().url().max(2000).optional(),
+        fileName: z.string().trim().min(1).max(180).optional(),
+        contentType: z.string().trim().min(3).max(80).optional(),
+        dataBase64: z.string().min(32).max(18_000_000).optional(),
+        slug: z.string().trim().max(80).optional(),
+        description: z.string().trim().max(600).optional(),
+        eyebrow: z.string().trim().max(80).optional(),
+        ctaLabel: z.string().trim().max(80).optional(),
+        ctaHref: z.string().trim().max(500).optional(),
+        category: z.string().trim().max(60).optional(),
+      })
+      .safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Invalid watch video payload" });
+      return;
+    }
+
+    const userId = (req as AuthenticatedRequest).user?.id ?? null;
+    let videoUrl = parsed.data.videoUrl?.trim() || "";
+    let posterUrl: string | null = null;
+    let label =
+      parsed.data.label?.trim() ||
+      parsed.data.fileName
+        ?.replace(/\.[^.]+$/, "")
+        .replace(/^\d+-/, "")
+        .replace(/[_-]+/g, " ")
+        .trim() ||
+      "Watch video";
+
+    if (parsed.data.dataBase64 && parsed.data.contentType && parsed.data.fileName) {
+      const contentType = parsed.data.contentType.toLowerCase();
+      if (!ALLOWED_VIDEO_TYPES.has(contentType)) {
+        res.status(400).json({ error: "Only MP4/WebM/MOV videos are allowed" });
+        return;
+      }
+      const raw = parsed.data.dataBase64.replace(/^data:[^;]+;base64,/, "");
+      let buffer: Buffer;
+      try {
+        buffer = Buffer.from(raw, "base64");
+      } catch {
+        res.status(400).json({ error: "Invalid video data" });
+        return;
+      }
+      if (!buffer.length || buffer.length > VIDEO_MAX_BYTES) {
+        res.status(400).json({ error: "Video must be under 12 MB" });
+        return;
+      }
+
+      await ensureEmailAssetsBucket();
+      const ext =
+        contentType === "video/webm"
+          ? "webm"
+          : contentType === "video/quicktime"
+            ? "mov"
+            : "mp4";
+      const safeBase =
+        parsed.data.fileName
+          .replace(/\.[^.]+$/, "")
+          .replace(/[^a-zA-Z0-9_-]+/g, "-")
+          .replace(/-+/g, "-")
+          .slice(0, 48)
+          .replace(/^-|-$/g, "") || "video";
+      const path = `templates/${Date.now()}-${safeBase}.${ext}`;
+      const { error: uploadError } = await supabaseAdmin.storage
+        .from(EMAIL_ASSETS_BUCKET)
+        .upload(path, buffer, {
+          contentType,
+          upsert: false,
+          cacheControl: "31536000",
+        });
+      if (uploadError) {
+        res.status(500).json({ error: uploadError.message });
+        return;
+      }
+      const { data: pub } = supabaseAdmin.storage
+        .from(EMAIL_ASSETS_BUCKET)
+        .getPublicUrl(path);
+      videoUrl = pub.publicUrl;
+      posterUrl = await createEmailVideoPosterFromBuffer(buffer, path);
+      if (!parsed.data.label?.trim()) {
+        label = safeBase.replace(/-/g, " ");
+      }
+    }
+
+    if (!videoUrl) {
+      res.status(400).json({ error: "Provide a video file or videoUrl" });
+      return;
+    }
+
+    if (!posterUrl && /\.(mp4|webm|mov)(\?|$)/i.test(videoUrl)) {
+      posterUrl = `${videoUrl.split("?")[0].split("#")[0]}.frame.jpg`;
+    }
+
+    const slug =
+      slugifyStoryLabel(parsed.data.slug || label) ||
+      deterministicStorySlug(label, videoUrl);
+
+    // If it was previously hidden, restore it when re-adding
+    await supabaseAdmin
+      .from("engagement_watch_hidden")
+      .delete()
+      .eq("video_url", videoUrl);
+
+    const row = {
+      video_url: videoUrl,
+      label,
+      poster_url: posterUrl,
+      slug,
+      description: parsed.data.description?.trim() || null,
+      eyebrow: parsed.data.eyebrow?.trim() || null,
+      cta_label: parsed.data.ctaLabel?.trim() || null,
+      cta_href: parsed.data.ctaHref?.trim() || null,
+      category: parsed.data.category?.trim() || null,
+      created_by: userId,
+    };
+
+    let data: {
+      id?: string;
+      video_url?: string;
+      label?: string;
+      poster_url?: string | null;
+      slug?: string | null;
+      description?: string | null;
+      eyebrow?: string | null;
+      cta_label?: string | null;
+      cta_href?: string | null;
+      category?: string | null;
+    } | null = null;
+
+    const upserted = await supabaseAdmin
+      .from("engagement_watch_videos")
+      .upsert(row, { onConflict: "video_url" })
+      .select(
+        "id, video_url, label, poster_url, slug, description, eyebrow, cta_label, cta_href, category",
+      )
+      .maybeSingle();
+
+    if (upserted.error) {
+      // Migration 180 may not be applied yet — retry without story columns
+      if (
+        upserted.error.message.includes("slug") ||
+        upserted.error.message.includes("cta_") ||
+        upserted.error.message.includes("description") ||
+        upserted.error.message.includes("eyebrow") ||
+        upserted.error.message.includes("category")
+      ) {
+        const basic = await supabaseAdmin
+          .from("engagement_watch_videos")
+          .upsert(
+            {
+              video_url: videoUrl,
+              label,
+              poster_url: posterUrl,
+              created_by: userId,
+            },
+            { onConflict: "video_url" },
+          )
+          .select("id, video_url, label, poster_url")
+          .maybeSingle();
+        if (basic.error) {
+          res.status(500).json({
+            error:
+              basic.error.message.includes("engagement_watch_videos")
+                ? "Run db/sql/179_engagement_watch_videos.sql in Supabase first"
+                : basic.error.message,
+          });
+          return;
+        }
+        data = basic.data;
+      } else {
+        res.status(500).json({
+          error:
+            upserted.error.message.includes("engagement_watch_videos")
+              ? "Run db/sql/179_engagement_watch_videos.sql (and 180) in Supabase first"
+              : upserted.error.message,
+        });
+        return;
+      }
+    } else {
+      data = upserted.data;
+    }
+
+    const finalUrl = data?.video_url || videoUrl;
+    const finalLabel = data?.label || label;
+    res.json({
+      ok: true,
+      video: {
+        url: finalUrl,
+        label: finalLabel,
+        poster: data?.poster_url || posterUrl,
+        slug: data?.slug || slug || deterministicStorySlug(finalLabel, finalUrl),
+        description: data?.description ?? parsed.data.description ?? null,
+        eyebrow: data?.eyebrow ?? parsed.data.eyebrow ?? null,
+        ctaLabel: data?.cta_label ?? parsed.data.ctaLabel ?? null,
+        ctaHref: data?.cta_href ?? parsed.data.ctaHref ?? null,
+        category: data?.category ?? parsed.data.category ?? null,
+        source: "upload",
+        sourceName: "Stories",
+      },
+    });
+  } catch (err) {
+    console.error("[AdminEngagement] watch video add failed:", err);
+    res.status(500).json({
+      error: err instanceof Error ? err.message : "Could not add video",
+    });
+  }
+});
+
+/** Update story title / copy / CTA for a video (upserts curated row). */
+adminEngagementRouter.patch("/watch/videos", async (req, res: Response) => {
+  try {
+    const parsed = z
+      .object({
+        videoUrl: z.string().url().max(2000),
+        label: z.string().trim().min(1).max(120).optional(),
+        slug: z.string().trim().max(80).optional(),
+        description: z.string().trim().max(1200).nullable().optional(),
+        eyebrow: z.string().trim().max(80).nullable().optional(),
+        ctaLabel: z.string().trim().max(80).nullable().optional(),
+        ctaHref: z.string().trim().max(500).nullable().optional(),
+        category: z.string().trim().max(60).nullable().optional(),
+        posterUrl: z.string().url().max(2000).nullable().optional(),
+      })
+      .safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Invalid story update payload" });
+      return;
+    }
+
+    const videoUrl = parsed.data.videoUrl.trim();
+    const userId = (req as AuthenticatedRequest).user?.id ?? null;
+    const label =
+      parsed.data.label?.trim() ||
+      deterministicStorySlug("story", videoUrl).replace(/-/g, " ");
+    const slug =
+      slugifyStoryLabel(parsed.data.slug || label) ||
+      deterministicStorySlug(label, videoUrl);
+
+    // Unhide if it was hidden
+    await supabaseAdmin
+      .from("engagement_watch_hidden")
+      .delete()
+      .eq("video_url", videoUrl);
+
+    const row: Record<string, unknown> = {
+      video_url: videoUrl,
+      label,
+      slug,
+      created_by: userId,
+    };
+    if (parsed.data.description !== undefined) {
+      row.description = parsed.data.description?.trim() || null;
+    }
+    if (parsed.data.eyebrow !== undefined) {
+      row.eyebrow = parsed.data.eyebrow?.trim() || null;
+    }
+    if (parsed.data.ctaLabel !== undefined) {
+      row.cta_label = parsed.data.ctaLabel?.trim() || null;
+    }
+    if (parsed.data.ctaHref !== undefined) {
+      row.cta_href = parsed.data.ctaHref?.trim() || null;
+    }
+    if (parsed.data.category !== undefined) {
+      row.category = parsed.data.category?.trim() || null;
+    }
+    if (parsed.data.posterUrl !== undefined) {
+      row.poster_url = parsed.data.posterUrl;
+    } else if (/\.(mp4|webm|mov)(\?|$)/i.test(videoUrl)) {
+      row.poster_url = `${videoUrl.split("?")[0].split("#")[0]}.frame.jpg`;
+    }
+
+    const upserted = await supabaseAdmin
+      .from("engagement_watch_videos")
+      .upsert(row, { onConflict: "video_url" })
+      .select(
+        "id, video_url, label, poster_url, slug, description, eyebrow, cta_label, cta_href, category",
+      )
+      .maybeSingle();
+
+    if (upserted.error) {
+      if (
+        upserted.error.message.includes("slug") ||
+        upserted.error.message.includes("cta_") ||
+        upserted.error.message.includes("description") ||
+        upserted.error.message.includes("eyebrow") ||
+        upserted.error.message.includes("category")
+      ) {
+        res.status(500).json({
+          error: "Run db/sql/180_engagement_watch_stories.sql in Supabase first",
+        });
+        return;
+      }
+      res.status(500).json({ error: upserted.error.message });
+      return;
+    }
+
+    const data = upserted.data;
+    res.json({
+      ok: true,
+      video: {
+        url: data?.video_url || videoUrl,
+        label: data?.label || label,
+        poster: data?.poster_url || null,
+        slug: data?.slug || slug,
+        description: data?.description ?? null,
+        eyebrow: data?.eyebrow ?? null,
+        ctaLabel: data?.cta_label ?? null,
+        ctaHref: data?.cta_href ?? null,
+        category: data?.category ?? null,
+        source: "upload",
+        sourceName: "Stories",
+      },
+    });
+  } catch (err) {
+    console.error("[AdminEngagement] watch video update failed:", err);
+    res.status(500).json({
+      error: err instanceof Error ? err.message : "Could not update story",
+    });
+  }
 });

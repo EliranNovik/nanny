@@ -90,7 +90,7 @@ If setting up from scratch, run migrations in this order:
 
 ---
 
-## Engagement Center (173–176)
+## Engagement Center (173–180)
 
 For the Lifecycle & Engagement Center, also run in order:
 
@@ -98,6 +98,10 @@ For the Lifecycle & Engagement Center, also run in order:
 2. `db/sql/174_engagement_journeys.sql`
 3. `db/sql/175_engagement_communications.sql`
 4. `db/sql/176_engagement_email_assets_bucket.sql` (public storage for email footer icons)
+5. `db/sql/177_engagement_newsletters.sql`
+6. `db/sql/178_engagement_watch_hidden.sql`
+7. `db/sql/179_engagement_watch_videos.sql`
+8. `db/sql/180_engagement_watch_stories.sql` (Tebnu Stories `/stories/:slug` metadata)
 
 See `docs/ENGAGEMENT_CENTER.md` for activation steps (pause, templates, journey status).
 

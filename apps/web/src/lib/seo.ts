@@ -54,10 +54,12 @@ export function applyPageSeo({
   title,
   description,
   path,
+  image,
 }: {
   title: string;
   description?: string;
   path: string;
+  image?: string;
 }) {
   const nextTitle = formatPageTitle(title);
   const nextDescription = description?.trim() || DEFAULT_DESCRIPTION;
@@ -68,6 +70,12 @@ export function applyPageSeo({
   setMetaByProperty("og:title", nextTitle);
   setMetaByProperty("og:description", nextDescription);
   setMetaByProperty("og:url", url);
+  setMetaByProperty("og:type", "website");
+  if (image?.trim()) {
+    setMetaByProperty("og:image", absoluteUrl(image.trim()));
+    setMetaByName("twitter:card", "summary_large_image");
+    setMetaByName("twitter:image", absoluteUrl(image.trim()));
+  }
   setCanonical(url);
 }
 
@@ -75,12 +83,14 @@ export function usePageSeo({
   title,
   description,
   path,
+  image,
 }: {
   title: string;
   description?: string;
   path: string;
+  image?: string;
 }) {
   useEffect(() => {
-    applyPageSeo({ title, description, path });
-  }, [title, description, path]);
+    applyPageSeo({ title, description, path, image });
+  }, [title, description, path, image]);
 }

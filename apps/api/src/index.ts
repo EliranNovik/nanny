@@ -27,6 +27,7 @@ import { handleProcessEngagement } from "./routes/engagementCron";
 import { handleResendWebhook } from "./routes/engagementWebhooks";
 import { engagementRouter } from "./routes/engagement";
 import { engagementUnsubscribeRouter } from "./routes/engagementUnsubscribe";
+import { engagementWatchRouter } from "./routes/engagementWatch";
 import { adminEngagementRouter } from "./routes/adminEngagement";
 import { requireCronSecret } from "./middleware/cronSecret";
 import { startPushScheduler } from "./lib/push/startPushScheduler";
@@ -65,7 +66,8 @@ app.post(
   handleResendWebhook,
 );
 
-app.use(express.json({ limit: "4mb" }));
+// 16mb allows engagement image/video template uploads (base64).
+app.use(express.json({ limit: "16mb" }));
 
 // Health check
 app.get("/health", (_, res) => res.json({ ok: true }));
@@ -76,6 +78,7 @@ app.use("/api/og", ogJobRequestRouter);
 app.use("/api/og", ogPublicProfileRouter);
 app.use("/api/contact", contactRouter);
 app.use("/api/engagement/unsubscribe", engagementUnsubscribeRouter);
+app.use("/api/engagement/watch", engagementWatchRouter);
 
 // Translation + push + engagement queue workers — cron secret only (no user JWT)
 app.post(

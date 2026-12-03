@@ -220,6 +220,10 @@ export async function processClaimedJob(job: {
     from: settings.default_from_email,
     replyTo: settings.default_reply_to ?? undefined,
     idempotencyKey: job.dedupe_key || job.id,
+    headers: {
+      "List-Unsubscribe": `<${unsubscribeUrl}>`,
+      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    },
     tags: [
       { name: "type", value: job.communication_type_id.slice(0, 50) },
       { name: "job_id", value: job.id },
