@@ -1,20 +1,64 @@
-import { useEffect, useState, type Ref } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type Ref } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowUpRight, ChevronLeft, Heart, MoreHorizontal, Radar, Share2 } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { BRAND_LOGO_SRC } from "@/lib/brandLogo";
 import { cn } from "@/lib/utils";
+import { LandingSignupAppPreview } from "@/components/landing/LandingSignupAppPreview";
+import OnboardingPage from "@/pages/OnboardingPage";
 
 export const LANDING_CREAM_BG = "bg-[#FAF6EF] dark:bg-[#09090b]";
 
-const HELPERS = [
-  { name: "Maya", photo: "/images/helper_profile_1.png" },
-  { name: "Daniel", photo: "/images/helper_profile_3.png" },
-  { name: "Noa", photo: "/images/helper_profile_4.png" },
+const STORY_PEOPLE = [
+  {
+    id: "daniel",
+    photo: "/images/landing-hero-daniel.jpg?v=2",
+    nameKey: "landing.creamHero.danielName",
+    roleKey: "landing.creamHero.danielRole",
+    timeKey: "landing.creamHero.danielPushTime",
+    bodyKey: "landing.creamHero.danielPushBody",
+  },
+  {
+    id: "maya",
+    photo: "/images/landing-hero-maya.jpg?v=2",
+    nameKey: "landing.creamHero.mayaName",
+    roleKey: "landing.creamHero.mayaRole",
+    timeKey: "landing.creamHero.mayaPushTime",
+    bodyKey: "landing.creamHero.mayaPushBody",
+  },
 ] as const;
 
-/** Phone artwork is drawn at this size, then scaled to the viewport on desktop. */
-const PHONE_W = 280;
-const PHONE_H = 572;
+const HERO_CATEGORIES = [
+  {
+    key: "cleaning",
+    image: "/images/landing-cat-cleaning.png?v=4",
+    labelKey: "landing.creamHero.catCleaning",
+    defaultLabel: "Cleaning",
+  },
+  {
+    key: "childcare",
+    image: "/images/landing-cat-childcare.png?v=4",
+    labelKey: "landing.creamHero.catChildcare",
+    defaultLabel: "Childcare",
+  },
+  {
+    key: "repairs",
+    image: "/images/landing-cat-repairs.png?v=4",
+    labelKey: "landing.creamHero.catRepairs",
+    defaultLabel: "Home repairs",
+  },
+  {
+    key: "delivery",
+    image: "/images/landing-cat-delivery.png?v=4",
+    labelKey: "landing.creamHero.catDelivery",
+    defaultLabel: "Pickup & delivery",
+  },
+] as const;
+
+const HERO_MEDIA = [
+  STORY_PEOPLE[0].photo,
+  STORY_PEOPLE[1].photo,
+  BRAND_LOGO_SRC,
+] as const;
 
 type Props = {
   onFindHelp: () => void;
@@ -24,17 +68,6 @@ type Props = {
   className?: string;
 };
 
-const HERO_MEDIA = [
-  "/images/landing-hero-babysitting.jpg",
-  "/images/landing-phone-nanny.jpg",
-  "/images/helper_profile_1.png",
-  "/images/helper_profile_2.png",
-  "/images/helper_profile_3.png",
-  "/images/helper_profile_4.png",
-  BRAND_LOGO_SRC,
-];
-
-/** Photo, phone, and store buttons appear together, after the headline has had a moment. */
 function useHeroMediaReady() {
   const [ready, setReady] = useState(false);
   useEffect(() => {
@@ -44,7 +77,7 @@ function useHeroMediaReady() {
       settled = true;
       setReady(true);
     };
-    const cap = window.setTimeout(finish, 4000);
+    const cap = window.setTimeout(finish, 2800);
     let pending = HERO_MEDIA.length;
     const tick = () => {
       pending -= 1;
@@ -64,307 +97,88 @@ function useHeroMediaReady() {
   return ready;
 }
 
-/** Desktop phone scale, sized to the hero stage beside the signup panel. */
-function usePhoneScale() {
-  const compute = () => {
-    if (typeof window === "undefined") return 1;
-    const panel = window.innerWidth >= 768 ? Math.min(400, window.innerWidth * 0.34) : 0;
-    const stage = Math.max(320, window.innerWidth - panel);
-    const byHeight = (window.innerHeight * 0.56) / PHONE_H;
-    const byWidth = (stage * 0.3) / PHONE_W;
-    return Math.max(0.58, Math.min(1.2, byHeight, byWidth));
+function splitPushBody(fullBody: string): { title: string; body: string } {
+  const sepIndex = fullBody.indexOf(". ");
+  if (sepIndex === -1) {
+    return { title: fullBody, body: "" };
+  }
+  return {
+    title: fullBody.slice(0, sepIndex),
+    body: fullBody.slice(sepIndex + 2),
   };
-  const [scale, setScale] = useState(compute);
-  useEffect(() => {
-    const onResize = () => setScale(compute());
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
-  return scale;
 }
 
-function HeroPhoto() {
-  return (
-    <img
-      src="/images/landing-hero-babysitting.jpg"
-      alt=""
-      width={1152}
-      height={864}
-      className="h-full w-full object-cover object-center"
-      loading="eager"
-      decoding="async"
-      {...{ fetchpriority: "high" }}
-    />
-  );
-}
-
-function RequestPushNotification({
+function StoryPersonCard({
+  person,
   className,
-  title,
-  body,
-  photo = "/images/helper_profile_2.png",
-  compact = false,
+  style,
 }: {
+  person: (typeof STORY_PEOPLE)[number];
   className?: string;
-  title?: string;
-  body?: string;
-  photo?: string;
-  compact?: boolean;
+  style?: CSSProperties;
 }) {
   const { t } = useTranslation();
+  const { title: pushTitle, body: pushBody } = splitPushBody(t(person.bodyKey));
+
   return (
-    <div
-      className={cn(
-        "absolute z-30 flex w-[19rem] items-start gap-3 rounded-[1.35rem] border border-white/80 bg-white/90 p-3 shadow-[0_20px_45px_-16px_rgba(15,23,42,0.3),0_2px_8px_rgba(15,23,42,0.08)] backdrop-blur-xl",
-        compact && "gap-2 rounded-2xl p-2",
-        className,
-      )}
-    >
-      <span className="relative shrink-0">
+    <figure className={cn("min-w-0", className)} style={style}>
+      <div className="relative overflow-hidden rounded-[1.25rem] bg-zinc-200/70 shadow-[0_24px_50px_-30px_rgba(24,24,27,0.5)] ring-1 ring-black/[0.05] sm:rounded-[1.4rem]">
         <img
-          src={photo}
+          src={person.photo}
           alt=""
-          className={cn("h-12 w-12 rounded-full object-cover ring-1 ring-black/5", compact && "h-11 w-11")}
+          width={864}
+          height={1152}
+          className="aspect-[3/4] w-full object-cover object-[center_20%]"
+          loading="eager"
+          decoding="async"
+          {...{ fetchpriority: "high" }}
         />
-        <span className={cn("absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-black/5", compact && "h-6 w-6")}>
-          <img src={BRAND_LOGO_SRC} alt="" className="h-4 w-auto" />
-        </span>
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center justify-between gap-3">
-          <span className={cn("text-[11px] font-bold uppercase tracking-[0.08em] text-zinc-500", compact && "text-[9px]")}>
-            tebnu
-          </span>
-          <span className={cn("text-[11px] font-medium text-zinc-400", compact && "text-[9px]")}>
-            {t("landing.creamHero.pushNow")}
-          </span>
-        </div>
-        <p className={cn("mt-0.5 truncate text-[14px] font-bold leading-tight text-zinc-950", compact && "text-[12px]")}>
-          {title ?? t("landing.creamHero.pushTitle")}
-        </p>
-        <p className={cn("mt-1 text-[12px] font-medium leading-snug text-zinc-600", compact && "mt-0.5 text-[10px]")}>
-          {body ?? t("landing.creamHero.pushBody")}
-        </p>
-      </div>
-    </div>
-  );
-}
 
-function MapTile() {
-  return (
-    <div className="relative h-[9.5rem] overflow-hidden bg-[#EDF1EA]" aria-hidden>
-      <svg viewBox="0 0 280 152" className="absolute inset-0 h-full w-full" preserveAspectRatio="none">
-        <g stroke="#fff" strokeLinecap="round" fill="none">
-          <path d="M-10 40 L290 18" strokeWidth="7" />
-          <path d="M-10 112 L290 96" strokeWidth="7" />
-          <path d="M62 -10 L48 170" strokeWidth="7" />
-          <path d="M196 -10 L214 170" strokeWidth="7" />
-          <path d="M-10 150 L150 -10" strokeWidth="4" />
-          <path d="M120 170 L290 52" strokeWidth="4" />
-          <path d="M-10 76 L290 62" strokeWidth="3" />
-          <path d="M130 -10 L138 170" strokeWidth="3" />
-        </g>
-        <g fill="#E3E9DF">
-          <rect x="72" y="46" width="44" height="30" rx="4" />
-          <rect x="150" y="104" width="40" height="34" rx="4" />
-          <rect x="222" y="28" width="46" height="26" rx="4" />
-        </g>
-      </svg>
-      <div className="absolute left-1/2 top-[46%] h-[6.5rem] w-[6.5rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-500/[0.12]" />
-      <div className="absolute left-1/2 top-[46%] h-[4.25rem] w-[4.25rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-500/20" />
-      <div className="absolute left-1/2 top-[46%] flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-emerald-600 text-white shadow-[0_4px_10px_rgba(5,150,105,0.45)] ring-[3px] ring-white">
-        <Radar className="h-5 w-5" strokeWidth={2.4} />
-      </div>
-      {[
-        "left-[16%] top-[30%]",
-        "left-[80%] top-[40%]",
-        "left-[24%] top-[70%]",
-      ].map((pos) => (
-        <span key={pos} className={cn("absolute h-2.5 w-2.5 rounded-full bg-emerald-600 ring-2 ring-white", pos)} />
-      ))}
-    </div>
-  );
-}
+        <div
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-[48%] bg-gradient-to-t from-black/40 via-black/10 to-transparent"
+          aria-hidden
+        />
 
-function PhoneMockup() {
-  const { t } = useTranslation();
-  return (
-    <div
-      className="relative rounded-[3rem] bg-[linear-gradient(145deg,#f4f4f5_0%,#71717a_22%,#27272a_48%,#52525b_72%,#d4d4d8_100%)] p-[2px] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.45)]"
-      style={{ width: PHONE_W, height: PHONE_H }}
-    >
-      {/* side buttons */}
-      <span className="absolute -left-[3px] top-[7.5rem] h-8 w-[3px] rounded-l bg-zinc-600" aria-hidden />
-      <span className="absolute -left-[3px] top-[10.5rem] h-12 w-[3px] rounded-l bg-zinc-600" aria-hidden />
-      <span className="absolute -right-[3px] top-[9rem] h-16 w-[3px] rounded-r bg-zinc-600" aria-hidden />
-
-      <div className="h-full w-full rounded-[2.85rem] bg-[#0b0b0d] p-[5px]">
-        <div className="relative flex h-full w-full flex-col overflow-hidden rounded-[2.55rem] bg-white">
-          <div className="relative flex h-11 shrink-0 items-center justify-between px-7 text-[12px] font-semibold text-zinc-900">
-            <span>9:41</span>
-            <span className="absolute left-1/2 top-2.5 h-[1.6rem] w-[5.75rem] -translate-x-1/2 rounded-full bg-black" aria-hidden />
-            <span className="flex items-center gap-1" aria-hidden>
-              <span className="flex items-end gap-[2px]">
-                <span className="h-1.5 w-[3px] rounded-sm bg-zinc-900" />
-                <span className="h-2 w-[3px] rounded-sm bg-zinc-900" />
-                <span className="h-2.5 w-[3px] rounded-sm bg-zinc-900" />
-              </span>
-              <span className="ml-1 h-[11px] w-[22px] rounded-[3px] border border-zinc-900 p-[1.5px]">
-                <span className="block h-full w-[75%] rounded-[1px] bg-zinc-900" />
-              </span>
-            </span>
-          </div>
-
-          <div className="flex h-10 shrink-0 items-center justify-between px-3">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-800 shadow-[0_3px_10px_rgba(24,24,27,0.12)]">
-              <ChevronLeft className="h-5 w-5" strokeWidth={2.25} />
-            </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-800 shadow-[0_3px_10px_rgba(24,24,27,0.12)]">
-              <MoreHorizontal className="h-5 w-5" strokeWidth={2.25} />
-            </span>
-          </div>
-
-          <div className="mt-1 text-center">
-            <div className="mx-auto flex max-w-[14rem] items-center justify-center gap-2 px-2">
+        {/* iOS-style push notification */}
+        <div className="absolute inset-x-1.5 bottom-1.5 z-20 sm:inset-x-3 sm:bottom-3">
+          <div className="rounded-[0.85rem] border border-white/80 bg-white/95 px-2 py-1.5 shadow-[0_14px_32px_-14px_rgba(15,23,42,0.45)] backdrop-blur-xl sm:rounded-[1.15rem] sm:px-3.5 sm:py-2.5">
+            <div className="flex items-center gap-1.5 sm:gap-2">
               <img
-                src="/images/landing-phone-nanny.jpg"
+                src={BRAND_LOGO_SRC}
                 alt=""
-                width={160}
-                height={160}
-                className="h-11 w-11 shrink-0 rounded-full object-cover"
-                decoding="async"
+                className="h-4 w-4 shrink-0 rounded-full object-contain sm:h-6 sm:w-6 lg:h-7 lg:w-7"
               />
-              <p className="text-left text-[1.25rem] font-black leading-[1.05] tracking-tight text-emerald-600">
-                {t("landing.creamHero.phoneCategory")}
+              <p className="truncate text-[9px] font-bold uppercase tracking-[0.06em] text-zinc-500 sm:text-[11px]">
+                tebnu
+                <span className="mx-1 font-semibold text-zinc-400">·</span>
+                <span className="tabular-nums font-semibold text-zinc-500">{t(person.timeKey)}</span>
               </p>
             </div>
-            <p className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-medium italic text-zinc-500">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              {t("landing.creamHero.phoneLive")}
+            <p className="mt-0.5 truncate text-[10.5px] font-bold leading-snug text-zinc-950 sm:mt-1 sm:text-[13.5px]">
+              {pushTitle}
             </p>
-          </div>
-
-          <div className="mt-4">
-            <MapTile />
-          </div>
-
-          <div className="relative z-10 mx-3 -mt-5 flex-1 rounded-[1.4rem] bg-white px-3 pb-[4.75rem] pt-3 shadow-[0_-6px_20px_-8px_rgba(15,23,42,0.18)]">
-            <p className="text-center text-[13px] font-bold text-zinc-900">
-              {t("landing.creamHero.phoneResponded", { count: HELPERS.length })}
-            </p>
-            <div className="mt-2 flex flex-col gap-1.5">
-              {HELPERS.slice(0, 2).map((helper, index) => (
-                <div key={helper.name} className="relative flex items-center gap-2 rounded-xl border border-zinc-100 bg-zinc-50/80 p-1.5 pr-9 shadow-sm">
-                  <span className="relative shrink-0">
-                    <img src={helper.photo} alt="" className="h-10 w-10 rounded-lg object-cover" />
-                    <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1">
-                      <p className="truncate text-[11px] font-black text-zinc-900">{helper.name}</p>
-                      <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-sky-500 text-[8px] font-black text-white">✓</span>
-                    </div>
-                    <p className="mt-0.5 truncate text-[9px] font-semibold text-zinc-500">
-                      {t("landing.creamHero.phoneCategory")}
-                    </p>
-                    <p className="mt-0.5 text-[9px] font-bold text-amber-500">
-                      ★ {index === 0 ? "4.9" : "4.8"}
-                      <span className="font-medium text-zinc-400"> ({index === 0 ? "24" : "18"})</span>
-                      <span className="ml-1 font-medium text-zinc-500">
-                        · {index === 0 ? "0.8" : "1.2"} km {t("landing.creamHero.phoneFromYou")}
-                      </span>
-                    </p>
-                  </div>
-                  <span className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-500 shadow-sm">
-                    <MoreHorizontal className="h-4 w-4" strokeWidth={2.2} />
-                  </span>
-                </div>
-              ))}
-            </div>
-            <div className="absolute inset-x-3 bottom-3 flex items-center gap-2">
-              <div className="flex-1 rounded-full bg-emerald-600 py-3 text-center text-[12px] font-bold text-white shadow-[0_6px_14px_-6px_rgba(5,150,105,0.7)]">
-                {t("landing.creamHero.phoneChoose")}
-              </div>
-              <span className="whitespace-nowrap text-[9px] font-bold leading-tight text-zinc-500">
-                {t("landing.creamHero.phoneMoreHelpers", { count: HELPERS.length - 2 })}
-              </span>
-            </div>
-          </div>
-          <span
-            className="absolute bottom-1.5 left-1/2 z-40 h-1 w-24 -translate-x-1/2 rounded-full bg-zinc-900/75"
-            aria-hidden
-          />
-          <span
-            className="pointer-events-none absolute inset-0 z-30 rounded-[2.55rem] bg-[linear-gradient(118deg,rgba(255,255,255,0.2)_0%,transparent_24%,transparent_72%,rgba(255,255,255,0.08)_100%)]"
-            aria-hidden
-          />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** Phone standing on its bottom edge on the tabletop: pivots on the bottom-right corner, leaning back. */
-function StandingPhone({ scale }: { scale: number }) {
-  return (
-    <div className="relative" style={{ width: PHONE_W * scale, height: PHONE_H * scale }}>
-      {/* overhead light: soft pool of shadow centered under the phone, fading toward the bottom */}
-      <div
-        className="pointer-events-none absolute -bottom-[8%] left-[54%] h-[13%] w-[108%] -translate-x-1/2 rounded-[50%] bg-[radial-gradient(ellipse_at_center,rgba(59,47,36,0.38)_0%,rgba(59,47,36,0.16)_46%,transparent_74%)] blur-xl"
-        aria-hidden
-      />
-      <div
-        className="pointer-events-none absolute -bottom-[4%] left-[52%] h-[6%] w-[84%] -translate-x-1/2 rotate-[3deg] rounded-[50%] bg-black/30 blur-lg"
-        aria-hidden
-      />
-      {/* contact shadow along the edge that touches the table */}
-      <div
-        className="pointer-events-none absolute -bottom-[1.2%] right-[-1%] h-[3%] w-[88%] origin-right rotate-[7deg] rounded-[50%] bg-black/45 blur-[6px]"
-        aria-hidden
-      />
-      <div
-        className="pointer-events-none absolute -bottom-[0.6%] right-[-0.5%] h-[1.6%] w-[18%] rounded-[50%] bg-black/55 blur-[3px]"
-        aria-hidden
-      />
-      <div
-        className="absolute bottom-0 right-0 origin-bottom-right"
-        style={{ transform: `scale(${scale})` }}
-      >
-        <div
-          className="relative origin-bottom-right drop-shadow-[8px_32px_30px_rgba(30,22,15,0.3)]"
-          style={{
-            transform:
-              "perspective(1150px) rotateX(5deg) rotateY(-12deg) rotateZ(7deg)",
-            transformStyle: "preserve-3d",
-          }}
-        >
-          {/* Layered chassis gives the device visible physical depth. */}
-          <div
-            className="absolute inset-0 translate-x-[12px] translate-y-[8px] rounded-[3rem] bg-[#18181b] shadow-[8px_12px_22px_rgba(0,0,0,0.24)]"
-            style={{ transform: "translate3d(12px, 8px, -18px)" }}
-            aria-hidden
-          />
-          <div
-            className="absolute inset-0 translate-x-[7px] translate-y-[5px] rounded-[3rem] bg-[linear-gradient(90deg,#27272a,#71717a_45%,#27272a)] ring-1 ring-black/50"
-            style={{ transform: "translate3d(7px, 5px, -9px)" }}
-            aria-hidden
-          />
-          <div
-            className="relative rounded-[3rem] shadow-[0_3px_0_#18181b,0_5px_0_#71717a]"
-            style={{ transform: "translateZ(5px)" }}
-          >
-            <PhoneMockup />
+            {pushBody ? (
+              <p className="mt-0.5 line-clamp-2 text-[9.5px] font-medium leading-snug text-zinc-600 sm:text-[12px]">
+                {pushBody}
+              </p>
+            ) : null}
           </div>
         </div>
       </div>
-    </div>
+
+      <figcaption className="mt-2.5 text-center text-[13px] font-bold tracking-tight text-zinc-950 sm:mt-3 sm:text-base dark:text-zinc-100">
+        {t(person.nameKey)}
+        <span className="mx-1.5 font-semibold text-zinc-400">·</span>
+        <span className="font-semibold text-zinc-700 dark:text-zinc-300">{t(person.roleKey)}</span>
+      </figcaption>
+    </figure>
   );
 }
 
 export function LandingCreamHero({ onFindHelp, onOfferHelp, ctaRef, className }: Props) {
   const { t } = useTranslation();
-  const phoneScale = usePhoneScale();
   const mediaReady = useHeroMediaReady();
+  const registerFormRef = useRef<HTMLDivElement>(null);
   const reveal = (delayMs: number) =>
     mediaReady
       ? { className: "landing-reveal", style: { animationDelay: `${delayMs}ms` } as const }
@@ -372,154 +186,172 @@ export function LandingCreamHero({ onFindHelp, onOfferHelp, ctaRef, className }:
 
   return (
     <div className={cn("relative overflow-hidden", LANDING_CREAM_BG, className)}>
-      {/* Desktop artwork — measured against the reference layout */}
-      <div className={cn("pointer-events-none absolute inset-y-0 start-0 hidden w-full md:block md:w-[calc(100%-min(400px,34vw))]", reveal(0).className)} style={reveal(0).style} aria-hidden>
-        {/* tabletop */}
-        <div className="absolute bottom-0 left-[22%] right-[44%] h-[19%] bg-[linear-gradient(180deg,rgba(253,251,247,0)_0%,rgba(253,251,247,0.92)_14%,#fdfbf7_100%)] [mask-image:linear-gradient(90deg,transparent_0%,#000_22%)] rtl:left-[44%] rtl:right-[22%] rtl:[mask-image:linear-gradient(270deg,transparent_0%,#000_22%)]" />
-
-        <div className="absolute bottom-[18%] right-[4%] top-[18%] w-[36%] rtl:left-[4%] rtl:right-auto">
-          <div className="absolute inset-0 overflow-hidden rounded-[1.75rem] bg-white shadow-[0_18px_40px_-24px_rgba(15,23,42,0.45)] ring-1 ring-black/5">
-            <HeroPhoto />
-            <div className="absolute inset-x-6 top-6 flex items-center justify-between" aria-hidden>
-              <span className="h-4 w-[32%] rounded-full bg-white/90" />
-              <span className="flex items-center gap-2 rounded-full bg-white/95 px-3.5 py-2.5">
-                <span className="h-5 w-5 rounded-full bg-zinc-200" />
-                <span className="h-3.5 w-12 rounded-full bg-zinc-200" />
-              </span>
-            </div>
-            <div className="absolute inset-x-6 bottom-6 flex flex-col gap-3.5" aria-hidden>
-              <span className="h-4 w-[40%] rounded-full bg-white/90" />
-              <span className="flex items-center gap-3">
-                <span className="h-5 w-[46%] rounded-full bg-white" />
-                <span className="h-5 w-5 rounded-full bg-white" />
-                <span className="h-5 w-5 rounded-full bg-white/75" />
-                <span className="h-5 w-5 rounded-full bg-white/45" />
-              </span>
-            </div>
-            <div className="absolute bottom-5 right-5 flex items-center gap-2 rtl:left-5 rtl:right-auto" aria-hidden>
-              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white shadow-[0_8px_18px_-8px_rgba(15,23,42,0.45)]">
-                <Share2 className="h-5 w-5 text-zinc-700" strokeWidth={2.25} />
-              </span>
-              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white shadow-[0_8px_18px_-8px_rgba(15,23,42,0.45)]">
-                <Heart className="h-6 w-6 fill-red-500 text-red-500" strokeWidth={2.25} />
-              </span>
-            </div>
-          </div>
-        </div>
+      <div
+        className="pointer-events-none absolute inset-0 overflow-hidden [mask-image:radial-gradient(ellipse_85%_80%_at_50%_45%,black_40%,transparent_100%)]"
+        aria-hidden
+      >
+        <div
+          className="h-full w-full opacity-[0.42] dark:opacity-[0.14]"
+          style={{
+            backgroundImage:
+              "radial-gradient(rgba(161, 136, 112, 0.28) 1.25px, transparent 1.25px), radial-gradient(rgba(249, 115, 22, 0.14) 1px, transparent 1px)",
+            backgroundSize: "28px 28px",
+            backgroundPosition: "0 0, 14px 14px",
+          }}
+        />
       </div>
 
-      <div className="relative z-10 flex min-h-[100svh] flex-col justify-start px-5 pb-8 pt-[4.25rem] sm:px-10 md:w-[calc(100%-min(400px,34vw))] md:px-[3.2vw] md:pb-[6vh] md:pt-[6.5rem]">
-        <div className="min-w-0 w-full max-w-xl md:max-w-[min(40rem,54%)]">
-          <h1 className="w-full max-w-full whitespace-normal break-words text-[2.6rem] font-black leading-[0.98] tracking-[-0.045em] text-zinc-950 min-[430px]:text-[3rem] sm:text-6xl md:text-[clamp(3.5rem,5vw,6.25rem)] md:leading-[0.94]">
-            {t("landing.creamHero.title")}
-          </h1>
-          <p className="mt-4 max-w-md text-lg font-medium leading-snug text-zinc-600 sm:mt-6 sm:text-xl md:mt-5 md:text-[clamp(1.05rem,1.45vw,1.5rem)]">
-            {t("landing.creamHero.subtitle")}
-          </p>
+      <div className="relative z-10 flex min-h-[100svh] flex-col justify-between gap-6 px-4 pb-6 pt-20 sm:px-10 sm:pb-8 sm:pt-24 md:w-[calc(100%-min(400px,34vw))] md:px-[2.8vw] md:pt-[5.25rem]">
+        <div className="flex flex-1 flex-col justify-center gap-8 xl:flex-row xl:items-center xl:justify-center xl:gap-10 2xl:gap-14">
+          <div className="min-w-0 w-full max-w-2xl xl:max-w-[28rem] xl:shrink-0 2xl:max-w-[33rem]">
+            <p
+              className={cn(
+                "mb-3 flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.28em] text-orange-600 sm:mb-4",
+                reveal(0).className,
+              )}
+              style={reveal(0).style}
+            >
+              <img
+                src={BRAND_LOGO_SRC}
+                alt=""
+                className="h-6 w-6 shrink-0 rounded-full object-contain md:hidden"
+              />
+              <span>tebnu</span>
+            </p>
+            <h1 className="w-full max-w-[16ch] whitespace-normal break-words text-[2.45rem] font-black leading-[0.98] tracking-[-0.045em] text-zinc-950 min-[430px]:text-[2.85rem] sm:text-5xl md:text-[clamp(2.85rem,4.1vw,5.25rem)] md:leading-[0.95]">
+              {t("landing.creamHero.title")}
+            </h1>
+            <p className="mt-3 max-w-md text-base font-medium leading-snug text-zinc-600 sm:mt-4 sm:text-lg md:text-[clamp(1.05rem,1.25vw,1.45rem)]">
+              {t("landing.creamHero.subtitle")}
+            </p>
+
+            <div
+              ref={ctaRef}
+              className="pointer-events-auto mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 sm:mt-7 sm:gap-x-8"
+            >
+              <button
+                type="button"
+                onClick={onFindHelp}
+                className="inline-flex h-12 items-center gap-2 rounded-full bg-[#F97316] px-7 text-base font-semibold text-white shadow-[0_14px_30px_-14px_rgba(249,115,22,0.9)] transition hover:-translate-y-0.5 hover:bg-orange-600 active:scale-[0.98] sm:h-14 sm:px-8 sm:text-lg"
+              >
+                {t("landing.creamHero.findHelp")}
+                <ArrowUpRight className="h-5 w-5 rtl:-scale-x-100" strokeWidth={2.25} />
+              </button>
+              <button
+                type="button"
+                onClick={onOfferHelp}
+                className="text-base font-medium text-zinc-900 underline decoration-zinc-900 decoration-[1.5px] underline-offset-[7px] transition hover:text-orange-600 hover:decoration-orange-600 sm:text-base"
+              >
+                {t("landing.creamHero.offerHelp")}
+              </button>
+            </div>
+
+            {/* Desktop QR codes for Apple & Google Play */}
+            <div className="mt-7 hidden items-center gap-10 xl:gap-12 md:flex">
+              {[
+                {
+                  key: "apple",
+                  qr: "/images/landing-qr-apple.svg?v=2",
+                  icon: "/app-store-apple.svg",
+                  iconClass: "rounded-md bg-black p-1",
+                  label: t("landing.creamHero.appStoreName"),
+                },
+                {
+                  key: "google",
+                  qr: "/images/landing-qr-google.svg?v=2",
+                  icon: "/google-play-logo.svg",
+                  iconClass: "",
+                  label: t("landing.creamHero.playName"),
+                },
+              ].map((item) => (
+                <div
+                  key={item.key}
+                  className="flex flex-col items-center gap-2"
+                >
+                  <img
+                    src={item.qr}
+                    alt={item.label}
+                    className="h-24 w-24 xl:h-28 xl:w-28 dark:rounded-xl dark:bg-white dark:p-1.5"
+                    loading="lazy"
+                  />
+                  <span className="flex items-center gap-2 text-xs font-semibold text-zinc-800 xl:text-sm dark:text-zinc-200">
+                    <img
+                      src={item.icon}
+                      alt=""
+                      className={cn("h-6 w-6 shrink-0 object-contain", item.iconClass)}
+                    />
+                    {item.label}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-col items-center gap-4 md:hidden">
+            <LandingSignupAppPreview
+              badgesBeside
+              className="w-full max-w-[27rem]"
+              onRegisterClick={() =>
+                registerFormRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })
+              }
+            />
+            <div ref={registerFormRef} className="w-full max-w-md">
+              <OnboardingPage embedded hideAppPreview />
+            </div>
+          </div>
 
           <div
-            ref={ctaRef}
-            className="pointer-events-auto mt-7 flex flex-wrap items-center gap-x-6 gap-y-4 sm:mt-9 sm:gap-x-8 md:mt-[3.4vw] md:gap-x-[2.8vw]"
+            className={cn(
+              "mx-auto grid w-full max-w-[min(32rem,100%)] grid-cols-2 gap-3 sm:max-w-[min(40rem,96%)] sm:gap-4 md:max-w-[min(46rem,96%,64svh)] xl:mx-0 xl:max-w-[min(58rem,62%,74svh)] xl:flex-1 xl:gap-5 2xl:max-w-[min(64rem,64%,78svh)]",
+              reveal(120).className,
+            )}
+            style={reveal(120).style}
           >
-            <button
-              type="button"
-              onClick={onFindHelp}
-              className="inline-flex h-14 items-center gap-2 rounded-full bg-[#F97316] px-8 text-lg font-semibold text-white shadow-[0_14px_30px_-14px_rgba(249,115,22,0.9)] transition hover:bg-orange-600 active:scale-[0.98] sm:h-16 sm:gap-2.5 sm:px-9 sm:text-xl md:h-16 md:px-9 md:text-xl"
-            >
-              {t("landing.creamHero.findHelp")}
-              <ArrowUpRight className="h-5 w-5 sm:h-6 sm:w-6 rtl:-scale-x-100" strokeWidth={2.25} />
-            </button>
-            <button
-              type="button"
-              onClick={onOfferHelp}
-              className="text-base font-medium text-zinc-900 underline decoration-zinc-900 decoration-[1.5px] underline-offset-[7px] transition hover:text-orange-600 hover:decoration-orange-600 sm:text-lg md:text-[clamp(1.05rem,1.6vw,1.5rem)]"
-            >
-              {t("landing.creamHero.offerHelp")}
-            </button>
-          </div>
-          <div className="mt-8 hidden md:block" aria-hidden>
-            <RequestPushNotification className="relative" />
+            {STORY_PEOPLE.map((person, index) => (
+              <StoryPersonCard
+                key={person.id}
+                person={person}
+                className="transition duration-700"
+                style={
+                  mediaReady
+                    ? { animationDelay: `${180 + index * 110}ms` }
+                    : undefined
+                }
+              />
+            ))}
           </div>
         </div>
 
-        {/* Mobile artwork: the post photo, with both notifications sitting on it. */}
-        <div className={cn("relative -mr-5 ml-auto mt-8 h-[32rem] w-[calc(100%+1.25rem)] max-w-[28rem] sm:-mr-10 sm:mt-12 sm:h-[36rem] md:hidden rtl:-ml-5 rtl:mr-auto sm:rtl:-ml-10", reveal(80).className)} style={reveal(80).style} aria-hidden>
-          <div className="absolute inset-x-0 bottom-[4%] top-0">
-            <div className="absolute inset-0 overflow-hidden rounded-[1.5rem] bg-white shadow-[0_18px_40px_-24px_rgba(15,23,42,0.45)] ring-1 ring-black/5">
-              <HeroPhoto />
-              <div className="absolute inset-x-4 top-4 flex items-center justify-between" aria-hidden>
-                <span className="h-3 w-[32%] rounded-full bg-white/90" />
-                <span className="flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1.5">
-                  <span className="h-4 w-4 rounded-full bg-zinc-200" />
-                  <span className="h-2.5 w-8 rounded-full bg-zinc-200" />
-                </span>
-              </div>
-              <div className="absolute inset-x-3 bottom-[14%] flex flex-col gap-1.5">
-                <RequestPushNotification compact className="relative w-full" />
-                <RequestPushNotification
-                  compact
-                  className="relative w-full"
-                  photo="/images/helper_profile_1.png"
-                  title={t("landing.creamHero.acceptTitle")}
-                  body={t("landing.creamHero.acceptBody")}
+        <div
+          className={cn(
+            "mx-auto grid w-full max-w-5xl grid-cols-2 gap-4 pt-2 sm:grid-cols-4 sm:gap-6 2xl:max-w-6xl",
+            reveal(180).className,
+          )}
+          style={reveal(180).style}
+        >
+          {HERO_CATEGORIES.map((cat) => {
+            const label = t(cat.labelKey, { defaultValue: cat.defaultLabel });
+            return (
+              <button
+                key={cat.key}
+                type="button"
+                onClick={onFindHelp}
+                className="group flex flex-col items-center gap-1.5 text-center transition duration-200 hover:-translate-y-1"
+              >
+                <img
+                  src={cat.image}
+                  alt={label}
+                  className="h-16 w-auto object-contain transition-transform duration-200 group-hover:scale-105 sm:h-20 lg:h-24 xl:h-28 2xl:h-32"
+                  loading="eager"
                 />
-              </div>
-              <div className="absolute inset-x-4 bottom-4 flex flex-col gap-2.5 pe-[5.5rem]" aria-hidden>
-                <span className="h-3 w-[40%] rounded-full bg-white/90" />
-                <span className="flex items-center gap-2">
-                  <span className="h-4 w-[46%] rounded-full bg-white" />
-                  <span className="h-4 w-4 rounded-full bg-white" />
-                  <span className="h-4 w-4 rounded-full bg-white/75" />
-                  <span className="h-4 w-4 rounded-full bg-white/45" />
+                <span className="text-xs font-semibold tracking-tight text-zinc-900 sm:text-sm xl:text-base dark:text-zinc-100">
+                  {label}
                 </span>
-              </div>
-              <div className="absolute bottom-3.5 right-3.5 flex items-center gap-1.5 rtl:left-3.5 rtl:right-auto" aria-hidden>
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-[0_8px_18px_-8px_rgba(15,23,42,0.45)]">
-                  <Share2 className="h-4 w-4 text-zinc-700" strokeWidth={2.25} />
-                </span>
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-[0_8px_18px_-8px_rgba(15,23,42,0.45)]">
-                  <Heart className="h-5 w-5 fill-red-500 text-red-500" strokeWidth={2.25} />
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className={cn("pointer-events-auto relative z-30 mt-6 flex items-center gap-2 md:absolute md:bottom-8 md:left-0 md:mt-0", reveal(240).className)} style={reveal(240).style}>
-          <a
-            href="https://testflight.apple.com/join/PesFrQ2m"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex h-8 items-center gap-1.5 rounded-[0.5rem] bg-black px-2 text-left text-white transition hover:bg-zinc-900 active:scale-[0.98] sm:h-10 sm:gap-2 sm:px-2.5"
-          >
-            <img src="/app-store-apple.svg" alt="" className="h-5 w-5 shrink-0 object-contain sm:h-6 sm:w-6" />
-            <span className="leading-none">
-              <span className="block text-[7px] font-medium tracking-wide sm:text-[8px]">{t("landing.creamHero.appStoreOn")}</span>
-              <span className="mt-0.5 block text-[12px] font-semibold tracking-[-0.02em] sm:text-[14px]">{t("landing.creamHero.appStoreName")}</span>
-            </span>
-          </a>
-          <a
-            href="https://play.google.com/store/apps/details?id=com.tebnu.app"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex h-8 items-center gap-1.5 rounded-[0.5rem] border border-white bg-black px-2 text-left text-white shadow-sm transition hover:bg-zinc-900 active:scale-[0.98] sm:h-10 sm:gap-2 sm:border-2 sm:px-2.5"
-          >
-            <img src="/google-play-logo.svg" alt="" className="h-4 w-4 shrink-0 object-contain sm:h-5 sm:w-5" />
-            <span className="leading-none">
-              <span className="block text-[7px] font-medium uppercase tracking-[0.04em] sm:text-[8px]">{t("landing.creamHero.playOn")}</span>
-              <span className="mt-0.5 block text-[12px] font-semibold tracking-[-0.02em] sm:text-[14px]">{t("landing.creamHero.playName")}</span>
-            </span>
-          </a>
+              </button>
+            );
+          })}
         </div>
       </div>
-
-      {/* Desktop phone + chip sit above the copy layer so the chip can overlap it like the reference */}
-      <div className={cn("pointer-events-none absolute inset-y-0 start-0 z-20 hidden w-full md:block md:w-[calc(100%-min(400px,34vw))]", reveal(140).className)} style={reveal(140).style} aria-hidden>
-        <div className="absolute bottom-[8%] left-[34%] rtl:left-auto rtl:right-[34%]">
-          <StandingPhone scale={phoneScale} />
-        </div>
-      </div>
-
     </div>
   );
 }

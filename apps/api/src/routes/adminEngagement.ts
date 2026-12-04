@@ -1366,6 +1366,32 @@ adminEngagementRouter.get("/newsletter-recipients", async (req, res: Response) =
   }
 });
 
+adminEngagementRouter.post("/newsletters/preview", async (req, res: Response) => {
+  try {
+    const parsed = z
+      .object({
+        subject: z.string().optional(),
+        text_body: z.string(),
+      })
+      .safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Invalid preview payload" });
+      return;
+    }
+    const rawBody = parsed.data.text_body || "";
+    const bodyHtml = rawBody.trim()
+      ? await textToEmailHtml(rawBody)
+      : `<p style="margin:0;color:#64748b;font-family:Inter,Arial,sans-serif;">(Empty email body)</p>`;
+    const html = await wrapEngagementEmailHtml(bodyHtml, {
+      unsubscribeUrl: "#preview-unsubscribe",
+    });
+    res.json({ html });
+  } catch (err) {
+    console.error("[AdminEngagement] newsletter preview failed:", err);
+    res.status(500).json({ error: "Failed to render newsletter preview" });
+  }
+});
+
 adminEngagementRouter.post("/newsletters/:id/send", async (req, res: Response) => {
   try {
     const id = req.params.id;

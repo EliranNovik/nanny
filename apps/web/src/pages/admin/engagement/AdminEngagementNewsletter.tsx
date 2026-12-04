@@ -3,18 +3,27 @@ import { Link } from "react-router-dom";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { apiDelete, apiGet, apiPatch, apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { format, formatDistanceToNow } from "date-fns";
 import {
   Check,
+  Eye,
   LayoutGrid,
   Loader2,
+  Monitor,
   Newspaper,
   Plus,
   Save,
   Search,
   Send,
+  Smartphone,
   Trash2,
   Users,
 } from "lucide-react";
@@ -122,6 +131,29 @@ export function AdminEngagementNewsletter({
   const [error, setError] = useState<string | null>(null);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
   const [sendResult, setSendResult] = useState<SendResult | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewHtml, setPreviewHtml] = useState("");
+  const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile">("desktop");
+
+  async function openPreview() {
+    setPreviewLoading(true);
+    setPreviewOpen(true);
+    setError(null);
+    try {
+      const liveBody = editorRef.current?.getTextBody() ?? body;
+      const res = await apiPost<{ html: string }>(
+        "/api/admin/engagement/newsletters/preview",
+        { subject, text_body: liveBody },
+      );
+      setPreviewHtml(res.html);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load preview");
+      setPreviewOpen(false);
+    } finally {
+      setPreviewLoading(false);
+    }
+  }
 
   const active = useMemo(
     () => newsletters.find((n) => n.id === activeId) ?? null,
@@ -590,6 +622,20 @@ export function AdminEngagementNewsletter({
                 size="sm"
                 variant="outline"
                 className="rounded-full border-0 bg-zinc-100 dark:bg-zinc-800"
+                disabled={previewLoading}
+                onClick={() => void openPreview()}
+              >
+                {previewLoading ? (
+                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Eye className="mr-1.5 h-3.5 w-3.5" />
+                )}
+                Preview
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="rounded-full border-0 bg-zinc-100 dark:bg-zinc-800"
                 disabled={saving || sending}
                 onClick={() => void saveDraft()}
               >
@@ -846,6 +892,67 @@ export function AdminEngagementNewsletter({
           </div>
         </section>
       </div>
+
+      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+        <DialogContent className="flex h-[90vh] max-w-4xl flex-col gap-0 overflow-hidden p-0">
+          <DialogHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
+            <div className="min-w-0">
+              <DialogTitle className="text-base font-bold">
+                Email preview
+              </DialogTitle>
+              <p className="mt-0.5 truncate text-xs text-zinc-500">
+                Subject: {subject.trim() || "(No subject)"}
+              </p>
+            </div>
+            <div className="mr-6 inline-flex items-center rounded-full bg-zinc-100 p-1 dark:bg-zinc-800">
+              <button
+                type="button"
+                onClick={() => setPreviewDevice("desktop")}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition",
+                  previewDevice === "desktop"
+                    ? "bg-white text-zinc-950 shadow-sm dark:bg-zinc-900 dark:text-zinc-50"
+                    : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400",
+                )}
+              >
+                <Monitor className="h-3.5 w-3.5" />
+                Desktop
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreviewDevice("mobile")}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition",
+                  previewDevice === "mobile"
+                    ? "bg-white text-zinc-950 shadow-sm dark:bg-zinc-900 dark:text-zinc-50"
+                    : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400",
+                )}
+              >
+                <Smartphone className="h-3.5 w-3.5" />
+                Mobile
+              </button>
+            </div>
+          </DialogHeader>
+          <div className="flex-1 overflow-auto bg-zinc-100 p-4 dark:bg-zinc-950">
+            {previewLoading ? (
+              <div className="flex h-full items-center justify-center gap-2 text-sm text-zinc-500">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Rendering email…
+              </div>
+            ) : (
+              <iframe
+                title="Newsletter email preview"
+                srcDoc={previewHtml}
+                sandbox="allow-popups allow-popups-to-escape-sandbox"
+                className={cn(
+                  "mx-auto block h-full min-h-[560px] rounded-2xl border border-zinc-200/80 bg-white shadow-sm transition-all dark:border-zinc-800",
+                  previewDevice === "mobile" ? "w-[390px]" : "w-full",
+                )}
+              />
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

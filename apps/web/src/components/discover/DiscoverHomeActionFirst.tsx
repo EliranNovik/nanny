@@ -766,7 +766,7 @@ export function DiscoverHomeActionFirst({
       { id: "work" as const, label: t("explore.helpOthersQuestion").replace(/\?|\s\?/g, "").trim() },
     ];
     return (
-      <div className="pointer-events-auto inline-flex rounded-full bg-black/25 p-1 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.35)] backdrop-blur-md">
+      <div className="pointer-events-auto inline-flex items-center gap-5 md:gap-7">
         {options.map((option) => {
           const active = homeMode === option.id;
           return (
@@ -775,10 +775,10 @@ export function DiscoverHomeActionFirst({
               type="button"
               onClick={() => writeDiscoverHomeIntent(option.id)}
               className={cn(
-                "rounded-full px-3.5 py-1.5 text-[13px] font-bold tracking-tight transition md:px-4 md:py-2 md:text-[14px]",
+                "relative pb-1.5 text-[14px] tracking-tight transition-colors md:text-[15px]",
                 active
-                  ? "bg-white text-zinc-950 shadow-sm"
-                  : "text-white/85 hover:bg-white/10 hover:text-white",
+                  ? "font-bold text-white after:absolute after:inset-x-0 after:bottom-0 after:h-[2.5px] after:rounded-full after:bg-white"
+                  : "font-medium text-white/70 hover:text-white",
               )}
             >
               {option.label}

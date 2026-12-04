@@ -26,7 +26,7 @@ import {
   StickyNote,
   MessageCircle,
 } from "lucide-react";
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, type ReactNode } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { LandingSiteHeader } from "@/components/LandingSiteHeader";
 import { BRAND_LOGO_SRC } from "@/lib/brandLogo";
@@ -150,7 +150,7 @@ function landingActivityDetailValue(
 const HOW_IT_WORKS_STEPS = [
   {
     step: 1,
-    image: "/images/how-it-works/screen-categories.webp",
+    image: "/images/how-it-works/screen-categories-v2.png",
     tone: "orange",
   },
   {
@@ -171,6 +171,45 @@ const SUPPORTING_FEATURES = [
   { id: "messages", image: "/images/how-it-works/screen-messages-v3.webp", icon: MessageCircle },
 ] as const;
 
+/** Sleek titanium-rimmed iPhone frame matching LandingSignupAppPreview. */
+function IphoneMockupFrame({
+  image,
+  alt = "",
+  className,
+  children,
+}: {
+  image: string;
+  alt?: string;
+  className?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className={cn("relative mx-auto", className)}>
+      <div className="relative rounded-[2.4rem] bg-[linear-gradient(145deg,#f4f4f5_0%,#71717a_22%,#27272a_48%,#52525b_72%,#d4d4d8_100%)] p-[2.5px] shadow-[0_28px_50px_-20px_rgba(24,24,27,0.5),inset_0_0_0_1px_rgba(255,255,255,0.4)]">
+        <span className="absolute -left-[2.5px] top-20 h-7 w-[2.5px] rounded-l bg-zinc-600" aria-hidden />
+        <span className="absolute -left-[2.5px] top-[7.25rem] h-11 w-[2.5px] rounded-l bg-zinc-600" aria-hidden />
+        <span className="absolute -right-[2.5px] top-[6.25rem] h-14 w-[2.5px] rounded-r bg-zinc-600" aria-hidden />
+        <div className="overflow-hidden rounded-[2.25rem] bg-[#0b0b0d] p-[4px]">
+          <div className="relative aspect-[9/19.5] overflow-hidden rounded-[2rem] bg-white">
+            <img
+              src={image}
+              alt={alt}
+              className="h-full w-full object-cover object-top"
+              loading="lazy"
+              decoding="async"
+            />
+            {children}
+            <span
+              className="pointer-events-none absolute inset-0 rounded-[2rem] bg-[linear-gradient(118deg,rgba(255,255,255,0.16)_0%,transparent_24%,transparent_72%,rgba(255,255,255,0.05)_100%)]"
+              aria-hidden
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function SupportingFeatureScreen({
   feature,
   className,
@@ -179,13 +218,10 @@ function SupportingFeatureScreen({
   className?: string;
 }) {
   return (
-    <div className={cn("relative mx-auto h-[31rem] w-[15rem] rounded-[3rem] border-[3px] border-zinc-500 bg-gradient-to-r from-zinc-950 via-zinc-700 to-black p-[7px] shadow-[0_32px_45px_-20px_rgba(24,24,27,0.48)]", className)}>
-      <span className="absolute -left-[6px] top-24 h-12 w-[4px] rounded-l bg-zinc-700" aria-hidden />
-      <span className="absolute -right-[6px] top-32 h-20 w-[4px] rounded-r bg-zinc-700" aria-hidden />
-      <div className="h-full overflow-hidden rounded-[2.45rem] bg-white">
-        <img src={feature.image} alt="" className="h-full w-full object-cover" loading="lazy" />
-      </div>
-    </div>
+    <IphoneMockupFrame
+      image={feature.image}
+      className={cn("w-[14.5rem] sm:w-[15.25rem]", className)}
+    />
   );
 }
 
@@ -777,9 +813,9 @@ export default function LandingPage() {
           />
           <div
             aria-hidden
-            className="pointer-events-none absolute inset-y-16 z-40 hidden w-px bg-zinc-300 end-[min(400px,34vw)] md:block dark:bg-zinc-700"
+            className="pointer-events-none absolute inset-y-12 z-40 hidden w-px bg-gradient-to-b from-transparent via-zinc-300 to-transparent end-[min(400px,34vw)] md:block dark:via-zinc-700"
           />
-          <aside className="absolute inset-y-0 end-0 z-30 hidden w-[min(400px,34vw)] flex-col overflow-y-auto bg-[#FAF6EF] scrollbar-hide dark:bg-[#09090b] md:flex">
+          <aside className="absolute inset-y-0 end-0 z-30 hidden w-[min(400px,34vw)] flex-col overflow-y-auto border-s border-zinc-200/70 bg-[#FAF6EF] scrollbar-hide dark:border-zinc-800 dark:bg-[#09090b] md:flex">
             <OnboardingPage embedded />
           </aside>
         </section>
@@ -832,18 +868,11 @@ export default function LandingPage() {
                         : "bg-[radial-gradient(circle,rgba(253,186,116,0.34),rgba(254,215,170,0.12)_55%,transparent_72%)]",
                     )}
                   >
-                    <div className="relative h-[27rem] w-[13rem] rounded-[3rem] border-[3px] border-zinc-500 bg-gradient-to-r from-zinc-950 via-zinc-700 to-black p-[7px] shadow-[0_30px_35px_-18px_rgba(24,24,27,0.55),inset_0_0_0_1px_rgba(255,255,255,0.3)] transition-transform duration-700 group-hover:scale-[1.02] lg:h-[31rem] lg:w-[15rem]">
-                      <span className="absolute -left-[6px] top-24 h-12 w-[4px] rounded-l bg-zinc-700 shadow-sm" aria-hidden />
-                      <span className="absolute -left-[6px] top-40 h-16 w-[4px] rounded-l bg-zinc-700 shadow-sm" aria-hidden />
-                      <span className="absolute -right-[6px] top-32 h-20 w-[4px] rounded-r bg-zinc-700 shadow-sm" aria-hidden />
-                      <div className="h-full overflow-hidden rounded-[2.45rem] bg-white">
-                        <img
-                          src={step.image}
-                          alt={t(`landing.steps.${step.step}.imageAlt`)}
-                          className="h-full w-full object-cover"
-                          loading="lazy"
-                        />
-                      </div>
+                    <IphoneMockupFrame
+                      image={step.image}
+                      alt={t(`landing.steps.${step.step}.imageAlt`)}
+                      className="w-[13rem] transition-transform duration-700 group-hover:scale-[1.02] lg:w-[14.75rem]"
+                    >
                       {step.step === 2 && (
                         <div className="absolute left-3 right-3 top-10 z-20 rounded-[1.15rem] border border-white/70 bg-white/95 p-2.5 shadow-[0_12px_30px_rgba(24,24,27,0.28)] backdrop-blur-xl">
                           <div className="flex items-start gap-2.5">
@@ -877,7 +906,7 @@ export default function LandingPage() {
                           </div>
                         </div>
                       )}
-                    </div>
+                    </IphoneMockupFrame>
                   </div>
                   <div className="mt-6 flex w-full max-w-[22rem] items-center justify-center gap-4">
                     <span
@@ -942,18 +971,11 @@ export default function LandingPage() {
             <div className="relative flex min-h-[38rem] items-end justify-center overflow-hidden bg-[radial-gradient(circle_at_55%_45%,rgba(110,231,183,0.22),transparent_55%)] px-8 pt-14">
               <div className="absolute right-[-5rem] top-[-5rem] h-72 w-72 rounded-full border border-emerald-300/20" aria-hidden />
               <div className="absolute right-[-1rem] top-[-1rem] h-52 w-52 rounded-full border border-emerald-300/15" aria-hidden />
-              <div className="relative h-[34rem] w-[16.4rem] translate-y-8 rounded-[3.15rem] border-[3px] border-zinc-500 bg-gradient-to-r from-zinc-950 via-zinc-700 to-black p-[7px] shadow-[0_35px_50px_-20px_rgba(0,0,0,0.65)]">
-                <span className="absolute -left-[6px] top-28 h-14 w-[4px] rounded-l bg-zinc-700" aria-hidden />
-                <span className="absolute -right-[6px] top-36 h-20 w-[4px] rounded-r bg-zinc-700" aria-hidden />
-                <div className="h-full overflow-hidden rounded-[2.55rem] bg-white">
-                  <img
-                    src="/images/how-it-works/screen-offer-help.webp"
-                    alt={t("landing.helperJourney.imageAlt")}
-                    className="h-full w-full object-cover"
-                    loading="lazy"
-                  />
-                </div>
-              </div>
+              <IphoneMockupFrame
+                image="/images/how-it-works/screen-offer-help.webp"
+                alt={t("landing.helperJourney.imageAlt")}
+                className="w-[15.75rem] translate-y-8"
+              />
 
               <div className="absolute left-4 top-24 w-[min(21rem,88%)] rounded-[1.35rem] border border-white/70 bg-white/95 p-3.5 text-zinc-950 shadow-[0_18px_45px_rgba(0,0,0,0.28)] backdrop-blur-xl sm:left-8">
                 <div className="flex items-center gap-3">

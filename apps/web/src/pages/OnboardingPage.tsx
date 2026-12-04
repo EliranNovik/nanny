@@ -38,6 +38,7 @@ import {
 } from "@/lib/pendingProfile";
 import { needsKycVerification, roleHomePath } from "@/lib/kyc";
 import { apiPost } from "@/lib/api";
+import { LandingSignupAppPreview } from "@/components/landing/LandingSignupAppPreview";
 
 type Role = "client" | "freelancer";
 
@@ -67,7 +68,13 @@ function OnboardingTopBar() {
   );
 }
 
-export default function OnboardingPage({ embedded = false }: { embedded?: boolean }) {
+export default function OnboardingPage({
+  embedded = false,
+  hideAppPreview = false,
+}: {
+  embedded?: boolean;
+  hideAppPreview?: boolean;
+}) {
   const { user, profile, loading: authLoading, refreshProfile, applyProfile } = useAuth();
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
@@ -794,10 +801,24 @@ export default function OnboardingPage({ embedded = false }: { embedded?: boolea
         </div>
         )}
 
-        <main className={cn("min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain", embedded ? "bg-[#FAF6EF] px-5 pb-6 dark:bg-[#09090b]" : "px-6 pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] md:px-10 md:pt-6", embedded && step === 1 && "pt-28")}>
-          <div className="mx-auto w-full max-w-[460px] animate-fade-in">
-          <div className={cn("text-center", step === 1 ? "mb-6" : "mb-8 md:mb-10")}>
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+        <main className={cn("min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain", embedded ? (hideAppPreview ? "bg-transparent px-0 pb-2 pt-2" : "bg-[#FAF6EF] px-5 pb-6 dark:bg-[#09090b]") : "px-6 pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] md:px-10 md:pt-6", embedded && !hideAppPreview && step === 1 && "pt-[5.25rem]")}>
+          <div
+            className={cn(
+              "mx-auto w-full max-w-[460px] animate-fade-in",
+              embedded &&
+                step === 1 &&
+                "rounded-[1.6rem] border border-zinc-200/80 bg-white/90 p-5 shadow-[0_24px_48px_-24px_rgba(24,24,27,0.16)] backdrop-blur-xl dark:border-zinc-800/80 dark:bg-zinc-900/90",
+            )}
+          >
+          <div className={cn("text-center", step === 1 ? (embedded ? "mb-4" : "mb-6") : "mb-8 md:mb-10")}>
+            <h1
+              className={cn(
+                "tracking-tight text-foreground",
+                embedded && step === 1
+                  ? "text-[1.35rem] font-extrabold text-zinc-950 dark:text-zinc-50"
+                  : "text-2xl font-semibold",
+              )}
+            >
               {step === 1
                 ? t("onboarding.titleAccount")
                 : step === 2
@@ -1076,28 +1097,29 @@ export default function OnboardingPage({ embedded = false }: { embedded?: boolea
             )}
 
             {step === 1 && (
-              <div className="space-y-4">
+              <div className={cn(embedded ? "space-y-3" : "space-y-4")}>
                 <Button
                   type="button"
                   variant="ghost"
                   className={cn(
-                    "mb-2 w-full rounded-full border font-semibold shadow-none",
+                    "w-full font-semibold transition",
+                    embedded ? "mb-1 h-11 rounded-xl" : "mb-2 rounded-full border shadow-none",
                     embedded
-                      ? "border-black/10 bg-white text-black hover:bg-white hover:text-black"
+                      ? "border border-zinc-200/90 bg-white text-zinc-900 shadow-sm hover:bg-zinc-50 hover:text-zinc-950 active:scale-[0.99] dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
                       : "border-0 bg-zinc-100 text-black hover:bg-zinc-200 hover:text-black dark:bg-zinc-800 dark:text-white dark:hover:bg-zinc-700 dark:hover:text-white",
                   )}
                   onClick={handleGoogleSignUp}
                   disabled={loading}
                 >
-                  <GoogleIcon className="mr-2 h-6 w-6" />
+                  <GoogleIcon className="mr-2 h-5 w-5" />
                   {t("onboarding.googleContinue")}
                 </Button>
-                <div className="relative mb-6 mt-4">
+                <div className={cn("relative", embedded ? "mb-3 mt-2.5" : "mb-6 mt-4")}>
                   <div className="absolute inset-0 flex items-center">
-                    <span className="w-full border-t border-border/60" />
+                    <span className="w-full border-t border-zinc-200/80 dark:border-zinc-800" />
                   </div>
-                  <div className="relative flex justify-center text-xs uppercase">
-                    <span className={cn("px-2 text-muted-foreground", embedded ? "bg-[#FAF6EF] dark:bg-[#09090b]" : "bg-card")}>{t("onboarding.orEmail")}</span>
+                  <div className="relative flex justify-center text-[10px] font-bold uppercase tracking-[0.14em]">
+                    <span className={cn("px-2.5 text-zinc-400", embedded ? "bg-white dark:bg-zinc-900" : "bg-card")}>{t("onboarding.orEmail")}</span>
                   </div>
                 </div>
 
@@ -1141,6 +1163,17 @@ export default function OnboardingPage({ embedded = false }: { embedded?: boolea
                     void handleRegister();
                   }}
                 />
+
+                {embedded ? (
+                  <Button
+                    onClick={() => void handleRegister()}
+                    disabled={loading || !email.trim() || !password.trim()}
+                    className="mt-1 h-11 w-full rounded-full bg-gradient-to-r from-[#F97316] to-[#EA580C] font-semibold text-white shadow-[0_14px_28px_-12px_rgba(249,115,22,0.8)] transition hover:brightness-105 active:scale-[0.99] disabled:opacity-55"
+                  >
+                    {loading ? t("onboarding.creatingAccount") : t("onboarding.createAccount")}
+                    <ArrowRight className="ml-2 h-4 w-4" />
+                  </Button>
+                ) : null}
               </div>
             )}
 
@@ -1148,6 +1181,11 @@ export default function OnboardingPage({ embedded = false }: { embedded?: boolea
         </div>
         </main>
 
+        {embedded && step === 1 ? (
+          !hideAppPreview ? (
+            <LandingSignupAppPreview className="mx-auto mt-4 w-full max-w-[460px] px-5 pb-4" />
+          ) : null
+        ) : (
         <div
           className={cn(
             embedded
@@ -1240,6 +1278,7 @@ export default function OnboardingPage({ embedded = false }: { embedded?: boolea
             )}
           </div>
         </div>
+        )}
       </div>
       </div>
     </div>

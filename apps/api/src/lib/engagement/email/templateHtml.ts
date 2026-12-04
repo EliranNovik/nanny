@@ -30,7 +30,10 @@ function normalizeAlign(value?: string | null): MediaAlign {
 }
 
 const SIZE_TAG_RE =
-  /\[\[(lg|md|sm)\]\]([\s\S]*?)\[\[\/\1\]\]/gi;
+  /\[\[(xl|lg|md|sm|xs)\]\]([\s\S]*?)\[\[\/\1\]\]/gi;
+
+const COLOR_TAG_RE =
+  /\[\[color:(#[0-9a-fA-F]{3,8})\]\]([\s\S]*?)\[\[\/color\]\]/gi;
 
 const BARE_VIDEO_LINE_RE =
   /^(https?:\/\/\S+\.(?:mp4|webm|mov)(?:\?\S*)?)$/i;
@@ -252,23 +255,44 @@ export function videoMarkdown(
 }
 
 const SIZE_STYLES: Record<string, string> = {
-  lg: "font-size:22px;line-height:1.35;font-weight:700;",
-  md: "font-size:18px;line-height:1.4;font-weight:600;",
-  sm: "font-size:13px;line-height:1.5;font-weight:400;color:#4b5563;",
+  xl: "font-size:28px;line-height:1.25;",
+  lg: "font-size:22px;line-height:1.35;",
+  md: "font-size:18px;line-height:1.4;",
+  sm: "font-size:13px;line-height:1.5;",
+  xs: "font-size:11px;line-height:1.5;",
 };
+
+function ctaButtonHtml(url: string, title: string): string {
+  const safeUrl = escapeHtml(url.trim());
+  const safeTitle = escapeHtml(title.trim() || "Learn more");
+  return (
+    `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:14px 0;">` +
+    `<tr><td align="center" bgcolor="#f97316" style="border-radius:999px;background:#f97316;background-image:linear-gradient(135deg,#f97316 0%,#ea580c 100%);">` +
+    `<a href="${safeUrl}" target="_blank" style="display:inline-block;padding:12px 26px;font-family:Inter,Arial,sans-serif;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:999px;">${safeTitle} &rarr;</a>` +
+    `</td></tr></table>`
+  );
+}
 
 /**
  * Inline formatting after HTML escape:
  * - **bold**
  * - _italic_
- * - [[lg]]…[[/lg]] / [[md]]…[[/md]] / [[sm]]…[[/sm]]
+ * - [[xl|lg|md|sm|xs]]…[[/…]]
+ * - [[color:#hex]]…[[/color]]
  */
 function formatInline(escaped: string): string {
   let out = escaped;
-  out = out.replace(SIZE_TAG_RE, (_m, size: string, inner: string) => {
-    const style = SIZE_STYLES[size.toLowerCase()] || SIZE_STYLES.md;
-    return `<span style="${style}">${inner}</span>`;
-  });
+  for (let pass = 0; pass < 6; pass++) {
+    const prev = out;
+    out = out.replace(SIZE_TAG_RE, (_m, size: string, inner: string) => {
+      const style = SIZE_STYLES[size.toLowerCase()] || SIZE_STYLES.md;
+      return `<span style="${style}">${inner}</span>`;
+    });
+    out = out.replace(COLOR_TAG_RE, (_m, color: string, inner: string) => {
+      return `<span style="color:${color};">${inner}</span>`;
+    });
+    if (out === prev) break;
+  }
   out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   out = out.replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,!?:;]|$)/g, "$1<em>$2</em>");
   return out;
@@ -385,6 +409,9 @@ export async function textToEmailHtml(textBody: string): Promise<string> {
     .map((para) => {
       const trimmed = para.trim();
       if (!trimmed) return "";
+      if (trimmed === "[[spacer]]") {
+        return `<div style="height:20px;line-height:20px;font-size:1px;">&nbsp;</div>`;
+      }
 
       const videoRow = trimmed.match(
         /^\[\[videorow(?:\|(left|center|right))?\]\]\n([\s\S]*?)\n\[\[\/videorow\]\]$/i,
@@ -412,6 +439,13 @@ export async function textToEmailHtml(textBody: string): Promise<string> {
       }
       if (BARE_VIDEO_LINE_RE.test(trimmed)) {
         return videoCardHtml(trimmed, "Watch video", "center", assets);
+      }
+
+      const buttonOnly = trimmed.match(
+        /^\[\[button:(https?:\/\/[^\]|\s]+)\|([^\]]+)\]\]$/i,
+      );
+      if (buttonOnly) {
+        return ctaButtonHtml(buttonOnly[1], buttonOnly[2]);
       }
 
       const mdOnly = trimmed.match(/^!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)$/);

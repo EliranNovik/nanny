@@ -38,6 +38,20 @@ export function videoMarkdown(
   return `[[video:${clean}|${title}|${alignment}]]`;
 }
 
+export function buttonMarkdown(url: string, title: string): string {
+  const cleanUrl = url.trim();
+  const cleanTitle = (title.trim() || "Learn more").replace(/[\]|]/g, " ");
+  return `[[button:${cleanUrl}|${cleanTitle}]]`;
+}
+
+function buttonEditorHtml(url: string, title: string): string {
+  const safeUrl = escapeEditorText(url.trim());
+  const cleanTitle = title.trim() || "Learn more";
+  const safeTitle = escapeEditorText(cleanTitle);
+  const inputSize = Math.max(cleanTitle.length, 8);
+  return `<div contenteditable="false" draggable="true" data-tebnu-button-url="${safeUrl}" data-tebnu-button-title="${safeTitle}" class="tebnu-button-block tebnu-media-block"><div class="tebnu-media-toolbar" contenteditable="false"><span class="tebnu-media-kind" draggable="false">Button · ${safeUrl}</span><button type="button" data-tebnu-media-move="up" contenteditable="false" tabindex="-1" title="Move up" aria-label="Move up" class="tebnu-media-btn">↑</button><button type="button" data-tebnu-media-move="down" contenteditable="false" tabindex="-1" title="Move down" aria-label="Move down" class="tebnu-media-btn">↓</button><button type="button" data-tebnu-remove-media="1" contenteditable="false" tabindex="-1" title="Remove" aria-label="Remove button" class="tebnu-media-btn tebnu-media-remove">×</button></div><div class="tebnu-button-preview"><span class="tebnu-cta-pill"><input type="text" class="tebnu-cta-pill-input" data-tebnu-button-title-input="1" value="${safeTitle}" size="${inputSize}" maxlength="80" spellcheck="false" autocomplete="off" title="Click to edit button title" aria-label="Button title" draggable="false" /><span aria-hidden="true">→</span></span></div></div>`;
+}
+
 function mediaControlsHtml(kind: "image" | "video", align: MediaAlign = "center"): string {
   const label = kind === "video" ? "Video" : "Image";
   const alignBtns =
@@ -236,6 +250,39 @@ export const EMAIL_EDITOR_MEDIA_CSS = `
     border-radius: 0;
     display: block;
     margin: 0;
+  }
+  .tebnu-template-editor .tebnu-button-preview {
+    display: flex;
+    justify-content: flex-start;
+    padding: 12px 14px;
+    background: #ffffff;
+  }
+  .tebnu-template-editor .tebnu-cta-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 22px;
+    border-radius: 9999px;
+    background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 700;
+    box-shadow: 0 10px 22px -10px rgba(249, 115, 22, 0.75);
+  }
+  .tebnu-template-editor .tebnu-cta-pill-input {
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: #ffffff;
+    font: inherit;
+    padding: 0;
+    margin: 0;
+    min-width: 60px;
+    cursor: text;
+  }
+  .tebnu-template-editor .tebnu-cta-pill-input:focus {
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
   .tebnu-template-editor .tebnu-media-toolbar {
     display: flex;
@@ -990,8 +1037,26 @@ export function bindEditorMediaDrag(
     onChanged();
   };
 
+  const syncButtonTitle = (input: HTMLInputElement) => {
+    const block = input.closest(".tebnu-button-block") as HTMLElement | null;
+    if (!block || !root.contains(block)) return;
+    const next = input.value.replace(/\s+/g, " ").replace(/[\]|]/g, " ").trim() || "Learn more";
+    if (input.value !== next) input.value = next;
+    input.size = Math.max(next.length, 8);
+    block.setAttribute("data-tebnu-button-title", next);
+    onChanged();
+  };
+
   const onTitleInput = (e: Event) => {
-    const input = (e.target as HTMLElement | null)?.closest?.(
+    const target = e.target as HTMLElement | null;
+    const btnInput = target?.closest?.("[data-tebnu-button-title-input]") as HTMLInputElement | null;
+    if (btnInput && root.contains(btnInput)) {
+      const block = btnInput.closest(".tebnu-button-block") as HTMLElement | null;
+      btnInput.size = Math.max(btnInput.value.length, 8);
+      block?.setAttribute("data-tebnu-button-title", btnInput.value.replace(/[\]|]/g, " "));
+      return;
+    }
+    const input = target?.closest?.(
       "[data-tebnu-video-title-input]",
     ) as HTMLInputElement | null;
     if (!input || !root.contains(input)) return;
@@ -1003,7 +1068,13 @@ export function bindEditorMediaDrag(
   };
 
   const onTitleBlur = (e: Event) => {
-    const input = (e.target as HTMLElement | null)?.closest?.(
+    const target = e.target as HTMLElement | null;
+    const btnInput = target?.closest?.("[data-tebnu-button-title-input]") as HTMLInputElement | null;
+    if (btnInput && root.contains(btnInput)) {
+      syncButtonTitle(btnInput);
+      return;
+    }
+    const input = target?.closest?.(
       "[data-tebnu-video-title-input]",
     ) as HTMLInputElement | null;
     if (!input || !root.contains(input)) return;
@@ -1011,9 +1082,9 @@ export function bindEditorMediaDrag(
   };
 
   const onTitleKeyDown = (e: KeyboardEvent) => {
-    const input = (e.target as HTMLElement | null)?.closest?.(
-      "[data-tebnu-video-title-input]",
-    ) as HTMLInputElement | null;
+    const target = e.target as HTMLElement | null;
+    const input = (target?.closest?.("[data-tebnu-button-title-input]") ||
+      target?.closest?.("[data-tebnu-video-title-input]")) as HTMLInputElement | null;
     if (!input || !root.contains(input)) return;
     e.stopPropagation();
     if (e.key === "Enter") {
@@ -1023,9 +1094,9 @@ export function bindEditorMediaDrag(
   };
 
   const onTitleMouseDown = (e: MouseEvent) => {
-    const input = (e.target as HTMLElement | null)?.closest?.(
-      "[data-tebnu-video-title-input]",
-    ) as HTMLInputElement | null;
+    const target = e.target as HTMLElement | null;
+    const input = (target?.closest?.("[data-tebnu-button-title-input]") ||
+      target?.closest?.("[data-tebnu-video-title-input]")) as HTMLInputElement | null;
     if (!input || !root.contains(input)) return;
     // Keep focus in the title field; don't start media drag / play
     e.stopPropagation();
@@ -1099,11 +1170,20 @@ export function removeMediaUrlFromText(text: string, url: string): string {
 
 function inlineMarkdownToHtml(text: string): string {
   let out = escapeEditorText(text);
-  out = out.replace(
-    /\[\[(lg|md|sm)\]\]([\s\S]*?)\[\[\/\1\]\]/gi,
-    (_m, size: string, inner: string) =>
-      `<span data-size="${size.toLowerCase()}" class="tebnu-size-${size.toLowerCase()}">${inner}</span>`,
-  );
+  for (let pass = 0; pass < 6; pass++) {
+    const prev = out;
+    out = out.replace(
+      /\[\[(xl|lg|md|sm|xs)\]\]([\s\S]*?)\[\[\/\1\]\]/gi,
+      (_m, size: string, inner: string) =>
+        `<span data-size="${size.toLowerCase()}" class="tebnu-size-${size.toLowerCase()}">${inner}</span>`,
+    );
+    out = out.replace(
+      /\[\[color:(#[0-9a-fA-F]{3,8})\]\]([\s\S]*?)\[\[\/color\]\]/gi,
+      (_m, color: string, inner: string) =>
+        `<span data-color="${color}" style="color:${color}">${inner}</span>`,
+    );
+    if (out === prev) break;
+  }
   out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   out = out.replace(
     /(^|[\s(])_([^_\n]+)_(?=[\s).,!?:;]|$)/g,
@@ -1156,6 +1236,17 @@ export function textBodyToEditorHtml(text: string): string {
       }
       if (BARE_VIDEO_LINE_RE.test(trimmed)) {
         return videoEditorHtml(trimmed, "Watch video", "center");
+      }
+
+      if (trimmed === "[[spacer]]") {
+        return "<p><br/></p>";
+      }
+
+      const buttonOnly = trimmed.match(
+        /^\[\[button:(https?:\/\/[^\]|\s]+)\|([^\]]+)\]\]$/i,
+      );
+      if (buttonOnly) {
+        return buttonEditorHtml(buttonOnly[1], buttonOnly[2]);
       }
 
       const mdOnly = trimmed.match(/^!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)$/);
@@ -1240,8 +1331,18 @@ function serializeInlineNode(node: Node): string {
   const tag = el.tagName.toLowerCase();
   const inner = Array.from(el.childNodes).map(serializeInlineNode).join("");
 
-  if (tag === "strong" || tag === "b") return `**${inner}**`;
-  if (tag === "em" || tag === "i") return `_${inner}_`;
+  if (tag === "strong" || tag === "b") {
+    const onlyChild =
+      el.childNodes.length === 1 && el.firstElementChild
+        ? (el.firstElementChild as HTMLElement)
+        : null;
+    const childWeight = onlyChild?.style?.fontWeight;
+    if (childWeight === "normal" || childWeight === "400") {
+      return inner;
+    }
+    return inner ? `**${inner}**` : "";
+  }
+  if (tag === "em" || tag === "i") return inner ? `_${inner}_` : "";
   if (tag === "br") return "\n";
   if (el.dataset.tebnuImage) {
     const src = el.getAttribute("data-tebnu-image") || "";
@@ -1254,9 +1355,20 @@ function serializeInlineNode(node: Node): string {
     return src ? `![${alt}](${src})` : "";
   }
   if (tag === "button") return "";
-  if (tag === "span" && el.dataset.size) {
-    const size = el.dataset.size;
-    return `[[${size}]]${inner}[[/${size}]]`;
+  if (tag === "span") {
+    let wrapped = inner;
+    const fw = el.style?.fontWeight;
+    if (fw === "bold" || (fw && Number(fw) >= 600)) {
+      wrapped = wrapped ? `**${wrapped}**` : "";
+    }
+    if (el.dataset.color) {
+      wrapped = `[[color:${el.dataset.color}]]${wrapped}[[/color]]`;
+    }
+    if (el.dataset.size) {
+      const size = el.dataset.size;
+      wrapped = `[[${size}]]${wrapped}[[/${size}]]`;
+    }
+    return wrapped;
   }
   return inner;
 }
@@ -1339,32 +1451,46 @@ export function editorHtmlToTextBody(root: HTMLElement): string {
         pushBlock(serializeVideoBlock(el));
         return;
       }
+      if (el.dataset.tebnuButtonUrl || el.classList.contains("tebnu-button-block")) {
+        const url = el.getAttribute("data-tebnu-button-url") || "";
+        const title = el.getAttribute("data-tebnu-button-title") || "";
+        if (url) pushBlock(buttonMarkdown(url, title));
+        return;
+      }
       if (el.dataset.tebnuImage || el.classList.contains("tebnu-image-block")) {
         pushBlock(serializeImageBlock(el));
         return;
       }
 
-      if (tag === "h1") {
-        pushBlock(`# ${Array.from(el.childNodes).map(serializeInlineNode).join("")}`);
-        return;
-      }
-      if (tag === "h2") {
-        pushBlock(`## ${Array.from(el.childNodes).map(serializeInlineNode).join("")}`);
-        return;
-      }
-      if (tag === "h3") {
-        pushBlock(`### ${Array.from(el.childNodes).map(serializeInlineNode).join("")}`);
+      if (tag === "h1" || tag === "h2" || tag === "h3") {
+        const text = Array.from(el.childNodes).map(serializeInlineNode).join("").trim();
+        if (text) {
+          const prefix = tag === "h1" ? "#" : tag === "h2" ? "##" : "###";
+          pushBlock(`${prefix} ${text}`);
+        }
         return;
       }
       if (tag === "ul" || tag === "ol") {
-        const items = Array.from(el.querySelectorAll(":scope > li")).map((li) => {
-          const text = Array.from(li.childNodes).map(serializeInlineNode).join("");
-          return `- ${text.trim()}`;
-        });
-        pushBlock(items.join("\n"));
+        const items = Array.from(el.querySelectorAll(":scope > li"))
+          .map((li) => Array.from(li.childNodes).map(serializeInlineNode).join("").trim())
+          .filter(Boolean)
+          .map((text) => `- ${text}`);
+        if (items.length) pushBlock(items.join("\n"));
         return;
       }
       if (tag === "p" || tag === "div") {
+        const rawText = (el.textContent || "").replace(/\u00a0/g, "").trim();
+        const hasMedia = Boolean(
+          el.querySelector(
+            "img, video, [data-tebnu-image], [data-tebnu-video], [data-tebnu-video-row], [data-tebnu-button-url]",
+          ),
+        );
+        if (!rawText && !hasMedia) {
+          if (blocks.length > 0) {
+            blocks.push("[[spacer]]");
+          }
+          return;
+        }
         const videoRowChild = el.querySelector(
           ":scope > [data-tebnu-video-row]",
         ) as HTMLElement | null;
@@ -1396,12 +1522,16 @@ export function editorHtmlToTextBody(root: HTMLElement): string {
           if (src) pushBlock(`![${alt}](${src})`);
           return;
         }
-        // Mixed: serialize children, splitting media into their own blocks
-        const pieces: string[] = [];
+        // Mixed: keep inline nodes together in one paragraph, splitting only on block media
+        let inlineBuf = "";
+        const flushInline = () => {
+          const t = inlineBuf.replace(/\u00a0/g, " ").trim();
+          if (t) pushBlock(t);
+          inlineBuf = "";
+        };
         Array.from(el.childNodes).forEach((child) => {
           if (child.nodeType !== Node.ELEMENT_NODE) {
-            const t = serializeInlineNode(child).trim();
-            if (t) pieces.push(t);
+            inlineBuf += serializeInlineNode(child);
             return;
           }
           const childEl = child as HTMLElement;
@@ -1409,24 +1539,33 @@ export function editorHtmlToTextBody(root: HTMLElement): string {
             childEl.dataset.tebnuVideoRow != null ||
             childEl.classList.contains("tebnu-video-row")
           ) {
+            flushInline();
             const v = serializeVideoRow(childEl);
-            if (v) pieces.push(v);
+            if (v) pushBlock(v);
             return;
           }
           if (childEl.dataset.tebnuVideo) {
+            flushInline();
             const v = serializeVideoBlock(childEl);
-            if (v) pieces.push(v);
+            if (v) pushBlock(v);
             return;
           }
           if (childEl.dataset.tebnuImage || childEl.classList.contains("tebnu-image-block")) {
+            flushInline();
             const img = serializeImageBlock(childEl);
-            if (img) pieces.push(img);
+            if (img) pushBlock(img);
             return;
           }
-          const t = serializeInlineNode(child).trim();
-          if (t) pieces.push(t);
+          if (childEl.dataset.tebnuButtonUrl || childEl.classList.contains("tebnu-button-block")) {
+            flushInline();
+            const url = childEl.getAttribute("data-tebnu-button-url") || "";
+            const title = childEl.getAttribute("data-tebnu-button-title") || "";
+            if (url) pushBlock(buttonMarkdown(url, title));
+            return;
+          }
+          inlineBuf += serializeInlineNode(child);
         });
-        pieces.forEach((p) => pushBlock(p));
+        flushInline();
         return;
       }
       if (tag === "img") {
@@ -1440,6 +1579,9 @@ export function editorHtmlToTextBody(root: HTMLElement): string {
   };
 
   walkBlocks(root.childNodes);
+  while (blocks.length && blocks[blocks.length - 1] === "[[spacer]]") {
+    blocks.pop();
+  }
   return blocks.join("\n\n").trim();
 }
 

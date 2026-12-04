@@ -17,6 +17,8 @@ import {
   ImagePlus,
   List,
   Loader2,
+  MousePointerClick,
+  Palette,
   Type,
   Video,
 } from "lucide-react";
@@ -24,6 +26,7 @@ import {
   EMAIL_EDITOR_MEDIA_CSS,
   appendVideoBesideRow,
   bindEditorMediaDrag,
+  buttonMarkdown,
   editorHtmlToTextBody,
   extractBodyImages,
   extractBodyVideos,
@@ -83,6 +86,11 @@ export const EmailBodyEditor = forwardRef<EmailBodyEditorHandle, Props>(
     const [uploading, setUploading] = useState(false);
     const [uploadProgress, setUploadProgress] = useState<string | null>(null);
     const [mediaUrlDraft, setMediaUrlDraft] = useState("");
+    const [showButtonForm, setShowButtonForm] = useState(false);
+    const [buttonTitleDraft, setButtonTitleDraft] = useState("");
+    const [buttonUrlDraft, setButtonUrlDraft] = useState("");
+    const [showColorBar, setShowColorBar] = useState(false);
+    const [customColor, setCustomColor] = useState("#f97316");
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
@@ -147,29 +155,48 @@ export const EmailBodyEditor = forwardRef<EmailBodyEditorHandle, Props>(
       syncBodyFromEditor();
     }
 
-    function applySizeSpan(size: "lg" | "md" | "sm") {
+    function wrapSelectionWithSpan(
+      attrKey: "size" | "color",
+      applyAttrs: (span: HTMLSpanElement) => void,
+      fallbackText: string,
+      rawHtml: string,
+    ) {
       bodyRef.current?.focus();
       const selection = window.getSelection();
       if (!selection || selection.rangeCount === 0 || selection.isCollapsed) {
-        const placeholder =
-          size === "lg"
-            ? "large text"
-            : size === "md"
-              ? "medium text"
-              : "small text";
-        document.execCommand(
-          "insertHTML",
-          false,
-          `<span data-size="${size}" class="tebnu-size-${size}">${placeholder}</span>`,
-        );
+        document.execCommand("insertHTML", false, rawHtml.replace("__TEXT__", fallbackText));
         syncBodyFromEditor();
         return;
       }
       const range = selection.getRangeAt(0);
+      const ancestor =
+        range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
+          ? (range.commonAncestorContainer as HTMLElement)
+          : range.commonAncestorContainer.parentElement;
+      const existingSame = ancestor?.closest?.(
+        attrKey === "size" ? "span[data-size]" : "span[data-color]",
+      ) as HTMLSpanElement | null;
+      if (
+        existingSame &&
+        bodyRef.current?.contains(existingSame) &&
+        range.toString().trim() === (existingSame.textContent || "").trim()
+      ) {
+        applyAttrs(existingSame);
+        syncBodyFromEditor();
+        return;
+      }
       const selected = range.extractContents();
+      // Unwrap any nested span of the same kind so tags don't stack
+      selected
+        .querySelectorAll(attrKey === "size" ? "span[data-size]" : "span[data-color]")
+        .forEach((inner) => {
+          const parent = inner.parentNode;
+          if (!parent) return;
+          while (inner.firstChild) parent.insertBefore(inner.firstChild, inner);
+          parent.removeChild(inner);
+        });
       const span = document.createElement("span");
-      span.dataset.size = size;
-      span.className = `tebnu-size-${size}`;
+      applyAttrs(span);
       span.appendChild(selected);
       range.insertNode(span);
       selection.removeAllRanges();
@@ -177,6 +204,58 @@ export const EmailBodyEditor = forwardRef<EmailBodyEditorHandle, Props>(
       next.selectNodeContents(span);
       selection.addRange(next);
       syncBodyFromEditor();
+    }
+
+    function applySizeSpan(size: "xl" | "lg" | "md" | "sm" | "xs") {
+      const placeholder =
+        size === "xl"
+          ? "extra large text"
+          : size === "lg"
+            ? "large text"
+            : size === "md"
+              ? "medium text"
+              : size === "sm"
+                ? "small text"
+                : "tiny text";
+      wrapSelectionWithSpan(
+        "size",
+        (span) => {
+          span.dataset.size = size;
+          span.className = `tebnu-size-${size}`;
+        },
+        placeholder,
+        `<span data-size="${size}" class="tebnu-size-${size}">__TEXT__</span>`,
+      );
+    }
+
+    function applyColorSpan(color: string) {
+      wrapSelectionWithSpan(
+        "color",
+        (span) => {
+          span.dataset.color = color;
+          span.style.color = color;
+        },
+        "colored text",
+        `<span data-color="${color}" style="color:${color}">__TEXT__</span>`,
+      );
+    }
+
+    function insertCtaButton() {
+      const title = buttonTitleDraft.trim();
+      const url = buttonUrlDraft.trim();
+      if (!title) {
+        setError("Enter a button title.");
+        return;
+      }
+      if (!/^https?:\/\//i.test(url)) {
+        setError("Enter a full https:// link for the button.");
+        return;
+      }
+      setError(null);
+      insertAtCursor(buttonMarkdown(url, title));
+      setButtonTitleDraft("");
+      setButtonUrlDraft("");
+      setShowButtonForm(false);
     }
 
     function insertAtCursor(snippet: string) {
@@ -372,41 +451,73 @@ export const EmailBodyEditor = forwardRef<EmailBodyEditorHandle, Props>(
               );
             })}
             <span className="mx-1 hidden h-5 w-px bg-zinc-300 sm:block dark:bg-zinc-600" />
-            <div className="flex items-center gap-0.5">
-              <button
-                type="button"
-                title="Large text"
-                aria-label="Large text"
-                disabled={busy}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => applySizeSpan("lg")}
-                className="inline-flex h-8 items-center rounded-lg px-2 text-[13px] font-extrabold text-zinc-600 transition hover:bg-white hover:text-zinc-900 disabled:opacity-50 dark:text-zinc-300 dark:hover:bg-zinc-900"
-              >
-                A
-              </button>
-              <button
-                type="button"
-                title="Medium text"
-                aria-label="Medium text"
-                disabled={busy}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => applySizeSpan("md")}
-                className="inline-flex h-8 items-center rounded-lg px-2 text-[12px] font-bold text-zinc-600 transition hover:bg-white hover:text-zinc-900 disabled:opacity-50 dark:text-zinc-300 dark:hover:bg-zinc-900"
-              >
-                A
-              </button>
-              <button
-                type="button"
-                title="Small text"
-                aria-label="Small text"
-                disabled={busy}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => applySizeSpan("sm")}
-                className="inline-flex h-8 items-center rounded-lg px-2 text-[10px] font-semibold text-zinc-500 transition hover:bg-white hover:text-zinc-900 disabled:opacity-50 dark:text-zinc-400 dark:hover:bg-zinc-900"
-              >
-                A
-              </button>
+            <div className="flex items-center gap-0.5" title="Resize text">
+              {(
+                [
+                  { id: "xl", label: "XL", cls: "text-[14px] font-black" },
+                  { id: "lg", label: "L", cls: "text-[13px] font-extrabold" },
+                  { id: "md", label: "M", cls: "text-[12px] font-bold" },
+                  { id: "sm", label: "S", cls: "text-[11px] font-semibold" },
+                  { id: "xs", label: "XS", cls: "text-[10px] font-medium" },
+                ] as const
+              ).map((sz) => (
+                <button
+                  key={sz.id}
+                  type="button"
+                  title={`${sz.label} text`}
+                  aria-label={`${sz.label} text`}
+                  disabled={busy}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => applySizeSpan(sz.id)}
+                  className={cn(
+                    "inline-flex h-8 items-center rounded-lg px-1.5 text-zinc-600 transition hover:bg-white hover:text-zinc-900 disabled:opacity-50 dark:text-zinc-300 dark:hover:bg-zinc-900",
+                    sz.cls,
+                  )}
+                >
+                  {sz.label}
+                </button>
+              ))}
             </div>
+            <button
+              type="button"
+              title="Text colour"
+              aria-label="Text colour"
+              disabled={busy}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                setShowColorBar((v) => !v);
+                setShowButtonForm(false);
+              }}
+              className={cn(
+                "inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold transition disabled:opacity-50",
+                showColorBar
+                  ? "bg-white text-zinc-950 shadow-sm dark:bg-zinc-900 dark:text-zinc-50"
+                  : "text-zinc-600 hover:bg-white hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-900",
+              )}
+            >
+              <Palette className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Colour</span>
+            </button>
+            <button
+              type="button"
+              title="Add orange gradient button"
+              aria-label="Add orange gradient button"
+              disabled={busy}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                setShowButtonForm((v) => !v);
+                setShowColorBar(false);
+              }}
+              className={cn(
+                "inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold transition disabled:opacity-50",
+                showButtonForm
+                  ? "bg-orange-500 text-white shadow-sm"
+                  : "text-zinc-600 hover:bg-white hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-900",
+              )}
+            >
+              <MousePointerClick className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Button</span>
+            </button>
             <span className="mx-1 hidden h-5 w-px bg-zinc-300 sm:block dark:bg-zinc-600" />
             <button
               type="button"
@@ -445,18 +556,85 @@ export const EmailBodyEditor = forwardRef<EmailBodyEditorHandle, Props>(
               <span className="hidden sm:inline">Video</span>
             </button>
           </div>
+          {showColorBar ? (
+            <div className="flex flex-wrap items-center gap-2 border-b border-zinc-200/80 bg-zinc-50 px-2.5 py-2 dark:border-zinc-700 dark:bg-zinc-800/80">
+              <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
+                Text colour:
+              </span>
+              {[
+                { hex: "#18181b", label: "Dark" },
+                { hex: "#f97316", label: "Orange" },
+                { hex: "#dc2626", label: "Red" },
+                { hex: "#059669", label: "Emerald" },
+                { hex: "#2563eb", label: "Blue" },
+                { hex: "#7c3aed", label: "Violet" },
+                { hex: "#71717a", label: "Gray" },
+              ].map((c) => (
+                <button
+                  key={c.hex}
+                  type="button"
+                  title={c.label}
+                  aria-label={`${c.label} text colour`}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => applyColorSpan(c.hex)}
+                  className="h-5 w-5 rounded-full border border-black/15 shadow-sm transition hover:scale-110"
+                  style={{ backgroundColor: c.hex }}
+                />
+              ))}
+              <label className="ml-1 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
+                <input
+                  type="color"
+                  value={customColor}
+                  onChange={(e) => {
+                    setCustomColor(e.target.value);
+                    applyColorSpan(e.target.value);
+                  }}
+                  className="h-4 w-4 cursor-pointer border-0 bg-transparent p-0"
+                />
+                Custom
+              </label>
+            </div>
+          ) : null}
+          {showButtonForm ? (
+            <div className="flex flex-wrap items-center gap-2 border-b border-zinc-200/80 bg-orange-50/70 px-2.5 py-2 dark:border-zinc-700 dark:bg-zinc-800/80">
+              <input
+                type="text"
+                value={buttonTitleDraft}
+                onChange={(e) => setButtonTitleDraft(e.target.value)}
+                placeholder="Button title (e.g. Post a request)"
+                className="h-8 min-w-[160px] flex-1 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs outline-none focus:ring-2 focus:ring-orange-500/30 dark:border-zinc-700 dark:bg-zinc-900"
+              />
+              <input
+                type="url"
+                value={buttonUrlDraft}
+                onChange={(e) => setButtonUrlDraft(e.target.value)}
+                placeholder="https://tebnu.com/..."
+                className="h-8 min-w-[190px] flex-1 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs outline-none focus:ring-2 focus:ring-orange-500/30 dark:border-zinc-700 dark:bg-zinc-900"
+              />
+              <button
+                type="button"
+                onClick={insertCtaButton}
+                className="inline-flex h-8 items-center rounded-full bg-gradient-to-r from-[#f97316] to-[#ea580c] px-3.5 text-xs font-bold text-white shadow-sm transition hover:brightness-105"
+              >
+                Insert button
+              </button>
+            </div>
+          ) : null}
           <style>{`
             .tebnu-template-editor h1 { font-size: 1.5rem; font-weight: 800; line-height: 1.25; margin: 0 0 0.5rem; }
             .tebnu-template-editor h2 { font-size: 1.25rem; font-weight: 700; line-height: 1.3; margin: 0 0 0.5rem; }
             .tebnu-template-editor h3 { font-size: 1.05rem; font-weight: 700; line-height: 1.35; margin: 0 0 0.4rem; }
-            .tebnu-template-editor p { margin: 0 0 0.65rem; }
+            .tebnu-template-editor p,
+            .tebnu-template-editor > div:not(.tebnu-media-block) { margin: 0 0 12px; }
             .tebnu-template-editor ul { margin: 0 0 0.65rem; padding-left: 1.25rem; list-style: disc; }
             .tebnu-template-editor li { margin: 0 0 0.25rem; }
             .tebnu-template-editor strong, .tebnu-template-editor b { font-weight: 700; }
             .tebnu-template-editor img { max-width: 100%; height: auto; border-radius: 0.75rem; margin: 0.5rem 0; display: block; }
-            .tebnu-template-editor .tebnu-size-lg { font-size: 22px; font-weight: 700; line-height: 1.35; }
-            .tebnu-template-editor .tebnu-size-md { font-size: 18px; font-weight: 600; line-height: 1.4; }
-            .tebnu-template-editor .tebnu-size-sm { font-size: 13px; font-weight: 400; color: #71717a; line-height: 1.5; }
+            .tebnu-template-editor .tebnu-size-xl { font-size: 28px; line-height: 1.25; }
+            .tebnu-template-editor .tebnu-size-lg { font-size: 22px; line-height: 1.35; }
+            .tebnu-template-editor .tebnu-size-md { font-size: 18px; line-height: 1.4; }
+            .tebnu-template-editor .tebnu-size-sm { font-size: 13px; line-height: 1.5; }
+            .tebnu-template-editor .tebnu-size-xs { font-size: 11px; line-height: 1.5; }
             ${EMAIL_EDITOR_MEDIA_CSS}
           `}</style>
           <div
