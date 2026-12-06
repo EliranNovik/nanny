@@ -1,7 +1,9 @@
 import {
   GLOBAL_POSTS_PATH,
-  TEBNU_PUBLIC_ORIGIN,
+  copyTextToClipboard,
+  isTouchMobileShareEnvironment,
   parseProfilePostShareId,
+  publicShareOrigin,
   shortenPostCaption,
 } from "@/lib/profilePostShare";
 import { formatShareMessageText } from "@/lib/shareLandingMeta";
@@ -40,7 +42,7 @@ export function globalJobRequestFeedPath(jobId: string): string {
 
 /** Canonical share URL for a help request (matches mobile app). */
 export function globalJobRequestShareUrl(jobId: string): string {
-  return `${TEBNU_PUBLIC_ORIGIN}${globalJobRequestSharePath(jobId)}`;
+  return `${publicShareOrigin()}${globalJobRequestSharePath(jobId)}`;
 }
 
 export function parseJobRequestShareId(raw: string | null | undefined): string | null {
@@ -76,25 +78,25 @@ export async function shareJobRequest(
 ): Promise<ShareJobRequestResult> {
   const payload = buildJobRequestSharePayload(input);
 
-  try {
-    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+  if (
+    isTouchMobileShareEnvironment() &&
+    typeof navigator !== "undefined" &&
+    typeof navigator.share === "function"
+  ) {
+    try {
       await navigator.share({
         title: payload.title,
         text: payload.text,
         url: payload.url,
       });
       return "shared";
+    } catch (e: unknown) {
+      if ((e as { name?: string })?.name === "AbortError") return "cancelled";
     }
-  } catch (e: unknown) {
-    if ((e as { name?: string })?.name === "AbortError") return "cancelled";
   }
 
-  try {
-    await navigator.clipboard.writeText(payload.url);
-    return "copied";
-  } catch {
-    return "failed";
-  }
+  const copied = await copyTextToClipboard(payload.url);
+  return copied ? "copied" : "failed";
 }
 
 export function feedItemDomId(source: "post" | "job_request" | "availability", id: string): string {

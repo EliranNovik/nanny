@@ -95,11 +95,14 @@ import {
 import { mediaUrl as optimizedMediaUrl } from "@/lib/imageTransform";
 import {
   scrollToProfilePostWhenReady,
-  shareProfilePost,
   parseProfilePostShareId,
   isolatedOfferPostPath,
   GLOBAL_POSTS_PATH,
+  buildProfilePostSharePayloadSync,
+  copyTextToClipboard,
+  isTouchMobileShareEnvironment,
 } from "@/lib/profilePostShare";
+import { ShareLinkModal } from "@/components/ShareLinkModal";
 import { fetchProfilePostById, preloadedProfilePostImageRatio } from "@/lib/fetchProfilePostById";
 import { normalizeAppLocale } from "@/i18n";
 import {
@@ -155,7 +158,7 @@ import {
   isolatedOpenRequestPath,
   parseJobRequestShareId,
   scrollToFeedItemWhenReady,
-  shareJobRequest,
+  buildJobRequestSharePayload,
 } from "@/lib/jobRequestShare";
 import { acceptOpenHelpRequest } from "@/lib/acceptOpenHelpRequest";
 import { toggleJobRequestFavorite } from "@/lib/jobRequestFavorites";
@@ -4313,6 +4316,12 @@ function PostCard({
   };
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [galleryIndex, setGalleryIndex] = useState(0);
+  const [shareModalData, setShareModalData] = useState<{
+    url: string;
+    title: string;
+    text: string;
+    autoCopied: boolean;
+  } | null>(null);
   const [mediaCarouselIndex, setMediaCarouselIndex] = useState(0);
   const [showAllTagged, setShowAllTagged] = useState(false);
   const videoUnmutedByUser = globalVideoUnmuted;
@@ -5001,16 +5010,16 @@ function PostCard({
       (post.source === "job_request" ? "Help request on tebnu" : "Post on tebnu");
     const shareBody = postDescription || effectiveCaption;
 
-    const result =
+    const payload =
       post.source === "job_request"
-        ? await shareJobRequest({
+        ? buildJobRequestSharePayload({
             jobId: post.id,
             authorName,
             caption: effectiveCaption,
             title: shareTitle,
             body: shareBody,
           })
-        : await shareProfilePost({
+        : buildProfilePostSharePayloadSync({
             postId: post.id,
             authorName,
             caption: post.caption,
@@ -5020,23 +5029,40 @@ function PostCard({
             mediaType: post.media_type,
           });
 
-    if (result === "cancelled") return;
-    if (result === "copied") {
-      addToast({
-        title: "Link copied",
-        description:
-          post.source === "job_request"
-            ? "Paste anywhere to share this request."
-            : "Paste anywhere to share this post.",
-        variant: "success",
+    let sharedViaNative = false;
+    if (
+      isTouchMobileShareEnvironment() &&
+      typeof navigator !== "undefined" &&
+      typeof navigator.share === "function"
+    ) {
+      try {
+        await navigator.share({
+          title: payload.title,
+          text: payload.text,
+          url: payload.url,
+        });
+        sharedViaNative = true;
+      } catch (err: unknown) {
+        if ((err as { name?: string })?.name === "AbortError") return;
+      }
+    }
+
+    if (!sharedViaNative) {
+      const copied = await copyTextToClipboard(payload.url);
+      setShareModalData({
+        ...payload,
+        autoCopied: copied,
       });
-    } else if (result === "failed") {
-      addToast({
-        title: "Could not share",
-        description: "Try copying the page URL manually.",
-        variant: "error",
-      });
-      return;
+      if (copied) {
+        addToast({
+          title: "Link copied",
+          description:
+            post.source === "job_request"
+              ? "Paste anywhere to share this request."
+              : "Paste anywhere to share this post.",
+          variant: "success",
+        });
+      }
     }
 
     if (!currentUserId) return;
@@ -7704,6 +7730,17 @@ function PostCard({
           initialIndex={galleryIndex}
         />
       ) : null}
+
+      <ShareLinkModal
+        open={Boolean(shareModalData)}
+        onOpenChange={(open) => {
+          if (!open) setShareModalData(null);
+        }}
+        url={shareModalData?.url ?? ""}
+        title={shareModalData?.title ?? ""}
+        text={shareModalData?.text ?? ""}
+        autoCopied={shareModalData?.autoCopied ?? false}
+      />
 
       {saveNoticeOpen ? (
         <div

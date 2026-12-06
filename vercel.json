@@ -14,6 +14,50 @@
       "destination": "/api/profile-preview?id=:id"
     },
     {
+      "source": "/posts/:id",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(WhatsApp|facebookexternalhit|Twitterbot|LinkedInBot|Slackbot|TelegramBot|Discordbot|Applebot|Pinterest).*"
+        }
+      ],
+      "destination": "/api/post-preview?kind=post&id=:id"
+    },
+    {
+      "source": "/offers/:id",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(WhatsApp|facebookexternalhit|Twitterbot|LinkedInBot|Slackbot|TelegramBot|Discordbot|Applebot|Pinterest).*"
+        }
+      ],
+      "destination": "/api/post-preview?kind=post&id=:id"
+    },
+    {
+      "source": "/requests/:id",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(WhatsApp|facebookexternalhit|Twitterbot|LinkedInBot|Slackbot|TelegramBot|Discordbot|Applebot|Pinterest).*"
+        }
+      ],
+      "destination": "/api/post-preview?kind=request&id=:id"
+    },
+    {
+      "source": "/open-requests/:id",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(WhatsApp|facebookexternalhit|Twitterbot|LinkedInBot|Slackbot|TelegramBot|Discordbot|Applebot|Pinterest).*"
+        }
+      ],
+      "destination": "/api/post-preview?kind=request&id=:id"
+    },
+    {
       "source": "/((?!assets/|\\.well-known/|.*\\..*).*)",
       "destination": "/index.html"
     }

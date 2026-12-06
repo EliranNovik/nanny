@@ -9,6 +9,53 @@ import { formatShareMessageText } from "@/lib/shareLandingMeta";
 export const GLOBAL_POSTS_PATH = "/community/feed";
 export const TEBNU_PUBLIC_ORIGIN = "https://www.tebnu.com";
 
+export function publicShareOrigin(): string {
+  if (typeof window !== "undefined") {
+    const host = window.location.hostname;
+    if (host && host !== "localhost" && host !== "127.0.0.1") {
+      return window.location.origin;
+    }
+  }
+  return TEBNU_PUBLIC_ORIGIN;
+}
+
+export async function copyTextToClipboard(text: string): Promise<boolean> {
+  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText && typeof window !== "undefined" && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall through to execCommand fallback (e.g. Chrome permission / gesture edge cases).
+    }
+  }
+  if (typeof document === "undefined") return false;
+  try {
+    const textarea = document.createElement("textarea");
+    textarea.value = text;
+    textarea.setAttribute("readonly", "");
+    textarea.style.position = "fixed";
+    textarea.style.top = "-9999px";
+    textarea.style.left = "-9999px";
+    textarea.style.opacity = "0";
+    document.body.appendChild(textarea);
+    textarea.focus();
+    textarea.select();
+    textarea.setSelectionRange(0, text.length);
+    const ok = document.execCommand("copy");
+    document.body.removeChild(textarea);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+export function isTouchMobileShareEnvironment(): boolean {
+  if (typeof window === "undefined" || typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent || "";
+  if (/Android|iPhone|iPad|iPod/i.test(ua)) return true;
+  return Boolean(window.matchMedia?.("(pointer: coarse)")?.matches && navigator.maxTouchPoints > 0);
+}
+
 const DEFAULT_CAPTION_MAX = 140;
 
 const PROFILE_POST_UUID_RE =
@@ -46,7 +93,7 @@ export function globalProfilePostFeedPath(postId: string): string {
 
 /** Canonical share URL for a profile post (matches mobile app). */
 export function globalProfilePostShareUrl(postId: string): string {
-  return `${TEBNU_PUBLIC_ORIGIN}${globalProfilePostSharePath(postId)}`;
+  return `${publicShareOrigin()}${globalProfilePostSharePath(postId)}`;
 }
 
 /** Plain-text caption trimmed for share sheets and link previews. */
@@ -78,37 +125,9 @@ export type ProfilePostSharePayload = {
   files?: File[];
 };
 
-function shareImageFilename(title: string, mimeType: string): string {
-  const base =
-    title
-      .normalize("NFKD")
-      .replace(/[^\p{L}\p{N}]+/gu, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 70) || "tebnu-post";
-  const ext = mimeType.includes("png") ? "png" : "jpg";
-  return `${base}.${ext}`;
-}
-
-async function imageFileForShare(
-  mediaUrl: string,
-  title: string,
-): Promise<File | null> {
-  try {
-    const res = await fetch(mediaUrl);
-    if (!res.ok) return null;
-    const blob = await res.blob();
-    if (!blob.type.startsWith("image/")) return null;
-    return new File([blob], shareImageFilename(title, blob.type), {
-      type: blob.type || "image/jpeg",
-    });
-  } catch {
-    return null;
-  }
-}
-
-export async function buildProfilePostSharePayload(
+export function buildProfilePostSharePayloadSync(
   input: ProfilePostShareInput,
-): Promise<ProfilePostSharePayload> {
+): ProfilePostSharePayload {
   const url = globalProfilePostShareUrl(input.postId);
   const authorName = input.authorName?.trim() || "Member";
   const title =
@@ -126,16 +145,13 @@ export async function buildProfilePostSharePayload(
     url,
   });
 
-  const payload: ProfilePostSharePayload = { url, title, text };
+  return { url, title, text };
+}
 
-  if (input.mediaType === "image" && input.mediaUrl) {
-    const file = await imageFileForShare(input.mediaUrl, title);
-    if (file && navigator.canShare?.({ files: [file] })) {
-      payload.files = [file];
-    }
-  }
-
-  return payload;
+export async function buildProfilePostSharePayload(
+  input: ProfilePostShareInput,
+): Promise<ProfilePostSharePayload> {
+  return buildProfilePostSharePayloadSync(input);
 }
 
 export type ShareProfilePostResult = "shared" | "copied" | "cancelled" | "failed";
@@ -143,36 +159,27 @@ export type ShareProfilePostResult = "shared" | "copied" | "cancelled" | "failed
 export async function shareProfilePost(
   input: ProfilePostShareInput,
 ): Promise<ShareProfilePostResult> {
-  const payload = await buildProfilePostSharePayload(input);
+  const payload = buildProfilePostSharePayloadSync(input);
 
-  try {
-    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
-      const shareData: ShareData = {
+  if (
+    isTouchMobileShareEnvironment() &&
+    typeof navigator !== "undefined" &&
+    typeof navigator.share === "function"
+  ) {
+    try {
+      await navigator.share({
         title: payload.title,
         text: payload.text,
         url: payload.url,
-      };
-      if (
-        payload.files?.length &&
-        navigator.canShare?.({ ...shareData, files: payload.files })
-      ) {
-        await navigator.share({ ...shareData, files: payload.files });
-      } else {
-        await navigator.share(shareData);
-      }
+      });
       return "shared";
+    } catch (e: unknown) {
+      if ((e as { name?: string })?.name === "AbortError") return "cancelled";
     }
-  } catch (e: unknown) {
-    if ((e as { name?: string })?.name === "AbortError") return "cancelled";
   }
 
-  try {
-    // URL only — caption in the same clipboard string breaks links in messengers.
-    await navigator.clipboard.writeText(payload.url);
-    return "copied";
-  } catch {
-    return "failed";
-  }
+  const copied = await copyTextToClipboard(payload.url);
+  return copied ? "copied" : "failed";
 }
 
 type ScrollToPostOpts = {
