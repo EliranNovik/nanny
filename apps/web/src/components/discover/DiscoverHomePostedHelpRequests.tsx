@@ -138,6 +138,7 @@ function NearbyRequestRow({
   saved,
   saveBusy,
   onToggleSave,
+  carouselCard = false,
 }: {
   row: DiscoverOpenHelpRequestRow;
   onOpen: () => void;
@@ -149,6 +150,7 @@ function NearbyRequestRow({
   saved: boolean;
   saveBusy: boolean;
   onToggleSave: () => void;
+  carouselCard?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -230,9 +232,21 @@ function NearbyRequestRow({
           onOpen();
         }
       }}
-      className="group relative flex h-[10rem] w-full cursor-pointer items-stretch gap-2.5 overflow-visible rounded-[20px] bg-white p-0 pe-2 text-left md:h-auto md:flex-col md:gap-0 md:pe-0 shadow-[0_5px_20px_rgba(15,23,42,0.08)] outline-none transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_26px_rgba(15,23,42,0.12)] focus-visible:ring-2 focus-visible:ring-emerald-500/70 focus-visible:ring-offset-2 dark:bg-[#1d1f21] dark:shadow-none"
+      className={cn(
+        "group relative flex w-full cursor-pointer items-stretch overflow-visible rounded-[20px] bg-white p-0 text-left shadow-[0_5px_20px_rgba(15,23,42,0.08)] outline-none transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_26px_rgba(15,23,42,0.12)] focus-visible:ring-2 focus-visible:ring-emerald-500/70 focus-visible:ring-offset-2 dark:bg-[#1d1f21] dark:shadow-none",
+        carouselCard
+          ? "h-auto flex-col gap-0 pe-0"
+          : "h-[10rem] gap-2.5 pe-2 md:h-auto md:flex-col md:gap-0 md:pe-0",
+      )}
     >
-      <div className="relative w-[9.25rem] shrink-0 self-stretch overflow-hidden rounded-s-[20px] bg-zinc-200 dark:bg-zinc-800 md:aspect-[4/3] md:w-full md:self-auto md:rounded-b-none md:rounded-t-[20px]">
+      <div
+        className={cn(
+          "relative shrink-0 overflow-hidden bg-zinc-200 dark:bg-zinc-800",
+          carouselCard
+            ? "aspect-[4/3] w-full rounded-t-[20px]"
+            : "w-[9.25rem] self-stretch rounded-s-[20px] md:aspect-[4/3] md:w-full md:self-auto md:rounded-b-none md:rounded-t-[20px]",
+        )}
+      >
         {image ? (
           <img
             key={image}
@@ -264,7 +278,14 @@ function NearbyRequestRow({
           </div>
         ) : null}
       </div>
-      <div className="flex min-w-0 w-0 flex-1 basis-0 flex-col justify-center py-3 md:w-auto md:justify-start md:px-4 md:py-0 md:pt-2.5">
+      <div
+        className={cn(
+          "flex min-w-0 flex-col",
+          carouselCard
+            ? "w-full justify-start px-3.5 pb-3.5 pt-2.5"
+            : "w-0 flex-1 basis-0 justify-center py-3 md:w-auto md:justify-start md:px-4 md:py-0 md:pt-2.5",
+        )}
+      >
         <span className="mb-1 flex min-w-0 items-center gap-1.5">
           <Avatar className="h-6 w-6 md:h-7 md:w-7">
             <AvatarImage src={authorPhoto ?? undefined} alt="" />
@@ -873,6 +894,7 @@ export function DiscoverHomePostedHelpRequests({
                 saved={savedJobIds.has(row.id)}
                 saveBusy={savingJobId === row.id}
                 onToggleSave={() => void handleToggleSave(row.id)}
+                carouselCard={layout === "carousel"}
               />
             ))}
           </div>

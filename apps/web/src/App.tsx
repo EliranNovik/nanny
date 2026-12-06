@@ -122,8 +122,6 @@ import EditFeedPostPage from "@/pages/EditFeedPostPage";
 import {
   LegacySharedPostRedirect,
   LegacySharedRequestRedirect,
-  SharedPostLandingPage,
-  SharedRequestLandingPage,
 } from "@/pages/SharedContentLandingPage";
 import GroupInviteLandingPage from "@/pages/GroupInviteLandingPage";
 import KycVerificationPage from "@/pages/KycVerificationPage";
@@ -487,8 +485,8 @@ function AppRoutes() {
             </ProtectedRoute>
           }
         />
-        <Route path="/posts/:id" element={<SharedPostLandingPage />} />
-        <Route path="/requests/:id" element={<SharedRequestLandingPage />} />
+        <Route path="/posts/:id" element={<IsolatedFeedPostPage kind="post" />} />
+        <Route path="/requests/:id" element={<IsolatedFeedPostPage kind="request" />} />
         <Route path="/groups/:id/invite" element={<GroupInviteLandingPage />} />
         <Route path="/groups/:id" element={<GroupInviteLandingPage />} />
         <Route path="/p/:id" element={<LegacySharedPostRedirect />} />

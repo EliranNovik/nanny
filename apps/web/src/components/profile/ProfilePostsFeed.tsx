@@ -39,7 +39,6 @@ import {
   ChevronRight,
   Phone,
   Star,
-  ShieldCheck,
   UsersRound,
 } from "lucide-react";
 import { WhatsAppIcon, TelegramIcon } from "@/components/BrandIcons";
@@ -5656,7 +5655,7 @@ function PostCard({
                 cardPadX,
                 engagementUnderMedia
                   ? isolateFocusedPost
-                    ? "mt-4 pb-1 pt-1"
+                    ? "mt-1.5 pb-0 pt-0"
                     : !hasMedia
                       ? "mt-1 pb-1 pt-4"
                       : "mt-0 pb-1 pt-0.5"
@@ -6458,7 +6457,6 @@ function PostCard({
               );
             })}
           </div>
-          {currentUserId ? renderEngagementRow(true) : null}
         </div>
       ) : null}
       {hasMedia && hasMultipleMedia ? (
@@ -6619,7 +6617,6 @@ function PostCard({
             </div>
           ) : null}
           {portraitMediaGlassOverlay}
-          {isolateFocusedPost && currentUserId ? renderEngagementRow(true) : null}
         </div>
       ) : null}
       {hasMedia && !hasMultipleMedia && mediaUrl && effectiveMediaType === "image" && (
@@ -6724,7 +6721,6 @@ function PostCard({
             </div>
           ) : null}
           {portraitMediaGlassOverlay}
-          {isolateFocusedPost && currentUserId ? renderEngagementRow(true) : null}
           </div>
         </div>
       )}
@@ -6913,12 +6909,11 @@ function PostCard({
             </div>
           ) : null}
           {portraitMediaGlassOverlay}
-          {isolateFocusedPost && currentUserId ? renderEngagementRow(true) : null}
           </div>
         </div>
       )}
 
-      {isGlobalFeed && hasMedia && !isolateFocusedPost
+      {isGlobalFeed && hasMedia && (!isolateFocusedPost || currentUserId)
         ? renderEngagementRow()
         : null}
 
@@ -7120,41 +7115,46 @@ function PostCard({
                       </p>
                     ) : null}
                     {!isIdentityVerified(viewerProfile) ? (
-                      <section className="mt-4 overflow-hidden rounded-2xl border border-sky-200/80 bg-gradient-to-br from-sky-50 via-white to-orange-50/60 p-4 shadow-sm dark:border-sky-500/20 dark:from-sky-950/35 dark:via-zinc-900 dark:to-zinc-900">
-                        <div className="flex items-start gap-3">
-                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600 dark:bg-sky-500/20 dark:text-sky-400">
-                            <ShieldCheck className="h-5 w-5" aria-hidden />
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5">
-                              <h4 className="text-[14px] font-bold text-zinc-950 dark:text-zinc-50">
-                                {t("profile.identity.title")}
-                              </h4>
-                              <BadgeCheck
-                                className="h-4 w-4 shrink-0"
-                                fill="#0ea5e9"
-                                color="#ffffff"
-                                aria-hidden
-                              />
-                            </div>
-                            <p className="mt-1 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
-                              {t("profile.identity.description")}
-                            </p>
+                      <section className="mt-4 overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-[0_8px_28px_-12px_rgba(15,23,42,0.12)] dark:border-zinc-800 dark:bg-zinc-900">
+                        <div className="relative aspect-[16/9] w-full overflow-hidden bg-zinc-100 dark:bg-zinc-800">
+                          <img
+                            src="/images/id-card-scan.png"
+                            alt=""
+                            className="h-full w-full object-cover"
+                            loading="lazy"
+                            decoding="async"
+                          />
+                          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/75 via-black/30 to-transparent" />
+                          <div className="absolute bottom-3 start-3.5 end-3.5 flex items-center gap-1.5">
+                            <h4 className="text-[15px] font-bold tracking-tight text-white drop-shadow-sm">
+                              {t("profile.identity.title")}
+                            </h4>
+                            <BadgeCheck
+                              className="h-4 w-4 shrink-0 drop-shadow-sm"
+                              fill="#0ea5e9"
+                              color="#ffffff"
+                              aria-hidden
+                            />
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (!currentUserId) {
-                              openGuestAuthPrompt({ variant: "engage" });
-                              return;
-                            }
-                            navigate(roleAccountVerifyPath(viewerProfile?.role ?? "client"));
-                          }}
-                          className="mt-3.5 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-full bg-zinc-900 px-4 text-xs font-bold text-white transition hover:bg-zinc-800 active:scale-[0.98] dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
-                        >
-                          <span>{t("profile.identity.verifyYourself")}</span>
-                        </button>
+                        <div className="p-4">
+                          <p className="text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+                            {t("profile.identity.description")}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!currentUserId) {
+                                openGuestAuthPrompt({ variant: "engage" });
+                                return;
+                              }
+                              navigate(roleAccountVerifyPath(viewerProfile?.role ?? "client"));
+                            }}
+                            className="mt-3.5 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-zinc-950 px-4 text-[13px] font-bold text-white shadow-sm transition hover:bg-zinc-800 active:scale-[0.98] dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100"
+                          >
+                            <span>{t("profile.identity.verifyYourself")}</span>
+                          </button>
+                        </div>
                       </section>
                     ) : (
                       <PostDetailPromoCarousel />

@@ -5,18 +5,9 @@ import { useTranslation } from "react-i18next";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
+import { BRAND_LOGO_SRC } from "@/lib/brandLogo";
 import { FloatingLabelInput } from "@/components/ui/FloatingLabelInput";
-import {
-  ArrowRight,
-  Baby,
-  Check,
-  ChefHat,
-  HelpingHand,
-  HeartHandshake,
-  Home,
-  Sparkles,
-  Truck,
-} from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 import {
   isRtlLocale,
   normalizeAppLocale,
@@ -31,6 +22,7 @@ import {
   OTHER_HELP_SUBCATEGORIES,
   SERVICE_CATEGORIES,
 } from "@/lib/serviceCategories";
+import { categoryIllustrationSrc } from "@/lib/discoverCategoryTileIcons";
 import {
   clearPendingProfile,
   commitPendingProfile,
@@ -42,23 +34,18 @@ import { LandingSignupAppPreview } from "@/components/landing/LandingSignupAppPr
 
 type Role = "client" | "freelancer";
 
-const CATEGORY_ICONS = {
-  cleaning: Sparkles,
-  cooking: ChefHat,
-  pickup_delivery: Truck,
-  nanny: Baby,
-  home_maintenance: Home,
-  other_help: HelpingHand,
-} as const;
-
-const CATEGORY_ICON_COLORS: Record<string, string> = {
-  cleaning: "bg-sky-100 text-sky-600 dark:bg-sky-500/20 dark:text-sky-300",
-  cooking: "bg-orange-100 text-orange-600 dark:bg-orange-500/20 dark:text-orange-300",
-  pickup_delivery: "bg-blue-100 text-blue-600 dark:bg-blue-500/20 dark:text-blue-300",
-  nanny: "bg-violet-100 text-violet-600 dark:bg-violet-500/20 dark:text-violet-300",
-  home_maintenance: "bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300",
-  other_help: "bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300",
-};
+const ONBOARDING_CATEGORY_OPTIONS = [
+  ...SERVICE_CATEGORIES.filter((cat) => cat.id !== "other_help").map((cat) => ({
+    id: cat.id,
+    label: cat.label,
+    isSub: false,
+  })),
+  ...OTHER_HELP_SUBCATEGORIES.map((sub) => ({
+    id: sub.id,
+    label: sub.label,
+    isSub: true,
+  })),
+];
 
 function OnboardingTopBar() {
   return (
@@ -387,20 +374,18 @@ export default function OnboardingPage({
     await createProfile();
   }
 
-  function handleRoleContinue() {
-    setError("");
-    setStep(3);
-  }
-
   function helperCategories() {
-    return [
-      ...categories,
-      ...(categories.includes("other_help") ? otherHelpSubs : []),
-    ];
+    return Array.from(
+      new Set([
+        ...categories,
+        ...otherHelpSubs,
+        ...(otherHelpSubs.length > 0 ? ["other_help"] : []),
+      ]),
+    );
   }
 
   async function handleCategoriesContinue() {
-    if (categories.length === 0) {
+    if (categories.length === 0 && otherHelpSubs.length === 0) {
       setError(t("onboarding.errors.categoriesRequired"));
       return;
     }
@@ -699,37 +684,28 @@ export default function OnboardingPage({
       >
         <div
           className={cn(
-            "absolute inset-x-0 bottom-5 top-5 overflow-hidden bg-slate-900",
+            "absolute inset-x-0 bottom-5 top-5 overflow-hidden bg-[#f5efe6] shadow-2xl ring-1 ring-black/[0.06] dark:bg-zinc-900 dark:ring-white/[0.08]",
             isRtl ? "rounded-s-[2rem]" : "rounded-[2rem]",
           )}
         >
         <img
-          src="/ChatGPT Image Apr 19, 2026, 11_35_26 AM.png"
-          alt="Trusted professionals connecting locally"
-          className="absolute inset-0 h-full w-full object-cover object-right"
+          src="/images/onboarding-hero-together.jpg"
+          alt="Life is easier together. Find a helping hand or be one."
+          className="absolute inset-0 h-full w-full object-cover object-center"
         />
-        
-        <div className={cn("absolute inset-x-0 bottom-0 z-10 p-16 pointer-events-none", isRtl ? "pb-24 pe-20" : "pb-20")}>
-          <h1
-            className={cn(
-              "mb-5 font-black tracking-tight text-white drop-shadow-xl",
-              isRtl
-                ? "text-start text-[2.85rem] leading-[1.28]"
-                : "text-balance text-[3.25rem] leading-[1.15]",
-            )}
-          >
-            {t("onboarding.heroTitle")}
-          </h1>
-          <p
-            className={cn(
-              "max-w-md text-xl font-medium text-white/90 drop-shadow-md",
-              isRtl
-                ? "text-start leading-[1.7]"
-                : "text-balance leading-snug",
-            )}
-          >
-            {t("onboarding.heroSubtitle")}
-          </p>
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/25 to-transparent"
+        />
+        <div className="pointer-events-none absolute bottom-6 start-6 z-10 inline-flex items-center gap-2.5 rounded-2xl bg-[#d1684b] px-4 py-2.5 shadow-xl shadow-black/20">
+          <img
+            src={BRAND_LOGO_SRC}
+            alt=""
+            className="h-7 w-7 rounded-lg object-cover"
+          />
+          <span className="text-lg font-black tracking-tight text-white">
+            tebnu
+          </span>
         </div>
         </div>
       </div>
@@ -804,7 +780,12 @@ export default function OnboardingPage({
         <main className={cn("min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain", embedded ? (hideAppPreview ? "bg-transparent px-0 pb-2 pt-2" : "bg-[#FAF6EF] px-5 pb-6 dark:bg-[#09090b]") : "px-6 pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] md:px-10 md:pt-6", embedded && !hideAppPreview && step === 1 && "pt-[5.25rem]")}>
           <div
             className={cn(
-              "mx-auto w-full max-w-[460px] animate-fade-in",
+              "mx-auto w-full animate-fade-in",
+              step === 3 && isHelper
+                ? "max-w-[680px]"
+                : step === 2
+                  ? "max-w-[540px]"
+                  : "max-w-[460px]",
               embedded &&
                 step === 1 &&
                 "rounded-[1.6rem] border border-zinc-200/80 bg-white/90 p-5 shadow-[0_24px_48px_-24px_rgba(24,24,27,0.16)] backdrop-blur-xl dark:border-zinc-800/80 dark:bg-zinc-900/90",
@@ -822,7 +803,9 @@ export default function OnboardingPage({
               {step === 1
                 ? t("onboarding.titleAccount")
                 : step === 2
-                  ? t("onboarding.joiningAs")
+                  ? t("onboarding.whatFirstTitle", {
+                      defaultValue: "What would you like to do first?",
+                    })
                   : step === 3 && isHelper
                     ? t("onboarding.titleCategories")
                     : t("onboarding.titleNameCity")}
@@ -837,102 +820,74 @@ export default function OnboardingPage({
           {/* Role selector */}
           {step === 2 && (
             <div className="mb-6">
-              <div className="mx-auto grid max-w-[26rem] grid-cols-2 items-center gap-4 sm:max-w-md">
+              <div className="mx-auto flex max-w-[540px] flex-col gap-4 sm:gap-5">
                 <button
                   type="button"
-                  onClick={() => setRole("client")}
-                  className={cn(
-                    "relative flex flex-col items-center rounded-2xl text-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
-                    role === "client"
-                      ? "z-10 scale-[1.06] gap-3.5 border border-white/20 bg-gradient-to-r from-orange-500 to-red-600 p-6 shadow-lg shadow-orange-500/25"
-                      : "gap-3 border-0 bg-muted/20 p-5 hover:bg-muted/30",
-                  )}
+                  onClick={() => {
+                    setRole("client");
+                    setError("");
+                    setStep(3);
+                  }}
+                  className="group relative flex min-h-[124px] w-full items-stretch gap-5 overflow-hidden rounded-3xl border border-zinc-200/90 bg-white p-0 pe-5 text-start shadow-[0_4px_16px_rgba(15,23,42,0.06)] transition-all duration-200 hover:-translate-y-0.5 hover:border-orange-400/80 hover:shadow-[0_16px_38px_-12px_rgba(249,115,22,0.3)] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/60 dark:border-zinc-800 dark:bg-zinc-900/90 dark:hover:border-orange-500/50 sm:min-h-[144px] sm:gap-6 sm:pe-6"
                 >
-                  <div
-                    className={cn(
-                      "flex items-center justify-center rounded-full",
-                      role === "client" ? "h-16 w-16 bg-white/20" : "h-14 w-14 bg-white/60",
-                    )}
-                  >
-                    <HeartHandshake
-                      className={cn(
-                        role === "client" ? "h-8 w-8 text-white" : "h-7 w-7 text-muted-foreground",
-                      )}
-                      strokeWidth={2.25}
+                  <span className="relative w-32 shrink-0 self-stretch overflow-hidden bg-[#FFF4E8] sm:w-40">
+                    <img
+                      src="/images/onboarding-get-help.jpg"
+                      alt=""
+                      className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                     />
-                  </div>
-                  <div>
-                    <p
-                      className={cn(
-                        "font-bold",
-                        role === "client" ? "text-lg text-white" : "text-base text-foreground",
-                      )}
-                    >
-                      {t("onboarding.needHelp")}
+                  </span>
+                  <div className="flex min-w-0 flex-1 flex-col justify-center py-5 sm:py-6">
+                    <p className="text-xl font-extrabold tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-[22px]">
+                      {t("onboarding.getHelpFirst", { defaultValue: "Get help" })}
                     </p>
-                    <p
-                      className={cn(
-                        "mt-1 text-sm",
-                        role === "client" ? "text-white/85" : "text-muted-foreground",
-                      )}
-                    >
-                      {t("onboarding.needHelpHint")}
+                    <p className="mt-1.5 text-[14.5px] leading-snug text-zinc-600 dark:text-zinc-400 sm:text-[15px]">
+                      {t("onboarding.getHelpFirstHint", {
+                        defaultValue: "Find someone nearby to help with a task.",
+                      })}
                     </p>
                   </div>
-                  {role === "client" ? (
-                    <div className="absolute right-2.5 top-2.5 flex h-5 w-5 items-center justify-center rounded-full bg-white">
-                      <Check className="h-3 w-3 text-orange-600" />
-                    </div>
-                  ) : null}
+                  <span className="my-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-zinc-500 transition-all duration-200 group-hover:bg-orange-500 group-hover:text-white dark:bg-zinc-800 dark:text-zinc-400 dark:group-hover:bg-orange-500 dark:group-hover:text-white sm:h-11 sm:w-11">
+                    <ArrowRight className="h-5 w-5 transition-transform duration-200 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" />
+                  </span>
                 </button>
+
                 <button
                   type="button"
-                  onClick={() => setRole("freelancer")}
-                  className={cn(
-                    "relative flex flex-col items-center rounded-2xl text-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
-                    role === "freelancer"
-                      ? "z-10 scale-[1.06] gap-3.5 border border-white/20 bg-gradient-to-r from-emerald-500 to-green-600 p-6 shadow-lg shadow-emerald-500/25"
-                      : "gap-3 border-0 bg-muted/20 p-5 hover:bg-muted/30",
-                  )}
+                  onClick={() => {
+                    setRole("freelancer");
+                    setError("");
+                    setStep(3);
+                  }}
+                  className="group relative flex min-h-[124px] w-full items-stretch gap-5 overflow-hidden rounded-3xl border border-zinc-200/90 bg-white p-0 pe-5 text-start shadow-[0_4px_16px_rgba(15,23,42,0.06)] transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-400/80 hover:shadow-[0_16px_38px_-12px_rgba(16,185,129,0.3)] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 dark:border-zinc-800 dark:bg-zinc-900/90 dark:hover:border-emerald-500/50 sm:min-h-[144px] sm:gap-6 sm:pe-6"
                 >
-                  <div
-                    className={cn(
-                      "flex items-center justify-center rounded-full",
-                      role === "freelancer" ? "h-16 w-16 bg-white/20" : "h-14 w-14 bg-white/60",
-                    )}
-                  >
-                    <HelpingHand
-                      className={cn(
-                        role === "freelancer" ? "h-8 w-8 text-white" : "h-7 w-7 text-muted-foreground",
-                      )}
-                      strokeWidth={2.25}
+                  <span className="relative w-32 shrink-0 self-stretch overflow-hidden bg-[#ECFDF5] sm:w-40">
+                    <img
+                      src="/images/onboarding-help-others.jpg"
+                      alt=""
+                      className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                     />
-                  </div>
-                  <div>
-                    <p
-                      className={cn(
-                        "font-bold",
-                        role === "freelancer" ? "text-lg text-white" : "text-base text-foreground",
-                      )}
-                    >
-                      {t("onboarding.wantToHelp")}
+                  </span>
+                  <div className="flex min-w-0 flex-1 flex-col justify-center py-5 sm:py-6">
+                    <p className="text-xl font-extrabold tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-[22px]">
+                      {t("onboarding.helpOthersFirst", { defaultValue: "Help others" })}
                     </p>
-                    <p
-                      className={cn(
-                        "mt-1 text-sm",
-                        role === "freelancer" ? "text-white/85" : "text-muted-foreground",
-                      )}
-                    >
-                      {t("onboarding.wantToHelpHint")}
+                    <p className="mt-1.5 text-[14.5px] leading-snug text-zinc-600 dark:text-zinc-400 sm:text-[15px]">
+                      {t("onboarding.helpOthersFirstHint", {
+                        defaultValue: "Find nearby tasks you can help with.",
+                      })}
                     </p>
                   </div>
-                  {role === "freelancer" ? (
-                    <div className="absolute right-2.5 top-2.5 flex h-5 w-5 items-center justify-center rounded-full bg-white">
-                      <Check className="h-3 w-3 text-emerald-600" />
-                    </div>
-                  ) : null}
+                  <span className="my-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-zinc-500 transition-all duration-200 group-hover:bg-emerald-600 group-hover:text-white dark:bg-zinc-800 dark:text-zinc-400 dark:group-hover:bg-emerald-600 dark:group-hover:text-white sm:h-11 sm:w-11">
+                    <ArrowRight className="h-5 w-5 transition-transform duration-200 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" />
+                  </span>
                 </button>
               </div>
+              <p className="mt-5 text-center text-sm font-medium text-zinc-500 dark:text-zinc-400">
+                {t("onboarding.switchAnytime", {
+                  defaultValue: "You can switch anytime.",
+                })}
+              </p>
             </div>
           )}
 
@@ -997,102 +952,73 @@ export default function OnboardingPage({
             )}
 
             {step === 3 && isHelper && (
-              <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-3">
-                  {SERVICE_CATEGORIES.map((cat) => {
-                    const selected = categories.includes(cat.id);
-                    const Icon = CATEGORY_ICONS[cat.id] ?? HelpingHand;
-                    return (
-                      <button
-                        key={cat.id}
-                        type="button"
-                        onClick={() => {
-                          setCategories((prev) => {
-                            if (prev.includes(cat.id)) {
-                              if (cat.id === "other_help") setOtherHelpSubs([]);
-                              return prev.filter((id) => id !== cat.id);
-                            }
-                            return [...prev, cat.id];
-                          });
-                          setError("");
-                        }}
-                        aria-pressed={selected}
+              <div className="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 sm:gap-x-5 sm:gap-y-6">
+                {ONBOARDING_CATEGORY_OPTIONS.map((item) => {
+                  const selected = item.isSub
+                    ? otherHelpSubs.includes(item.id)
+                    : categories.includes(item.id);
+                  const label = item.isSub
+                    ? t(`otherHelpSubcategories.${item.id}`, {
+                        defaultValue: item.label,
+                      })
+                    : t(`feed.categories.${item.id}`, {
+                        defaultValue: item.label,
+                      });
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        if (item.isSub) {
+                          setOtherHelpSubs((prev) =>
+                            prev.includes(item.id)
+                              ? prev.filter((id) => id !== item.id)
+                              : [...prev, item.id],
+                          );
+                        } else {
+                          setCategories((prev) =>
+                            prev.includes(item.id)
+                              ? prev.filter((id) => id !== item.id)
+                              : [...prev, item.id],
+                          );
+                        }
+                        setError("");
+                      }}
+                      aria-pressed={selected}
+                      className="group flex flex-col items-center gap-2.5 bg-transparent p-1 text-center focus-visible:outline-none"
+                    >
+                      <span
                         className={cn(
-                          "relative flex items-center gap-3.5 rounded-2xl border-2 px-4 py-4 text-left transition-all",
+                          "relative h-20 w-20 shrink-0 rounded-full transition-all duration-200 sm:h-[88px] sm:w-[88px]",
                           selected
-                            ? "border-emerald-500 bg-emerald-500/10 shadow-sm"
-                            : "border-transparent bg-muted/20 hover:bg-muted/30",
+                            ? "scale-[1.04] shadow-lg shadow-emerald-600/25"
+                            : "shadow-sm group-hover:scale-[1.03] group-hover:shadow-md",
                         )}
                       >
+                        <img
+                          src={categoryIllustrationSrc(item.id)}
+                          alt=""
+                          className="h-full w-full rounded-full object-cover"
+                        />
                         {selected ? (
-                          <span className="absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600 text-white shadow-md">
+                          <span className="absolute -end-0.5 -top-0.5 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600 text-white shadow-md">
                             <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
                           </span>
                         ) : null}
-                        <span
-                          className={cn(
-                            "flex h-14 w-14 shrink-0 items-center justify-center rounded-xl",
-                            CATEGORY_ICON_COLORS[cat.id] ?? "bg-muted/60 text-muted-foreground",
-                          )}
-                        >
-                          <Icon className="h-8 w-8" strokeWidth={1.85} />
-                        </span>
-                        <span
-                          className={cn(
-                            "min-w-0 text-sm font-semibold leading-snug",
-                            selected ? "text-foreground" : "text-muted-foreground",
-                          )}
-                        >
-                          {t(`feed.categories.${cat.id}`, { defaultValue: cat.label })}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-                {categories.includes("other_help") ? (
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {OTHER_HELP_SUBCATEGORIES.map((sub) => {
-                      const selected = otherHelpSubs.includes(sub.id);
-                      return (
-                        <button
-                          key={sub.id}
-                          type="button"
-                          onClick={() => {
-                            setOtherHelpSubs((prev) =>
-                              prev.includes(sub.id)
-                                ? prev.filter((id) => id !== sub.id)
-                                : [...prev, sub.id],
-                            );
-                            setError("");
-                          }}
-                          aria-pressed={selected}
-                          className={cn(
-                            "flex items-center gap-2.5 rounded-xl border-2 px-3 py-2.5 text-left text-[13px] font-semibold transition-all",
-                            selected
-                              ? "border-emerald-500 bg-emerald-500/10 text-foreground"
-                              : "border-transparent bg-muted/15 text-muted-foreground hover:bg-muted/30",
-                          )}
-                        >
-                          <span
-                            className={cn(
-                              "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border",
-                              selected
-                                ? "border-emerald-600 bg-emerald-600 text-white"
-                                : "border-border",
-                            )}
-                          >
-                            {selected ? (
-                              <Check className="h-3 w-3" strokeWidth={2.5} />
-                            ) : null}
-                          </span>
-                          {t(`otherHelpSubcategories.${sub.id}`, {
-                            defaultValue: sub.label,
-                          })}
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : null}
+                      </span>
+                      <span
+                        className={cn(
+                          "max-w-[120px] text-[12.5px] leading-tight transition-colors sm:text-[13px]",
+                          selected
+                            ? "font-bold text-emerald-700 dark:text-emerald-400"
+                            : "font-semibold text-zinc-700 dark:text-zinc-300",
+                        )}
+                      >
+                        {label}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             )}
 
@@ -1216,25 +1142,15 @@ export default function OnboardingPage({
                 </Button>
               </>
             ) : step === 2 ? (
-              <>
-                <Button
-                  variant="outline"
-                  type="button"
-                  onClick={() => goToRegisterStep(1)}
-                  disabled={loading}
-                  className={cn("flex-1", backBtnClass)}
-                >
-                  {t("onboarding.back")}
-                </Button>
-                <Button
-                  onClick={handleRoleContinue}
-                  disabled={loading}
-                  className={cn("flex-1", primaryBtnClass)}
-                >
-                  {t("onboarding.continue")}
-                  <ArrowRight className="ml-2 w-4 h-4" />
-                </Button>
-              </>
+              <Button
+                variant="outline"
+                type="button"
+                onClick={() => goToRegisterStep(1)}
+                disabled={loading}
+                className={cn("w-full", backBtnClass)}
+              >
+                {t("onboarding.back")}
+              </Button>
             ) : step === 3 && isHelper ? (
               <>
                 <Button
@@ -1248,7 +1164,7 @@ export default function OnboardingPage({
                 </Button>
                 <Button
                   onClick={() => void handleCategoriesContinue()}
-                  disabled={loading || categories.length === 0}
+                  disabled={loading || (categories.length === 0 && otherHelpSubs.length === 0)}
                   className={cn("flex-1", primaryBtnClass)}
                 >
                   {t("onboarding.continue")}
@@ -1271,7 +1187,7 @@ export default function OnboardingPage({
                   disabled={loading || !fullName.trim() || !cityConfirmed}
                   className={cn("flex-1", primaryBtnClass)}
                 >
-                  {t("onboarding.continue")}
+                  {t("onboarding.getStarted", { defaultValue: "Get started" })}
                   <ArrowRight className="ml-2 w-4 h-4" />
                 </Button>
               </>

@@ -767,19 +767,30 @@ export function DiscoverHomeActionFirst({
       { id: "work" as const, label: t("explore.helpOthersQuestion").replace(/\?|\s\?/g, "").trim() },
     ];
     return (
-      <div className="pointer-events-auto inline-flex items-center gap-5 md:gap-7">
+      <div
+        role="tablist"
+        aria-label="Mode"
+        className="pointer-events-auto inline-flex items-center gap-2"
+      >
         {options.map((option) => {
           const active = homeMode === option.id;
           return (
             <button
               key={option.id}
               type="button"
+              role="tab"
+              aria-selected={active}
               onClick={() => writeDiscoverHomeIntent(option.id)}
               className={cn(
-                "relative pb-1.5 text-[14px] tracking-tight transition-colors md:text-[15px]",
+                "rounded-full px-3.5 py-1 text-[13px] transition-colors md:text-[13.5px]",
                 active
-                  ? "font-bold text-white after:absolute after:inset-x-0 after:bottom-0 after:h-[2.5px] after:rounded-full after:bg-white"
-                  : "font-medium text-white/70 hover:text-white",
+                  ? cn(
+                      "bg-white font-semibold",
+                      option.id === "hire"
+                        ? "text-orange-700"
+                        : "text-emerald-800",
+                    )
+                  : "bg-white/15 font-medium text-white hover:bg-white/25",
               )}
             >
               {option.label}

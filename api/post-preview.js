@@ -93,7 +93,7 @@ export default async function handler(req, res) {
       author?.photo_url ||
       `${origin}/brand-mark.png`;
   } else {
-    const postUrl = `${supabaseUrl.replace(/\/$/, "")}/rest/v1/profile_posts?id=eq.${encodeURIComponent(id)}&select=id,caption,storage_path,media_type,media_items,author_id,post_type_id,custom_category&limit=1`;
+    const postUrl = `${supabaseUrl.replace(/\/$/, "")}/rest/v1/profile_posts?id=eq.${encodeURIComponent(id)}&select=id,caption,storage_path,media_type,post_metadata,author_id,post_type_id,custom_category&limit=1`;
     const r = await fetch(postUrl, { headers });
     const [post] = r.ok ? await r.json() : [];
     if (!post) return res.status(404).send("Not found");
@@ -108,20 +108,26 @@ export default async function handler(req, res) {
     }
 
     const authorName = author?.full_name?.trim() || "Member";
-    const caption = String(post.caption || "").trim();
+    const meta = post.post_metadata && typeof post.post_metadata === "object" ? post.post_metadata : {};
+    const caption = String(post.caption || meta.event_title || meta.title || "").trim();
     title = caption ? `${authorName}: ${caption.slice(0, 70)}` : `${authorName} on ${siteName}`;
     description = caption || `${siteName} community post`;
 
-    const mediaItems = Array.isArray(post.media_items) ? post.media_items : [];
-    const firstImageItem = mediaItems.find((m) => m && m.media_type === "image" && m.storage_path);
+    const mediaItems = Array.isArray(meta.media_items) ? meta.media_items : [];
+    const firstImageItem = mediaItems.find(
+      (m) => m && m.storage_path && (m.media_type === "image" || !m.media_type),
+    );
     const firstMediaPath =
-      (post.media_type === "image" && post.storage_path) ||
+      (post.storage_path && (post.media_type === "image" || !post.media_type) ? post.storage_path : null) ||
       firstImageItem?.storage_path ||
       null;
     const resolvedImage = mediaPublicUrl(supabaseUrl, firstMediaPath);
 
-    if (post.media_type === "video" && post.storage_path) {
-      videoUrl = mediaPublicUrl(supabaseUrl, post.storage_path);
+    const firstVideoItem = mediaItems.find((m) => m && m.media_type === "video" && m.storage_path);
+    const firstVideoPath =
+      (post.media_type === "video" && post.storage_path) || firstVideoItem?.storage_path || null;
+    if (firstVideoPath) {
+      videoUrl = mediaPublicUrl(supabaseUrl, firstVideoPath);
     }
 
     image = resolvedImage || author?.photo_url || `${origin}/brand-mark.png`;

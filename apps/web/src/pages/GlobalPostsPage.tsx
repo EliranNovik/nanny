@@ -517,6 +517,18 @@ export default function GlobalPostsPage() {
   const subParam = searchParams.get("sub");
 
   useEffect(() => {
+    const parsedPost = parseProfilePostShareId(rawPostParam);
+    if (parsedPost) {
+      navigate(`/posts/${encodeURIComponent(parsedPost)}`, { replace: true });
+      return;
+    }
+    const parsedReq = parseJobRequestShareId(rawRequestParam);
+    if (parsedReq) {
+      navigate(`/requests/${encodeURIComponent(parsedReq)}`, { replace: true });
+    }
+  }, [navigate, rawPostParam, rawRequestParam]);
+
+  useEffect(() => {
     if (focusPostId || focusRequestId) return;
     const resetScroll = () => {
       window.scrollTo({ top: 0, left: 0, behavior: "auto" });

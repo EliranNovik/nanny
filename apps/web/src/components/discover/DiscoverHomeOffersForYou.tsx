@@ -403,7 +403,14 @@ export function DiscoverHomeOffersForYou({
                   "focus-visible:ring-2 focus-visible:ring-orange-500/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                 )}
               >
-                <div className="relative w-[9.25rem] shrink-0 self-stretch overflow-hidden bg-zinc-200 dark:bg-zinc-800 md:aspect-[4/3] md:w-full md:self-auto">
+                <div
+                  className={cn(
+                    "relative shrink-0 overflow-hidden bg-zinc-200 dark:bg-zinc-800",
+                    layout === "carousel"
+                      ? "aspect-[4/3] w-full"
+                      : "w-[9.25rem] self-stretch md:aspect-[4/3] md:w-full md:self-auto",
+                  )}
+                >
                   <img
                     src={listingImageUrl}
                     alt=""
@@ -426,7 +433,14 @@ export function DiscoverHomeOffersForYou({
                   ) : null}
                 </div>
 
-                <div className="flex min-h-0 w-0 min-w-0 flex-1 basis-0 flex-col justify-center md:h-auto md:w-full md:min-h-fit md:flex-none md:basis-auto md:justify-start md:px-4 md:pb-4 md:pt-2.5">
+                <div
+                  className={cn(
+                    "flex min-h-0 min-w-0 flex-col",
+                    layout === "carousel"
+                      ? "w-full justify-start px-3.5 pb-3.5 pt-2.5"
+                      : "w-0 flex-1 basis-0 justify-center md:h-auto md:w-full md:min-h-fit md:flex-none md:basis-auto md:justify-start md:px-4 md:pb-4 md:pt-2.5",
+                  )}
+                >
                   <span className="mb-1 flex min-w-0 items-center gap-1.5">
                     <Avatar className="h-6 w-6 md:h-7 md:w-7">
                       <AvatarImage src={authorPhotoUrl ?? undefined} alt="" />

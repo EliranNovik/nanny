@@ -22,7 +22,7 @@ import { parseProfilePostShareId } from "@/lib/profilePostShare";
 import { parseJobRequestShareId } from "@/lib/jobRequestShare";
 import type { ViewerLocation } from "@/lib/globalFeedPostUi";
 
-type IsolatedKind = "offer" | "request";
+type IsolatedKind = "offer" | "request" | "post";
 
 export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
   const { id: rawId } = useParams<{ id: string }>();
@@ -42,7 +42,7 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
     return () => mq.removeEventListener("change", onChange);
   }, []);
 
-  const postId = kind === "offer" ? parseProfilePostShareId(rawId) : null;
+  const postId = kind === "request" ? null : parseProfilePostShareId(rawId);
   const requestId = kind === "request" ? parseJobRequestShareId(rawId) : null;
 
   const viewerLocation = useMemo<ViewerLocation | null>(() => {
@@ -83,7 +83,7 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
           />
         ) : null}
         <main className="min-h-0 w-full flex-1 overflow-y-auto overscroll-y-contain [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <div className={user ? "mx-auto w-full max-w-5xl px-1.5 pb-10 pt-4 md:px-6" : "w-full px-4 pb-10 pt-4 md:px-8"}>
+          <div className={user ? "mx-auto w-full max-w-5xl px-1.5 pb-24 pt-4 md:px-6 md:pb-10" : "w-full px-4 pb-24 pt-4 md:px-8 md:pb-10"}>
             <ProfilePostsFeed
               appearance="discover"
               plainCards
@@ -91,22 +91,28 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
               isolateFocusedPost
               focusPostId={postId}
               focusRequestId={requestId}
-              filterPostTypeIds={kind === "offer" ? ["offer_service"] : ["request_help"]}
+              filterPostTypeIds={
+                kind === "offer"
+                  ? ["offer_service"]
+                  : kind === "request"
+                    ? ["request_help"]
+                    : undefined
+              }
               externalFavoritesSidePanel
               viewerLocation={viewerLocation}
               onFocusedPostResolved={handleFocusedPostResolved}
               detailStackLayout
             />
             <div className="mt-10 border-t border-zinc-200/75 pt-8 dark:border-zinc-800">
-              {kind === "offer" ? (
-                <DiscoverHomeOffersForYou
+              {kind === "request" ? (
+                <DiscoverHomePostedHelpRequests
                   viewerLocation={viewerLocation}
-                  showSortButton={false}
                   layout="carousel"
                 />
               ) : (
-                <DiscoverHomePostedHelpRequests
+                <DiscoverHomeOffersForYou
                   viewerLocation={viewerLocation}
+                  showSortButton={false}
                   layout="carousel"
                 />
               )}
