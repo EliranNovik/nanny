@@ -1,9 +1,7 @@
-import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { Eye, Loader2, PlayCircle } from "lucide-react";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Eye, Loader2, PanelRightClose, PlayCircle } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { FeedPost } from "@/components/profile/ProfilePostsFeed";
 import type { DiscoverOpenHelpRequestRow } from "@/hooks/data/useDiscoverOpenHelpRequests";
@@ -25,6 +23,7 @@ type PanelItem = {
   createdAt: string;
   mediaType: "image" | "video" | null;
   thumbUrl: string | null;
+  isCategoryImage: boolean;
 };
 
 function firstName(name: string) {
@@ -32,28 +31,32 @@ function firstName(name: string) {
 }
 
 const authorPostsAsideClass =
-  "flex h-full min-h-0 w-[260px] shrink-0 flex-col self-stretch overflow-hidden border-s border-zinc-200/80 bg-zinc-50/80 dark:border-white/[0.08] dark:bg-zinc-950";
+  "flex h-full min-h-0 w-[196px] lg:w-[228px] xl:w-[260px] shrink-0 flex-col self-stretch overflow-hidden border-s border-zinc-200/80 bg-white transition-[width] duration-200 dark:border-white/[0.08] dark:bg-[#101214]";
 
 /** Holds the right column while the post detail is still loading. */
-export function AuthorPostsSidePanelSkeleton() {
+export function AuthorPostsSidePanelSkeleton({
+  onCollapse,
+}: {
+  onCollapse?: () => void;
+}) {
   return (
     <aside className={authorPostsAsideClass} aria-hidden>
-      <div className="min-h-0 flex-1 space-y-5 overflow-hidden px-3.5 pt-[calc(env(safe-area-inset-top,0px)+14px)]">
-        <header className="flex items-center gap-3 pb-1">
-          <Skeleton className="h-11 w-11 shrink-0 rounded-full" />
-          <div className="min-w-0 flex-1 space-y-2">
-            <Skeleton className="h-5 w-36" />
-            <Skeleton className="h-3 w-16" />
-          </div>
+      <div className="min-h-0 flex-1 space-y-3 xl:space-y-3.5 overflow-hidden px-2.5 xl:px-3 pt-[calc(env(safe-area-inset-top,0px)+18px)]">
+        <header className="flex items-center justify-between gap-2 pb-0.5">
+          <Skeleton className="h-5 w-32" />
+          {onCollapse ? (
+            <button
+              type="button"
+              onClick={onCollapse}
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-zinc-500 transition hover:bg-zinc-200/70 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+              aria-label="Hide panel"
+            >
+              <PanelRightClose className="h-4 w-4 rtl-flip-icon" />
+            </button>
+          ) : null}
         </header>
         {Array.from({ length: 4 }, (_, index) => (
-          <div key={index}>
-            <Skeleton className="aspect-[16/10] w-full rounded-2xl" />
-            <span className="flex flex-col gap-2 px-0.5 pt-2.5">
-              <Skeleton className="h-4 w-4/5" />
-              <Skeleton className="h-3 w-24" />
-            </span>
-          </div>
+          <Skeleton key={index} className="aspect-[16/10] w-full rounded-2xl" />
         ))}
       </div>
     </aside>
@@ -115,24 +118,31 @@ function otherSubcategoryId(
   return null;
 }
 
-function requestThumbUrl(row: DiscoverOpenHelpRequestRow): string {
+function requestThumb(row: DiscoverOpenHelpRequestRow): {
+  url: string;
+  isCategoryImage: boolean;
+} {
   const details = detailsRecord(row.service_details);
   const subcategory = otherSubcategoryId(
     helpCategoryIdFromServiceDetails(details),
     row.service_type,
   );
   const fromImages = details ? jobRequestImageUrls(details)[0] : null;
-  if (fromImages) return fromImages;
-  if (subcategory) return categoryIllustrationSrc(subcategory);
-  return categoryIllustrationSrc(row.service_type);
+  if (fromImages) return { url: fromImages, isCategoryImage: false };
+  if (subcategory) {
+    return { url: categoryIllustrationSrc(subcategory), isCategoryImage: true };
+  }
+  return { url: categoryIllustrationSrc(row.service_type), isCategoryImage: true };
 }
 
 export function AuthorPostsSidePanel({
   post,
   selectedKey,
+  onCollapse,
 }: {
   post: FeedPost;
   selectedKey?: string | null;
+  onCollapse?: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
@@ -196,21 +206,26 @@ export function AuthorPostsSidePanel({
           thumbUrl: storagePath
             ? publicProfileMediaPublicUrl(storagePath)
             : categoryIllustrationSrc(subcategory || categoryId),
+          isCategoryImage: !storagePath,
         };
       });
       const requestItems: PanelItem[] = ((requestsResult.data ?? []) as DiscoverOpenHelpRequestRow[])
         .filter((row) => row.client_id === authorId)
-        .map((row) => ({
-          id: row.id,
-          source: "job_request",
-          postTypeId: "request_help",
-          title:
-            String(row.notes || "").trim() ||
-            t("feed.postType.request_help", { defaultValue: "Request" }),
-          createdAt: String(row.created_at || ""),
-          mediaType: null,
-          thumbUrl: requestThumbUrl(row),
-        }));
+        .map((row) => {
+          const thumb = requestThumb(row);
+          return {
+            id: row.id,
+            source: "job_request",
+            postTypeId: "request_help",
+            title:
+              String(row.notes || "").trim() ||
+              t("feed.postType.request_help", { defaultValue: "Request" }),
+            createdAt: String(row.created_at || ""),
+            mediaType: null,
+            thumbUrl: thumb.url,
+            isCategoryImage: thumb.isCategoryImage,
+          };
+        });
 
       return [...profileItems, ...requestItems]
         .filter(
@@ -224,32 +239,27 @@ export function AuthorPostsSidePanel({
   });
 
   const currentKey = selectedKey || `${post.source}:${post.id}`;
-  const countLabel = useMemo(
-    () => t("postDetailPanel.count", { count: items.length, defaultValue: `${items.length} posts` }),
-    [items.length, t],
-  );
 
   return (
     <aside className={authorPostsAsideClass}>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3.5 pb-[calc(env(safe-area-inset-bottom,0px)+24px)] pt-[calc(env(safe-area-inset-top,0px)+18px)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <header className="mb-4 flex items-center gap-3">
-          <Avatar className="h-12 w-12 ring-2 ring-white dark:ring-zinc-800">
-            <AvatarImage src={post.author?.photo_url || undefined} alt="" className="object-cover" />
-            <AvatarFallback className="bg-orange-500/15 text-base font-bold text-orange-600 dark:text-orange-400">
-              {authorName.charAt(0).toUpperCase()}
-            </AvatarFallback>
-          </Avatar>
-          <div className="min-w-0">
-            <h2 className="truncate text-[19px] font-extrabold tracking-[-0.3px] text-zinc-900 dark:text-zinc-50">
-              {t("postDetailPanel.title", {
-                name: firstName(authorName),
-                defaultValue: `Posts by ${firstName(authorName)}`,
-              })}
-            </h2>
-            <p className="mt-0.5 text-[13px] font-medium text-zinc-500 dark:text-zinc-400">
-              {isPending ? " " : countLabel}
-            </p>
-          </div>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-2.5 xl:px-3 pb-[calc(env(safe-area-inset-bottom,0px)+24px)] pt-[calc(env(safe-area-inset-top,0px)+18px)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <header className="mb-3.5 flex items-center justify-between gap-2">
+          <h2 className="min-w-0 truncate text-[15px] xl:text-[17px] font-extrabold tracking-[-0.3px] text-zinc-900 dark:text-zinc-50">
+            {t("postDetailPanel.moreBy", {
+              name: firstName(authorName),
+              defaultValue: `More by ${firstName(authorName)}`,
+            })}
+          </h2>
+          {onCollapse ? (
+            <button
+              type="button"
+              onClick={onCollapse}
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-zinc-500 transition hover:bg-zinc-200/70 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+              aria-label={t("feed.sidePanel.close", { defaultValue: "Hide panel" })}
+            >
+              <PanelRightClose className="h-4 w-4 rtl-flip-icon" />
+            </button>
+          ) : null}
         </header>
         {isPending ? (
           <div className="flex justify-center py-10">
@@ -260,7 +270,7 @@ export function AuthorPostsSidePanel({
             {t("postDetailPanel.empty", { defaultValue: "No posts yet" })}
           </p>
         ) : (
-          <div className="space-y-5">
+          <div className="space-y-3 xl:space-y-4">
             {items.map((item) => {
               const selected = currentKey === `${item.source}:${item.id}`;
               return (
@@ -275,24 +285,24 @@ export function AuthorPostsSidePanel({
                         : `/offers/${item.id}`,
                     )
                   }
-                  className="flex w-full flex-col bg-transparent p-0 text-start"
+                  className="group flex w-full flex-col bg-transparent p-0 text-start"
                 >
                   <span
                     className={cn(
-                      "relative aspect-[16/10] w-full shrink-0 overflow-hidden rounded-2xl bg-zinc-100 dark:bg-zinc-800",
-                      selected && "ring-2 ring-orange-500",
+                      "relative block aspect-[16/10] w-full shrink-0 overflow-hidden rounded-2xl bg-zinc-100 shadow-sm ring-1 ring-black/[0.06] dark:bg-zinc-800 dark:ring-white/[0.08]",
+                      selected && "ring-2 ring-orange-500 dark:ring-orange-500",
                     )}
                   >
                     {item.mediaType === "video" && item.thumbUrl ? (
                       <>
                         <video
                           src={item.thumbUrl}
-                          className="absolute inset-0 h-full w-full object-cover"
+                          className="absolute inset-0 h-full w-full bg-zinc-900 object-contain"
                           muted
                           playsInline
                           preload="metadata"
                         />
-                        <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/20">
+                        <span className="pointer-events-none absolute inset-0 z-[2] flex items-center justify-center bg-black/20 pb-8">
                           <PlayCircle
                             className="h-7 w-7 text-white drop-shadow"
                             strokeWidth={2.1}
@@ -300,7 +310,7 @@ export function AuthorPostsSidePanel({
                           />
                         </span>
                       </>
-                    ) : (
+                    ) : item.isCategoryImage ? (
                       <img
                         src={
                           item.thumbUrl ||
@@ -311,28 +321,56 @@ export function AuthorPostsSidePanel({
                         decoding="async"
                         className="absolute inset-0 h-full w-full object-cover"
                       />
+                    ) : (
+                      <>
+                        <img
+                          src={
+                            item.thumbUrl ||
+                            categoryIllustrationSrc("other_help")
+                          }
+                          alt=""
+                          aria-hidden
+                          loading="lazy"
+                          decoding="async"
+                          className="absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-md"
+                        />
+                        <img
+                          src={
+                            item.thumbUrl ||
+                            categoryIllustrationSrc("other_help")
+                          }
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                          className="relative z-[1] h-full w-full object-contain"
+                        />
+                      </>
                     )}
-                  </span>
-                  <span className="flex min-w-0 flex-col px-0.5 pt-2.5">
-                    <span className="line-clamp-2 text-[15px] font-bold leading-5 text-zinc-900 dark:text-zinc-100">
-                      {item.title}
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute inset-x-0 bottom-0 z-[3] h-[44%] bg-gradient-to-t from-black/75 via-black/30 to-transparent"
+                    />
+                    <span className="absolute end-2.5 top-2.5 z-10 rounded-full bg-black/45 px-2.5 py-0.5 text-[10.5px] font-semibold text-white ring-1 ring-white/20 backdrop-blur-md shadow-sm">
+                      {t(`feed.postType.${item.postTypeId}`, {
+                        defaultValue: item.postTypeId,
+                      })}
                     </span>
-                    <span className="mt-2 flex items-center justify-between gap-2">
-                      <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-zinc-600 ring-1 ring-black/[0.05] dark:bg-zinc-800 dark:text-zinc-300 dark:ring-white/[0.08]">
-                        {t(`feed.postType.${item.postTypeId}`, {
-                          defaultValue: item.postTypeId,
-                        })}
+                    <span className="absolute inset-x-0 bottom-0 z-10 flex min-w-0 flex-col gap-0.5 px-3 pb-1.5 pt-2">
+                      <span className="line-clamp-2 text-[12.5px] xl:text-[13.5px] font-bold leading-[1.2] text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)]">
+                        {item.title}
                       </span>
-                      {selected ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-orange-500/15 px-2 py-1 text-[11px] font-bold text-orange-600 dark:text-orange-400">
-                          <Eye className="h-3 w-3" />{" "}
-                          {t("postDetailPanel.viewing", { defaultValue: "Viewing" })}
-                        </span>
-                      ) : (
-                        <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                          {relativeDate(item.createdAt, i18n.language)}
-                        </span>
-                      )}
+                      <span className="flex items-center justify-start">
+                        {selected ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-orange-500 px-2 py-0.5 text-[10.5px] font-bold text-white shadow-sm">
+                            <Eye className="h-3 w-3" />{" "}
+                            {t("postDetailPanel.viewing", { defaultValue: "Viewing" })}
+                          </span>
+                        ) : (
+                          <span className="text-[11px] font-medium leading-none text-white/85 drop-shadow-[0_1px_1px_rgba(0,0,0,0.6)]">
+                            {relativeDate(item.createdAt, i18n.language)}
+                          </span>
+                        )}
+                      </span>
                     </span>
                   </span>
                 </button>

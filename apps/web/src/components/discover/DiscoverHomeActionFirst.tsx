@@ -28,6 +28,7 @@ import {
   DialogClose,
 } from "@/components/ui/dialog";
 import { X } from "lucide-react";
+import { Footer } from "@/components/Footer";
 import { cn } from "@/lib/utils";
 import { MobileSnapBottomSheet } from "@/components/ui/MobileSnapBottomSheet";
 import {
@@ -1382,6 +1383,9 @@ export function DiscoverHomeActionFirst({
           />
         </div>
         {!isHire ? <div className="px-1">{renderExplorePromoBanner()}</div> : null}
+        <div className="mt-6 overflow-hidden rounded-2xl">
+          <Footer />
+        </div>
       </div>
 
       {/* Pending Work Requests Modal */}

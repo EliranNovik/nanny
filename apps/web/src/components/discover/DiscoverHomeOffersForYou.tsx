@@ -1,9 +1,9 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
-import { BadgeCheck, ChevronRight, Star } from "lucide-react";
+import { BadgeCheck, ChevronLeft, ChevronRight, Star } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useAuth } from "@/context/AuthContext";
 import { useGuestAuthPrompt } from "@/context/GuestAuthPromptContext";
@@ -73,6 +73,7 @@ export function DiscoverHomeOffersForYou({
   listingFilters = EMPTY_LISTING_FILTERS,
   onListingFiltersChange,
   showSortButton = true,
+  layout = "grid",
 }: {
   className?: string;
   categoryFilter?: DiscoverHomeCategoryFilter;
@@ -83,6 +84,7 @@ export function DiscoverHomeOffersForYou({
   listingFilters?: DiscoverHomeListingFilters;
   onListingFiltersChange?: (next: DiscoverHomeListingFilters) => void;
   showSortButton?: boolean;
+  layout?: "grid" | "carousel";
 }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
@@ -91,6 +93,7 @@ export function DiscoverHomeOffersForYou({
   const { openGuestAuthPrompt } = useGuestAuthPrompt();
   const { user, profile } = useAuth();
   const [savingOfferId, setSavingOfferId] = useState<string | null>(null);
+  const carouselRef = useRef<HTMLDivElement>(null);
   const isAdmin = profile?.is_admin === true;
   const offerLimit = isAdmin ? 200 : 10;
   const excludeUserId = isAdmin ? null : user?.id;
@@ -274,15 +277,43 @@ export function DiscoverHomeOffersForYou({
         <h2 className="min-w-0 text-[24px] font-black tracking-tight text-orange-700 dark:text-orange-400 sm:text-2xl">
           {t("discover.offersForYou")}
         </h2>
-        {showSortButton && onListingSortChange ? (
-          <HomeListingSortButton
-            value={listingSort}
-            onChange={onListingSortChange}
-            filters={listingFilters}
-            onFiltersChange={onListingFiltersChange}
-            tone="orange"
-          />
-        ) : null}
+        <div className="flex items-center gap-2">
+          {layout === "carousel" && sortedOffers.length > 0 ? (
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                aria-label="Scroll left"
+                onClick={() => {
+                  const el = carouselRef.current;
+                  if (el) el.scrollBy({ left: -(el.clientWidth * 0.85), behavior: "smooth" });
+                }}
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-zinc-200/80 bg-white text-zinc-700 shadow-sm transition hover:bg-zinc-50 active:scale-[0.96] dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+              >
+                <ChevronLeft className="h-4 w-4 rtl-flip-icon" />
+              </button>
+              <button
+                type="button"
+                aria-label="Scroll right"
+                onClick={() => {
+                  const el = carouselRef.current;
+                  if (el) el.scrollBy({ left: el.clientWidth * 0.85, behavior: "smooth" });
+                }}
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-zinc-200/80 bg-white text-zinc-700 shadow-sm transition hover:bg-zinc-50 active:scale-[0.96] dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+              >
+                <ChevronRight className="h-4 w-4 rtl-flip-icon" />
+              </button>
+            </div>
+          ) : null}
+          {showSortButton && onListingSortChange ? (
+            <HomeListingSortButton
+              value={listingSort}
+              onChange={onListingSortChange}
+              filters={listingFilters}
+              onFiltersChange={onListingFiltersChange}
+              tone="orange"
+            />
+          ) : null}
+        </div>
       </div>
 
       {sortedOffers.length === 0 ? (
@@ -297,15 +328,20 @@ export function DiscoverHomeOffersForYou({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 items-stretch gap-5 md:grid-cols-3 md:gap-x-5 md:gap-y-6 xl:grid-cols-4 min-[1440px]:grid-cols-5">
+        <div
+          ref={layout === "carousel" ? carouselRef : undefined}
+          className={
+            layout === "carousel"
+              ? "flex gap-4 overflow-x-auto pb-2 scroll-smooth snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              : "grid grid-cols-1 items-stretch gap-5 md:grid-cols-3 md:gap-x-5 md:gap-y-6 xl:grid-cols-4 min-[1440px]:grid-cols-5"
+          }
+        >
           {sortedOffers.map((offer) => {
             const postMediaUrl = trimUrl(offer.imageUrl);
             const authorPhotoUrl = trimUrl(offer.authorPhotoUrl);
-            // Prefer post media, then profile photo; otherwise use the same
-            // category illustration as the home filter row.
+            // Prefer post media; otherwise use the same category illustration as the home filter row.
             const listingImageUrl =
               postMediaUrl ||
-              authorPhotoUrl ||
               categoryIllustrationSrc(offer.categoryId, offer.customCategory);
             const viewerLat = viewerLocation?.lat;
             const viewerLng = viewerLocation?.lng;
@@ -361,6 +397,8 @@ export function DiscoverHomeOffersForYou({
                 }}
                 className={cn(
                   "group flex h-[10rem] w-full cursor-pointer items-stretch gap-2.5 overflow-hidden rounded-[20px] p-0 pe-2 text-left md:h-auto md:flex-col md:gap-0 md:self-stretch md:pe-0",
+                  layout === "carousel" &&
+                    "!h-auto !flex-col !gap-0 !pe-0 w-[230px] shrink-0 snap-start md:w-[calc((100%-32px)/3)] lg:w-[calc((100%-48px)/4)]",
                   "bg-white shadow-[0_5px_20px_rgba(15,23,42,0.08)] outline-none transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_26px_rgba(15,23,42,0.12)] active:opacity-80 dark:bg-[#1d1f21] dark:shadow-none",
                   "focus-visible:ring-2 focus-visible:ring-orange-500/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                 )}
@@ -388,7 +426,7 @@ export function DiscoverHomeOffersForYou({
                   ) : null}
                 </div>
 
-                <div className="flex min-h-0 w-0 min-w-0 flex-1 basis-0 flex-col justify-center md:h-auto md:w-full md:min-h-fit md:flex-none md:basis-auto md:px-4 md:pb-4 md:pt-3.5">
+                <div className="flex min-h-0 w-0 min-w-0 flex-1 basis-0 flex-col justify-center md:h-auto md:w-full md:min-h-fit md:flex-none md:basis-auto md:justify-start md:px-4 md:pb-4 md:pt-2.5">
                   <span className="mb-1 flex min-w-0 items-center gap-1.5">
                     <Avatar className="h-6 w-6 md:h-7 md:w-7">
                       <AvatarImage src={authorPhotoUrl ?? undefined} alt="" />
@@ -417,14 +455,14 @@ export function DiscoverHomeOffersForYou({
                       </span>
                     ) : null}
                   </span>
-                  {categoryLabel ? (
-                    <p className="truncate text-[12px] font-semibold text-orange-700 dark:text-orange-400 md:mb-1 md:w-fit md:max-w-full md:rounded-full md:bg-orange-50 md:px-2.5 md:py-1 md:font-bold dark:md:bg-orange-500/15">
-                      {categoryLabel}
-                    </p>
-                  ) : null}
                   <p className="mt-0.5 line-clamp-2 w-full break-normal text-[15px] font-bold leading-snug text-zinc-900 [overflow-wrap:normal] [word-break:normal] dark:text-white md:text-[16px]">
                     {offerTitle}
                   </p>
+                  {categoryLabel ? (
+                    <p className="mt-1 truncate text-[12px] font-semibold text-zinc-600 dark:text-zinc-400 md:mt-1.5 md:w-fit md:max-w-full md:rounded-full md:bg-zinc-100 md:px-2.5 md:py-1 md:font-semibold md:text-zinc-700 dark:md:bg-zinc-800 dark:md:text-zinc-300">
+                      {categoryLabel}
+                    </p>
+                  ) : null}
                   <p className="mt-0.5 truncate text-[12px] font-medium text-zinc-500 dark:text-zinc-400 md:text-[13px]">
                     {[locationLine, timeAgo].filter(Boolean).join(" · ")}
                   </p>

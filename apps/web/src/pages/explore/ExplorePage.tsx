@@ -10,6 +10,7 @@ import { ExplorePendingResponses } from "@/components/discover/ExplorePendingRes
 import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { trackEvent } from "@/lib/analytics";
+import { Footer } from "@/components/Footer";
 type ExploreMode = "hire" | "work";
 
 const HIRE_TABS = ["live_help", "my_requests", "history"] as const;
@@ -271,6 +272,9 @@ export default function ExplorePage() {
       </div>
 
       {mode === "work" ? <ExploreHelpOthersLiveStrip /> : null}
+      <div className="mt-10 hidden overflow-hidden rounded-2xl md:block">
+        <Footer />
+      </div>
     </div>
   );
 }

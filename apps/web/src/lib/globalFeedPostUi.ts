@@ -231,7 +231,12 @@ export function feedPostLocationLine(
   _viewer: ViewerLocation | null | undefined,
   _post: GlobalFeedPostLike,
 ): string {
-  return locationLabel.trim();
+  const parts = locationLabel
+    .split(",")
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0 && !/\bDistrict$/i.test(part));
+  if (parts.length > 0) return parts.join(", ");
+  return locationLabel.replace(/\s+District\b/gi, "").trim();
 }
 
 export function feedPostTitle(

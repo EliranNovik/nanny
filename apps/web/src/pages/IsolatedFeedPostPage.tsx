@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { PanelRightOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useParams } from "react-router-dom";
 import { PageFrame } from "@/components/page-frame";
@@ -7,6 +8,9 @@ import {
   AuthorPostsSidePanelSkeleton,
 } from "@/components/community/AuthorPostsSidePanel";
 import { GuestCommunityFeedAside } from "@/components/GuestCommunityFeedAside";
+import { Footer } from "@/components/Footer";
+import { DiscoverHomeOffersForYou } from "@/components/discover/DiscoverHomeOffersForYou";
+import { DiscoverHomePostedHelpRequests } from "@/components/discover/DiscoverHomePostedHelpRequests";
 import {
   ProfilePostsFeed,
   type FeedPost,
@@ -26,6 +30,17 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
   const { openGuestAuthPrompt } = useGuestAuthPrompt();
   const { isTablet } = useTabletViewport();
   const [focusedPost, setFocusedPost] = useState<FeedPost | null>(null);
+  const [sidePanelOpen, setSidePanelOpen] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth >= 1280 : true,
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(min-width: 1280px)");
+    const onChange = (e: MediaQueryListEvent) => setSidePanelOpen(e.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
 
   const postId = kind === "offer" ? parseProfilePostShareId(rawId) : null;
   const requestId = kind === "request" ? parseJobRequestShareId(rawId) : null;
@@ -68,7 +83,7 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
           />
         ) : null}
         <main className="min-h-0 w-full flex-1 overflow-y-auto overscroll-y-contain [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <div className={user ? "mx-auto w-full max-w-3xl px-1.5 pb-10 pt-4 md:px-4" : "w-full px-4 pb-10 pt-4 md:px-8"}>
+          <div className={user ? "mx-auto w-full max-w-5xl px-1.5 pb-10 pt-4 md:px-6" : "w-full px-4 pb-10 pt-4 md:px-8"}>
             <ProfilePostsFeed
               appearance="discover"
               plainCards
@@ -82,15 +97,47 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
               onFocusedPostResolved={handleFocusedPostResolved}
               detailStackLayout
             />
+            <div className="mt-10 border-t border-zinc-200/75 pt-8 dark:border-zinc-800">
+              {kind === "offer" ? (
+                <DiscoverHomeOffersForYou
+                  viewerLocation={viewerLocation}
+                  showSortButton={false}
+                  layout="carousel"
+                />
+              ) : (
+                <DiscoverHomePostedHelpRequests
+                  viewerLocation={viewerLocation}
+                  layout="carousel"
+                />
+              )}
+            </div>
+          </div>
+          <div className="mt-10 hidden md:block">
+            <Footer />
           </div>
         </main>
 
-        {isTablet ? (
+        {isTablet && sidePanelOpen ? (
           focusedPost ? (
-            <AuthorPostsSidePanel post={focusedPost} selectedKey={selectedPanelKey} />
+            <AuthorPostsSidePanel
+              post={focusedPost}
+              selectedKey={selectedPanelKey}
+              onCollapse={() => setSidePanelOpen(false)}
+            />
           ) : (
-            <AuthorPostsSidePanelSkeleton />
+            <AuthorPostsSidePanelSkeleton onCollapse={() => setSidePanelOpen(false)} />
           )
+        ) : null}
+
+        {isTablet && !sidePanelOpen ? (
+          <button
+            type="button"
+            onClick={() => setSidePanelOpen(true)}
+            className="fixed end-4 top-20 z-40 flex h-10 w-10 items-center justify-center rounded-full border border-zinc-200/80 bg-white/90 text-zinc-700 shadow-lg backdrop-blur-xl transition hover:bg-white dark:border-white/10 dark:bg-zinc-900/85 dark:text-zinc-100"
+            aria-label="Show author posts"
+          >
+            <PanelRightOpen className="h-5 w-5 rtl-flip-icon" strokeWidth={2.25} />
+          </button>
         ) : null}
       </div>
     </PageFrame>

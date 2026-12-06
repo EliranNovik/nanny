@@ -119,10 +119,30 @@ export async function fetchJobRequestForFeedById(
       optimizedMediaUrl.hero(publicProfileMediaPublicUrl(base.storage_path)),
     );
   }
-  const engagement = await fetchJobRequestEngagement([jobId], viewerUserId);
+  const [engagement, authorProfileRes] = await Promise.all([
+    fetchJobRequestEngagement([jobId], viewerUserId),
+    row.client_id
+      ? supabase
+          .from("profiles")
+          .select(
+            "id, full_name, photo_url, is_verified, telegram_username, role, city, bio, whatsapp_number_e164, share_whatsapp, share_telegram, average_rating, total_ratings",
+          )
+          .eq("id", row.client_id)
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+  ]);
   const e = engagement.get(jobId);
+  const hydratedAuthor =
+    author && authorProfileRes.data
+      ? {
+          ...author,
+          ...(authorProfileRes.data as Partial<typeof author>),
+          id: author.id,
+        }
+      : author;
   return {
     ...base,
+    author: hydratedAuthor,
     like_count: e?.like_count ?? 0,
     share_click_count: e?.share_click_count ?? 0,
     comment_count: e?.comment_count ?? 0,

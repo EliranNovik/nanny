@@ -15,6 +15,7 @@ import { parseProfilePostShareId } from "@/lib/profilePostShare";
 import { parseJobRequestShareId } from "@/lib/jobRequestShare";
 import { LandingSiteHeader } from "@/components/LandingSiteHeader";
 import { GuestCommunityFeedAside } from "@/components/GuestCommunityFeedAside";
+import { Footer } from "@/components/Footer";
 import type { User } from "@supabase/supabase-js";
 import { Button } from "@/components/ui/button";
 import {
@@ -336,6 +337,9 @@ function FeedMainContent({
             onSidePanelPostOpen={onSidePanelPostOpen}
             guestDesktopLightLayout={guestDesktopLightLayout}
           />
+          <div className="mt-10 hidden overflow-hidden rounded-2xl md:block">
+            <Footer />
+          </div>
         </div>
 
         {guestDesktopLightLayout ? (

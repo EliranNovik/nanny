@@ -12,6 +12,7 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
+import { useTheme } from "@/context/ThemeContext";
 import { useKycGate } from "@/context/KycGateContext";
 import { useUnreadCounts } from "@/hooks/useUnreadCounts";
 import { HeaderBackChevron } from "@/components/HeaderBackChevron";
@@ -40,7 +41,8 @@ import {
   Radio,
   PenSquare,
   AlertCircle,
-  Rss,
+  Sun,
+  Moon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -222,6 +224,7 @@ export function BottomNav() {
   const [desktopSearchOpen, setDesktopSearchOpen] = useState(false);
   const [adminAccountMenuOpen, setAdminAccountMenuOpen] = useState(false);
   const [brandMenuOpen, setBrandMenuOpen] = useState(false);
+  const { theme, toggleTheme } = useTheme();
   const adminAccountMenuRef = useRef<HTMLDivElement>(null);
   const brandMenuRef = useRef<HTMLDivElement>(null);
   const plusMenuRef = useRef<HTMLDivElement>(null);
@@ -887,22 +890,6 @@ export function BottomNav() {
           <span>{t("nav.findHelpers")}</span>
         </button>
       )}
-      {profile?.role === "freelancer" && (
-        <button
-          type="button"
-          role="menuitem"
-          className={plusMenuItemClassName}
-          onClick={() => {
-            setPlusMenuOpen(false);
-            navigate("/freelancer/jobs/match");
-          }}
-        >
-          <span className={plusMenuIconWrapClassName}>
-            <Rss className={plusMenuIconClassName} strokeWidth={2.25} aria-hidden />
-          </span>
-          <span>{t("nav.findRequests")}</span>
-        </button>
-      )}
       {profile?.role === "client" && (
         <button
           type="button"
@@ -1136,6 +1123,41 @@ export function BottomNav() {
                   >
                     <Settings className="h-4 w-4 text-zinc-500" />
                     Settings
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={toggleTheme}
+                    className="flex w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-zinc-900 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-zinc-800"
+                  >
+                    <span className="flex items-center gap-2.5">
+                      {theme === "dark" ? (
+                        <Sun className="h-4 w-4 text-amber-400" />
+                      ) : (
+                        <Moon className="h-4 w-4 text-zinc-500" />
+                      )}
+                      <span>
+                        {theme === "dark"
+                          ? t("theme.lightMode", { defaultValue: "Light mode" })
+                          : t("theme.darkMode", { defaultValue: "Dark theme" })}
+                      </span>
+                    </span>
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors",
+                        theme === "dark" ? "bg-zinc-100" : "bg-zinc-200",
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "h-4 w-4 rounded-full shadow-sm transition-transform",
+                          theme === "dark"
+                            ? "translate-x-4 bg-zinc-900 rtl:-translate-x-4"
+                            : "translate-x-0 bg-white",
+                        )}
+                      />
+                    </span>
                   </button>
                   <button
                     type="button"

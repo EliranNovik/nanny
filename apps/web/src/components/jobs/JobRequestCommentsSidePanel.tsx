@@ -58,6 +58,11 @@ export function JobRequestCommentsSidePanel({
   const [count, setCount] = useState<number | null>(
     typeof initialCount === "number" ? initialCount : null,
   );
+  const [visibleCount, setVisibleCount] = useState(6);
+
+  useEffect(() => {
+    setVisibleCount(6);
+  }, [jobId]);
 
   const fetchCount = useCallback(async () => {
     try {
@@ -249,60 +254,87 @@ export function JobRequestCommentsSidePanel({
               {t("feed.noCommentsYet")}
             </p>
           ) : (
-            <div className="divide-y divide-border/60">
-              {comments.map((c) => {
-                const name = c.profiles?.full_name?.trim() || "Member";
-                return (
-                  <div key={c.id} className="flex gap-3 py-4">
-                    <GuestAwareProfileLink
-                      userId={c.author_id}
-                      className="shrink-0 rounded-full outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-orange-500/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                      aria-label={`View ${name} profile`}
-                    >
-                      <Avatar className="h-8 w-8">
-                        <AvatarImage src={c.profiles?.photo_url ?? undefined} />
-                        <AvatarFallback className="text-xs font-bold">
-                          {name.charAt(0).toUpperCase()}
-                        </AvatarFallback>
-                      </Avatar>
-                    </GuestAwareProfileLink>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline gap-2">
-                        <GuestAwareProfileLink
-                          userId={c.author_id}
-                          className="truncate text-[13px] font-bold text-foreground hover:underline underline-offset-2"
-                          aria-label={`View ${name} profile`}
-                        >
-                          {name}
-                        </GuestAwareProfileLink>
-                        <time className="shrink-0 text-xs text-muted-foreground">
-                          {formatDistanceToNow(new Date(c.created_at), {
-                            addSuffix: true,
-                            locale: dateLocale,
-                          })}
-                        </time>
-                      </div>
-                      <TranslatableCommentBody
-                        contentKind="job_request_comment"
-                        contentId={c.id}
-                        body={c.body}
-                        className="mt-1"
-                        renderBody={(text) => (
-                          <p
-                            {...bidirectionalTextProps(
-                              text,
-                              "mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground/90",
-                            )}
+            <>
+              <div className="divide-y divide-border/60">
+                {comments.slice(0, visibleCount).map((c) => {
+                  const name = c.profiles?.full_name?.trim() || "Member";
+                  return (
+                    <div key={c.id} className="flex gap-3 py-4">
+                      <GuestAwareProfileLink
+                        userId={c.author_id}
+                        className="shrink-0 rounded-full outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-orange-500/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                        aria-label={`View ${name} profile`}
+                      >
+                        <Avatar className="h-8 w-8">
+                          <AvatarImage src={c.profiles?.photo_url ?? undefined} />
+                          <AvatarFallback className="text-xs font-bold">
+                            {name.charAt(0).toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                      </GuestAwareProfileLink>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-baseline gap-2">
+                          <GuestAwareProfileLink
+                            userId={c.author_id}
+                            className="truncate text-[13px] font-bold text-foreground hover:underline underline-offset-2"
+                            aria-label={`View ${name} profile`}
                           >
-                            {text}
-                          </p>
-                        )}
-                      />
+                            {name}
+                          </GuestAwareProfileLink>
+                          <time className="shrink-0 text-xs text-muted-foreground">
+                            {formatDistanceToNow(new Date(c.created_at), {
+                              addSuffix: true,
+                              locale: dateLocale,
+                            })}
+                          </time>
+                        </div>
+                        <TranslatableCommentBody
+                          contentKind="job_request_comment"
+                          contentId={c.id}
+                          body={c.body}
+                          className="mt-1"
+                          renderBody={(text) => (
+                            <p
+                              {...bidirectionalTextProps(
+                                text,
+                                "mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground/90",
+                              )}
+                            >
+                              {text}
+                            </p>
+                          )}
+                        />
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+              {comments.length > 6 ? (
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {comments.length > visibleCount ? (
+                    <button
+                      type="button"
+                      onClick={() => setVisibleCount((prev) => prev + 10)}
+                      className="inline-flex h-9 items-center justify-center rounded-full border border-zinc-200/90 bg-white px-4 text-xs font-bold text-zinc-700 shadow-sm transition hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+                    >
+                      {t("feed.showMoreComments", {
+                        count: Math.min(10, comments.length - visibleCount),
+                        defaultValue: `More (${Math.min(10, comments.length - visibleCount)})`,
+                      })}
+                    </button>
+                  ) : null}
+                  {visibleCount > 6 ? (
+                    <button
+                      type="button"
+                      onClick={() => setVisibleCount(6)}
+                      className="inline-flex h-9 items-center justify-center rounded-full border border-zinc-200/90 bg-transparent px-4 text-xs font-bold text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-800 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                    >
+                      {t("feed.showLessComments", { defaultValue: "Collapse" })}
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+            </>
           )}
         </div>
       </ScrollArea>

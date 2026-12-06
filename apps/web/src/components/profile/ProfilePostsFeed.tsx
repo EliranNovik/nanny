@@ -35,15 +35,16 @@ import {
   UserCheck,
   HeartHandshake,
   CalendarX,
-  Hourglass,
-  RefreshCw,
-  Baby,
-  StickyNote,
-  ArrowUpRight,
-  ArrowDownRight,
   ChevronLeft,
   ChevronRight,
+  Phone,
+  Star,
+  ShieldCheck,
+  UsersRound,
 } from "lucide-react";
+import { WhatsAppIcon, TelegramIcon } from "@/components/BrandIcons";
+import { getTelegramLink, getWhatsAppLink } from "@/lib/socialContactLinks";
+import { isIdentityVerified, roleAccountVerifyPath } from "@/lib/kyc";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/context/AuthContext";
 import { useGuestAuthPrompt } from "@/context/GuestAuthPromptContext";
@@ -97,6 +98,7 @@ import {
   shareProfilePost,
   parseProfilePostShareId,
   isolatedOfferPostPath,
+  GLOBAL_POSTS_PATH,
 } from "@/lib/profilePostShare";
 import { fetchProfilePostById, preloadedProfilePostImageRatio } from "@/lib/fetchProfilePostById";
 import { normalizeAppLocale } from "@/i18n";
@@ -117,7 +119,11 @@ import {
   otherHelpSubcategoryLabel,
   SERVICE_CATEGORIES,
 } from "@/lib/serviceCategories";
-import { HIRE_CATEGORY_TILE_UI, OTHER_HELP_SUBCATEGORY_UI } from "@/lib/discoverCategoryTileIcons";
+import {
+  HIRE_CATEGORY_TILE_UI,
+  OTHER_HELP_SUBCATEGORY_UI,
+  categoryIllustrationSrc,
+} from "@/lib/discoverCategoryTileIcons";
 import { useRealtimeSubscription } from "@/hooks/useRealtimeSubscription";
 import { useProfilePostsFeedRealtime } from "@/hooks/useProfilePostsFeedRealtime";
 import { FavoritesPostsSidePanel } from "@/components/discover/FavoritesPostsSidePanel";
@@ -206,7 +212,6 @@ import {
 import { isJobOpenForDiscoverListing } from "@/lib/discoverOpenJobStatuses";
 import {
   isolatedFeedDetailRows,
-  type IsolatedFeedDetailKind,
 } from "@/lib/isolatedFeedPostDetails";
 import type { DiscoverOpenHelpRequestRow } from "@/hooks/data/useDiscoverOpenHelpRequests";
 import {
@@ -282,6 +287,13 @@ export type ProfileSnippet = {
   live_until?: string | null;
   telegram_username?: string | null;
   role?: string | null;
+  city?: string | null;
+  bio?: string | null;
+  whatsapp_number_e164?: string | null;
+  share_whatsapp?: boolean | null;
+  share_telegram?: boolean | null;
+  average_rating?: number | null;
+  total_ratings?: number | null;
 };
 
 export type ProfilePost = {
@@ -467,73 +479,6 @@ function CategoryIcon({
       aria-hidden
     />
   );
-}
-
-function IsolatedDetailIcon({
-  kind,
-  expired,
-  onLightGlass = false,
-}: {
-  kind: IsolatedFeedDetailKind;
-  expired?: boolean;
-  onLightGlass?: boolean;
-}) {
-  const mute = onLightGlass ? "text-zinc-600" : "text-muted-foreground";
-  const muteSoft = onLightGlass ? "text-zinc-500" : "text-muted-foreground/80";
-  const className = cn(
-    "mt-0.5 h-5 w-5 shrink-0",
-    expired && kind === "when"
-      ? muteSoft
-      : kind === "budget" || kind === "rate"
-        ? undefined
-        : mute,
-  );
-  switch (kind) {
-    case "location":
-      return <MapPinned className={className} />;
-    case "from":
-      return <ArrowUpRight className={className} />;
-    case "to":
-      return <ArrowDownRight className={className} />;
-    case "when":
-      return <Clock className={className} />;
-    case "schedule":
-      return <CalendarDays className={className} />;
-    case "duration":
-      return <Hourglass className={className} />;
-    case "shift":
-      return <Clock className={className} />;
-    case "careType":
-      return <Briefcase className={className} />;
-    case "frequency":
-      return <RefreshCw className={className} />;
-    case "budget":
-      return (
-        <Coins
-          className={cn(
-            className,
-            onLightGlass ? "text-orange-700" : requestPostBudgetTextClass,
-          )}
-        />
-      );
-    case "rate":
-      return (
-        <Coins
-          className={cn(
-            className,
-            onLightGlass ? "text-emerald-700" : "text-emerald-600 dark:text-emerald-400",
-          )}
-        />
-      );
-    case "people":
-      return <Users className={className} />;
-    case "kids":
-      return <Baby className={className} />;
-    case "notes":
-      return <StickyNote className={className} />;
-    default:
-      return <Sparkles className={className} />;
-  }
 }
 
 function renderCaptionWithMentions(caption: string): React.ReactNode {
@@ -1168,7 +1113,12 @@ function CommentsSidePanel({
   const [count, setCount] = useState<number | null>(
     typeof initialCount === "number" ? initialCount : null,
   );
+  const [visibleCount, setVisibleCount] = useState(6);
   const dateLocale = dateFnsLocaleFor(i18n.language);
+
+  useEffect(() => {
+    setVisibleCount(6);
+  }, [postId]);
 
   const fetchCount = useCallback(async () => {
     try {
@@ -1347,75 +1297,102 @@ function CommentsSidePanel({
               {t("feed.noCommentsYet")}
             </p>
           ) : (
-            <div className="divide-y divide-border/60">
-              {comments.map((c) => {
-                const name = c.author?.full_name?.trim() || "Member";
-                return (
-                  <div key={c.id} className="flex gap-3 py-4">
-                    {c.author?.id ? (
-                      <GuestAwareProfileLink
-                        userId={c.author.id}
-                        className="shrink-0 rounded-full outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-orange-500/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                        aria-label={`View ${name} profile`}
-                      >
-                        <Avatar className="h-8 w-8">
+            <>
+              <div className="divide-y divide-border/60">
+                {comments.slice(0, visibleCount).map((c) => {
+                  const name = c.author?.full_name?.trim() || "Member";
+                  return (
+                    <div key={c.id} className="flex gap-3 py-4">
+                      {c.author?.id ? (
+                        <GuestAwareProfileLink
+                          userId={c.author.id}
+                          className="shrink-0 rounded-full outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-orange-500/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                          aria-label={`View ${name} profile`}
+                        >
+                          <Avatar className="h-8 w-8">
+                            <AvatarImage src={c.author?.photo_url ?? undefined} />
+                            <AvatarFallback className="text-xs font-bold">
+                              {name.charAt(0).toUpperCase()}
+                            </AvatarFallback>
+                          </Avatar>
+                        </GuestAwareProfileLink>
+                      ) : (
+                        <Avatar className="h-8 w-8 shrink-0 opacity-60">
                           <AvatarImage src={c.author?.photo_url ?? undefined} />
                           <AvatarFallback className="text-xs font-bold">
                             {name.charAt(0).toUpperCase()}
                           </AvatarFallback>
                         </Avatar>
-                      </GuestAwareProfileLink>
-                    ) : (
-                      <Avatar className="h-8 w-8 shrink-0 opacity-60">
-                        <AvatarImage src={c.author?.photo_url ?? undefined} />
-                        <AvatarFallback className="text-xs font-bold">
-                          {name.charAt(0).toUpperCase()}
-                        </AvatarFallback>
-                      </Avatar>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline gap-2">
-                        {c.author?.id ? (
-                          <GuestAwareProfileLink
-                            userId={c.author.id}
-                            className="truncate text-[13px] font-bold text-foreground hover:underline underline-offset-2"
-                            aria-label={`View ${name} profile`}
-                          >
-                            {name}
-                          </GuestAwareProfileLink>
-                        ) : (
-                          <span className="truncate text-[13px] font-bold text-foreground">
-                            {name}
-                          </span>
-                        )}
-                        <time className="shrink-0 text-xs text-muted-foreground">
-                          {formatDistanceToNow(new Date(c.created_at), {
-                            addSuffix: true,
-                            locale: dateLocale,
-                          })}
-                        </time>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-baseline gap-2">
+                          {c.author?.id ? (
+                            <GuestAwareProfileLink
+                              userId={c.author.id}
+                              className="truncate text-[13px] font-bold text-foreground hover:underline underline-offset-2"
+                              aria-label={`View ${name} profile`}
+                            >
+                              {name}
+                            </GuestAwareProfileLink>
+                          ) : (
+                            <span className="truncate text-[13px] font-bold text-foreground">
+                              {name}
+                            </span>
+                          )}
+                          <time className="shrink-0 text-xs text-muted-foreground">
+                            {formatDistanceToNow(new Date(c.created_at), {
+                              addSuffix: true,
+                              locale: dateLocale,
+                            })}
+                          </time>
+                        </div>
+                        <TranslatableCommentBody
+                          contentKind="profile_post_comment"
+                          contentId={c.id}
+                          body={c.body}
+                          className="mt-1"
+                          renderBody={(text) => (
+                            <p
+                              {...bidirectionalTextProps(
+                                text,
+                                "mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground/90",
+                              )}
+                            >
+                              {text}
+                            </p>
+                          )}
+                        />
                       </div>
-                      <TranslatableCommentBody
-                        contentKind="profile_post_comment"
-                        contentId={c.id}
-                        body={c.body}
-                        className="mt-1"
-                        renderBody={(text) => (
-                          <p
-                            {...bidirectionalTextProps(
-                              text,
-                              "mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground/90",
-                            )}
-                          >
-                            {text}
-                          </p>
-                        )}
-                      />
                     </div>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+              {comments.length > 6 ? (
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {comments.length > visibleCount ? (
+                    <button
+                      type="button"
+                      onClick={() => setVisibleCount((prev) => prev + 10)}
+                      className="inline-flex h-9 items-center justify-center rounded-full border border-zinc-200/90 bg-white px-4 text-xs font-bold text-zinc-700 shadow-sm transition hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+                    >
+                      {t("feed.showMoreComments", {
+                        count: Math.min(10, comments.length - visibleCount),
+                        defaultValue: `More (${Math.min(10, comments.length - visibleCount)})`,
+                      })}
+                    </button>
+                  ) : null}
+                  {visibleCount > 6 ? (
+                    <button
+                      type="button"
+                      onClick={() => setVisibleCount(6)}
+                      className="inline-flex h-9 items-center justify-center rounded-full border border-zinc-200/90 bg-transparent px-4 text-xs font-bold text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-800 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                    >
+                      {t("feed.showLessComments", { defaultValue: "Collapse" })}
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+            </>
           )}
         </div>
       </ScrollArea>
@@ -3507,28 +3484,87 @@ function FeedPostCardSkeleton({
             : "mx-2 w-[calc(100%-1rem)] rounded-2xl md:mx-3.5 md:w-[calc(100%-1.75rem)] md:rounded-xl",
         )}
       >
-        <Skeleton
-          className={cn(
-            "w-full rounded-[inherit]",
-            detailLayout ? "aspect-[2/3] md:aspect-[3/4]" : "aspect-[2/3] md:aspect-[3/4]",
-          )}
-        />
+        <div className="relative">
+          <Skeleton
+            className={cn(
+              "w-full rounded-[inherit]",
+              detailLayout ? "h-[220px] sm:h-[260px]" : "aspect-[2/3] md:aspect-[3/4]",
+            )}
+          />
+          {detailLayout ? (
+            <div className="absolute end-3 top-3 flex items-center gap-1.5">
+              <Skeleton className="h-7 w-12 rounded-full" />
+              <Skeleton className="h-7 w-20 rounded-full" />
+              <Skeleton className="h-7 w-16 rounded-full" />
+              <Skeleton className="h-7 w-16 rounded-full" />
+            </div>
+          ) : null}
+        </div>
       </div>
 
-      <div className="space-y-3 px-3 pb-4 pt-2.5 md:px-3.5">
-        <Skeleton className="h-5 w-3/5" />
-        <Skeleton className="h-4 w-full" />
-        <div className="grid grid-cols-2 gap-3 pt-1">
+      {detailLayout ? (
+        <div className="px-3 pb-4 pt-6 md:flex md:items-start md:gap-6 md:px-3.5">
+          <div className="min-w-0 flex-1 space-y-4 rounded-2xl bg-zinc-100/75 p-5 dark:bg-zinc-900/75">
+            <Skeleton className="h-6 w-3/5" />
+            <div className="space-y-2">
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-4 w-5/6" />
+              <Skeleton className="h-4 w-2/3" />
+            </div>
+            <div className="border-t border-zinc-200/75 pt-4 dark:border-zinc-800">
+              <div className="grid grid-cols-2 gap-4">
+                <Skeleton className="h-9 w-full rounded-lg" />
+                <Skeleton className="h-9 w-full rounded-lg" />
+                <Skeleton className="h-9 w-full rounded-lg" />
+                <Skeleton className="h-9 w-full rounded-lg" />
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-6 w-full shrink-0 space-y-3 md:mt-0 md:w-[260px] lg:w-[290px] xl:w-[320px]">
+            <div className="space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-zinc-200/75 dark:bg-zinc-800/90 dark:ring-white/[0.12]">
+              <div className="flex items-start justify-between gap-2.5">
+                <div className="flex items-center gap-3">
+                  <Skeleton className="h-11 w-11 shrink-0 rounded-full" />
+                  <div className="space-y-1.5">
+                    <Skeleton className="h-4 w-24" />
+                    <Skeleton className="h-3 w-16" />
+                  </div>
+                </div>
+                <Skeleton className="h-6 w-14 rounded-full" />
+              </div>
+              <Skeleton className="h-5 w-28" />
+              <div className="flex gap-1.5">
+                <Skeleton className="h-5 w-14 rounded-full" />
+                <Skeleton className="h-5 w-16 rounded-full" />
+              </div>
+              <Skeleton className="h-3.5 w-full" />
+              <Skeleton className="h-3.5 w-4/5" />
+              <div className="pt-1">
+                <Skeleton className="h-11 w-full rounded-full" />
+              </div>
+            </div>
+            <Skeleton className="h-11 w-full rounded-full" />
+            <Skeleton className="mx-auto h-3 w-28" />
+            <Skeleton className="h-[124px] w-full rounded-2xl" />
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-3 px-3 pb-4 pt-2.5 md:px-3.5">
+          <Skeleton className="h-5 w-3/5" />
           <Skeleton className="h-4 w-full" />
-          <Skeleton className="h-4 w-4/5" />
+          <div className="grid grid-cols-2 gap-3 pt-1">
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-4/5" />
+          </div>
+          <div className="flex items-center gap-5 pt-1">
+            <Skeleton className="h-5 w-5 rounded-full" />
+            <Skeleton className="h-5 w-5 rounded-full" />
+            <Skeleton className="h-5 w-5 rounded-full" />
+            <Skeleton className="ms-auto h-5 w-5 rounded-full" />
+          </div>
         </div>
-        <div className="flex items-center gap-5 pt-1">
-          <Skeleton className="h-5 w-5 rounded-full" />
-          <Skeleton className="h-5 w-5 rounded-full" />
-          <Skeleton className="h-5 w-5 rounded-full" />
-          <Skeleton className="ms-auto h-5 w-5 rounded-full" />
-        </div>
-      </div>
+      )}
     </div>
   );
 }
@@ -3832,11 +3868,32 @@ function PostMediaCarousel({
               : rawUrl;
           const isActive = index === activeIndex;
 
+          const isSlidePortrait = slideOrientations[index] !== "landscape";
+
           return (
             <div
               key={item.storage_path}
-              className="relative h-full w-full shrink-0 snap-start snap-always"
+              className="relative h-full w-full shrink-0 snap-start snap-always overflow-hidden"
             >
+              {isSlidePortrait ? (
+                item.media_type === "image" ? (
+                  <img
+                    src={url}
+                    alt=""
+                    aria-hidden
+                    className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-2xl dark:opacity-45"
+                  />
+                ) : (
+                  <video
+                    src={url}
+                    muted
+                    playsInline
+                    preload="metadata"
+                    aria-hidden
+                    className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-2xl dark:opacity-45"
+                  />
+                )
+              ) : null}
               {item.media_type === "image" ? (
                 <button
                   type="button"
@@ -3844,7 +3901,7 @@ function PostMediaCarousel({
                     e.stopPropagation();
                     onOpenReels();
                   }}
-                  className="flex min-h-full w-full items-center justify-center overflow-hidden focus-visible:outline-none"
+                  className="relative z-[1] flex min-h-full w-full items-center justify-center overflow-hidden focus-visible:outline-none"
                   aria-label={`View image ${index + 1} of ${items.length}`}
                 >
                   <img
@@ -3884,7 +3941,7 @@ function PostMediaCarousel({
                   loop
                   muted={!videoUnmuted}
                   preload={index <= activeIndex + 1 ? "metadata" : "none"}
-                  className={cn("cursor-pointer", mediaObjectClass(index))}
+                  className={cn("relative z-[1] cursor-pointer", mediaObjectClass(index))}
                   onLoadedMetadata={(e) => {
                     const el = e.currentTarget;
                     const w = el.videoWidth || 0;
@@ -3927,6 +3984,127 @@ type ComposeMediaDraft = {
 
 function revokeComposeMediaUrls(items: ComposeMediaDraft[]) {
   for (const item of items) URL.revokeObjectURL(item.previewUrl);
+}
+
+/** Auto-scrolling promo banner below the post detail contact box for verified users. */
+function PostDetailPromoCarousel() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const [activeSlide, setActiveSlide] = useState(0);
+  const [paused, setPaused] = useState(false);
+
+  useEffect(() => {
+    if (paused) return;
+    const id = window.setInterval(() => {
+      setActiveSlide((prev) => (prev === 0 ? 1 : 0));
+    }, 4500);
+    return () => window.clearInterval(id);
+  }, [paused]);
+
+  const slides = [
+    {
+      key: "community",
+      bg: "bg-teal-800",
+      gradient: "from-teal-900 via-teal-800/95 to-teal-800/10",
+      image: "/images/tebnu-community-banner.jpg",
+      icon: UsersRound,
+      title: t("discover.communityBanner.title", {
+        defaultValue: "Discover your community",
+      }),
+      subtitle: t("discover.communityBanner.subtitle", {
+        defaultValue: "See stories and posts from people nearby",
+      }),
+      onClick: () => navigate(GLOBAL_POSTS_PATH),
+    },
+    {
+      key: "offer",
+      bg: "bg-orange-600",
+      gradient: "from-orange-700 via-orange-600/95 to-orange-500/15",
+      image: "/images/tebnu-offer-banner.jpg",
+      icon: Plus,
+      title: t("discover.offerBanner.title", {
+        defaultValue: "Create your offer",
+      }),
+      subtitle: t("discover.offerBanner.subtitle", {
+        defaultValue: "Share your skills and help people nearby",
+      }),
+      onClick: () => navigate(`${GLOBAL_POSTS_PATH}?compose=1&postType=offer_service`),
+    },
+  ];
+
+  return (
+    <div
+      className="mt-4"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+    >
+      <div className="overflow-hidden rounded-2xl shadow-[0_10px_28px_rgba(15,23,42,0.14)]">
+        <div
+          dir="ltr"
+          className="flex transition-transform duration-500 ease-out"
+          style={{ transform: `translateX(-${activeSlide * 100}%)` }}
+        >
+          {slides.map((slide) => {
+            const Icon = slide.icon;
+            return (
+              <button
+                key={slide.key}
+                type="button"
+                onClick={slide.onClick}
+                className={cn(
+                  "group relative flex min-h-[124px] w-full shrink-0 items-center overflow-hidden px-4 py-4 text-start text-white",
+                  slide.bg,
+                )}
+              >
+                <img
+                  src={slide.image}
+                  alt=""
+                  className="absolute inset-y-0 end-0 h-full w-[52%] object-cover object-center transition-transform duration-500 group-hover:scale-105"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/45 via-black/20 to-transparent rtl:bg-gradient-to-l" />
+                <span
+                  className={cn(
+                    "pointer-events-none absolute inset-y-0 start-0 w-[68%] bg-gradient-to-r rtl:bg-gradient-to-l",
+                    slide.gradient,
+                  )}
+                />
+                <span className="relative z-10 min-w-0 max-w-[66%] flex-1">
+                  <span className="mb-1.5 flex h-8 w-8 items-center justify-center rounded-xl bg-white/20 ring-1 ring-white/25">
+                    <Icon className="h-4 w-4" strokeWidth={2.25} aria-hidden />
+                  </span>
+                  <span className="block text-[15px] font-black leading-tight">
+                    {slide.title}
+                  </span>
+                  <span className="mt-1 block text-xs font-semibold leading-snug text-white/85">
+                    {slide.subtitle}
+                  </span>
+                </span>
+                <ChevronRight className="absolute bottom-3.5 end-3.5 z-10 h-5 w-5 transition-transform group-hover:translate-x-1 rtl-flip-icon" />
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div className="mt-2 flex items-center justify-center gap-1.5">
+        {slides.map((slide, idx) => (
+          <button
+            key={slide.key}
+            type="button"
+            aria-label={slide.title}
+            onClick={() => setActiveSlide(idx)}
+            className={cn(
+              "h-1.5 rounded-full transition-all",
+              activeSlide === idx
+                ? "w-4 bg-zinc-800 dark:bg-zinc-200"
+                : "w-1.5 bg-zinc-300 hover:bg-zinc-400 dark:bg-zinc-700",
+            )}
+          />
+        ))}
+      </div>
+    </div>
+  );
 }
 
 // ─── Post Card ────────────────────────────────────────────────────────────────
@@ -4134,16 +4312,35 @@ function PostCard({
     }
   };
   const [galleryOpen, setGalleryOpen] = useState(false);
-  const galleryIndex = 0;
+  const [galleryIndex, setGalleryIndex] = useState(0);
   const [mediaCarouselIndex, setMediaCarouselIndex] = useState(0);
   const [showAllTagged, setShowAllTagged] = useState(false);
   const videoUnmutedByUser = globalVideoUnmuted;
-  const mediaUrl =
+  const serviceCategoryMeta = useMemo(
+    () => feedPostServiceCategoryMeta(t, post),
+    [post, t],
+  );
+  const postTypeId = feedPostTypeId(post);
+  const uploadedMediaUrl =
     post.media_type && post.storage_path
       ? post.media_type === "image"
         ? optimizedMediaUrl.hero(publicProfileMediaPublicUrl(post.storage_path))
         : publicProfileMediaPublicUrl(post.storage_path)
       : null;
+  const fallbackCategoryMediaUrl =
+    isolateFocusedPost &&
+    !uploadedMediaUrl &&
+    (post.source === "job_request" ||
+      postTypeId === "request_help" ||
+      postTypeId === "offer_service")
+      ? categoryIllustrationSrc(serviceCategoryMeta?.iconId ?? serviceCategoryMeta?.id)
+      : null;
+  const mediaUrl = uploadedMediaUrl || fallbackCategoryMediaUrl;
+  const effectiveMediaType = uploadedMediaUrl
+    ? post.media_type
+    : fallbackCategoryMediaUrl
+      ? "image"
+      : post.media_type;
   const cachedMediaRatio = isolateFocusedPost
     ? preloadedProfilePostImageRatio(mediaUrl)
     : null;
@@ -4166,7 +4363,7 @@ function PostCard({
   const frameRatio =
     mediaAspectRatio ??
     (isolateFocusedPost && hasMedia
-      ? post.media_type === "video"
+      ? effectiveMediaType === "video"
         ? 16 / 9
         : 4 / 3
       : null);
@@ -4380,18 +4577,22 @@ function PostCard({
     "post-media-shell relative mt-0 flex items-start justify-center overflow-hidden md:rounded-xl",
     mobileMediaInsetClass,
     desktopDiscoverMediaColumnClass,
-    frameRatio && (!mediaAspectRatio || !isLandscape) && mediaBoxBgClass,
+    (fallbackCategoryMediaUrl || (frameRatio && (!mediaAspectRatio || !isLandscape))) &&
+      mediaBoxBgClass,
   );
-  const singleMediaFrameStyle: React.CSSProperties | undefined = frameRatio
-    ? ({ ["--post-media-ratio" as string]: String(frameRatio) } as React.CSSProperties)
-    : undefined;
-  const singleMediaFillClass = frameRatio
-    ? "h-full w-full object-cover"
-    : cn(
-        "block h-auto w-full max-w-full object-contain object-center",
-        mobileMediaMaxH,
-        desktopMediaMaxH,
-      );
+  const singleMediaFrameStyle: React.CSSProperties | undefined =
+    !fallbackCategoryMediaUrl && frameRatio
+      ? ({ ["--post-media-ratio" as string]: String(frameRatio) } as React.CSSProperties)
+      : undefined;
+  const singleMediaFillClass = fallbackCategoryMediaUrl
+    ? "mx-auto h-full w-auto max-w-[360px] object-contain [mask-image:linear-gradient(to_right,transparent,black_16%,black_84%,transparent)]"
+    : frameRatio
+      ? "h-full w-full object-cover"
+      : cn(
+          "block h-auto w-full max-w-full object-contain object-center",
+          mobileMediaMaxH,
+          desktopMediaMaxH,
+        );
 
   async function toggleLike() {
     if (!currentUserId) {
@@ -4702,12 +4903,6 @@ function PostCard({
     [requestWhenTimeframe, post.created_at],
   );
 
-  const serviceCategoryMeta = useMemo(
-    () => feedPostServiceCategoryMeta(t, post),
-    [post, t],
-  );
-
-  const postTypeId = feedPostTypeId(post);
   const feedPostTypeName =
     post.source === "post" || post.source === "job_request"
       ? post.post_types?.name
@@ -4969,7 +5164,9 @@ function PostCard({
         isolateFocusedPost &&
         (isJobRequest || postTypeId === "request_help")
       ) {
-        return jobAcceptedAt ? "Pending confirmation" : t("feed.iCanHelp");
+        return jobAcceptedAt
+          ? "Pending confirmation"
+          : t("feed.accept", { defaultValue: "Accept" });
       }
       return globalFeedCtaLabel(t, {
         isJobRequest,
@@ -5037,6 +5234,29 @@ function PostCard({
 
   const canOpenInReelsViewer = isReelsViewerPost(post as ReelFeedPost);
 
+  const ISOLATED_DETAIL_LABELS: Record<string, string> = {
+    location: "Location",
+    from: "From",
+    to: "To",
+    when: "When",
+    schedule: "Schedule",
+    duration: "Duration",
+    shift: "Shift",
+    careType: "Care type",
+    frequency: "Frequency",
+    budget: "Budget",
+    rate: "Rate",
+    people: "People",
+    kids: "Children",
+    task: "Task",
+    notes: "Notes",
+  };
+
+  function isolatedDetailLabel(kind: string, key: string): string {
+    if (ISOLATED_DETAIL_LABELS[kind]) return ISOLATED_DETAIL_LABELS[kind];
+    return key.replace(/[_-]+/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+  }
+
   function renderGlobalMetadataLines(
     includeJobRequestBudget: boolean,
     omitWhen = false,
@@ -5076,25 +5296,35 @@ function PostCard({
       );
       return (
         <>
-          {placeItems.length > 0 ? (
-            <div className={cn("col-span-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1", ink)}>
-              {placeItems.map((item, index) => (
-                <span key={item.key} className="inline-flex min-w-0 items-center gap-2">
-                  {index > 0 ? (
-                    <span aria-hidden className="text-muted-foreground">
-                      ·
-                    </span>
-                  ) : null}
-                  <span className="min-w-0 break-words">{item.value}</span>
-                </span>
-              ))}
-            </div>
+          {placeItems.length > 0 || rest.length > 0 ? (
+            <p
+              className={cn(
+                "col-span-2 text-sm font-extrabold uppercase tracking-wider",
+                postTypeId === "request_help" || isJobRequest
+                  ? "text-orange-600 dark:text-orange-400"
+                  : postTypeId === "offer_service"
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : "text-muted-foreground",
+              )}
+            >
+              {t("common.moreDetails", { defaultValue: "More details" })}
+            </p>
           ) : null}
+          {placeItems.map((item) => (
+            <div key={item.key} className={cn("flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5", ink)}>
+              <span className="shrink-0 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                {isolatedDetailLabel(item.kind, item.key)}:
+              </span>
+              <span className="min-w-0 break-words text-[15px] font-semibold leading-snug sm:text-[16px]">
+                {item.value}
+              </span>
+            </div>
+          ))}
           {rest.map((item) => (
             <div
               key={item.key}
               className={cn(
-                "flex min-w-0 items-start gap-2.5",
+                "flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5",
                 ink,
                 item.kind === "notes" && "col-span-2",
                 item.kind === "budget" &&
@@ -5104,15 +5334,13 @@ function PostCard({
                 item.kind === "when" && whenExpired && mute,
               )}
             >
-              <IsolatedDetailIcon
-                kind={item.kind}
-                expired={whenExpired}
-                onLightGlass={onLightGlass}
-              />
+              <span className="shrink-0 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                {isolatedDetailLabel(item.kind, item.key)}:
+              </span>
               <span
                 className={cn(
-                  "min-w-0",
-                  item.kind === "notes" && "whitespace-pre-wrap leading-snug",
+                  "min-w-0 text-[15px] font-semibold leading-snug sm:text-[16px]",
+                  item.kind === "notes" && "whitespace-pre-wrap",
                   whenExpired && item.kind === "when" && "font-bold",
                 )}
               >
@@ -5327,11 +5555,13 @@ function PostCard({
     };
   }, [mediaUrl, post.media_type, videoUnmutedByUser]);
 
-  function renderEngagementRow() {
+  function renderEngagementRow(overlayOnMedia = false) {
     const pinEngagementToMobileBottom = false;
     const engagementUnderMedia =
       isGlobalFeed && (hasMedia || isolateFocusedPost) && !pinEngagementToMobileBottom;
-    const btnPad = isGlobalFeed
+    const btnPad = overlayOnMedia
+      ? "py-1.5"
+      : isGlobalFeed
       ? pinEngagementToMobileBottom
         ? "py-2 md:py-2.5"
         : engagementUnderMedia
@@ -5344,39 +5574,52 @@ function PostCard({
         : isProfile
           ? "py-2.5"
           : "py-3";
-    const iconClass = isGlobalFeed
+    const iconClass = overlayOnMedia
+      ? "h-4 w-4"
+      : isGlobalFeed
       ? pinEngagementToMobileBottom
         ? "h-5 w-5 md:h-6 md:w-6"
         : engagementUnderMedia
           ? "h-6 w-6"
           : "h-5 w-5 md:h-4 md:w-4"
       : "h-6 w-6 md:h-7 md:w-7";
-    const engagementTextClass = isGlobalFeed
+    const engagementTextClass = overlayOnMedia
+      ? "text-xs font-bold"
+      : isGlobalFeed
       ? pinEngagementToMobileBottom
         ? "text-[13px] font-bold md:text-[15px]"
         : engagementUnderMedia
           ? "text-[15px] font-semibold"
           : "text-[13px] font-bold md:text-[12.5px] md:font-semibold"
       : "text-[15px] font-semibold md:text-[17px]";
-    const engagementBtnPx = isGlobalFeed
+    const engagementBtnPx = overlayOnMedia
+      ? "px-3"
+      : isGlobalFeed
       ? pinEngagementToMobileBottom
         ? "px-2.5 md:px-3"
         : engagementUnderMedia
           ? "px-2.5"
           : "px-2.5 md:px-2"
       : "px-3 md:px-3.5";
-    const engagementGapClass =
-      isGlobalFeed && !pinEngagementToMobileBottom ? "gap-1.5 md:gap-1" : "gap-1.5 md:gap-2";
+    const engagementGapClass = overlayOnMedia
+      ? "gap-1.5"
+      : isGlobalFeed && !pinEngagementToMobileBottom ? "gap-1.5 md:gap-1" : "gap-1.5 md:gap-2";
     const engagementLabelClass = "hidden md:inline";
     const engagementDisabled = post.source === "availability";
-    // Idle engagement icons: black in light mode, white in dark mode.
-    const engagementIdleClass =
-      "text-zinc-900 hover:bg-black/5 dark:text-white dark:hover:bg-white/10";
+    // Idle engagement icons: black in light mode, white in dark mode (or frosted pill on media).
+    const engagementIdleClass = overlayOnMedia
+      ? "bg-white/90 text-zinc-900 shadow-sm ring-1 ring-black/[0.08] backdrop-blur-md hover:bg-white dark:bg-zinc-900/80 dark:text-white dark:ring-white/15 dark:hover:bg-zinc-900"
+      : "text-zinc-900 hover:bg-black/5 dark:text-white dark:hover:bg-white/10";
     const row = (
       <div
+        onClick={overlayOnMedia ? (e) => e.stopPropagation() : undefined}
         className={cn(
-          "flex items-center justify-between",
-          pinEngagementToMobileBottom
+          overlayOnMedia
+            ? "pointer-events-auto absolute top-3 end-3 z-[9] flex flex-wrap items-center justify-end gap-1.5"
+            : "flex items-center justify-between",
+          overlayOnMedia
+            ? undefined
+            : pinEngagementToMobileBottom
             ? cn(
                 "fixed inset-x-0 bottom-0 z-[80] mt-0 border-0 px-2 pt-1.5",
                 "bg-white pb-[max(0.45rem,var(--app-safe-bottom,env(safe-area-inset-bottom,0px)))]",
@@ -5399,7 +5642,7 @@ function PostCard({
             : cn("mt-1.5 bg-transparent", cardMarginX, isProfile ? "pb-3 pt-0" : "pb-3.5 pt-0"),
         )}
       >
-        <div className="flex items-center gap-0">
+        <div className={cn("flex items-center", overlayOnMedia ? "gap-1.5" : "gap-0")}>
           {!hidePostLikeButton ? (
             <button
               type="button"
@@ -5412,8 +5655,10 @@ function PostCard({
                 engagementBtnPx,
                 btnPad,
                 post.liked_by_me
-                  ? "text-rose-500"
-                  : cn(engagementIdleClass, "hover:text-rose-500 dark:hover:text-rose-400"),
+                  ? overlayOnMedia
+                    ? "bg-rose-500/90 text-white shadow-sm ring-1 ring-white/25 backdrop-blur-md"
+                    : "text-rose-500"
+                  : cn(engagementIdleClass, !overlayOnMedia && "hover:text-rose-500 dark:hover:text-rose-400"),
                 (liking || engagementDisabled) && "pointer-events-none opacity-50",
               )}
               aria-label={post.liked_by_me ? "Unlike" : "Like"}
@@ -5541,8 +5786,10 @@ function PostCard({
               engagementBtnPx,
               btnPad,
               jobSaved
-                ? "text-amber-600 hover:text-amber-700 dark:text-amber-400"
-                : cn(engagementIdleClass, "hover:text-orange-600 dark:hover:text-orange-400"),
+                ? overlayOnMedia
+                  ? "bg-amber-500/90 text-white shadow-sm ring-1 ring-white/25 backdrop-blur-md"
+                  : "text-amber-600 hover:text-amber-700 dark:text-amber-400"
+                : cn(engagementIdleClass, !overlayOnMedia && "hover:text-orange-600 dark:hover:text-orange-400"),
             )}
           >
             {jobSaveBusy ? (
@@ -5711,7 +5958,8 @@ function PostCard({
             eventJoinStatus === "declined"
       }
       className={cn(
-        "inline-flex h-10 w-auto min-w-[10rem] max-w-full shrink-0 items-center justify-center gap-1.5 self-end rounded-xl px-6 text-[13px] font-bold transition-all duration-200 active:scale-[0.99] disabled:opacity-65 shadow-none border-0 md:h-12 md:min-w-0 md:max-w-[12rem] md:rounded-xl md:px-5 md:text-[16px]",
+        "inline-flex h-10 w-auto min-w-[10rem] max-w-full shrink-0 items-center justify-center gap-1.5 self-end px-6 text-[13px] font-bold transition-all duration-200 active:scale-[0.99] disabled:opacity-65 shadow-none border-0 md:h-12 md:min-w-0 md:max-w-[12rem] md:px-5 md:text-[16px]",
+        isolateFocusedPost ? "rounded-full" : "rounded-xl md:rounded-xl",
         useSimpleSocialMediaOverlay && "self-start",
         globalFeedPrimaryCtaClass(
           postTypeId,
@@ -5731,6 +5979,8 @@ function PostCard({
         <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
       ) : chatOpening || eventJoinBusy ? (
         <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+      ) : isolateFocusedPost && !isAcceptableHelpRequest && !isEventPost ? (
+        <MessageCircle className="h-5 w-5 shrink-0" strokeWidth={2.25} />
       ) : null}
       <span>{globalFeedCtaText}</span>
     </button>
@@ -5892,7 +6142,15 @@ function PostCard({
     >
       {/* Header — always rendered outside the media block */}
       {isGlobalFeed ? (
-        <div className={cn(headerRowClass, !isolateFocusedPost && "items-center", headerPadX, !hasMedia && !isolateFocusedPost ? "pt-2 pb-0.5" : "pt-3.5 pb-1", isVideoHeaderOverlay && "hidden")}>
+        <div
+          className={cn(
+            headerRowClass,
+            !isolateFocusedPost && "items-center",
+            headerPadX,
+            !hasMedia && !isolateFocusedPost ? "pt-2 pb-0.5" : "pt-3.5 pb-1",
+            isVideoHeaderOverlay && "hidden",
+          )}
+        >
           <GuestAwareProfileLink
             userId={post.author_id}
             className="shrink-0 self-center"
@@ -6120,16 +6378,73 @@ function PostCard({
         <FeedPickupRouteMedia postId={post.id} route={pickupRoute} />
       ) : null}
       {/* Media */}
+      {hasMedia && hasMultipleMedia && isolateFocusedPost ? (
+        <div className="relative hidden md:block">
+          <div
+            className={cn(
+              "grid w-full gap-2 overflow-hidden rounded-2xl",
+              postMediaItems.length === 2
+                ? "h-[360px] lg:h-[420px] grid-cols-2"
+                : "h-[380px] lg:h-[440px] grid-cols-2 grid-rows-2",
+            )}
+          >
+            {postMediaItems.slice(0, 4).map((item, idx) => {
+              const url = publicProfileMediaPublicUrl(item.storage_path);
+              const isHeroThree = postMediaItems.length === 3 && idx === 0;
+              const extraCount = idx === 3 ? postMediaItems.length - 4 : 0;
+              return (
+                <button
+                  key={item.storage_path}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setGalleryIndex(idx);
+                    setGalleryOpen(true);
+                  }}
+                  className={cn(
+                    "group/tile relative h-full w-full overflow-hidden bg-zinc-100 focus-visible:outline-none dark:bg-zinc-900",
+                    isHeroThree && "row-span-2",
+                  )}
+                  aria-label={`View media ${idx + 1} of ${postMediaItems.length}`}
+                >
+                  {item.media_type === "video" ? (
+                    <video
+                      src={url}
+                      muted
+                      playsInline
+                      preload="metadata"
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover/tile:scale-[1.03]"
+                    />
+                  ) : (
+                    <img
+                      src={url}
+                      alt=""
+                      loading={idx === 0 ? "eager" : "lazy"}
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover/tile:scale-[1.03]"
+                    />
+                  )}
+                  {extraCount > 0 ? (
+                    <span className="absolute inset-0 flex items-center justify-center bg-black/50 text-xl font-extrabold text-white backdrop-blur-[2px]">
+                      +{extraCount}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+          {currentUserId ? renderEngagementRow(true) : null}
+        </div>
+      ) : null}
       {hasMedia && hasMultipleMedia ? (
         <div
           className={cn(
             "relative mt-0 overflow-hidden",
             mediaBoxBgClass,
             mobileMediaBoxClass,
-            desktopMediaBoxClass,
-            desktopDiscoverMediaColumnClass,
+            isolateFocusedPost ? "md:hidden" : desktopMediaBoxClass,
+            !isolateFocusedPost && desktopDiscoverMediaColumnClass,
             mobileMediaMaxH,
-            desktopMediaMaxH,
+            !isolateFocusedPost && desktopMediaMaxH,
           )}
           style={mediaBoxStyle}
         >
@@ -6278,12 +6593,30 @@ function PostCard({
             </div>
           ) : null}
           {portraitMediaGlassOverlay}
+          {isolateFocusedPost && currentUserId ? renderEngagementRow(true) : null}
         </div>
       ) : null}
-      {hasMedia && !hasMultipleMedia && mediaUrl && post.media_type === "image" && (
-        <div className={singleMediaShellClass} data-media-cap={mediaCap}>
+      {hasMedia && !hasMultipleMedia && mediaUrl && effectiveMediaType === "image" && (
+        <div
+          className={singleMediaShellClass}
+          data-media-cap={fallbackCategoryMediaUrl ? undefined : mediaCap}
+        >
+          {fallbackCategoryMediaUrl || !mediaAspectRatio || !isLandscape ? (
+            <img
+              src={mediaUrl}
+              alt=""
+              aria-hidden
+              className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-2xl dark:opacity-45"
+            />
+          ) : null}
           <div
-            className={frameRatio ? "post-media-frame" : "relative w-full"}
+            className={
+              fallbackCategoryMediaUrl
+                ? "relative z-[1] h-[220px] sm:h-[250px] w-full"
+                : frameRatio
+                  ? "post-media-frame relative z-[1]"
+                  : "relative z-[1] w-full"
+            }
             style={singleMediaFrameStyle}
           >
           <button
@@ -6291,7 +6624,7 @@ function PostCard({
             onClick={openPostFromCard}
             className={cn(
               "overflow-hidden focus-visible:outline-none",
-              frameRatio
+              fallbackCategoryMediaUrl || frameRatio
                 ? "absolute inset-0 block h-full w-full"
                 : "flex w-full items-center justify-center",
             )}
@@ -6365,13 +6698,24 @@ function PostCard({
             </div>
           ) : null}
           {portraitMediaGlassOverlay}
+          {isolateFocusedPost && currentUserId ? renderEngagementRow(true) : null}
           </div>
         </div>
       )}
-      {hasMedia && !hasMultipleMedia && mediaUrl && post.media_type === "video" && (
+      {hasMedia && !hasMultipleMedia && mediaUrl && effectiveMediaType === "video" && (
         <div className={singleMediaShellClass} data-media-cap={mediaCap}>
+          {!mediaAspectRatio || !isLandscape ? (
+            <video
+              src={mediaUrl}
+              muted
+              playsInline
+              preload="metadata"
+              aria-hidden
+              className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-2xl dark:opacity-45"
+            />
+          ) : null}
           <div
-            className={frameRatio ? "post-media-frame" : "relative w-full"}
+            className={frameRatio ? "post-media-frame relative z-[1]" : "relative z-[1] w-full"}
             style={singleMediaFrameStyle}
           >
           <video
@@ -6543,6 +6887,7 @@ function PostCard({
             </div>
           ) : null}
           {portraitMediaGlassOverlay}
+          {isolateFocusedPost && currentUserId ? renderEngagementRow(true) : null}
           </div>
         </div>
       )}
@@ -6551,21 +6896,272 @@ function PostCard({
         ? renderEngagementRow()
         : null}
 
-      {isGlobalFeed ? (
+      {isGlobalFeed ? (() => {
+        const focusedContactBox =
+          isolateFocusedPost && !showPortraitMediaOverlay
+            ? (() => {
+                const authorPhone =
+                  post.author?.whatsapp_number_e164?.trim() || null;
+                const showWa = Boolean(post.author?.share_whatsapp && authorPhone);
+                const showTg = Boolean(
+                  post.author?.share_telegram && post.author?.telegram_username?.trim(),
+                );
+                const waHref =
+                  showWa && authorPhone ? getWhatsAppLink(authorPhone) : null;
+                const tgHref =
+                  showTg && post.author?.telegram_username
+                    ? getTelegramLink(post.author.telegram_username)
+                    : null;
+                const callHref =
+                  showWa && authorPhone
+                    ? `tel:${authorPhone.replace(/[^\d+]/g, "")}`
+                    : null;
+                const boxRatingRaw =
+                  post.author?.average_rating ??
+                  (post.source === "job_request" ? post.row.client_average_rating : null);
+                const boxRating =
+                  boxRatingRaw != null && Number(boxRatingRaw) > 0
+                    ? Number(boxRatingRaw)
+                    : null;
+                const boxRatingCount =
+                  post.author?.total_ratings ??
+                  (post.source === "job_request" ? post.row.client_total_ratings : null) ??
+                  0;
+                const rawBoxLocation = post.author?.city?.trim() || null;
+                const boxLocation = rawBoxLocation
+                  ? rawBoxLocation
+                      .split(",")[0]
+                      .replace(/\s+District$/i, "")
+                      .trim() || rawBoxLocation
+                  : null;
+                const summaryText = (post.author?.bio || "")
+                  .replace(/\s+/g, " ")
+                  .trim();
+
+                return (
+                  <aside className="mt-6 w-full shrink-0 md:mt-0 md:w-[260px] lg:w-[290px] xl:w-[320px]">
+                    <div className="rounded-2xl bg-white p-4 shadow-lg shadow-zinc-900/[0.07] dark:bg-zinc-800/90 dark:shadow-none">
+                      {postStatusBadgesRow ? (
+                        <div className="mb-3 flex justify-end">{postStatusBadgesRow}</div>
+                      ) : null}
+
+                      <div className="flex items-start justify-between gap-2.5">
+                        <div className="flex min-w-0 flex-1 items-center gap-3">
+                          <Avatar className="h-11 w-11 shrink-0 ring-1 ring-black/5">
+                            <AvatarImage src={post.author?.photo_url ?? undefined} alt="" />
+                            <AvatarFallback className="text-sm font-bold">
+                              {authorName.charAt(0).toUpperCase()}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 leading-tight">
+                              <span className="truncate text-[15px] font-bold leading-tight text-zinc-950 dark:text-zinc-50">
+                                {authorName}
+                              </span>
+                              {post.author?.is_verified === true ? (
+                                <BadgeCheck
+                                  className="h-4 w-4 shrink-0"
+                                  fill="#0ea5e9"
+                                  color="#ffffff"
+                                  aria-label="Verified"
+                                />
+                              ) : null}
+                            </div>
+                            {boxLocation ? (
+                              <p className="truncate text-xs leading-tight text-zinc-500 dark:text-zinc-400">
+                                {boxLocation}
+                              </p>
+                            ) : null}
+                          </div>
+                        </div>
+                        {(listingPriceLabel || boxRating != null) ? (
+                          <div className="flex shrink-0 flex-col items-end gap-1.5">
+                            {listingPriceLabel ? (
+                              <span
+                                className={cn(
+                                  "text-[17px] font-extrabold leading-tight tracking-tight",
+                                  postTypeId === "offer_service"
+                                    ? "text-emerald-700 dark:text-emerald-400"
+                                    : requestPostBudgetTextClass,
+                                )}
+                              >
+                                {listingPriceLabel}
+                              </span>
+                            ) : null}
+                            {boxRating != null ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50/90 px-2.5 py-0.5 text-[13px] font-bold text-zinc-900 ring-1 ring-amber-400/30 dark:bg-amber-500/15 dark:text-zinc-50 dark:ring-amber-400/25">
+                                <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+                                <span>{boxRating.toFixed(1)}</span>
+                                <span className="text-[11.5px] font-medium text-zinc-500 dark:text-zinc-400">
+                                  ({boxRatingCount})
+                                </span>
+                              </span>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </div>
+
+                      {summaryText ? (
+                        <p className="mt-3 line-clamp-2 text-xs font-medium text-zinc-600 sm:text-[13px] dark:text-zinc-300">
+                          {summaryText}
+                        </p>
+                      ) : null}
+
+                      {globalFeedCtaButton || waHref || tgHref || callHref ? (
+                        <>
+                          <div className="my-3.5 border-t border-zinc-200/80 dark:border-zinc-700/80" />
+                          <div className="flex flex-col gap-2">
+                            {globalFeedCtaButton || callHref ? (
+                              <div className="flex w-full items-center gap-2 [&>button]:h-11 [&>button]:min-w-0 [&>button]:flex-1 [&>button]:max-w-none [&>button]:rounded-full [&>button]:px-4 [&>button]:text-[14px]">
+                                {isEventPost && !hasMedia ? null : globalFeedCtaButton}
+                                {callHref ? (
+                                  <a
+                                    href={callHref}
+                                    onClick={(e) => e.stopPropagation()}
+                                    className={cn(
+                                      "inline-flex h-11 items-center justify-center gap-2 rounded-full border border-zinc-200 bg-white px-5 text-[14px] font-bold text-zinc-900 shadow-sm transition hover:bg-zinc-100 active:scale-[0.98] dark:border-zinc-600 dark:bg-zinc-700/90 dark:text-zinc-100 dark:hover:bg-zinc-600",
+                                      !(isEventPost && !hasMedia) && globalFeedCtaButton
+                                        ? "shrink-0"
+                                        : "flex-1",
+                                    )}
+                                  >
+                                    <Phone className="h-4 w-4 shrink-0" />
+                                    <span>Call</span>
+                                  </a>
+                                ) : null}
+                              </div>
+                            ) : null}
+                            {(isJobRequest || postTypeId === "request_help") &&
+                            globalFeedCtaButton ? (
+                              <p className="pt-0.5 text-center text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                                {t("postDetail.readyToHelpPrompt", {
+                                  defaultValue: "Ready to help out?",
+                                })}
+                              </p>
+                            ) : postTypeId === "offer_service" && globalFeedCtaButton ? (
+                              <p className="pt-0.5 text-center text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                                {t("postDetail.askMoreInfoPrompt", {
+                                  defaultValue: "Ask for more information.",
+                                })}
+                              </p>
+                            ) : null}
+                            {waHref ? (
+                              <a
+                                href={waHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={(e) => e.stopPropagation()}
+                                className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-full border border-emerald-500/70 bg-transparent px-4 text-sm font-bold text-emerald-700 transition hover:bg-emerald-50/70 active:scale-[0.98] md:h-11 dark:border-emerald-500/60 dark:bg-zinc-700/35 dark:text-emerald-300 dark:hover:bg-emerald-950/50"
+                              >
+                                <WhatsAppIcon className="h-5 w-5 shrink-0" />
+                                <span>WhatsApp</span>
+                              </a>
+                            ) : null}
+                            {tgHref ? (
+                              <a
+                                href={tgHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={(e) => e.stopPropagation()}
+                                className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-full border border-sky-500/70 bg-transparent px-4 text-sm font-bold text-sky-700 transition hover:bg-sky-50/70 active:scale-[0.98] md:h-11 dark:border-sky-500/60 dark:bg-zinc-700/35 dark:text-sky-300 dark:hover:bg-sky-950/50"
+                              >
+                                <TelegramIcon className="h-5 w-5 shrink-0" />
+                                <span>Telegram</span>
+                              </a>
+                            ) : null}
+                          </div>
+                        </>
+                      ) : null}
+                    </div>
+                    {post.author_id ? (
+                      <GuestAwareProfileLink
+                        userId={post.author_id}
+                        className="mt-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-full border border-zinc-200/90 bg-white px-4 text-sm font-bold text-zinc-700 shadow-sm transition hover:bg-zinc-50 hover:text-zinc-950 active:scale-[0.98] md:h-11 dark:border-zinc-700 dark:bg-zinc-800/90 dark:text-zinc-100 dark:hover:bg-zinc-700"
+                      >
+                        <span>
+                          {t("postDetail.viewProfile", {
+                            defaultValue: "View profile",
+                          })}
+                        </span>
+                      </GuestAwareProfileLink>
+                    ) : null}
+                    {postedLabel ? (
+                      <p className="mt-2.5 text-center text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                        {t("postDetail.postedAgo", {
+                          time: postedLabel,
+                          defaultValue: `Posted ${postedLabel}`,
+                        })}
+                      </p>
+                    ) : null}
+                    {!isIdentityVerified(viewerProfile) ? (
+                      <section className="mt-4 overflow-hidden rounded-2xl border border-sky-200/80 bg-gradient-to-br from-sky-50 via-white to-orange-50/60 p-4 shadow-sm dark:border-sky-500/20 dark:from-sky-950/35 dark:via-zinc-900 dark:to-zinc-900">
+                        <div className="flex items-start gap-3">
+                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600 dark:bg-sky-500/20 dark:text-sky-400">
+                            <ShieldCheck className="h-5 w-5" aria-hidden />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <h4 className="text-[14px] font-bold text-zinc-950 dark:text-zinc-50">
+                                {t("profile.identity.title")}
+                              </h4>
+                              <BadgeCheck
+                                className="h-4 w-4 shrink-0"
+                                fill="#0ea5e9"
+                                color="#ffffff"
+                                aria-hidden
+                              />
+                            </div>
+                            <p className="mt-1 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+                              {t("profile.identity.description")}
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!currentUserId) {
+                              openGuestAuthPrompt({ variant: "engage" });
+                              return;
+                            }
+                            navigate(roleAccountVerifyPath(viewerProfile?.role ?? "client"));
+                          }}
+                          className="mt-3.5 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-full bg-zinc-900 px-4 text-xs font-bold text-white transition hover:bg-zinc-800 active:scale-[0.98] dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
+                        >
+                          <span>{t("profile.identity.verifyYourself")}</span>
+                        </button>
+                      </section>
+                    ) : (
+                      <PostDetailPromoCarousel />
+                    )}
+                  </aside>
+                );
+              })()
+            : null;
+
+        return (
         <>
           {isGlobalTextOnlyCard ? (
             <div
               className={cn(
                 "pb-1",
-                isGlobalFeed ? "max-md:px-0 px-3 md:px-3.5" : cardPadX,
+                isGlobalFeed
+                  ? focusedContactBox
+                    ? cardPadX
+                    : "max-md:px-0 px-3 md:px-3.5"
+                  : cardPadX,
+                focusedContactBox && "pt-4 md:flex md:items-start md:gap-6",
               )}
             >
               <div
                 className={cn(
-                  "w-full px-4",
-                  isolateFocusedPost ? "pb-4" : "pb-2",
-                  isolateFocusedPost ? "pt-6" : "pt-0",
-                  isGlobalFeed ? "max-md:rounded-2xl md:rounded-xl" : "rounded-xl",
+                  "min-w-0 flex-1 w-full",
+                  focusedContactBox
+                    ? "rounded-2xl bg-zinc-100/75 p-5 dark:bg-zinc-900/75"
+                    : cn(
+                        "px-4",
+                        isolateFocusedPost ? "pb-4 pt-6" : "pb-2 pt-0",
+                        isGlobalFeed ? "max-md:rounded-2xl md:rounded-xl" : "rounded-xl",
+                      ),
                   globalFeedContentLayout?.className,
                 )}
                 dir={globalFeedContentLayout?.dir}
@@ -6580,7 +7176,7 @@ function PostCard({
                     <h3
                       className={cn(
                         "flex items-center gap-2 font-bold leading-snug text-foreground",
-                        isolateFocusedPost ? "text-[19px]" : "text-[15px]",
+                        isolateFocusedPost ? "text-[22px] sm:text-[24px] font-extrabold" : "text-[15px]",
                         displayPostTitleLayout?.className,
                       )}
                       dir={displayPostTitleLayout?.dir}
@@ -6616,10 +7212,7 @@ function PostCard({
                 ) : null}
                 <div
                   className={cn(
-                    "mt-5 grid gap-x-3 gap-y-2.5 text-[16px] font-medium text-foreground/85",
-                    isolateFocusedPost && postTypeId === "offer_service"
-                      ? "grid-cols-1"
-                      : "grid-cols-2",
+                    "mt-6 grid grid-cols-2 gap-x-4 gap-y-4 border-t border-zinc-200/75 pt-5 text-[14px] font-medium text-foreground/85 dark:border-zinc-800",
                     globalFeedContentLayout?.className,
                   )}
                   dir={globalFeedContentLayout?.dir}
@@ -6627,13 +7220,27 @@ function PostCard({
                   {renderGlobalMetadataLines(true)}
                 </div>
               </div>
+              {focusedContactBox}
             </div>
           ) : (
-            <>
+            <div
+              className={cn(
+                focusedContactBox &&
+                  cn(cardPadX, "pt-6 md:flex md:items-start md:gap-6"),
+              )}
+            >
+              <div
+                className={cn(
+                  "min-w-0 flex-1",
+                  focusedContactBox &&
+                    "rounded-2xl bg-zinc-100/75 p-5 dark:bg-zinc-900/75",
+                )}
+              >
               {(displayPostTitle || displayPostDescription) && (
                 <div
                   className={cn(
-                    cardPadX,
+                    !focusedContactBox && cardPadX,
+                    !focusedContactBox && (
                     isGlobalFeed
                       ? hasMedia
                         ? isolateFocusedPost
@@ -6648,7 +7255,8 @@ function PostCard({
                           : "pt-2.5"
                         : isolateFocusedPost
                           ? "pt-6"
-                          : "pt-2",
+                          : "pt-2"
+                    ),
                     globalFeedContentLayout?.className,
                   )}
                   dir={globalFeedContentLayout?.dir}
@@ -6677,7 +7285,7 @@ function PostCard({
                       <h3
                         className={cn(
                           "flex items-center gap-2 font-bold leading-snug text-foreground",
-                          isolateFocusedPost ? "text-[19px]" : "text-[15px]",
+                          isolateFocusedPost ? "text-[22px] sm:text-[24px] font-extrabold" : "text-[15px]",
                           displayPostTitleLayout?.className,
                         )}
                         dir={displayPostTitleLayout?.dir}
@@ -6714,15 +7322,11 @@ function PostCard({
                   ) : null}
                 </div>
               )}
-              {isolateFocusedPost && hasMedia && currentUserId ? renderEngagementRow() : null}
               {showPortraitMediaMeta && !showPortraitMediaOverlay ? (
                 <div
                   className={cn(
-                    cardPadX,
-                    "mt-4 grid gap-x-3 gap-y-2.5 text-[16px] font-medium text-foreground/90",
-                    isolateFocusedPost && postTypeId === "offer_service"
-                      ? "grid-cols-1"
-                      : "grid-cols-2",
+                    !focusedContactBox && cardPadX,
+                    "mt-6 grid grid-cols-2 gap-x-4 gap-y-4 border-t border-zinc-200/75 pt-5 text-[14px] font-medium text-foreground/90 dark:border-zinc-800",
                     globalFeedContentLayout?.className,
                   )}
                   dir={globalFeedContentLayout?.dir}
@@ -6730,10 +7334,12 @@ function PostCard({
                   {renderGlobalMetadataLines(false)}
                 </div>
               ) : null}
-            </>
+              </div>
+              {focusedContactBox}
+            </div>
           )}
 
-          {(!showPortraitMediaOverlay && ((showFeedActionButton && !(isEventPost && !hasMedia && !isolateFocusedPost)) || postStatusBadgesRow || listingPriceLabel)) ? (
+          {!isolateFocusedPost && !showPortraitMediaOverlay && ((showFeedActionButton && !(isEventPost && !hasMedia)) || postStatusBadgesRow || listingPriceLabel) ? (
             <div className={cn(cardPadX, "mt-3 flex flex-col items-end gap-2 pb-1")}>
               {postStatusBadgesRow}
               <div className="flex flex-wrap items-center justify-end gap-3">
@@ -6749,7 +7355,7 @@ function PostCard({
                     {listingPriceLabel}
                   </span>
                 ) : null}
-                {isEventPost && !hasMedia && !isolateFocusedPost ? null : globalFeedCtaButton}
+                {isEventPost && !hasMedia ? null : globalFeedCtaButton}
               </div>
             </div>
           ) : postStatusBadgesRow && showPortraitMediaOverlay ? (
@@ -6759,7 +7365,8 @@ function PostCard({
           ) : null}
           {isolateFocusedPost && !hasMedia && currentUserId ? renderEngagementRow() : null}
         </>
-      ) : (
+        );
+      })() : (
         <>
       {/* Community title — shown above caption as a heading */}
       {post.source === "post" && post.post_type_id === "community" && (generatedCopy?.title || post.post_metadata?.title) && (
@@ -7570,7 +8177,7 @@ export function ProfilePostsFeed({
         const idList = [...profileIds].slice(0, 200);
         const { data: profilesData, error: profErr } = await supabase
           .from("profiles")
-          .select("id, full_name, photo_url, is_verified, telegram_username, role")
+          .select("id, full_name, photo_url, is_verified, telegram_username, role, city, bio, whatsapp_number_e164, share_whatsapp, share_telegram, average_rating, total_ratings")
           .in("id", idList);
         if (profErr) throw profErr;
 
@@ -7801,7 +8408,7 @@ export function ProfilePostsFeed({
         await Promise.all([
         supabase
           .from("profiles")
-          .select("id, full_name, photo_url, is_verified, telegram_username, role")
+          .select("id, full_name, photo_url, is_verified, telegram_username, role, city, bio, whatsapp_number_e164, share_whatsapp, share_telegram, average_rating, total_ratings")
           .in("id", idList),
         currentUserId && postIds.length > 0
           ? supabase

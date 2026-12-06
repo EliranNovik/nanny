@@ -1,8 +1,20 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BadgeCheck, Check, ChevronRight, Clock, Loader2, MessageCircle, Star } from "lucide-react";
+import {
+  BadgeCheck,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  EyeOff,
+  Flag,
+  Loader2,
+  MessageCircle,
+  MoreHorizontal,
+  Star,
+} from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { formatDistanceToNow } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -18,6 +30,7 @@ import { useGuestAuthPrompt } from "@/context/GuestAuthPromptContext";
 import { ListingImageSaveButton } from "@/components/discover/ListingImageSaveButton";
 import {
   loadDismissedOpenHelpRequestIds,
+  rememberDismissedOpenHelpRequest,
 } from "@/lib/dismissedOpenHelpRequests";
 import { supabase } from "@/lib/supabase";
 import { queryKeys } from "@/hooks/data/keys";
@@ -41,8 +54,8 @@ import {
 } from "@/lib/discoverHomeCategoryFilter";
 import {
   formatOpenHelpRequestBudget,
+  formatOpenHelpRequestWhen,
   isOpenHelpRequestWhenExpired,
-  openHelpRequestScheduleLine,
   openHelpRequestTitle,
 } from "@/lib/openHelpRequestDisplay";
 import {
@@ -51,7 +64,29 @@ import {
 } from "@/lib/discoverCategoryTileIcons";
 import { jobRequestImageUrls } from "@/lib/openHelpRequestFeedPost";
 import { postServiceCategoryLabel } from "@/lib/serviceCategories";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { dateFnsLocaleFor } from "@/lib/dateFnsLocale";
+
+const REPORT_REASONS = [
+  ["spam", "Spam or misleading"],
+  ["harassment", "Harassment or bullying"],
+  ["hate_speech", "Hate speech"],
+  ["nudity", "Nudity or sexual content"],
+  ["violence", "Violence or threats"],
+  ["misinformation", "False information"],
+  ["scam", "Scam or fraud"],
+  ["copyright", "Copyright violation"],
+  ["other", "Other"],
+] as const;
 
 const MAX_VISIBLE = 8;
 
@@ -98,6 +133,8 @@ function NearbyRequestRow({
   accepted,
   accepting,
   onAccept,
+  onIgnore,
+  onReport,
   saved,
   saveBusy,
   onToggleSave,
@@ -107,24 +144,45 @@ function NearbyRequestRow({
   accepted: boolean;
   accepting: boolean;
   onAccept: () => void;
+  onIgnore: () => void;
+  onReport: () => void;
   saved: boolean;
   saveBusy: boolean;
   onToggleSave: () => void;
 }) {
   const { t, i18n } = useTranslation();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [menuOpen]);
   const authorPhoto = row.client_photo_url?.trim() || null;
   const categoryArt = categoryIllustrationSrc(
     row.service_type,
     helpCategoryIdFromServiceDetails(row.service_details),
   );
-  // Prefer request media, then profile photo, then category art.
+  // Prefer request media, then category art (skip profile photo fallback).
   // Keep a list so a broken upload (video/HEIC/404) falls through instead of
   // leaving the grey empty box.
   const imageCandidates = [
     ...jobRequestImageUrls(
       (row.service_details as Record<string, unknown> | null | undefined) ?? null,
     ),
-    authorPhoto,
     categoryArt,
   ].filter((src, index, all): src is string => Boolean(src) && all.indexOf(src) === index);
   const [imageIndex, setImageIndex] = useState(0);
@@ -139,8 +197,10 @@ function NearbyRequestRow({
     row.service_type,
     helpCategoryIdFromServiceDetails(row.service_details),
   );
-  const title = openHelpRequestTitle(row, t).replace(/\s+/g, " ").trim();
-  const schedule = openHelpRequestScheduleLine(row);
+  const freeText = (row.notes ?? "").replace(/\s+/g, " ").trim();
+  const title =
+    freeText || openHelpRequestTitle(row, t).replace(/\s+/g, " ").trim();
+  const whenLabel = formatOpenHelpRequestWhen(row);
   const author = row.client_display_name?.trim() || "Member";
   const timeAgo = row.created_at
     ? formatDistanceToNow(new Date(row.created_at), {
@@ -170,9 +230,9 @@ function NearbyRequestRow({
           onOpen();
         }
       }}
-      className="group flex h-[10rem] w-full cursor-pointer items-stretch gap-2.5 overflow-hidden rounded-[20px] bg-white p-0 pe-2 text-left md:h-auto md:flex-col md:gap-0 md:pe-0 shadow-[0_5px_20px_rgba(15,23,42,0.08)] outline-none transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_26px_rgba(15,23,42,0.12)] focus-visible:ring-2 focus-visible:ring-emerald-500/70 focus-visible:ring-offset-2 dark:bg-[#1d1f21] dark:shadow-none"
+      className="group relative flex h-[10rem] w-full cursor-pointer items-stretch gap-2.5 overflow-visible rounded-[20px] bg-white p-0 pe-2 text-left md:h-auto md:flex-col md:gap-0 md:pe-0 shadow-[0_5px_20px_rgba(15,23,42,0.08)] outline-none transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_26px_rgba(15,23,42,0.12)] focus-visible:ring-2 focus-visible:ring-emerald-500/70 focus-visible:ring-offset-2 dark:bg-[#1d1f21] dark:shadow-none"
     >
-      <div className="relative w-[9.25rem] shrink-0 self-stretch overflow-hidden bg-zinc-200 dark:bg-zinc-800 md:aspect-[4/3] md:w-full md:self-auto">
+      <div className="relative w-[9.25rem] shrink-0 self-stretch overflow-hidden rounded-s-[20px] bg-zinc-200 dark:bg-zinc-800 md:aspect-[4/3] md:w-full md:self-auto md:rounded-b-none md:rounded-t-[20px]">
         {image ? (
           <img
             key={image}
@@ -189,15 +249,22 @@ function NearbyRequestRow({
           label={saved ? "Remove from saved" : "Save request"}
           onToggle={onToggleSave}
         />
-        {budgetLabel ? (
-          <span className="absolute bottom-2.5 end-2.5 z-[2] hidden md:inline-flex">
-            <span className="inline-flex rounded-full bg-emerald-600 px-3.5 py-1.5 text-[16px] font-bold leading-none text-white shadow-md">
-              {budgetLabel}
-            </span>
-          </span>
+        {whenLabel || budgetLabel ? (
+          <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 z-[2] hidden items-center justify-end gap-1.5 md:flex">
+            {whenLabel ? (
+              <span className="max-w-[58%] truncate rounded-full bg-orange-500/75 px-2.5 py-1.5 text-[12px] font-semibold leading-none text-white shadow-sm ring-1 ring-white/25 backdrop-blur-md">
+                {whenLabel}
+              </span>
+            ) : null}
+            {budgetLabel ? (
+              <span className="inline-flex shrink-0 rounded-full bg-emerald-600 px-3.5 py-1.5 text-[16px] font-bold leading-none text-white shadow-md">
+                {budgetLabel}
+              </span>
+            ) : null}
+          </div>
         ) : null}
       </div>
-      <div className="flex min-w-0 w-0 flex-1 basis-0 flex-col justify-center py-3 md:w-auto md:px-4 md:py-0 md:pt-3.5">
+      <div className="flex min-w-0 w-0 flex-1 basis-0 flex-col justify-center py-3 md:w-auto md:justify-start md:px-4 md:py-0 md:pt-2.5">
         <span className="mb-1 flex min-w-0 items-center gap-1.5">
           <Avatar className="h-6 w-6 md:h-7 md:w-7">
             <AvatarImage src={authorPhoto ?? undefined} alt="" />
@@ -226,58 +293,92 @@ function NearbyRequestRow({
             </span>
           ) : null}
         </span>
-        <p className="truncate text-[12px] font-semibold text-emerald-700 dark:text-emerald-400 md:mb-1.5 md:w-fit md:max-w-full md:rounded-full md:bg-emerald-50 md:px-2.5 md:py-1 md:text-[12px] md:font-bold dark:md:bg-emerald-500/15">
-          {category}
-        </p>
         <p className="mt-0.5 line-clamp-2 w-full break-normal text-[15px] font-bold leading-snug text-zinc-900 [overflow-wrap:normal] [word-break:normal] dark:text-white md:text-[16px]">
           {title}
         </p>
-        {schedule ? (
-          <p className="mt-0.5 truncate text-[12px] font-medium text-zinc-400 dark:text-zinc-500 md:text-[13px]">
-            {schedule}
-          </p>
-        ) : null}
+        <p className="mt-1 truncate text-[12px] font-semibold text-zinc-600 dark:text-zinc-400 md:mt-1.5 md:w-fit md:max-w-full md:rounded-full md:bg-zinc-100 md:px-2.5 md:py-1 md:text-[12px] md:font-semibold md:text-zinc-700 dark:md:bg-zinc-800 dark:md:text-zinc-300">
+          {category}
+        </p>
         {timeAgo ? (
-          <p className="mt-0.5 truncate text-[12px] font-medium text-zinc-400 dark:text-zinc-500 md:text-[13px]">
+          <p className="mt-0.5 truncate text-[11px] font-normal text-zinc-900 dark:text-white md:hidden">
             {timeAgo}
           </p>
         ) : null}
       </div>
-      <div className="flex shrink-0 flex-col justify-center gap-1.5 self-center md:mx-4 md:mb-4 md:mt-3 md:w-auto md:flex-row md:self-stretch md:gap-2">
+      <div
+        ref={menuRef}
+        className="relative flex shrink-0 items-end self-end pb-2.5 pe-0.5 md:mx-4 md:mb-3.5 md:mt-2 md:items-center md:justify-between md:gap-2 md:self-stretch md:p-0"
+      >
+        {timeAgo ? (
+          <span className="hidden truncate text-[11px] font-normal text-zinc-900 dark:text-white md:inline">
+            {timeAgo}
+          </span>
+        ) : (
+          <span className="hidden md:inline" />
+        )}
         <button
           type="button"
-          disabled={accepted || accepting}
           onClick={(event) => {
             event.stopPropagation();
-            onAccept();
+            setMenuOpen((prev) => !prev);
           }}
-          aria-label={accepted ? "Accepted" : "Accept"}
-          className={cn(
-            "inline-flex h-10 w-10 items-center justify-center rounded-full text-sm font-extrabold transition active:scale-[0.97] disabled:cursor-default md:h-10 md:w-auto md:min-w-0 md:flex-[2] md:px-4",
-            accepted
-              ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
-              : "bg-emerald-600 text-white shadow-sm hover:bg-emerald-700",
-          )}
+          aria-label="Request options"
+          aria-expanded={menuOpen}
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-zinc-200/90 bg-zinc-50 text-zinc-700 transition hover:bg-zinc-100 active:scale-[0.96] dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
         >
           {accepting ? (
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
           ) : (
-            <>
-              <Check className="h-5 w-5 md:hidden" strokeWidth={2.75} aria-hidden />
-              <span className="hidden md:inline">{accepted ? "Accepted" : "Accept"}</span>
-            </>
+            <MoreHorizontal className="h-4 w-4" aria-hidden />
           )}
         </button>
-        <button
-          type="button"
-          onClick={(event) => {
-            event.stopPropagation();
-            onOpen();
-          }}
-          className="hidden h-10 shrink-0 items-center justify-center rounded-full border border-zinc-200 bg-white px-3.5 text-sm font-extrabold text-zinc-800 transition hover:bg-zinc-50 active:scale-[0.97] dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800 md:inline-flex"
-        >
-          {t("common.more")}
-        </button>
+
+        {menuOpen ? (
+          <div
+            onClick={(event) => event.stopPropagation()}
+            className="absolute bottom-full end-0 z-30 mb-1.5 w-44 overflow-hidden rounded-2xl border border-zinc-200/90 bg-white p-1.5 shadow-xl dark:border-zinc-700 dark:bg-zinc-900"
+          >
+            <button
+              type="button"
+              disabled={accepted || accepting}
+              onClick={() => {
+                setMenuOpen(false);
+                onAccept();
+              }}
+              className={cn(
+                "flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold transition",
+                accepted
+                  ? "text-emerald-600 dark:text-emerald-400"
+                  : "text-zinc-800 hover:bg-emerald-50 hover:text-emerald-700 dark:text-zinc-100 dark:hover:bg-emerald-500/15",
+              )}
+            >
+              <Check className="h-3.5 w-3.5 shrink-0" />
+              {accepted ? "Accepted" : "Accept"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                onIgnore();
+              }}
+              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            >
+              <EyeOff className="h-3.5 w-3.5 shrink-0" />
+              Ignore
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                onReport();
+              }}
+              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/15"
+            >
+              <Flag className="h-3.5 w-3.5 shrink-0" />
+              Report post
+            </button>
+          </div>
+        ) : null}
       </div>
     </div>
   );
@@ -293,6 +394,7 @@ type Props = {
   onListingSortChange?: (next: DiscoverHomeListingSort) => void;
   listingFilters?: DiscoverHomeListingFilters;
   onListingFiltersChange?: (next: DiscoverHomeListingFilters) => void;
+  layout?: "grid" | "carousel";
 };
 
 export function DiscoverHomePostedHelpRequests({
@@ -305,6 +407,7 @@ export function DiscoverHomePostedHelpRequests({
   onListingSortChange,
   listingFilters = EMPTY_LISTING_FILTERS,
   onListingFiltersChange,
+  layout = "grid",
 }: Props) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -313,8 +416,61 @@ export function DiscoverHomePostedHelpRequests({
   const isAdmin = profile?.is_admin === true;
   const { addToast } = useToast();
   const { openGuestAuthPrompt } = useGuestAuthPrompt();
+  const carouselRef = useRef<HTMLDivElement>(null);
   const [acceptingJobId, setAcceptingJobId] = useState<string | null>(null);
   const [savingJobId, setSavingJobId] = useState<string | null>(null);
+  const [reportJobId, setReportJobId] = useState<string | null>(null);
+  const [reportReason, setReportReason] = useState("");
+  const [reportDetails, setReportDetails] = useState("");
+  const [reportSubmitting, setReportSubmitting] = useState(false);
+
+  const openReportDialog = (jobId: string) => {
+    if (!user?.id) {
+      openGuestAuthPrompt();
+      return;
+    }
+    setReportJobId(jobId);
+    setReportReason("");
+    setReportDetails("");
+  };
+
+  const handleIgnore = (jobId: string) => {
+    rememberDismissedOpenHelpRequest(user?.id, jobId);
+    setDismissedJobIds((prev) => {
+      const next = new Set(prev);
+      next.add(jobId);
+      return next;
+    });
+    addToast({ title: "Post hidden", description: "You won't see this request anymore." });
+  };
+
+  const handleReportSubmit = async () => {
+    if (!user?.id || !reportJobId || !reportReason || reportSubmitting) return;
+    setReportSubmitting(true);
+    const { error } = await supabase.from("profile_post_reports").insert({
+      job_request_id: reportJobId,
+      reporter_id: user.id,
+      reason: reportReason,
+      details: reportDetails.trim() || null,
+    });
+    setReportSubmitting(false);
+    if (error) {
+      addToast({
+        title: error.code === "23505" ? "Already reported" : "Report failed",
+        description:
+          error.code === "23505"
+            ? "You have already reported this request."
+            : error.message,
+        variant: "error",
+      });
+      if (error.code === "23505") setReportJobId(null);
+      return;
+    }
+    addToast({ title: "Report sent", description: "Thanks for helping keep Tebnu safe." });
+    setReportJobId(null);
+    setReportReason("");
+    setReportDetails("");
+  };
   const { data: savedJobIds = new Set<string>() } = useJobRequestFavoriteIds(user?.id);
   const [acceptedJobIds, setAcceptedJobIds] = useState<Set<string>>(() => new Set());
   const [dismissedJobIds, setDismissedJobIds] = useState<Set<string>>(
@@ -331,10 +487,10 @@ export function DiscoverHomePostedHelpRequests({
     () =>
       openRequests.filter(
         (row) =>
-          (isAdmin || !dismissedJobIds.has(row.id)) &&
+          !dismissedJobIds.has(row.id) &&
           !isOpenHelpRequestWhenExpired(row.when_timeframe, row.created_at),
       ),
-    [isAdmin, openRequests, dismissedJobIds],
+    [openRequests, dismissedJobIds],
   );
   const filteredRequests = useMemo(
     () =>
@@ -617,27 +773,57 @@ export function DiscoverHomePostedHelpRequests({
           Requests near you
         </h2>
         <div className="flex shrink-0 items-center gap-1.5">
-          <span className="inline-flex h-8 items-center gap-1 rounded-full bg-emerald-100 px-2.5 text-sm font-bold tabular-nums text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
-            <Clock className="h-3.5 w-3.5 shrink-0" strokeWidth={2.4} aria-hidden />
-            {visibleRows.length}
-          </span>
-          <span className="inline-flex h-8 items-center gap-1 rounded-full bg-zinc-100 px-2.5 text-sm font-bold tabular-nums text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
-            <MessageCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={2.4} aria-hidden />
-            {totalComments}
-          </span>
-          <button
-            type="button"
-            onClick={() => handleOpenGlobalRequestsFeed("discover_home_header")}
-            className={cn(
-              "hidden md:inline-flex items-center gap-1 rounded-full border border-zinc-200/80 bg-white px-3 py-1.5 text-sm font-bold text-foreground shadow-sm transition-colors",
-              "hover:bg-zinc-50 active:scale-[0.98]",
-              "dark:border-white/10 dark:bg-zinc-800 dark:hover:bg-zinc-700",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40",
-            )}
-          >
-            {t("discover.exploreMore")}
-            <ChevronRight className="h-4 w-4 rtl-flip-icon" aria-hidden />
-          </button>
+          {layout !== "carousel" ? (
+            <>
+              <span className="inline-flex h-8 items-center gap-1 rounded-full bg-emerald-100 px-2.5 text-sm font-bold tabular-nums text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
+                <Clock className="h-3.5 w-3.5 shrink-0" strokeWidth={2.4} aria-hidden />
+                {visibleRows.length}
+              </span>
+              <span className="inline-flex h-8 items-center gap-1 rounded-full bg-zinc-100 px-2.5 text-sm font-bold tabular-nums text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                <MessageCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={2.4} aria-hidden />
+                {totalComments}
+              </span>
+              <button
+                type="button"
+                onClick={() => handleOpenGlobalRequestsFeed("discover_home_header")}
+                className={cn(
+                  "hidden md:inline-flex items-center gap-1 rounded-full border border-zinc-200/80 bg-white px-3 py-1.5 text-sm font-bold text-foreground shadow-sm transition-colors",
+                  "hover:bg-zinc-50 active:scale-[0.98]",
+                  "dark:border-white/10 dark:bg-zinc-800 dark:hover:bg-zinc-700",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40",
+                )}
+              >
+                {t("discover.exploreMore")}
+                <ChevronRight className="h-4 w-4 rtl-flip-icon" aria-hidden />
+              </button>
+            </>
+          ) : null}
+          {layout === "carousel" && sortedRequests.length > 0 ? (
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                aria-label="Scroll left"
+                onClick={() => {
+                  const el = carouselRef.current;
+                  if (el) el.scrollBy({ left: -(el.clientWidth * 0.85), behavior: "smooth" });
+                }}
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-zinc-200/80 bg-white text-zinc-700 shadow-sm transition hover:bg-zinc-50 active:scale-[0.96] dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+              >
+                <ChevronLeft className="h-4 w-4 rtl-flip-icon" />
+              </button>
+              <button
+                type="button"
+                aria-label="Scroll right"
+                onClick={() => {
+                  const el = carouselRef.current;
+                  if (el) el.scrollBy({ left: el.clientWidth * 0.85, behavior: "smooth" });
+                }}
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-zinc-200/80 bg-white text-zinc-700 shadow-sm transition hover:bg-zinc-50 active:scale-[0.96] dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+              >
+                <ChevronRight className="h-4 w-4 rtl-flip-icon" />
+              </button>
+            </div>
+          ) : null}
           {onListingSortChange ? (
             <HomeListingSortButton
               value={listingSort}
@@ -666,8 +852,15 @@ export function DiscoverHomePostedHelpRequests({
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-3 md:gap-x-5 md:gap-y-6 xl:grid-cols-4 min-[1440px]:grid-cols-5">
-            {visibleRows.map((row) => (
+          <div
+            ref={layout === "carousel" ? carouselRef : undefined}
+            className={
+              layout === "carousel"
+                ? "flex gap-4 overflow-x-auto pb-2 scroll-smooth snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:w-[230px] [&>*]:shrink-0 [&>*]:snap-start md:[&>*]:w-[calc((100%-32px)/3)] lg:[&>*]:w-[calc((100%-48px)/4)]"
+                : "grid grid-cols-1 gap-5 md:grid-cols-3 md:gap-x-5 md:gap-y-6 xl:grid-cols-4 min-[1440px]:grid-cols-5"
+            }
+          >
+            {(layout === "carousel" ? sortedRequests : visibleRows).map((row) => (
               <NearbyRequestRow
                 key={row.id}
                 row={row}
@@ -675,6 +868,8 @@ export function DiscoverHomePostedHelpRequests({
                 accepted={acceptedJobIds.has(row.id)}
                 accepting={acceptingJobId === row.id}
                 onAccept={() => void handleAccept(row.id, row.client_display_name)}
+                onIgnore={() => handleIgnore(row.id)}
+                onReport={() => openReportDialog(row.id)}
                 saved={savedJobIds.has(row.id)}
                 saveBusy={savingJobId === row.id}
                 onToggleSave={() => void handleToggleSave(row.id)}
@@ -691,6 +886,54 @@ export function DiscoverHomePostedHelpRequests({
           />
         </div>
       ) : null}
+
+      <Dialog open={reportJobId != null} onOpenChange={(open) => { if (!open) setReportJobId(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Report request</DialogTitle>
+            <DialogDescription>
+              Tell us why this help request should be reviewed.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="grid gap-2">
+              {REPORT_REASONS.map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setReportReason(value)}
+                  className={cn(
+                    "rounded-xl border px-3 py-2 text-left text-sm transition-colors",
+                    reportReason === value
+                      ? "border-orange-500 bg-orange-500/10 font-semibold text-orange-600 dark:text-orange-400"
+                      : "border-border hover:bg-muted",
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <Textarea
+              value={reportDetails}
+              onChange={(event) => setReportDetails(event.target.value)}
+              placeholder="Additional details (optional)"
+              className="min-h-20 resize-none"
+            />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setReportJobId(null)}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={() => void handleReportSubmit()}
+              disabled={!reportReason || reportSubmitting}
+            >
+              {reportSubmitting ? "Sending…" : "Submit report"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

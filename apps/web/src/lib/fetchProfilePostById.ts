@@ -114,7 +114,7 @@ export async function fetchProfilePostById(
   const [profRes, likedRes, engRes, shareRes, fpRes] = await Promise.all([
     supabase
       .from("profiles")
-      .select("id, full_name, photo_url, is_verified")
+      .select("id, full_name, photo_url, is_verified, telegram_username, role, city, whatsapp_number_e164, share_whatsapp, share_telegram, average_rating, total_ratings")
       .in("id", idList),
     viewerUserId
       ? supabase

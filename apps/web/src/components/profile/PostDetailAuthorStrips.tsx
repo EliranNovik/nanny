@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { ChevronLeft, ChevronRight, Star, Video } from "lucide-react";
+import { Star, Video } from "lucide-react";
 import { ImageLightboxModal } from "@/components/ImageLightboxModal";
 import { VideoLightboxModal } from "@/components/VideoLightboxModal";
 import {
@@ -37,109 +37,92 @@ function asReviewer(value: unknown): ProfileReviewItem["reviewer"] {
 }
 
 function MediaStrip({ items, onOpen }: { items: MediaRow[]; onOpen: (index: number) => void }) {
-  const scrollerRef = useRef<HTMLDivElement>(null);
-  const [canPrev, setCanPrev] = useState(false);
-  const [canNext, setCanNext] = useState(false);
+  const visibleItems = items.slice(0, 6);
+  const extraCount = items.length > 6 ? items.length - 6 : 0;
+  const count = visibleItems.length;
 
-  const syncEnds = () => {
-    const el = scrollerRef.current;
-    if (!el) return;
-    const max = el.scrollWidth - el.clientWidth;
-    const left = Math.abs(el.scrollLeft);
-    setCanPrev(left > 8);
-    setCanNext(max > 8 && left < max - 8);
-  };
-
-  useEffect(() => {
-    syncEnds();
-  }, [items.length]);
+  const gridClass =
+    count === 1
+      ? "grid-cols-1 max-w-lg"
+      : count === 2 || count === 4
+        ? "grid-cols-2"
+        : count === 3
+          ? "grid-cols-2 md:grid-cols-5 md:grid-rows-2 md:h-[380px]"
+          : "grid-cols-2 sm:grid-cols-3";
 
   return (
-    <div className="relative">
-      <button
-        type="button"
-        aria-label="Previous media"
-        disabled={!canPrev}
-        onClick={() => {
-          const tile = scrollerRef.current?.querySelector<HTMLElement>("button");
-          scrollerRef.current?.scrollBy({
-            left: -((tile?.offsetWidth ?? 220) + 4),
-            behavior: "smooth",
-          });
-        }}
-        className="absolute start-2 top-1/2 z-10 hidden h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-black/10 bg-white text-zinc-700 shadow-sm transition hover:bg-zinc-50 disabled:pointer-events-none disabled:opacity-35 md:flex dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-100"
-      >
-        <ChevronLeft className="h-4 w-4 rtl-flip-icon" aria-hidden />
-      </button>
-      <button
-        type="button"
-        aria-label="Next media"
-        disabled={!canNext}
-        onClick={() => {
-          const tile = scrollerRef.current?.querySelector<HTMLElement>("button");
-          scrollerRef.current?.scrollBy({
-            left: (tile?.offsetWidth ?? 220) + 4,
-            behavior: "smooth",
-          });
-        }}
-        className="absolute end-2 top-1/2 z-10 hidden h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-black/10 bg-white text-zinc-700 shadow-sm transition hover:bg-zinc-50 disabled:pointer-events-none disabled:opacity-35 md:flex dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-100"
-      >
-        <ChevronRight className="h-4 w-4 rtl-flip-icon" aria-hidden />
-      </button>
-      <div
-        ref={scrollerRef}
-        dir="ltr"
-        onScroll={syncEnds}
-        className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        aria-label="Profile media"
-      >
-        {items.map((row, index) => {
-          const src = publicProfileMediaPublicUrl(row.storage_path);
-          return (
-            <button
-              key={row.id}
-              type="button"
-              className={cn(
-                "relative aspect-square min-w-0 overflow-hidden bg-black outline-none focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-orange-500",
-                items.length <= 3
-                  ? "flex-1 basis-0"
-                  : "w-[calc((100%-8px)/3)] shrink-0",
-              )}
-              onClick={() => onOpen(index)}
-              aria-label={row.media_type === "image" ? "View photo" : "View video"}
-            >
-              {row.media_type === "image" ? (
-                <img
-                  src={publicProfileMediaUrl(row.storage_path, {
-                    width: 480,
-                    height: 480,
-                    quality: 80,
-                    resize: "cover",
-                  })}
-                  alt=""
-                  className="h-full w-full object-cover"
-                  loading="lazy"
+    <div
+      className={cn(
+        "grid gap-1.5 overflow-hidden rounded-2xl",
+        gridClass,
+      )}
+      aria-label="Profile media"
+    >
+      {visibleItems.map((row, index) => {
+        const src = publicProfileMediaPublicUrl(row.storage_path);
+        const showExtraBadge = extraCount > 0 && index === visibleItems.length - 1;
+        const tileClass =
+          count === 1
+            ? "aspect-[16/10]"
+            : count === 2 || count === 4
+              ? "aspect-[4/3]"
+              : count === 3
+                ? index === 0
+                  ? "col-span-2 h-[220px] md:col-span-3 md:row-span-2 md:h-full"
+                  : "h-[160px] md:col-span-2 md:h-full"
+                : count === 5 && index === 0
+                  ? "col-span-2 h-[200px] sm:h-[220px]"
+                  : count === 5
+                    ? "h-[180px] sm:h-[220px]"
+                    : "aspect-[4/3]";
+
+        return (
+          <button
+            key={row.id}
+            type="button"
+            className={cn(
+              "group relative min-w-0 w-full overflow-hidden bg-zinc-900 outline-none focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-orange-500",
+              tileClass,
+            )}
+            onClick={() => onOpen(index)}
+            aria-label={row.media_type === "image" ? "View photo" : "View video"}
+          >
+            {row.media_type === "image" ? (
+              <img
+                src={publicProfileMediaUrl(row.storage_path, {
+                  width: 720,
+                  height: 720,
+                  quality: 84,
+                  resize: "cover",
+                })}
+                alt=""
+                className="h-full w-full object-cover object-[50%_20%] transition-transform duration-300 group-hover:scale-[1.03]"
+                loading="lazy"
+              />
+            ) : (
+              <>
+                <video
+                  src={src}
+                  muted
+                  playsInline
+                  preload="metadata"
+                  className="pointer-events-none h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.03]"
                 />
-              ) : (
-                <>
-                  <video
-                    src={src}
-                    muted
-                    playsInline
-                    preload="metadata"
-                    className="pointer-events-none h-full w-full object-cover"
-                  />
-                  <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/10">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white">
-                      <Video className="h-5 w-5" aria-hidden />
-                    </span>
+                <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/15">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white shadow-md backdrop-blur-sm">
+                    <Video className="h-5 w-5" aria-hidden />
                   </span>
-                </>
-              )}
-            </button>
-          );
-        })}
-      </div>
+                </span>
+              </>
+            )}
+            {showExtraBadge ? (
+              <span className="absolute inset-0 flex items-center justify-center bg-black/55 text-xl font-extrabold text-white backdrop-blur-[2px]">
+                +{extraCount}
+              </span>
+            ) : null}
+          </button>
+        );
+      })}
     </div>
   );
 }
