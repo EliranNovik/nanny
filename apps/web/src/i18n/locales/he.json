@@ -736,6 +736,35 @@
       "community": "קהילה",
       "event": "אירוע"
     },
+    "report": {
+      "menu": "דיווח על פוסט",
+      "edit": "עריכת פוסט",
+      "delete": "מחיקה",
+      "title": "דיווח על פוסט",
+      "titleRequest": "דיווח על בקשה",
+      "description": "ספרו לנו למה הפוסט הזה צריך בדיקה.",
+      "descriptionRequest": "ספרו לנו למה בקשת העזרה הזו צריכה בדיקה.",
+      "detailsPlaceholder": "פרטים נוספים (אופציונלי)",
+      "cancel": "ביטול",
+      "submit": "שליחת דיווח",
+      "sending": "שולח…",
+      "sent": "הדיווח נשלח",
+      "sentDescription": "תודה שעוזרים לשמור על Tebnu בטוחה.",
+      "already": "כבר דווח",
+      "alreadyDescription": "כבר דיווחתם על הפוסט הזה.",
+      "failed": "הדיווח נכשל",
+      "reasons": {
+        "spam": "ספאם או מטעה",
+        "harassment": "הטרדה או בריונות",
+        "hate_speech": "הסתה",
+        "nudity": "עירום או תוכן מיני",
+        "violence": "אלימות או איומים",
+        "misinformation": "מידע שקרי",
+        "scam": "הונאה",
+        "copyright": "הפרת זכויות יוצרים",
+        "other": "אחר"
+      }
+    },
     "location": {
       "countryIsrael": "ישראל",
       "districts": {
@@ -1070,6 +1099,16 @@
     "postsTitle": "בקשות, הצעות, קהילה ואירועים",
     "postsSubtitle": "כל סוגי הפוסטים בפיד אחד — אפשר להגיב, לשלוח הודעה או לפרסם בעצמכם.",
     "postsCta": "לפיד הפוסטים",
+    "signupPopup": {
+      "title": "בואו נתחיל!",
+      "subtitle": "צרו חשבון בחינם ומצאו עזרה בסביבה.",
+      "close": "סגירה"
+    },
+    "offersCarousel": {
+      "eyebrow": "קורה בסביבה",
+      "subtitle": "הצעות אמיתיות מאנשים לידכם — לחצו על כרטיס לפרטים.",
+      "liveBadge": "הצעות חיות"
+    },
     "howItWorksEyebrow": "כך Tebnu עובדת",
     "howItWorksTitle": "מבקשים. מתחברים. מקבלים עזרה.",
     "howItWorksSubtitle": "כמה לחיצות מקרבות אליכם את האנשים הנכונים.",

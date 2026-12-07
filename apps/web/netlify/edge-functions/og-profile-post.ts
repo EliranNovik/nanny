@@ -39,7 +39,10 @@ export default async function handler(request: Request, context: Context) {
   try {
     const ogUrl = `${apiBase.replace(/\/$/, "")}/api/og/profile-post/${encodeURIComponent(postId)}`;
     const ogRes = await fetch(ogUrl, {
-      headers: { Accept: "text/html" },
+      headers: {
+        Accept: "text/html",
+        "X-Share-Origin": url.origin,
+      },
     });
     if (!ogRes.ok) {
       return context.next();

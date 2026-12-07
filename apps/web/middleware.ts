@@ -27,7 +27,10 @@ async function fetchOgHtml(apiPath: string): Promise<string | null> {
 
   try {
     const ogRes = await fetch(`${apiBase}${apiPath}`, {
-      headers: { Accept: "text/html" },
+      headers: {
+        Accept: "text/html",
+        "X-Share-Origin": new URL(request.url).origin,
+      },
     });
     if (!ogRes.ok) return null;
     return ogRes.text();

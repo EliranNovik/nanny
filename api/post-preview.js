@@ -109,7 +109,9 @@ export default async function handler(req, res) {
 
     const authorName = author?.full_name?.trim() || "Member";
     const meta = post.post_metadata && typeof post.post_metadata === "object" ? post.post_metadata : {};
-    const caption = String(post.caption || meta.event_title || meta.title || "").trim();
+    const caption = String(post.caption || meta.event_title || meta.title || "")
+      .replace(/\s+/g, " ")
+      .trim();
     title = caption ? `${authorName}: ${caption.slice(0, 70)}` : `${authorName} on ${siteName}`;
     description = caption || `${siteName} community post`;
 
@@ -130,26 +132,39 @@ export default async function handler(req, res) {
       videoUrl = mediaPublicUrl(supabaseUrl, firstVideoPath);
     }
 
-    image = resolvedImage || author?.photo_url || `${origin}/brand-mark.png`;
+    const apiBase = (process.env.API_BASE_URL || process.env.OG_API_BASE_URL || process.env.VITE_API_BASE_URL || "")
+      .split(",")[0]
+      .trim()
+      .replace(/\/$/, "");
+    image =
+      (firstMediaPath && apiBase
+        ? `${apiBase}/api/og/profile-post/${encodeURIComponent(id)}/image`
+        : resolvedImage) ||
+      author?.photo_url ||
+      `${origin}/brand-mark.png`;
   }
 
   const canonical = `${origin}${canonicalPath}`;
+  const flatTitle = String(title).replace(/\s+/g, " ").trim();
+  const flatDescription = String(description).replace(/\s+/g, " ").trim();
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.setHeader("Cache-Control", "public, max-age=300, s-maxage=600");
   res.send(`<!doctype html><html><head>
-<title>${escapeHtml(title)}</title>
+<title>${escapeHtml(flatTitle)}</title>
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="${escapeHtml(siteName)}">
-<meta property="og:title" content="${escapeHtml(title)}">
-<meta property="og:description" content="${escapeHtml(description)}">
+<meta property="og:title" content="${escapeHtml(flatTitle)}">
+<meta property="og:description" content="${escapeHtml(flatDescription)}">
 <meta property="og:image" content="${escapeHtml(image)}">
-${videoUrl ? `<meta property="og:video" content="${escapeHtml(videoUrl)}">` : ""}
+<meta property="og:image:secure_url" content="${escapeHtml(image)}">
+<meta property="og:image:type" content="image/jpeg">
 <meta property="og:url" content="${canonical}">
+${videoUrl ? `<meta property="og:video" content="${escapeHtml(videoUrl)}">` : ""}
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="${escapeHtml(title)}">
-<meta name="twitter:description" content="${escapeHtml(description)}">
+<meta name="twitter:title" content="${escapeHtml(flatTitle)}">
+<meta name="twitter:description" content="${escapeHtml(flatDescription)}">
 <meta name="twitter:image" content="${escapeHtml(image)}">
 <link rel="canonical" href="${canonical}">
 <meta http-equiv="refresh" content="0;url=${canonical}">
-</head><body><a href="${canonical}">${escapeHtml(title)}</a></body></html>`);
+</head><body><a href="${canonical}">${escapeHtml(flatTitle)}</a></body></html>`);
 }

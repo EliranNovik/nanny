@@ -43,7 +43,9 @@ function resolveProfilePostFields(row: {
     }
   }
 
-  const bodySource = (copy?.short_text ?? caption).trim();
+  const generatedBody = copy?.short_text?.trim() ?? "";
+  const bodySource =
+    caption.length >= generatedBody.length ? caption : generatedBody || caption;
   let body = bodySource;
   if (title && body.toLowerCase() === title.toLowerCase()) {
     body = "";
@@ -73,7 +75,9 @@ function resolveJobRequestFields(row: {
   }
 
   const notes = row.notes?.trim() ?? "";
-  const bodySource = (copy?.short_text ?? notes).trim();
+  const generatedBody = copy?.short_text?.trim() ?? "";
+  const bodySource =
+    notes.length >= generatedBody.length ? notes : generatedBody || notes;
   let body = bodySource;
   if (title && body.toLowerCase() === title.toLowerCase()) {
     body = "";

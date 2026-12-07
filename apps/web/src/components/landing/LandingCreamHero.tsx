@@ -141,24 +141,24 @@ function StoryPersonCard({
 
         {/* iOS-style push notification */}
         <div className="absolute inset-x-1.5 bottom-1.5 z-20 sm:inset-x-3 sm:bottom-3">
-          <div className="rounded-[0.85rem] border border-white/80 bg-white/95 px-2 py-1.5 shadow-[0_14px_32px_-14px_rgba(15,23,42,0.45)] backdrop-blur-xl sm:rounded-[1.15rem] sm:px-3.5 sm:py-2.5">
+          <div className="rounded-[0.85rem] border border-white/35 bg-white/35 px-2 py-1.5 shadow-[0_10px_28px_-16px_rgba(15,23,42,0.35)] backdrop-blur-md backdrop-saturate-150 sm:rounded-[1.15rem] sm:px-3.5 sm:py-2.5">
             <div className="flex items-center gap-1.5 sm:gap-2">
               <img
                 src={BRAND_LOGO_SRC}
                 alt=""
                 className="h-4 w-4 shrink-0 rounded-full object-contain sm:h-6 sm:w-6 lg:h-7 lg:w-7"
               />
-              <p className="truncate text-[9px] font-bold uppercase tracking-[0.06em] text-zinc-500 sm:text-[11px]">
+              <p className="truncate text-[9px] font-bold uppercase tracking-[0.06em] text-zinc-700/80 sm:text-[11px]">
                 tebnu
-                <span className="mx-1 font-semibold text-zinc-400">·</span>
-                <span className="tabular-nums font-semibold text-zinc-500">{t(person.timeKey)}</span>
+                <span className="mx-1 font-semibold text-zinc-600/70">·</span>
+                <span className="tabular-nums font-semibold text-zinc-700/80">{t(person.timeKey)}</span>
               </p>
             </div>
-            <p className="mt-0.5 truncate text-[10.5px] font-bold leading-snug text-zinc-950 sm:mt-1 sm:text-[13.5px]">
+            <p className="mt-0.5 truncate text-[10.5px] font-bold leading-snug text-zinc-950/90 sm:mt-1 sm:text-[13.5px]">
               {pushTitle}
             </p>
             {pushBody ? (
-              <p className="mt-0.5 line-clamp-2 text-[9.5px] font-medium leading-snug text-zinc-600 sm:text-[12px]">
+              <p className="mt-0.5 line-clamp-2 text-[9.5px] font-medium leading-snug text-zinc-800/80 sm:text-[12px]">
                 {pushBody}
               </p>
             ) : null}

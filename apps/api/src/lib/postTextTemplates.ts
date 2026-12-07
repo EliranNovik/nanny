@@ -287,12 +287,12 @@ function generateEventText(data: PostTextInput): GeneratedPostCopy {
 function generateCommunityText(data: PostTextInput): GeneratedPostCopy {
   const headline = data.title?.trim() || "Community post";
   const body = data.extraNotes?.trim() || headline;
-  return clampCopy({
-    title: headline.slice(0, 70),
-    short_text: body.slice(0, 300),
-    feed_preview: headline.slice(0, 120),
-    tags: [headline].filter(Boolean),
-  });
+  return {
+    title: headline.slice(0, 70) || FALLBACK_TITLE,
+    short_text: body.slice(0, 4000) || FALLBACK_SHORT_TEXT,
+    feed_preview: headline.slice(0, 120) || FALLBACK_FEED_PREVIEW,
+    tags: [headline].filter(Boolean).slice(0, 8),
+  };
 }
 
 export function generatePostText(data: PostTextInput): GeneratedPostCopy {

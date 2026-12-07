@@ -41,6 +41,7 @@ import {
   OTHER_HELP_SUBCATEGORIES,
 } from "@/lib/serviceCategories";
 import { linkedJobRequestIdFromPost } from "@/lib/createJobFromRequestHelpCompose";
+import { POST_FREE_TEXT_MAX_CHARS } from "@/lib/postFreeText";
 
 type EditKind = "post" | "request";
 
@@ -804,7 +805,7 @@ export default function EditFeedPostPage({ kind }: { kind: EditKind }) {
                   <textarea
                     value={caption}
                     onChange={(e) => setCaption(e.target.value)}
-                    maxLength={2000}
+                    maxLength={POST_FREE_TEXT_MAX_CHARS}
                     rows={6}
                     placeholder="Write your post…"
                     {...bidirectionalInputProps(

@@ -35,10 +35,73 @@ export function encodeStoragePath(storagePath: string): string {
     .join("/");
 }
 
-export function webAppOrigin(): string {
-  const raw = process.env.WEB_APP_ORIGIN || process.env.CORS_ORIGIN || "";
-  const first = raw.split(",")[0]?.trim() || "";
-  return first.replace(/\/$/, "");
+const DEFAULT_PUBLIC_SITE_ORIGIN = "https://www.tebnu.com";
+const API_HOST_RE = /onrender\.com|render\.com|localhost:\d+|127\.0\.0\.1/i;
+
+function normalizeOrigin(raw: string | null | undefined): string {
+  return (raw || "").trim().replace(/\/$/, "");
+}
+
+function isPublicSiteOrigin(origin: string): boolean {
+  if (!/^https?:\/\//i.test(origin)) return false;
+  try {
+    const host = new URL(origin).hostname.toLowerCase();
+    if (!host) return false;
+    if (API_HOST_RE.test(host)) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Public website origin for og:url. Never the API/Render host. */
+export function publicSiteOrigin(preferred?: string | null): string {
+  const candidates = [
+    preferred,
+    process.env.PUBLIC_SITE_ORIGIN,
+    process.env.WEB_APP_ORIGIN,
+    ...(process.env.CORS_ORIGIN?.split(",") ?? []),
+    DEFAULT_PUBLIC_SITE_ORIGIN,
+  ];
+  for (const raw of candidates) {
+    const origin = normalizeOrigin(raw);
+    if (origin && isPublicSiteOrigin(origin)) return origin;
+  }
+  return DEFAULT_PUBLIC_SITE_ORIGIN;
+}
+
+/** @deprecated use publicSiteOrigin — kept so existing OG callers stay in sync */
+export function webAppOrigin(preferred?: string | null): string {
+  return publicSiteOrigin(preferred);
+}
+
+export function apiPublicOrigin(req?: {
+  protocol?: string;
+  get?: (header: string) => string | undefined;
+}): string {
+  const fromEnv = normalizeOrigin(
+    process.env.API_PUBLIC_ORIGIN || process.env.RENDER_EXTERNAL_URL || "",
+  );
+  if (fromEnv && /^https?:\/\//i.test(fromEnv)) return fromEnv;
+  if (req?.get) {
+    const host = req.get("x-forwarded-host") || req.get("host");
+    const proto = req.get("x-forwarded-proto") || req.protocol || "https";
+    if (host) return `${proto.split(",")[0].trim()}://${host.split(",")[0].trim()}`;
+  }
+  return "";
+}
+
+export function flattenOgText(value: string | null | undefined): string {
+  return (value || "").replace(/\s+/g, " ").trim();
+}
+
+export function truncateOgText(
+  value: string | null | undefined,
+  max: number,
+): string {
+  const text = flattenOgText(value);
+  if (text.length <= max) return text;
+  return `${text.slice(0, Math.max(1, max - 1)).trimEnd()}…`;
 }
 
 export function brandMarkImageUrl(origin: string): string {
@@ -207,17 +270,23 @@ export type ShareOgMeta = {
   authorName: string;
   imageUrl: string;
   canonicalUrl: string;
+  imageWidth?: number;
+  imageHeight?: number;
+  imageType?: string;
 };
 
 export function buildShareOgHtml(meta: ShareOgMeta): string {
-  const title = escapeHtml(meta.title);
-  const authorName = escapeHtml(meta.authorName);
-  const descriptionBody = escapeHtml(meta.description);
+  const title = escapeHtml(truncateOgText(meta.title, 90));
+  const authorName = escapeHtml(flattenOgText(meta.authorName) || "Member");
+  const descriptionBody = escapeHtml(truncateOgText(meta.description, 180));
   const ogDescription = descriptionBody
     ? `by ${authorName} — ${descriptionBody}`
     : `by ${authorName}`;
   const imageUrl = escapeHtml(meta.imageUrl);
   const canonicalUrl = escapeHtml(meta.canonicalUrl);
+  const imageType = escapeHtml(meta.imageType || "image/jpeg");
+  const imageWidth = meta.imageWidth || 1200;
+  const imageHeight = meta.imageHeight || 630;
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -226,11 +295,15 @@ export function buildShareOgHtml(meta: ShareOgMeta): string {
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${title}</title>
   <meta name="description" content="${ogDescription}" />
-  <meta property="og:type" content="website" />
+  <meta property="og:type" content="article" />
   <meta property="og:site_name" content="tebnu" />
   <meta property="og:title" content="${title}" />
   <meta property="og:description" content="${ogDescription}" />
   <meta property="og:image" content="${imageUrl}" />
+  <meta property="og:image:secure_url" content="${imageUrl}" />
+  <meta property="og:image:type" content="${imageType}" />
+  <meta property="og:image:width" content="${imageWidth}" />
+  <meta property="og:image:height" content="${imageHeight}" />
   <meta property="og:url" content="${canonicalUrl}" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="${title}" />

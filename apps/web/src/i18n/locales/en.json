@@ -736,6 +736,35 @@
       "community": "Community",
       "event": "Event"
     },
+    "report": {
+      "menu": "Report post",
+      "edit": "Edit post",
+      "delete": "Delete",
+      "title": "Report post",
+      "titleRequest": "Report request",
+      "description": "Tell us why this post should be reviewed.",
+      "descriptionRequest": "Tell us why this help request should be reviewed.",
+      "detailsPlaceholder": "Additional details (optional)",
+      "cancel": "Cancel",
+      "submit": "Submit report",
+      "sending": "Sending…",
+      "sent": "Report sent",
+      "sentDescription": "Thanks for helping keep Tebnu safe.",
+      "already": "Already reported",
+      "alreadyDescription": "You have already reported this post.",
+      "failed": "Report failed",
+      "reasons": {
+        "spam": "Spam or misleading",
+        "harassment": "Harassment or bullying",
+        "hate_speech": "Hate speech",
+        "nudity": "Nudity or sexual content",
+        "violence": "Violence or threats",
+        "misinformation": "False information",
+        "scam": "Scam or fraud",
+        "copyright": "Copyright violation",
+        "other": "Other"
+      }
+    },
     "location": {
       "countryIsrael": "Israel",
       "districts": {
@@ -1080,6 +1109,16 @@
     "postsTitle": "Requests, offers, community, and events",
     "postsSubtitle": "Browse every post type in one feed — then reply, message, or post your own.",
     "postsCta": "Open post feed",
+    "signupPopup": {
+      "title": "Let's get started!",
+      "subtitle": "Create a free account and find help nearby.",
+      "close": "Close"
+    },
+    "offersCarousel": {
+      "eyebrow": "Happening nearby",
+      "subtitle": "Real offers from people around you — tap a card to see details.",
+      "liveBadge": "Live offers"
+    },
     "howItWorksEyebrow": "How Tebnu works",
     "howItWorksTitle": "Ask. Connect. Get help.",
     "howItWorksSubtitle": "A few taps bring the right people closer.",

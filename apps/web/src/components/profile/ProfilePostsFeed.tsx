@@ -133,7 +133,8 @@ import {
   isProfileOfferOrRequestPost,
   ProfileOfferRequestListRow,
 } from "@/components/profile/ProfileOfferRequestListRow";
-import { PostOwnerActionsMenu } from "@/components/profile/PostOwnerActionsMenu";
+import { PostOverflowMenu } from "@/components/profile/PostOwnerActionsMenu";
+import { ReportPostDialog } from "@/components/profile/ReportPostDialog";
 import {
   editOpenRequestPath,
   editProfilePostPath,
@@ -168,6 +169,10 @@ import {
   mapProfilePostTypeToCopyType,
 } from "@/utils/postTextTemplates";
 import { parseGeneratedPostCopy, type GeneratedPostCopy } from "@/lib/generatedPostCopy";
+import {
+  POST_FREE_TEXT_MAX_CHARS,
+  preferredPostFreeText,
+} from "@/lib/postFreeText";
 import { schedulePublishedPostReview } from "@/lib/qualityReview";
 import {
   feedPostDescription,
@@ -190,7 +195,7 @@ import {
   globalFeedMobileCommentsSendBtnClass,
   globalFeedMobileCommentsSheetClass,
   globalFeedMobileEngagementRowClassForMedia,
-  globalFeedPostTypeAccentClass,
+  globalFeedPostTypeOutlineBadgeClass,
   globalFeedPrimaryCtaClass,
   feedWhenDisplayLabel,
   shouldShowPostTypeCategorySubtitle,
@@ -628,14 +633,19 @@ function feedPostPreviewText(post: FeedPost): string | null {
     );
     return notes || null;
   }
-  const caption = post.caption?.trim();
-  if (caption) return caption;
   if (post.source === "post") {
+    const body = preferredPostFreeText(
+      post.caption,
+      post.ai_generated_copy?.short_text,
+    );
+    if (body) return body;
     const generated = post.ai_generated_copy;
-    if (generated?.short_text?.trim()) return generated.short_text.trim();
     if (generated?.feed_preview?.trim()) return generated.feed_preview.trim();
     if (generated?.title?.trim()) return generated.title.trim();
+    return null;
   }
+  const caption = post.caption?.trim();
+  if (caption) return caption;
   return null;
 }
 
@@ -1534,17 +1544,12 @@ function PostTypeCategorySubtitle({
 
   const useGlassBadge = variant === "overlay";
 
-  const accentClass = useGlassBadge
-    ? "text-white"
-    : globalFeedPostTypeAccentClass(postTypeId);
-
   return (
     <span
       className={cn(
-        "min-w-0 truncate text-[14px] font-bold uppercase tracking-wide leading-tight",
-        useGlassBadge &&
-          "rounded-full bg-black/45 px-2.5 py-1 text-white shadow-sm backdrop-blur-md ring-1 ring-white/10",
-        accentClass,
+        useGlassBadge
+          ? "inline-flex max-w-full truncate rounded-lg border border-white/80 bg-transparent px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide leading-tight text-white"
+          : globalFeedPostTypeOutlineBadgeClass(postTypeId),
         className,
       )}
     >
@@ -2356,13 +2361,7 @@ export function ComposeModal({
               <PostTypeCategorySubtitle
                 postTypeId={pt.id}
                 typeName={pt.name}
-                className={cn(
-                  "ms-auto shrink-0 rounded-full px-2.5 py-1 text-[11px]",
-                  pt.id === "request_help" && "bg-orange-500/12 dark:bg-orange-500/20",
-                  pt.id === "offer_service" && "bg-emerald-500/12 dark:bg-emerald-500/20",
-                  pt.id === "event" && "bg-violet-500/12 dark:bg-violet-500/20",
-                  pt.id === "community" && "bg-blue-500/12 dark:bg-blue-500/20",
-                )}
+                className="ms-auto shrink-0"
               />
             );
           })()}
@@ -2961,7 +2960,9 @@ export function ComposeModal({
                   <DescribeHelpFromPhotoButton
                     category={requestHelpCategory}
                     disabled={submitting}
-                    onDescription={(description) => setCaption(description.slice(0, 500))}
+                    onDescription={(description) =>
+                      setCaption(description.slice(0, POST_FREE_TEXT_MAX_CHARS))
+                    }
                   />
                 ) : null}
 
@@ -3114,7 +3115,7 @@ export function ComposeModal({
                       placeholder={captionPlaceholder}
                       value={caption}
                       onChange={(e) => setCaption(e.target.value)}
-                      maxLength={500}
+                      maxLength={POST_FREE_TEXT_MAX_CHARS}
                       rows={4}
                       {...bidirectionalInputProps(
                         caption,
@@ -3123,7 +3124,7 @@ export function ComposeModal({
                       disabled={submitting}
                     />
                     <div className="pointer-events-none absolute right-3.5 bottom-2 text-[10px] font-bold text-muted-foreground">
-                      {caption.length}/500
+                      {caption.length}/{POST_FREE_TEXT_MAX_CHARS}
                     </div>
                   </div>
                 </div>
@@ -3189,7 +3190,7 @@ export function ComposeModal({
                         if (aiPostType === "event") setEventName(title);
                         else if (aiPostType === "community") setCommunityTitle(title);
                       }
-                      setCaption(post.slice(0, 500));
+                      setCaption(post.slice(0, POST_FREE_TEXT_MAX_CHARS));
                     }}
                   />
                 ) : null}
@@ -3596,7 +3597,11 @@ function FeedExpandableFreeText({
     <p
       {...bidirectionalTextProps(
         displayText,
-        cn(postFreeTextClassName, !fullText && "line-clamp-1", className),
+        cn(
+          postFreeTextClassName,
+          fullText ? "line-clamp-none overflow-visible" : "line-clamp-5",
+          className,
+        ),
       )}
     >
       {renderCaptionWithMentions(displayText)}
@@ -4196,6 +4201,7 @@ function PostCard({
   const [commentCount, setCommentCount] = useState(post.comment_count);
   const [liking, setLiking] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   const [listingStatusUpdating, setListingStatusUpdating] = useState(false);
   const [eventJoinStatus, setEventJoinStatus] = useState<EventJoinInterestStatus | null>(
     null,
@@ -4867,11 +4873,7 @@ function PostCard({
         generatedCopy?.title,
         post.source === "job_request" ? post.row?.notes : null,
       )
-    : post.caption != null && post.caption.trim().length > 0
-      ? post.caption
-      : generatedCopy?.short_text?.trim()
-        ? generatedCopy.short_text
-        : "";
+    : preferredPostFreeText(post.caption, generatedCopy?.short_text);
   const effectiveCaption = captionSource;
   const captionLayout = effectiveCaption
     ? bidirectionalTextProps(effectiveCaption)
@@ -5153,6 +5155,8 @@ function PostCard({
     if (!rawDisplayPostDescription || !displayPostTitle) {
       return rawDisplayPostDescription;
     }
+    // On the isolated detail page keep the full free-text body.
+    if (isolateFocusedPost) return rawDisplayPostDescription;
     const lines = rawDisplayPostDescription.split(/\r?\n/);
     if (
       lines[0]?.trim().toLocaleLowerCase() ===
@@ -5504,6 +5508,17 @@ function PostCard({
     Boolean(currentUserId) &&
     currentUserId === post.author_id &&
     (post.source === "post" || post.source === "job_request");
+  const canReportPost =
+    (post.source === "post" || post.source === "job_request") &&
+    currentUserId !== post.author_id;
+
+  function openReportDialog() {
+    if (!currentUserId) {
+      openGuestAuthPrompt({ variant: "engage" });
+      return;
+    }
+    setReportOpen(true);
+  }
 
   function handleCardClick(e: React.MouseEvent<HTMLDivElement>) {
     if (!isGlobalFeed || !canOpenPostDetail || isolateFocusedPost) return;
@@ -5763,36 +5778,6 @@ function PostCard({
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-        {isGlobalFeed && isEventPost && !hasMedia && !isolateFocusedPost ? (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              handlePrimaryFeedAction(e);
-            }}
-            disabled={
-              eventJoinBusy ||
-              eventJoinStatus === "accepted" ||
-              eventJoinStatus === "declined"
-            }
-            className={cn(
-              "inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-lg px-3 text-[12px] font-bold transition-all active:scale-[0.98] disabled:opacity-65",
-              globalFeedPrimaryCtaClass(
-                postTypeId,
-                eventJoinStatus === "accepted"
-                  ? "accepted"
-                  : eventJoinStatus === "declined"
-                    ? "declined"
-                    : eventJoinStatus === "pending"
-                      ? "pending"
-                      : undefined,
-              ),
-            )}
-          >
-            {eventJoinBusy ? <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" /> : null}
-            <span className="truncate">{globalFeedCtaText}</span>
-          </button>
-        ) : null}
         {canSaveJobRequest ? (
           <button
             type="button"
@@ -5896,8 +5881,12 @@ function PostCard({
     post.post_type_id !== "community" &&
     Object.keys(post.post_metadata).length > 0;
 
+  const hideEventJoinOnFeed =
+    isEventPost && isGlobalFeed && !isolateFocusedPost;
+
   const showFeedActionButton =
-    (isJobRequest && currentUserId !== post.author_id) ||
+    !hideEventJoinOnFeed &&
+    ((isJobRequest && currentUserId !== post.author_id) ||
     (post.source === "post" &&
       post.post_types &&
       post.post_types.id === "request_help" &&
@@ -5905,7 +5894,7 @@ function PostCard({
     (post.source === "post" &&
       post.post_types &&
       post.post_types.id !== "community" &&
-      post.post_types.id !== "request_help");
+      post.post_types.id !== "request_help"));
 
   const feedActionButtonClass = cn(
     "inline-flex h-9 w-full md:w-[10.75rem] md:self-end shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-[11px] font-bold uppercase tracking-wide transition-all duration-200 active:scale-95 disabled:opacity-65 shadow-none border-0",
@@ -5957,6 +5946,7 @@ function PostCard({
     isGlobalFeed &&
     !isolateFocusedPost &&
     hasMedia &&
+    !hideEventJoinOnFeed &&
     (mediaOrientation !== "landscape" || isEventPost || postTypeId === "community") &&
     Boolean(showFeedActionButton || showPortraitMediaMeta);
   const useSimpleSocialMediaOverlay =
@@ -6100,13 +6090,18 @@ function PostCard({
           post={post}
           onOpen={openPostFromCard}
         />
-        {canShowOwnerMenu ? (
+        {canShowOwnerMenu || canReportPost ? (
           <div className="absolute end-3 top-3 z-10">
-            <PostOwnerActionsMenu
+            <PostOverflowMenu
               size="sm"
-              onEdit={openEditPostPage}
-              onDelete={post.source === "post" ? () => void handleDelete() : undefined}
+              onEdit={canShowOwnerMenu ? openEditPostPage : undefined}
+              onDelete={
+                canShowOwnerMenu && post.source === "post"
+                  ? () => void handleDelete()
+                  : undefined
+              }
               deleting={deleting}
+              onReport={canReportPost ? openReportDialog : undefined}
             />
           </div>
         ) : null}
@@ -6143,7 +6138,8 @@ function PostCard({
           : undefined
       }
       className={cn(
-        "overflow-hidden transition-all duration-300 border-0",
+        isolateFocusedPost ? "overflow-visible" : "overflow-hidden",
+        "transition-all duration-300 border-0",
         isProfile && "md:col-span-full",
         isGlobalFeed
           ? cn(
@@ -6233,18 +6229,10 @@ function PostCard({
             categoryLabel={serviceCategoryMeta?.label}
             whenExpired={whenExpired}
             expiredOnLabel={whenLabel}
-            className={cn(
-              "ms-auto shrink-0 rounded-full px-2.5 py-1 text-[11px]",
-              postTypeId === "request_help" && "bg-orange-500/12 dark:bg-orange-500/20",
-              postTypeId === "offer_service" && "bg-emerald-500/12 dark:bg-emerald-500/20",
-              postTypeId === "event" && "bg-violet-500/12 dark:bg-violet-500/20",
-              postTypeId === "community" && "bg-blue-500/12 dark:bg-blue-500/20",
-              !postTypeId && "bg-zinc-100 dark:bg-zinc-800",
-            )}
+            className="ms-auto shrink-0"
           />
-          {canShowOwnerMenu ? (
-            <div className="flex shrink-0 items-center gap-1">
-              {isProfile && listingStatusType && post.source === "post" ? (
+          <div className="flex shrink-0 items-center gap-0.5">
+              {canShowOwnerMenu && isProfile && listingStatusType && post.source === "post" ? (
                 <button
                   type="button"
                   disabled={listingStatusUpdating || deleting}
@@ -6276,14 +6264,18 @@ function PostCard({
                   )}
                 </button>
               ) : null}
-              <PostOwnerActionsMenu
+              <PostOverflowMenu
                 size="sm"
-                onEdit={openEditPostPage}
-                onDelete={post.source === "post" ? () => void handleDelete() : undefined}
+                onEdit={canShowOwnerMenu ? openEditPostPage : undefined}
+                onDelete={
+                  canShowOwnerMenu && post.source === "post"
+                    ? () => void handleDelete()
+                    : undefined
+                }
                 deleting={deleting}
+                onReport={canReportPost ? openReportDialog : undefined}
               />
             </div>
-          ) : null}
         </div>
       ) : (
       <div
@@ -6355,47 +6347,49 @@ function PostCard({
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 self-start pt-0.5">
-          {canShowOwnerMenu ? (
-            <>
-              {isProfile && listingStatusType && post.source === "post" ? (
-                <button
-                  type="button"
-                  disabled={listingStatusUpdating || deleting}
-                  onClick={handleListingStatusToggle}
-                  className={cn(
-                    "flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border/80 transition-colors disabled:opacity-50",
-                    isListingStatusActive
-                      ? profilePostListingStatusButtonActiveClass(listingStatusType)
-                      : "bg-muted/40 text-muted-foreground hover:bg-muted/60",
-                  )}
-                  aria-label={
-                    isListingStatusActive
-                      ? t("feed.listingStatus.clear")
-                      : profilePostListingStatusMarkLabel(t, listingStatusType)
-                  }
-                  title={
-                    isListingStatusActive
-                      ? t("feed.listingStatus.clear")
-                      : profilePostListingStatusMarkLabel(t, listingStatusType)
-                  }
-                >
-                  {listingStatusUpdating ? (
-                    <Loader2 className="h-5 w-5 animate-spin" />
-                  ) : (
-                    <ProfilePostListingStatusIcon
-                      status={listingStatusType}
-                      className="h-5 w-5"
-                    />
-                  )}
-                </button>
-              ) : null}
-              <PostOwnerActionsMenu
-                onEdit={openEditPostPage}
-                onDelete={post.source === "post" ? () => void handleDelete() : undefined}
-                deleting={deleting}
-              />
-            </>
+          {canShowOwnerMenu && isProfile && listingStatusType && post.source === "post" ? (
+            <button
+              type="button"
+              disabled={listingStatusUpdating || deleting}
+              onClick={handleListingStatusToggle}
+              className={cn(
+                "flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border/80 transition-colors disabled:opacity-50",
+                isListingStatusActive
+                  ? profilePostListingStatusButtonActiveClass(listingStatusType)
+                  : "bg-muted/40 text-muted-foreground hover:bg-muted/60",
+              )}
+              aria-label={
+                isListingStatusActive
+                  ? t("feed.listingStatus.clear")
+                  : profilePostListingStatusMarkLabel(t, listingStatusType)
+              }
+              title={
+                isListingStatusActive
+                  ? t("feed.listingStatus.clear")
+                  : profilePostListingStatusMarkLabel(t, listingStatusType)
+              }
+            >
+              {listingStatusUpdating ? (
+                <Loader2 className="h-5 w-5 animate-spin" />
+              ) : (
+                <ProfilePostListingStatusIcon
+                  status={listingStatusType}
+                  className="h-5 w-5"
+                />
+              )}
+            </button>
           ) : null}
+          <PostOverflowMenu
+            size="sm"
+            onEdit={canShowOwnerMenu ? openEditPostPage : undefined}
+            onDelete={
+              canShowOwnerMenu && post.source === "post"
+                ? () => void handleDelete()
+                : undefined
+            }
+            deleting={deleting}
+            onReport={canReportPost ? openReportDialog : undefined}
+          />
         </div>
       </div>
       )}
@@ -6534,6 +6528,19 @@ function PostCard({
                         whenExpired={whenExpired}
                         expiredOnLabel={whenLabel}
                         variant="overlay"
+                      />
+                      <PostOverflowMenu
+                        size="sm"
+                        overlay
+                        className="ms-auto"
+                        onEdit={canShowOwnerMenu ? openEditPostPage : undefined}
+                        onDelete={
+                          canShowOwnerMenu && post.source === "post"
+                            ? () => void handleDelete()
+                            : undefined
+                        }
+                        deleting={deleting}
+                        onReport={canReportPost ? openReportDialog : undefined}
                       />
                     </div>
                     <p className="text-[14px] font-medium leading-tight text-white/80 md:text-[15px]">
@@ -6818,6 +6825,19 @@ function PostCard({
                         whenExpired={whenExpired}
                         expiredOnLabel={whenLabel}
                         variant="overlay"
+                      />
+                      <PostOverflowMenu
+                        size="sm"
+                        overlay
+                        className="ms-auto"
+                        onEdit={canShowOwnerMenu ? openEditPostPage : undefined}
+                        onDelete={
+                          canShowOwnerMenu && post.source === "post"
+                            ? () => void handleDelete()
+                            : undefined
+                        }
+                        deleting={deleting}
+                        onReport={canReportPost ? openReportDialog : undefined}
                       />
                     </div>
                     <p className="text-[14px] font-medium leading-tight text-white/80 md:text-[15px]">
@@ -7198,11 +7218,17 @@ function PostCard({
                   className="w-full cursor-pointer text-left transition-opacity active:opacity-90"
                   aria-label="View post"
                 >
+                  <div
+                    className={cn(
+                      !isolateFocusedPost &&
+                        "max-h-[calc(1.45em*5)] overflow-hidden text-[15px] leading-[1.45] [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:5]",
+                    )}
+                  >
                   {displayPostTitle ? (
                     <h3
                       className={cn(
-                        "flex items-center gap-2 font-bold leading-snug text-foreground",
-                        isolateFocusedPost ? "text-[22px] sm:text-[24px] font-extrabold" : "text-[15px]",
+                        "flex items-center gap-2 font-normal leading-[1.45] text-foreground",
+                        isolateFocusedPost ? "text-[17px]" : "text-[15px]",
                         displayPostTitleLayout?.className,
                       )}
                       dir={displayPostTitleLayout?.dir}
@@ -7220,12 +7246,13 @@ function PostCard({
                   {displayTextOnlyBody ? (
                     <FeedExpandableFreeText
                       text={displayTextOnlyBody}
-                      fullText={isolateFocusedPost}
+                      fullText
                       className={cn(
-                        isolateFocusedPost ? "mt-4 text-[17px]" : "mt-2 text-sm",
+                        isolateFocusedPost ? "mt-4 text-[17px]" : "mt-1 text-[15px]",
                       )}
                     />
                   ) : null}
+                  </div>
                 </button>
                 {postTranslation.showControl ? (
                   <div className="relative z-10 mt-0.5 text-left">
@@ -7307,11 +7334,50 @@ function PostCard({
                     )}
                     aria-label={!hasMedia ? "View post" : undefined}
                   >
+                    {hasMedia ? (
+                      <>
+                        {displayPostTitle ? (
+                          <h3
+                            className={cn(
+                              "flex items-center gap-2 font-bold leading-snug text-foreground",
+                              isolateFocusedPost ? "text-[17px]" : "text-[15px]",
+                              displayPostTitleLayout?.className,
+                            )}
+                            dir={displayPostTitleLayout?.dir}
+                          >
+                            {!hideTitleCategoryIcon && (serviceCategoryMeta?.iconId || serviceCategoryMeta?.id) ? (
+                              <CategoryIcon
+                                categoryId={serviceCategoryMeta.iconId ?? serviceCategoryMeta.id}
+                                className="h-6 w-6 shrink-0"
+                              />
+                            ) : null}
+                            <span className="min-w-0 flex-1">{displayPostTitle}</span>
+                            {titleByline}
+                          </h3>
+                        ) : null}
+                        {displayPostDescription ? (
+                          <FeedExpandableFreeText
+                            text={displayPostDescription}
+                            fullText={isolateFocusedPost}
+                            className={cn(
+                              isolateFocusedPost ? "text-[17px]" : "text-[15px] line-clamp-1",
+                              displayPostTitle && (isolateFocusedPost ? "mt-4" : "mt-1"),
+                            )}
+                          />
+                        ) : null}
+                      </>
+                    ) : (
+                    <div
+                      className={cn(
+                        !isolateFocusedPost &&
+                          "max-h-[calc(1.45em*5)] overflow-hidden text-[15px] leading-[1.45] [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:5]",
+                      )}
+                    >
                     {displayPostTitle ? (
                       <h3
                         className={cn(
-                          "flex items-center gap-2 font-bold leading-snug text-foreground",
-                          isolateFocusedPost ? "text-[22px] sm:text-[24px] font-extrabold" : "text-[15px]",
+                          "flex items-center gap-2 font-normal leading-[1.45] text-foreground",
+                          isolateFocusedPost ? "text-[17px]" : "text-[15px]",
                           displayPostTitleLayout?.className,
                         )}
                         dir={displayPostTitleLayout?.dir}
@@ -7329,13 +7395,15 @@ function PostCard({
                     {displayPostDescription ? (
                       <FeedExpandableFreeText
                         text={displayPostDescription}
-                        fullText={isolateFocusedPost}
+                        fullText
                         className={cn(
-                          isolateFocusedPost ? "text-[17px]" : "text-sm",
+                          isolateFocusedPost ? "text-[17px]" : "text-[15px]",
                           displayPostTitle && (isolateFocusedPost ? "mt-4" : "mt-1"),
                         )}
                       />
                     ) : null}
+                    </div>
+                    )}
                   </div>
                   {postTranslation.showControl ? (
                     <div className="relative z-10 mt-0.5 text-left">
@@ -7817,6 +7885,13 @@ function PostCard({
           </div>
         </div>
       ) : null}
+      <ReportPostDialog
+        open={reportOpen}
+        onOpenChange={setReportOpen}
+        reporterId={currentUserId}
+        postId={post.source === "post" ? post.id : null}
+        jobRequestId={post.source === "job_request" ? post.id : null}
+      />
     </div>
   );
 }
@@ -9274,7 +9349,7 @@ export function ProfilePostsFeed({
 
   return (
     <div className={cn(
-      "space-y-2 md:space-y-3",
+      "space-y-4 md:space-y-6",
       globalFeedLayout && "max-md:space-y-0 space-y-10 max-md:pb-[110px] md:space-y-12",
       appearance === "profile" &&
         "md:grid md:grid-cols-2 md:gap-x-5 md:gap-y-6 md:space-y-0 xl:grid-cols-3 2xl:grid-cols-4",
@@ -9347,7 +9422,7 @@ export function ProfilePostsFeed({
           >
             <div
               className={cn(
-                "w-full space-y-2 md:space-y-3",
+                "w-full space-y-4 md:space-y-6",
                 !externalFavoritesSidePanel &&
                   "md:ms-0 md:me-auto md:max-w-[42rem] lg:max-w-[46rem] xl:max-w-[50rem] 2xl:max-w-[54rem]",
               )}

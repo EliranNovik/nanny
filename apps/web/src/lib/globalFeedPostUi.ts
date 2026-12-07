@@ -20,10 +20,9 @@ import {
   listingWhenLabel,
   localizedListingTitle,
 } from "@/lib/localizedListingCopy";
+import { preferredPostFreeText } from "@/lib/postFreeText";
 import {
   requestPostAccentTextClass,
-  requestPostBadgeMobileClass,
-  requestPostBadgeOnDarkClass,
   requestPostCtaClass,
   requestPostTextOnlySurfaceClass,
   requestPostTextOnlySurfaceMobileClass,
@@ -293,11 +292,10 @@ export function feedPostDescription(
   caption: string,
   title: string | null,
 ): string {
-  const userCaption = caption.trim();
-  const text = (userCaption || generatedCopy?.short_text || "").trim();
+  const text = preferredPostFreeText(caption, generatedCopy?.short_text);
   if (!text) return "";
   if (title && text.toLowerCase() === title.toLowerCase()) return "";
-  return userCaption || text;
+  return text;
 }
 
 /** Global feed post card shell — white in light mode; darker on desktop dark mode. */
@@ -767,14 +765,25 @@ export function globalFeedPostTypeBadgeLabel(
   return typeName ?? typeId;
 }
 
+export function globalFeedPostTypeOutlineBadgeClass(typeId: string | null): string {
+  const base =
+    "inline-flex max-w-full items-center truncate rounded-lg border bg-transparent px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide leading-tight";
+  switch (typeId) {
+    case "request_help":
+      return cn(base, "border-orange-500 text-orange-600 dark:border-orange-400 dark:text-orange-400");
+    case "offer_service":
+      return cn(base, "border-emerald-500 text-emerald-600 dark:border-emerald-400 dark:text-emerald-400");
+    case "event":
+      return cn(base, "border-violet-500 text-violet-600 dark:border-violet-400 dark:text-violet-400");
+    case "community":
+      return cn(base, "border-blue-500 text-blue-600 dark:border-blue-400 dark:text-blue-400");
+    default:
+      return cn(base, "border-zinc-300 text-muted-foreground dark:border-zinc-600");
+  }
+}
+
 export function globalFeedPostTypeBadgeClass(typeId: string): string {
-  return cn(
-    "inline-flex items-center font-black uppercase tracking-wide rounded-md px-2.5 py-0.5 text-[11px]",
-    typeId === "request_help" && requestPostBadgeOnDarkClass,
-    typeId === "offer_service" && "bg-emerald-500/25 text-emerald-200",
-    typeId === "community" && "bg-blue-500/25 text-blue-200",
-    typeId === "event" && "bg-violet-500/25 text-violet-200",
-  );
+  return globalFeedPostTypeOutlineBadgeClass(typeId);
 }
 
 /** Mobile global feed scroll area — white (light) / grey (dark) behind posts. */
@@ -786,15 +795,15 @@ export const globalFeedMobilePageClass = globalFeedMobileFeedAreaClass;
 
 /** Mobile global feed card shell — full width, rounded top and bottom. */
 export const globalFeedMobileCardClass =
-  "max-md:mb-2.5 max-md:w-full max-md:overflow-hidden max-md:rounded-2xl max-md:shadow-none max-md:ring-0 max-md:bg-white dark:max-md:bg-[#2c2c2e]";
+  "max-md:mb-4 max-md:w-full max-md:overflow-hidden max-md:rounded-2xl max-md:shadow-none max-md:ring-0 max-md:bg-white dark:max-md:bg-[#2c2c2e]";
 
 /** Mobile card shell when the post has media — flush on dark canvas, boxed in light. */
 export function globalFeedMobileCardClassForMedia(hasMedia: boolean): string {
   if (hasMedia) {
-    return "max-md:mb-2.5 max-md:w-full max-md:overflow-hidden max-md:rounded-2xl max-md:shadow-none max-md:ring-0 max-md:bg-white dark:max-md:bg-transparent";
+    return "max-md:mb-4 max-md:w-full max-md:overflow-hidden max-md:rounded-2xl max-md:shadow-none max-md:ring-0 max-md:bg-white dark:max-md:bg-transparent";
   }
   return cn(
-    "max-md:mb-2.5 max-md:w-full max-md:overflow-hidden max-md:rounded-2xl",
+    "max-md:mb-4 max-md:w-full max-md:overflow-hidden max-md:rounded-2xl",
     "max-md:bg-white max-md:shadow-[0_8px_24px_-10px_rgba(15,23,42,0.16)] max-md:ring-1 max-md:ring-black/[0.04]",
     "dark:max-md:bg-[#2c2c2e] dark:max-md:shadow-none dark:max-md:ring-0",
   );
@@ -818,17 +827,18 @@ export function globalFeedMobileTextOnlySurfaceClass(typeId: string | null): str
   }
 }
 
-/** Mobile feed header type badge — theme-aware pill, max-md only. */
+/** Mobile feed header type badge — outline chip, max-md only. */
 export function globalFeedMobilePostTypeBadgeClass(typeId: string): string {
   return cn(
-    "max-md:gap-0 max-md:rounded-md max-md:border-0 max-md:px-3 max-md:py-1 max-md:text-[12px] max-md:font-black max-md:uppercase max-md:tracking-[0.06em] max-md:shadow-none",
-    typeId === "request_help" && requestPostBadgeMobileClass,
+    "max-md:rounded-lg max-md:border max-md:bg-transparent max-md:px-2 max-md:py-0.5 max-md:text-[11px] max-md:font-semibold max-md:uppercase max-md:tracking-wide max-md:shadow-none",
+    typeId === "request_help" &&
+      "max-md:border-orange-500 max-md:text-orange-600 dark:max-md:border-orange-400 dark:max-md:text-orange-400",
     typeId === "offer_service" &&
-      "max-md:bg-emerald-100 max-md:text-emerald-700 dark:max-md:bg-emerald-500/25 dark:max-md:text-emerald-200",
+      "max-md:border-emerald-500 max-md:text-emerald-600 dark:max-md:border-emerald-400 dark:max-md:text-emerald-400",
     typeId === "community" &&
-      "max-md:bg-blue-100 max-md:text-blue-700 dark:max-md:bg-blue-500/25 dark:max-md:text-blue-200",
+      "max-md:border-blue-500 max-md:text-blue-600 dark:max-md:border-blue-400 dark:max-md:text-blue-400",
     typeId === "event" &&
-      "max-md:bg-violet-100 max-md:text-violet-700 dark:max-md:bg-violet-500/25 dark:max-md:text-violet-200",
+      "max-md:border-violet-500 max-md:text-violet-600 dark:max-md:border-violet-400 dark:max-md:text-violet-400",
   );
 }
 

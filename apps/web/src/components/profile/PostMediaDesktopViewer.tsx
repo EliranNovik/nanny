@@ -41,6 +41,7 @@ import {
 import {
   requestPostReelTextOnlyDesktopClass,
 } from "@/lib/requestPostTheme";
+import { preferredPostFreeText } from "@/lib/postFreeText";
 
 function desktopTextOnlyTypeCardClass(typeId: string | null): string {
   const base =
@@ -148,7 +149,7 @@ export function PostMediaDesktopViewer({
         mediaType: hasMedia ? p.media_type : null,
         isTextOnly: !hasMedia,
         title: generatedTitle,
-        text: generatedBody || caption,
+        text: preferredPostFreeText(caption, generatedBody) || null,
         caption: p.caption,
         authorName: p.author?.full_name?.trim() || "User",
         authorPhotoUrl: p.author?.photo_url ?? null,

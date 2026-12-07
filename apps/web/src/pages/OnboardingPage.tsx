@@ -58,9 +58,15 @@ function OnboardingTopBar() {
 export default function OnboardingPage({
   embedded = false,
   hideAppPreview = false,
+  flush = false,
+  idPrefix = "",
 }: {
   embedded?: boolean;
   hideAppPreview?: boolean;
+  /** Drop the inner card chrome so the form can sit inside another surface. */
+  flush?: boolean;
+  /** Prefix input ids when more than one onboarding form is on the page. */
+  idPrefix?: string;
 }) {
   const { user, profile, loading: authLoading, refreshProfile, applyProfile } = useAuth();
   const { t, i18n } = useTranslation();
@@ -676,7 +682,7 @@ export default function OnboardingPage({
   const accentBarClass = isHelper ? "bg-emerald-600" : "bg-primary";
 
   return (
-    <div className={cn("flex flex-col", embedded ? "min-h-full bg-[#FAF6EF] dark:bg-[#09090b]" : "h-[100dvh] max-h-[100dvh] overflow-hidden bg-white dark:bg-background")}>
+    <div className={cn("flex flex-col", embedded ? (flush ? "min-h-0 bg-transparent" : "min-h-full bg-[#FAF6EF] dark:bg-[#09090b]") : "h-[100dvh] max-h-[100dvh] overflow-hidden bg-white dark:bg-background")}>
       <div className={cn("flex min-h-0", embedded ? "flex-none overflow-visible" : "flex-1 overflow-hidden")}>
       {embedded ? null : (
       <div
@@ -777,7 +783,7 @@ export default function OnboardingPage({
         </div>
         )}
 
-        <main className={cn("min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain", embedded ? (hideAppPreview ? "bg-transparent px-0 pb-2 pt-2" : "bg-[#FAF6EF] px-5 pb-6 dark:bg-[#09090b]") : "px-6 pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] md:px-10 md:pt-6", embedded && !hideAppPreview && step === 1 && "pt-[5.25rem]")}>
+        <main className={cn("min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain", embedded ? (hideAppPreview || flush ? "bg-transparent px-0 pb-0 pt-0" : "bg-[#FAF6EF] px-5 pb-6 dark:bg-[#09090b]") : "px-6 pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] md:px-10 md:pt-6", embedded && !hideAppPreview && !flush && step === 1 && "pt-[5.25rem]")}>
           <div
             className={cn(
               "mx-auto w-full animate-fade-in",
@@ -788,9 +794,11 @@ export default function OnboardingPage({
                   : "max-w-[460px]",
               embedded &&
                 step === 1 &&
+                !flush &&
                 "rounded-[1.6rem] border border-zinc-200/80 bg-white/90 p-5 shadow-[0_24px_48px_-24px_rgba(24,24,27,0.16)] backdrop-blur-xl dark:border-zinc-800/80 dark:bg-zinc-900/90",
             )}
           >
+          {flush && step === 1 ? null : (
           <div className={cn("text-center", step === 1 ? (embedded ? "mb-4" : "mb-6") : "mb-8 md:mb-10")}>
             <h1
               className={cn(
@@ -816,6 +824,7 @@ export default function OnboardingPage({
               </p>
             ) : null}
           </div>
+          )}
 
           {/* Role selector */}
           {step === 2 && (
@@ -901,7 +910,7 @@ export default function OnboardingPage({
             {step === detailsStep && (
               <div className="space-y-4">
                 <FloatingLabelInput
-                  id="fullName"
+                  id={`${idPrefix}fullName`}
                   ref={fullNameRef}
                   label={t("onboarding.fullName")}
                   name="name"
@@ -1045,12 +1054,12 @@ export default function OnboardingPage({
                     <span className="w-full border-t border-zinc-200/80 dark:border-zinc-800" />
                   </div>
                   <div className="relative flex justify-center text-[10px] font-bold uppercase tracking-[0.14em]">
-                    <span className={cn("px-2.5 text-zinc-400", embedded ? "bg-white dark:bg-zinc-900" : "bg-card")}>{t("onboarding.orEmail")}</span>
+                    <span className={cn("px-2.5 text-zinc-400", embedded ? (flush ? "bg-white" : "bg-white dark:bg-zinc-900") : "bg-card")}>{t("onboarding.orEmail")}</span>
                   </div>
                 </div>
 
                 <FloatingLabelInput
-                  id="email"
+                  id={`${idPrefix}email`}
                   ref={emailRef}
                   label={t("onboarding.email")}
                   type="email"
@@ -1073,7 +1082,7 @@ export default function OnboardingPage({
                 />
 
                 <FloatingLabelInput
-                  id="password"
+                  id={`${idPrefix}password`}
                   ref={passwordRef}
                   label={t("onboarding.password")}
                   type="password"

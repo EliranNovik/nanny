@@ -50,6 +50,8 @@ import { useTranslation } from "react-i18next";
 import { useForceLightTheme } from "@/context/ThemeContext";
 import { useLandingPagePreview } from "@/hooks/data/useLandingPagePreview";
 import { LandingCreamHero } from "@/components/landing/LandingCreamHero";
+import { LandingOffersCarousel } from "@/components/landing/LandingOffersCarousel";
+import { LandingSignupPopup } from "@/components/landing/LandingSignupPopup";
 import {
   HIRE_CATEGORY_TILE_UI,
   OTHER_HELP_SUBCATEGORY_UI,
@@ -542,6 +544,7 @@ export default function LandingPage() {
     title: DEFAULT_TITLE,
     description: DEFAULT_DESCRIPTION,
     path: "/",
+    image: "/images/landing-hero-og-v3.jpg",
   });
   const navigate = useNavigate();
   const { t, i18n } = useTranslation();
@@ -563,8 +566,6 @@ export default function LandingPage() {
       });
     };
   }, []);
-  const buttonsRef = useRef<HTMLDivElement | null>(null);
-  const mobileHeroButtonsRef = useRef<HTMLDivElement | null>(null);
   const reviewsRef = useRef<HTMLDivElement>(null);
   const activityRef = useRef<HTMLDivElement>(null);
   const showcaseSwipeRef = useRef({
@@ -577,8 +578,6 @@ export default function LandingPage() {
   const [heroScrolledPast, setHeroScrolledPast] = useState(false);
   const [signupPanelOnScreen, setSignupPanelOnScreen] = useState(true);
   const [activeCategoryIndex, setActiveCategoryIndex] = useState(0);
-  const [showFixedButtons, setShowFixedButtons] = useState(false);
-  const [showMobileFixedButtons, setShowMobileFixedButtons] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const { activityLoading, activityItems, reviewsLoading, reviews } =
     useLandingPagePreview();
@@ -711,40 +710,6 @@ export default function LandingPage() {
     };
   }, []);
 
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        const isPast =
-          !entry.isIntersecting && entry.boundingClientRect.top < 0;
-        setShowFixedButtons(isPast);
-      },
-      { threshold: 0 },
-    );
-
-    if (buttonsRef.current) {
-      observer.observe(buttonsRef.current);
-    }
-
-    return () => observer.disconnect();
-  }, []);
-
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        const isPast =
-          !entry.isIntersecting && entry.boundingClientRect.top < 0;
-        setShowMobileFixedButtons(isPast);
-      },
-      { threshold: 0 },
-    );
-
-    if (mobileHeroButtonsRef.current) {
-      observer.observe(mobileHeroButtonsRef.current);
-    }
-
-    return () => observer.disconnect();
-  }, []);
-
   const handleSearchingForJob = () => {
     // Navigate directly to onboarding with role param
     navigate("/onboarding?role=freelancer");
@@ -756,7 +721,7 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="landing-page flex min-h-[100dvh] min-h-[-webkit-fill-available] flex-col bg-[#FAF6EF] text-slate-900 dark:bg-[#09090b] dark:text-zinc-100 max-md:pb-[calc(4.75rem+var(--app-safe-bottom,env(safe-area-inset-bottom,0px)))]">
+    <div className="landing-page flex min-h-[100dvh] min-h-[-webkit-fill-available] flex-col bg-[#FAF6EF] text-slate-900 dark:bg-[#09090b] dark:text-zinc-100">
       <LandingSiteHeader
         hideLeftLogo
         hideBackButton
@@ -774,42 +739,11 @@ export default function LandingPage() {
       <WhatIsTebnuDialog open={aboutOpen} onOpenChange={setAboutOpen} />
       <ContactUsButton />
 
-      {/* Sticky hero CTAs when scrolled past — desktop only */}
-      <div
-        className={cn(
-          "fixed bottom-8 left-6 z-[60] hidden transition-all duration-500 md:flex lg:left-10",
-          showFixedButtons
-            ? "opacity-100 translate-y-0"
-            : "opacity-0 translate-y-10 pointer-events-none",
-        )}
-      >
-        <div className="flex items-center justify-center gap-1.5 rounded-[1.4rem] border border-white/90 bg-white/80 p-1.5 shadow-[0_18px_55px_-14px_rgba(24,24,27,0.3),0_2px_8px_rgba(24,24,27,0.08)] ring-1 ring-zinc-950/5 backdrop-blur-2xl transition-transform duration-300 hover:-translate-y-1">
-          <Button
-            onClick={handleHiringHelper}
-            className="h-11 gap-2 rounded-full bg-[#F97316] px-5 text-sm font-semibold text-white shadow-[0_12px_24px_-12px_rgba(249,115,22,0.9)] transition-all hover:-translate-y-0.5 hover:bg-orange-600"
-          >
-            <span>{t("landing.creamHero.findHelp")}</span>
-            <ArrowUpRight className="h-4.5 w-4.5 shrink-0 rtl:-scale-x-100" strokeWidth={2.25} />
-          </Button>
-          <button
-            type="button"
-            onClick={handleSearchingForJob}
-            className="mx-3 text-sm font-semibold text-zinc-900 underline decoration-zinc-900 decoration-[1.5px] underline-offset-[6px] transition hover:text-orange-600 hover:decoration-orange-600"
-          >
-            {t("landing.creamHero.offerHelp")}
-          </button>
-        </div>
-      </div>
-
       <main className="flex-1 overflow-hidden">
         <section ref={heroRef} className="relative w-full">
           <LandingCreamHero
             onFindHelp={handleHiringHelper}
             onOfferHelp={handleSearchingForJob}
-            ctaRef={(el) => {
-              buttonsRef.current = el;
-              mobileHeroButtonsRef.current = el;
-            }}
           />
           <div
             aria-hidden
@@ -819,6 +753,8 @@ export default function LandingPage() {
             <OnboardingPage embedded />
           </aside>
         </section>
+
+        <LandingOffersCarousel />
 
         <section
           className="relative w-full scroll-reveal overflow-hidden px-0 py-20 opacity-0 translate-y-10 transition-all duration-1000 delay-200 md:py-28"
@@ -1650,34 +1586,9 @@ export default function LandingPage() {
         </section>
       </main>
 
-      <Footer />
+      <LandingSignupPopup />
 
-      {/* Fixed bottom bar - Mobile only, shown when scrolled past */}
-      <div
-        className={cn(
-          "fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.5rem,var(--app-safe-bottom,env(safe-area-inset-bottom,0px)))] transition-all duration-500 md:hidden",
-          showMobileFixedButtons
-            ? "translate-y-0 opacity-100"
-            : "pointer-events-none translate-y-full opacity-0",
-        )}
-      >
-        <div className="flex items-center gap-2 rounded-[1.35rem] border border-white/90 bg-white/90 p-1.5 shadow-[0_14px_40px_-14px_rgba(24,24,27,0.35)] ring-1 ring-zinc-950/5 backdrop-blur-xl">
-          <Button
-            onClick={handleHiringHelper}
-            className="h-12 min-w-0 flex-1 gap-2 rounded-full bg-[#F97316] px-5 text-sm font-semibold text-white shadow-[0_10px_22px_-12px_rgba(249,115,22,0.9)] hover:bg-orange-600"
-          >
-            <span>{t("landing.creamHero.findHelp")}</span>
-            <ArrowUpRight className="h-4 w-4 shrink-0 rtl:-scale-x-100" strokeWidth={2.25} aria-hidden />
-          </Button>
-          <button
-            type="button"
-            onClick={handleSearchingForJob}
-            className="min-w-0 flex-1 px-3 py-3 text-sm font-semibold text-zinc-900 underline decoration-zinc-900 decoration-[1.5px] underline-offset-[6px] transition hover:text-orange-600 hover:decoration-orange-600"
-          >
-            {t("landing.creamHero.offerHelp")}
-          </button>
-        </div>
-      </div>
+      <Footer />
     </div>
   );
 }

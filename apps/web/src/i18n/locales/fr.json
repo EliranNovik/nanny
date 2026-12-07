@@ -736,6 +736,35 @@
       "community": "Communauté",
       "event": "Événement"
     },
+    "report": {
+      "menu": "Signaler la publication",
+      "edit": "Modifier",
+      "delete": "Supprimer",
+      "title": "Signaler la publication",
+      "titleRequest": "Signaler la demande",
+      "description": "Dites-nous pourquoi cette publication doit être examinée.",
+      "descriptionRequest": "Dites-nous pourquoi cette demande d’aide doit être examinée.",
+      "detailsPlaceholder": "Détails supplémentaires (facultatif)",
+      "cancel": "Annuler",
+      "submit": "Envoyer le signalement",
+      "sending": "Envoi…",
+      "sent": "Signalement envoyé",
+      "sentDescription": "Merci d’aider à garder Tebnu sûr.",
+      "already": "Déjà signalé",
+      "alreadyDescription": "Vous avez déjà signalé cette publication.",
+      "failed": "Échec du signalement",
+      "reasons": {
+        "spam": "Spam ou contenu trompeur",
+        "harassment": "Harcèlement ou intimidation",
+        "hate_speech": "Discours haineux",
+        "nudity": "Nudité ou contenu sexuel",
+        "violence": "Violence ou menaces",
+        "misinformation": "Fausse information",
+        "scam": "Arnaque ou fraude",
+        "copyright": "Violation de droits d’auteur",
+        "other": "Autre"
+      }
+    },
     "location": {
       "countryIsrael": "Israël",
       "districts": {
@@ -1070,6 +1099,16 @@
     "postsTitle": "Demandes, offres, communauté et événements",
     "postsSubtitle": "Tous les types de publications dans un seul fil — répondez, envoyez un message ou publiez le vôtre.",
     "postsCta": "Ouvrir le fil",
+    "signupPopup": {
+      "title": "C’est parti !",
+      "subtitle": "Créez un compte gratuit et trouvez de l’aide près de chez vous.",
+      "close": "Fermer"
+    },
+    "offersCarousel": {
+      "eyebrow": "Près de chez vous",
+      "subtitle": "De vraies offres de personnes autour de vous — touchez une carte pour les détails.",
+      "liveBadge": "Offres en direct"
+    },
     "howItWorksEyebrow": "Comment fonctionne Tebnu",
     "howItWorksTitle": "Demandez. Échangez. Soyez aidé.",
     "howItWorksSubtitle": "Quelques clics suffisent pour trouver les bonnes personnes.",

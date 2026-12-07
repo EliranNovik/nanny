@@ -1,26 +1,59 @@
 import { useEffect, useRef, useState } from "react";
-import { Loader2, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { Flag, Loader2, Pencil, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type Props = {
-  onEdit: () => void;
+  onEdit?: () => void;
   onDelete?: () => void;
+  onReport?: () => void;
   deleting?: boolean;
   className?: string;
   /** Compact icon for dense headers / list rows. */
   size?: "sm" | "md";
+  /** Light icon on dark media overlays. */
+  overlay?: boolean;
 };
 
-/** Top-right overflow menu for the post owner (Edit / Delete). */
-export function PostOwnerActionsMenu({
+/** Two stacked lines — longer on top, shorter below. Modern overflow trigger. */
+export function PostOverflowMenuIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      className={className}
+      aria-hidden
+    >
+      <path
+        d="M2.5 7h15"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+      />
+      <path
+        d="M2.5 13h8.5"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+/** Overflow menu on the post header: Edit / Delete for owners, Report for others. */
+export function PostOverflowMenu({
   onEdit,
   onDelete,
+  onReport,
   deleting = false,
   className,
   size = "md",
+  overlay = false,
 }: Props) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const hasActions = Boolean(onEdit || onDelete || onReport);
 
   useEffect(() => {
     if (!open) return;
@@ -44,11 +77,13 @@ export function PostOwnerActionsMenu({
     };
   }, [open]);
 
-  const btnSize = size === "sm" ? "h-9 w-9" : "h-11 w-11";
-  const iconSize = size === "sm" ? "h-4 w-4" : "h-5 w-5";
+  if (!hasActions) return null;
+
+  const btnSize = size === "sm" ? "h-8 w-8" : "h-9 w-9";
+  const iconSize = size === "sm" ? "h-4 w-4" : "h-[18px] w-[18px]";
 
   return (
-    <div ref={rootRef} className={cn("relative shrink-0", className)}>
+    <div ref={rootRef} className={cn("relative shrink-0", className)} data-feed-interactive>
       <button
         type="button"
         onClick={(e) => {
@@ -56,16 +91,17 @@ export function PostOwnerActionsMenu({
           setOpen((v) => !v);
         }}
         className={cn(
-          "flex items-center justify-center rounded-full border border-border/70 bg-background/90 text-foreground shadow-sm backdrop-blur-md transition-colors",
-          "hover:bg-muted/70 active:scale-[0.97]",
-          "dark:border-white/10 dark:bg-zinc-900/80 dark:hover:bg-zinc-800",
+          "flex items-center justify-center rounded-full transition-colors active:scale-[0.97]",
+          overlay
+            ? "text-white/90 hover:bg-white/15"
+            : "text-foreground/80 hover:bg-muted/70 dark:text-zinc-200 dark:hover:bg-white/10",
           btnSize,
         )}
         aria-label="Post options"
         aria-expanded={open}
         aria-haspopup="menu"
       >
-        <MoreHorizontal className={iconSize} strokeWidth={2.25} aria-hidden />
+        <PostOverflowMenuIcon className={cn(iconSize, "rtl:-scale-x-100")} />
       </button>
 
       {open ? (
@@ -77,18 +113,20 @@ export function PostOwnerActionsMenu({
           )}
           onClick={(e) => e.stopPropagation()}
         >
-          <button
-            type="button"
-            role="menuitem"
-            className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm font-semibold text-foreground transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900"
-            onClick={() => {
-              setOpen(false);
-              onEdit();
-            }}
-          >
-            <Pencil className="h-4 w-4 text-orange-500" aria-hidden />
-            Edit post
-          </button>
+          {onEdit ? (
+            <button
+              type="button"
+              role="menuitem"
+              className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm font-semibold text-foreground transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900"
+              onClick={() => {
+                setOpen(false);
+                onEdit();
+              }}
+            >
+              <Pencil className="h-4 w-4 text-orange-500" aria-hidden />
+              {t("feed.report.edit", { defaultValue: "Edit post" })}
+            </button>
+          ) : null}
           {onDelete ? (
             <button
               type="button"
@@ -105,11 +143,30 @@ export function PostOwnerActionsMenu({
               ) : (
                 <Trash2 className="h-4 w-4" aria-hidden />
               )}
-              Delete
+              {t("feed.report.delete", { defaultValue: "Delete" })}
+            </button>
+          ) : null}
+          {onReport ? (
+            <button
+              type="button"
+              role="menuitem"
+              className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm font-semibold text-foreground transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900"
+              onClick={() => {
+                setOpen(false);
+                onReport();
+              }}
+            >
+              <Flag className="h-4 w-4 text-orange-500" aria-hidden />
+              {t("feed.report.menu", { defaultValue: "Report post" })}
             </button>
           ) : null}
         </div>
       ) : null}
     </div>
   );
+}
+
+/** @deprecated Use PostOverflowMenu */
+export function PostOwnerActionsMenu(props: Props) {
+  return <PostOverflowMenu {...props} />;
 }

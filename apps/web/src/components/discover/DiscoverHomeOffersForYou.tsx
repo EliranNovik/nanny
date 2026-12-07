@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type RefObject } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -29,12 +29,32 @@ import { HomeListingSortButton } from "@/components/discover/HomeListingSortButt
 const HOME_LISTING_GRID_CLASS =
   "grid grid-cols-1 gap-5 md:grid-cols-3 md:gap-x-5 md:gap-y-6 xl:grid-cols-4 min-[1440px]:grid-cols-5";
 
-function HomeListingCardSkeleton({ tone }: { tone: "orange" | "emerald" }) {
+function HomeListingCardSkeleton({
+  tone,
+  stacked = false,
+}: {
+  tone: "orange" | "emerald";
+  stacked?: boolean;
+}) {
   const accent = tone === "orange" ? "bg-orange-100 dark:bg-orange-500/15" : "bg-emerald-100 dark:bg-emerald-500/15";
   const button = tone === "orange" ? "bg-orange-200/80 dark:bg-orange-500/25" : "bg-emerald-200/80 dark:bg-emerald-500/25";
   return (
-    <div className="flex h-[10rem] items-stretch gap-3 overflow-hidden rounded-[20px] bg-white pe-3 shadow-[0_5px_20px_rgba(15,23,42,0.08)] dark:bg-[#1d1f21] md:h-auto md:flex-col md:pe-0">
-      <div className="w-[9.25rem] shrink-0 self-stretch animate-pulse bg-zinc-200 dark:bg-zinc-800 md:aspect-[4/3] md:w-full md:self-auto" />
+    <div
+      className={cn(
+        "flex items-stretch gap-3 overflow-hidden rounded-[20px] bg-white pe-3 shadow-[0_5px_20px_rgba(15,23,42,0.08)] dark:bg-[#1d1f21]",
+        stacked
+          ? "h-auto flex-col pe-0"
+          : "h-[10rem] md:h-auto md:flex-col md:pe-0",
+      )}
+    >
+      <div
+        className={cn(
+          "shrink-0 animate-pulse bg-zinc-200 dark:bg-zinc-800",
+          stacked
+            ? "aspect-[4/3] w-full"
+            : "w-[9.25rem] self-stretch md:aspect-[4/3] md:w-full md:self-auto",
+        )}
+      />
       <div className="min-w-0 flex-1 space-y-2 py-1 md:px-4 md:pb-4 md:pt-3.5">
         <div className={cn("h-6 w-24 animate-pulse rounded-full", accent)} />
         <div className="h-4 w-4/5 animate-pulse rounded bg-zinc-200 dark:bg-zinc-700" />
@@ -74,6 +94,10 @@ export function DiscoverHomeOffersForYou({
   onListingFiltersChange,
   showSortButton = true,
   layout = "grid",
+  hideHeading = false,
+  variant = "default",
+  showCarouselNav = true,
+  carouselRef: carouselRefProp,
 }: {
   className?: string;
   categoryFilter?: DiscoverHomeCategoryFilter;
@@ -85,6 +109,10 @@ export function DiscoverHomeOffersForYou({
   onListingFiltersChange?: (next: DiscoverHomeListingFilters) => void;
   showSortButton?: boolean;
   layout?: "grid" | "carousel";
+  hideHeading?: boolean;
+  variant?: "default" | "landing";
+  showCarouselNav?: boolean;
+  carouselRef?: RefObject<HTMLDivElement | null>;
 }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
@@ -93,7 +121,8 @@ export function DiscoverHomeOffersForYou({
   const { openGuestAuthPrompt } = useGuestAuthPrompt();
   const { user, profile } = useAuth();
   const [savingOfferId, setSavingOfferId] = useState<string | null>(null);
-  const carouselRef = useRef<HTMLDivElement>(null);
+  const localCarouselRef = useRef<HTMLDivElement>(null);
+  const carouselRef = carouselRefProp ?? localCarouselRef;
   const isAdmin = profile?.is_admin === true;
   const offerLimit = isAdmin ? 200 : 10;
   const excludeUserId = isAdmin ? null : user?.id;
@@ -256,13 +285,33 @@ export function DiscoverHomeOffersForYou({
     navigate(isolatedOfferPostPath(postId));
   };
 
+  const isLanding = variant === "landing";
+  const scrollCarousel = (direction: -1 | 1) => {
+    const el = carouselRef.current;
+    if (el) el.scrollBy({ left: direction * (el.clientWidth * 0.78), behavior: "smooth" });
+  };
+
   if (isLoading) {
+    const skeletonCount = layout === "carousel" ? 4 : 5;
     return (
       <section className={cn("w-full", className)} aria-label={t("discover.offersForYou")}>
-        <div className="mb-5 h-7 w-48 animate-pulse rounded bg-orange-100 dark:bg-orange-500/15" />
-        <div className={HOME_LISTING_GRID_CLASS}>
-          {Array.from({ length: 5 }, (_, i) => (
-            <HomeListingCardSkeleton key={i} tone="orange" />
+        {hideHeading ? null : (
+          <div className="mb-5 h-7 w-48 animate-pulse rounded bg-orange-100 dark:bg-orange-500/15" />
+        )}
+        <div
+          className={
+            layout === "carousel"
+              ? "flex gap-5 overflow-hidden"
+              : HOME_LISTING_GRID_CLASS
+          }
+        >
+          {Array.from({ length: skeletonCount }, (_, i) => (
+            <div
+              key={i}
+              className={isLanding ? "w-[16.75rem] shrink-0 sm:w-[17.5rem]" : undefined}
+            >
+              <HomeListingCardSkeleton tone="orange" stacked={isLanding} />
+            </div>
           ))}
         </div>
       </section>
@@ -271,39 +320,44 @@ export function DiscoverHomeOffersForYou({
 
   if (offers.length === 0) return null;
 
+  const carouselArrowButtonClass = isLanding
+    ? "flex h-11 w-11 items-center justify-center rounded-full bg-zinc-950 text-white shadow-[0_14px_32px_-16px_rgba(24,24,27,0.7)] transition hover:scale-105 hover:bg-orange-600 active:scale-95"
+    : "flex h-9 w-9 items-center justify-center rounded-full border border-zinc-200/80 bg-white text-zinc-700 shadow-sm transition hover:bg-zinc-50 active:scale-[0.96] dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700";
+
+  const carouselArrows = showCarouselNav && layout === "carousel" && sortedOffers.length > 0 ? (
+    <div className="flex items-center gap-1.5">
+      <button
+        type="button"
+        aria-label="Scroll left"
+        onClick={() => scrollCarousel(-1)}
+        className={carouselArrowButtonClass}
+      >
+        <ChevronLeft className="h-4 w-4 rtl-flip-icon" />
+      </button>
+      <button
+        type="button"
+        aria-label="Scroll right"
+        onClick={() => scrollCarousel(1)}
+        className={carouselArrowButtonClass}
+      >
+        <ChevronRight className="h-4 w-4 rtl-flip-icon" />
+      </button>
+    </div>
+  ) : null;
+
   return (
     <section className={cn("w-full", className)} aria-label={t("discover.offersForYou")}>
+      {hideHeading ? (
+        showCarouselNav && layout === "carousel" && sortedOffers.length > 0 ? (
+          <div className="mb-4 flex justify-end md:hidden">{carouselArrows}</div>
+        ) : null
+      ) : (
       <div className="mb-5 flex items-center justify-between gap-3">
         <h2 className="min-w-0 text-[24px] font-black tracking-tight text-orange-700 dark:text-orange-400 sm:text-2xl">
           {t("discover.offersForYou")}
         </h2>
         <div className="flex items-center gap-2">
-          {layout === "carousel" && sortedOffers.length > 0 ? (
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                aria-label="Scroll left"
-                onClick={() => {
-                  const el = carouselRef.current;
-                  if (el) el.scrollBy({ left: -(el.clientWidth * 0.85), behavior: "smooth" });
-                }}
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-zinc-200/80 bg-white text-zinc-700 shadow-sm transition hover:bg-zinc-50 active:scale-[0.96] dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
-              >
-                <ChevronLeft className="h-4 w-4 rtl-flip-icon" />
-              </button>
-              <button
-                type="button"
-                aria-label="Scroll right"
-                onClick={() => {
-                  const el = carouselRef.current;
-                  if (el) el.scrollBy({ left: el.clientWidth * 0.85, behavior: "smooth" });
-                }}
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-zinc-200/80 bg-white text-zinc-700 shadow-sm transition hover:bg-zinc-50 active:scale-[0.96] dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
-              >
-                <ChevronRight className="h-4 w-4 rtl-flip-icon" />
-              </button>
-            </div>
-          ) : null}
+          {carouselArrows}
           {showSortButton && onListingSortChange ? (
             <HomeListingSortButton
               value={listingSort}
@@ -315,6 +369,7 @@ export function DiscoverHomeOffersForYou({
           ) : null}
         </div>
       </div>
+      )}
 
       {sortedOffers.length === 0 ? (
         <div className="rounded-[18px] border border-dashed border-zinc-200/80 bg-zinc-50/60 px-4 py-8 text-center dark:border-zinc-700 dark:bg-zinc-800/60">
@@ -328,11 +383,17 @@ export function DiscoverHomeOffersForYou({
           </p>
         </div>
       ) : (
+        <div className={cn(layout === "carousel" && isLanding && "relative")}>
         <div
           ref={layout === "carousel" ? carouselRef : undefined}
           className={
             layout === "carousel"
-              ? "flex gap-4 overflow-x-auto pb-2 scroll-smooth snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              ? cn(
+                  "flex overflow-x-auto pb-3 scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+                  isLanding
+                    ? "w-full snap-x snap-proximity gap-5 px-5 scroll-ps-5 sm:px-8 sm:scroll-ps-8 lg:px-12 lg:scroll-ps-12"
+                    : "snap-x snap-mandatory gap-4",
+                )
               : "grid grid-cols-1 items-stretch gap-5 md:grid-cols-3 md:gap-x-5 md:gap-y-6 xl:grid-cols-4 min-[1440px]:grid-cols-5"
           }
         >
@@ -398,8 +459,12 @@ export function DiscoverHomeOffersForYou({
                 className={cn(
                   "group flex h-[10rem] w-full cursor-pointer items-stretch gap-2.5 overflow-hidden rounded-[20px] p-0 pe-2 text-left md:h-auto md:flex-col md:gap-0 md:self-stretch md:pe-0",
                   layout === "carousel" &&
-                    "!h-auto !flex-col !gap-0 !pe-0 w-[230px] shrink-0 snap-start md:w-[calc((100%-32px)/3)] lg:w-[calc((100%-48px)/4)]",
-                  "bg-white shadow-[0_5px_20px_rgba(15,23,42,0.08)] outline-none transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_26px_rgba(15,23,42,0.12)] active:opacity-80 dark:bg-[#1d1f21] dark:shadow-none",
+                    (isLanding
+                      ? "!h-auto !flex-col !gap-0 !pe-0 w-[16.75rem] shrink-0 snap-start sm:w-[18.5rem] md:!w-[20rem] lg:!w-[21.5rem]"
+                      : "!h-auto !flex-col !gap-0 !pe-0 w-[230px] shrink-0 snap-start md:w-[calc((100%-32px)/3)] lg:w-[calc((100%-48px)/4)]"),
+                  isLanding
+                    ? "bg-white shadow-[0_12px_32px_-18px_rgba(24,24,27,0.28)] outline-none transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_18px_40px_-20px_rgba(24,24,27,0.35)] active:opacity-90 dark:bg-[#1d1f21] dark:shadow-none"
+                    : "bg-white shadow-[0_5px_20px_rgba(15,23,42,0.08)] outline-none transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_26px_rgba(15,23,42,0.12)] active:opacity-80 dark:bg-[#1d1f21] dark:shadow-none",
                   "focus-visible:ring-2 focus-visible:ring-orange-500/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                 )}
               >
@@ -482,14 +547,17 @@ export function DiscoverHomeOffersForYou({
                   </p>
                 </div>
 
+                {layout === "carousel" ? null : (
                 <ChevronRight
                   className="h-6 w-6 shrink-0 self-center text-zinc-300 rtl-flip-icon dark:text-zinc-600 sm:h-5 sm:w-5 md:hidden"
                   strokeWidth={2}
                   aria-hidden
                 />
+                )}
               </div>
             );
           })}
+        </div>
         </div>
       )}
     </section>
