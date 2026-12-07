@@ -12,7 +12,7 @@ import { useAuth } from "@/context/AuthContext";
 import OnboardingPage from "@/pages/OnboardingPage";
 
 const DISMISS_KEY = "tebnu.landingSignupPopup.dismissed";
-const DELAY_MS = 60_000;
+const DELAY_MS = 5 * 60_000;
 
 function wasDismissed(): boolean {
   try {
