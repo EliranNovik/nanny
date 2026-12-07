@@ -112,7 +112,7 @@ export function DiscoverHomeOffersForYou({
   hideHeading?: boolean;
   variant?: "default" | "landing";
   showCarouselNav?: boolean;
-  carouselRef?: RefObject<HTMLDivElement | null>;
+  carouselRef?: RefObject<HTMLDivElement>;
 }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
