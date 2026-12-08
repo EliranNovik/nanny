@@ -2,6 +2,7 @@ import { apiUrl, PRODUCTION_API_BASE } from "@/lib/api";
 import { jobRequestCoordinates } from "@/lib/createJobFromRequestHelpCompose";
 import { schedulePublishedPostReview } from "@/lib/qualityReview";
 import { computeJobStartAtFromWhen } from "@/lib/createJobWhen";
+import { originalServiceTypeFromDetails } from "@/lib/serviceCategories";
 import {
   REQUEST_HELP_FOLLOW_UP_LABELS,
   REQUEST_HELP_OPTION_LABELS,
@@ -302,12 +303,70 @@ export function buildCreateJobPayload(
 
 type PostJobResult = { job_id: string; confirm_ends_at: string };
 
+const POST_TIMEOUT_MS = 20_000;
+const DUPLICATE_WINDOW_MS = 90_000;
+
 class HttpStatusError extends Error {
   status: number;
   constructor(status: number, message: string) {
     super(message);
     this.status = status;
   }
+}
+
+function asServiceDetails(value: unknown): Record<string, unknown> {
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    return value as Record<string, unknown>;
+  }
+  return {};
+}
+
+function jobRequestFingerprint(row: {
+  service_type?: unknown;
+  location_city?: unknown;
+  notes?: unknown;
+  budget_min?: unknown;
+  service_details?: unknown;
+}): string {
+  const details = asServiceDetails(row.service_details);
+  const service = (
+    originalServiceTypeFromDetails(details) || String(row.service_type || "")
+  )
+    .trim()
+    .toLowerCase();
+  const city = String(row.location_city || "").trim().toLowerCase();
+  const notes = String(row.notes || "").replace(/\s+/g, " ").trim();
+  const budget = row.budget_min == null ? "" : String(row.budget_min);
+  const slugs = Array.isArray(details.suggestion_slugs)
+    ? details.suggestion_slugs.map((item) => String(item)).join(",")
+    : "";
+  return [service, city, notes, budget, slugs].join("\n");
+}
+
+async function findRecentMatchingJob(
+  userId: string,
+  payload: Record<string, unknown>,
+): Promise<PostJobResult | null> {
+  const since = new Date(Date.now() - DUPLICATE_WINDOW_MS).toISOString();
+  const { data, error } = await supabase
+    .from("job_requests")
+    .select("id, confirm_ends_at, notes, location_city, service_type, service_details, budget_min")
+    .eq("client_id", userId)
+    .in("status", ["ready", "notifying", "confirmations_closed"])
+    .gte("created_at", since)
+    .order("created_at", { ascending: false })
+    .limit(8);
+  if (error || !data?.length) return null;
+  const target = jobRequestFingerprint(payload);
+  const match = data.find((row) => jobRequestFingerprint(row) === target);
+  if (!match?.id) return null;
+  return {
+    job_id: match.id,
+    confirm_ends_at:
+      typeof match.confirm_ends_at === "string"
+        ? match.confirm_ends_at
+        : new Date().toISOString(),
+  };
 }
 
 function jobPostUrls(path: string): string[] {
@@ -317,6 +376,8 @@ function jobPostUrls(path: string): string[] {
 }
 
 async function postJsonTo(url: string, token: string, body: unknown): Promise<PostJobResult> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), POST_TIMEOUT_MS);
   let res: Response;
   try {
     res = await fetch(url, {
@@ -326,12 +387,18 @@ async function postJsonTo(url: string, token: string, body: unknown): Promise<Po
         Authorization: `Bearer ${token}`,
       },
       body: JSON.stringify(body),
+      signal: controller.signal,
     });
   } catch (err) {
+    const aborted =
+      (err instanceof DOMException && err.name === "AbortError") ||
+      (err instanceof Error && (err.name === "AbortError" || /aborted/i.test(err.message)));
     throw new HttpStatusError(
       0,
-      err instanceof Error ? err.message : "Network error",
+      aborted ? "Request timed out" : err instanceof Error ? err.message : "Network error",
     );
+  } finally {
+    clearTimeout(timer);
   }
   if (!res.ok) {
     let errorMessage = `HTTP ${res.status}`;
@@ -374,6 +441,8 @@ async function insertJobRequestDirectly(
   userId: string,
   payload: Record<string, unknown>,
 ): Promise<PostJobResult> {
+  const existing = await findRecentMatchingJob(userId, payload);
+  if (existing) return existing;
   const insertRow: Record<string, unknown> = {
     client_id: userId,
     status: "ready",
@@ -436,6 +505,7 @@ async function insertLinkedRequestHelpProfilePost(params: {
   jobId: string;
   draft: CreateJobRequestDraft;
   imageUrls: string[];
+  fallbackDetails: Record<string, unknown>;
 }): Promise<string | null> {
   const volunteering =
     params.draft.budget_rate_type === "volunteer" || params.draft.volunteering;
@@ -522,14 +592,26 @@ async function insertLinkedRequestHelpProfilePost(params: {
     return null;
   }
   if (!inserted?.id) return null;
+  const existing = await jobServiceDetailsForLink(params.jobId);
+  const merged: Record<string, unknown> = {
+    ...params.fallbackDetails,
+    ...existing,
+    profile_post_id: inserted.id,
+  };
+  if (
+    params.draft.service_type &&
+    params.draft.service_type !== "other_help" &&
+    !originalServiceTypeFromDetails(merged)
+  ) {
+    merged.original_service_type = params.draft.service_type;
+  }
+  const mergedImages = merged.images ?? merged.photos ?? merged.media;
+  if (params.imageUrls.length > 0 && (!Array.isArray(mergedImages) || mergedImages.length === 0)) {
+    merged.images = params.imageUrls;
+  }
   const { error: linkErr } = await supabase
     .from("job_requests")
-    .update({
-      service_details: {
-        ...(await jobServiceDetailsForLink(params.jobId)),
-        profile_post_id: inserted.id,
-      },
-    })
+    .update({ service_details: merged })
     .eq("id", params.jobId);
   if (linkErr) {
     console.error("[createJobRequest] profile_post_id link failed:", linkErr);
@@ -552,7 +634,7 @@ async function jobServiceDetailsForLink(
 }
 
 export type SubmitCreateJobOutcome =
-  | { ok: true; jobId: string; confirmEndsAt: string }
+  | { ok: true; jobId: string; confirmEndsAt: string; imageUrls: string[] }
   | { ok: false; kyc: true; message: string }
   | { ok: false; kyc?: false; message: string };
 
@@ -564,6 +646,7 @@ export async function submitCreateJobRequest(params: {
 }): Promise<SubmitCreateJobOutcome> {
   const imageUrls = await uploadCreateJobMedia(params.userId, params.media);
   const payload = buildCreateJobPayload(params.draft, imageUrls);
+  const fallbackDetails = asServiceDetails(payload.service_details);
 
   const fail = async (message: string, kyc = false): Promise<SubmitCreateJobOutcome> => {
     await removeUploadedJobImages(imageUrls);
@@ -575,12 +658,19 @@ export async function submitCreateJobRequest(params: {
   const finishOk = async (jobId: string, confirmEndsAt: string) => {
     let profilePostId: string | null = null;
     try {
-      profilePostId = await insertLinkedRequestHelpProfilePost({
-        userId: params.userId,
-        jobId,
-        draft: params.draft,
-        imageUrls,
-      });
+      const existingDetails = await jobServiceDetailsForLink(jobId);
+      const alreadyLinked =
+        typeof existingDetails.profile_post_id === "string" &&
+        existingDetails.profile_post_id.trim().length > 0;
+      if (!alreadyLinked) {
+        profilePostId = await insertLinkedRequestHelpProfilePost({
+          userId: params.userId,
+          jobId,
+          draft: params.draft,
+          imageUrls,
+          fallbackDetails,
+        });
+      }
     } catch (linkErr) {
       console.error("[createJobRequest] profile listing failed:", linkErr);
     }
@@ -598,8 +688,11 @@ export async function submitCreateJobRequest(params: {
         params.onQualityBlocked,
       );
     }
-    return { ok: true as const, jobId, confirmEndsAt };
+    return { ok: true as const, jobId, confirmEndsAt, imageUrls };
   };
+
+  const reused = await findRecentMatchingJob(params.userId, payload);
+  if (reused) return finishOk(reused.job_id, reused.confirm_ends_at);
 
   const tryDirect = async (status: number | null, error: unknown) => {
     if (!isNetworkOrServerFailure(status, error)) {
@@ -608,6 +701,8 @@ export async function submitCreateJobRequest(params: {
       return fail(message);
     }
     try {
+      const afterPost = await findRecentMatchingJob(params.userId, payload);
+      if (afterPost) return finishOk(afterPost.job_id, afterPost.confirm_ends_at);
       const direct = await insertJobRequestDirectly(params.userId, payload);
       return finishOk(direct.job_id, direct.confirm_ends_at);
     } catch (directErr) {

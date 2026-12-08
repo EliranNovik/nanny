@@ -27,6 +27,7 @@ import { feedLocationDisplayLabel } from "@/lib/globalFeedPostUi";
 import { postServiceCategoryLabel } from "@/lib/serviceCategories";
 import {
   isRequestHelpVolunteering,
+  readSuggestionSlugs,
   requestHelpSuggestionDetailLine,
   requestHelpSuggestionTitle,
 } from "@/lib/requestHelpSuggestionDisplay";
@@ -182,11 +183,11 @@ export function openHelpRequestTitle(
   );
   if (suggestionTitle) return suggestionTitle;
 
-  const hasSuggestionFlow = Array.isArray(job.service_details?.suggestion_slugs);
-  // Prefer author free text when present — but not for the new suggestion
-  // flow, where notes are often a long describe answer, not the card title.
+  const hasTaskChips = readSuggestionSlugs(job.service_details).length > 0;
+  // Prefer author free text when they didn't pick task chips (including
+  // "describe my task"). Chip titles stay the headline otherwise.
   const freeText = job.notes?.trim() || "";
-  if (freeText && !hasSuggestionFlow) return freeText;
+  if (freeText && !hasTaskChips) return freeText;
 
   if (t) {
     const customCategory =

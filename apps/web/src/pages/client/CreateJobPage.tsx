@@ -306,6 +306,7 @@ export default function CreateJobPage() {
   const prevStepRef = useRef<number | null>(null);
   const prevJobDataRef = useRef<string | null>(null);
   const isInitialMountRef = useRef(true);
+  const submittingRef = useRef(false);
   const stepRef = useRef(step);
   const jobDataRef = useRef(jobData);
   stepRef.current = step;
@@ -666,6 +667,7 @@ export default function CreateJobPage() {
   }
 
   async function handleSubmit() {
+    if (submittingRef.current || loading) return;
     if (!user?.id) {
       setError(t("createJob.errors.signIn"));
       return;
@@ -674,32 +676,34 @@ export default function CreateJobPage() {
       setVerifyEmailOpen(true);
       return;
     }
+    submittingRef.current = true;
     setLoading(true);
     setError("");
     setKycBlocked(false);
+    const draft = {
+      service_type: jobData.service_type,
+      other_type: jobData.service_details.other_type,
+      location_city: jobData.location_city,
+      location_lat: jobData.location_lat,
+      location_lng: jobData.location_lng,
+      from_address: jobData.service_details.from_address,
+      from_lat: jobData.service_details.from_lat,
+      from_lng: jobData.service_details.from_lng,
+      to_address: jobData.service_details.to_address,
+      to_lat: jobData.service_details.to_lat,
+      to_lng: jobData.service_details.to_lng,
+      when_timeframe: jobData.when_timeframe,
+      budget_amount: jobData.budget_amount,
+      budget_rate_type: jobData.budget_rate_type,
+      additional_notes: jobData.additional_notes,
+      suggestion_slugs: jobData.suggestion_slugs,
+      follow_up: jobData.follow_up,
+      volunteering: jobData.budget_rate_type === "volunteer",
+    };
     try {
       const result = await submitCreateJobRequest({
         userId: user.id,
-        draft: {
-          service_type: jobData.service_type,
-          other_type: jobData.service_details.other_type,
-          location_city: jobData.location_city,
-          location_lat: jobData.location_lat,
-          location_lng: jobData.location_lng,
-          from_address: jobData.service_details.from_address,
-          from_lat: jobData.service_details.from_lat,
-          from_lng: jobData.service_details.from_lng,
-          to_address: jobData.service_details.to_address,
-          to_lat: jobData.service_details.to_lat,
-          to_lng: jobData.service_details.to_lng,
-          when_timeframe: jobData.when_timeframe,
-          budget_amount: jobData.budget_amount,
-          budget_rate_type: jobData.budget_rate_type,
-          additional_notes: jobData.additional_notes,
-          suggestion_slugs: jobData.suggestion_slugs,
-          follow_up: jobData.follow_up,
-          volunteering: jobData.budget_rate_type === "volunteer",
-        },
+        draft,
         media: composeMedia,
         onQualityBlocked: (note) => {
           addToast({
@@ -719,9 +723,11 @@ export default function CreateJobPage() {
           variant: "error",
           duration: 12000,
         });
+        submittingRef.current = false;
         setLoading(false);
         return;
       }
+      const seededPayload = buildCreateJobPayload(draft, result.imageUrls);
       revokeCreateJobMediaUrls(composeMedia);
       setComposeMedia([]);
       clearCreateJobFormDraft(
@@ -733,7 +739,27 @@ export default function CreateJobPage() {
         queryClient.invalidateQueries({ queryKey: queryKeys.community }),
         queryClient.invalidateQueries({ queryKey: ["liveJobCounts"] }),
       ]);
-      navigate(`/client/jobs/${result.jobId}/live`, { replace: true });
+      navigate(`/client/jobs/${result.jobId}/live`, {
+        replace: true,
+        state: {
+          job: {
+            id: result.jobId,
+            client_id: user.id,
+            status: "notifying",
+            service_type: seededPayload.service_type,
+            service_details: seededPayload.service_details,
+            location_city: seededPayload.location_city,
+            location_lat: seededPayload.location_lat ?? jobData.location_lat ?? null,
+            location_lng: seededPayload.location_lng ?? jobData.location_lng ?? null,
+            notes: typeof seededPayload.notes === "string" ? seededPayload.notes : jobData.additional_notes.trim() || null,
+            when_timeframe: seededPayload.when_timeframe,
+            budget_min: seededPayload.budget_min ?? null,
+            budget_max: seededPayload.budget_max ?? null,
+            budget_rate_type: seededPayload.budget_rate_type ?? jobData.budget_rate_type,
+            created_at: new Date().toISOString(),
+          },
+        },
+      });
     } catch (err) {
       const message = err instanceof Error ? err.message : t("createJob.errors.failed");
       setError(message);
@@ -743,6 +769,7 @@ export default function CreateJobPage() {
         variant: "error",
         duration: 12000,
       });
+      submittingRef.current = false;
       setLoading(false);
     }
   }

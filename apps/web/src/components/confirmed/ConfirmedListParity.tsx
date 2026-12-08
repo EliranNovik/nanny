@@ -32,6 +32,7 @@ import {
   canonicalJobServiceType,
   getServiceCategoryImage,
   isServiceCategoryId,
+  originalServiceTypeFromDetails,
   otherHelpSubcategoryLabel,
   serviceCategoryLabel,
 } from "@/lib/serviceCategories";
@@ -114,6 +115,34 @@ type ProfileDetails = {
   media: ProfileMedia[];
   reviews: Review[];
 };
+
+function mergeJobPreserveMedia(current: any, incoming: any) {
+  if (!current) return incoming;
+  if (!incoming) return current;
+  const next = { ...current, ...incoming };
+  const currentDetails =
+    current.service_details && typeof current.service_details === "object"
+      ? current.service_details
+      : {};
+  const incomingDetails =
+    incoming.service_details && typeof incoming.service_details === "object"
+      ? incoming.service_details
+      : {};
+  const mergedDetails = { ...currentDetails, ...incomingDetails };
+  const currentOriginal = originalServiceTypeFromDetails(currentDetails);
+  if (currentOriginal && !originalServiceTypeFromDetails(mergedDetails)) {
+    mergedDetails.original_service_type = currentOriginal;
+  }
+  const currentImages = jobAttachmentImageUrls({ service_details: currentDetails });
+  const nextImages = jobAttachmentImageUrls({ service_details: mergedDetails });
+  if (currentImages.length > 0 && nextImages.length === 0) {
+    if (Array.isArray(currentDetails.images)) mergedDetails.images = currentDetails.images;
+    else if (Array.isArray(currentDetails.photos)) mergedDetails.photos = currentDetails.photos;
+    else if (Array.isArray(currentDetails.media)) mergedDetails.media = currentDetails.media;
+  }
+  next.service_details = mergedDetails;
+  return next;
+}
 
 const EMPTY_PROFILE: ProfileDetails = {
   bio: null,
@@ -272,7 +301,8 @@ function RequestPreviewBox({
   const { t } = useTranslation();
   const photos = jobAttachmentImageUrls({ service_details: job?.service_details });
   const image = photos[0] || categoryImageSrc || null;
-  const title = openHelpRequestTitle(job, t);
+  const notes = typeof job?.notes === "string" ? job.notes.replace(/\s+/g, " ").trim() : "";
+  const title = notes || openHelpRequestTitle(job, t);
   const description = openHelpRequestDescription(job, t);
   const city = typeof job?.location_city === "string" ? job.location_city.trim() : "";
 
@@ -302,44 +332,24 @@ function RequestPreviewBox({
 
 function WaitingForHelpers({
   category,
-  location,
   sharing,
+  hasPhoto,
   onShare,
   onAddPhoto,
   onViewPosts,
 }: {
   category: string;
-  location?: string | null;
   sharing: boolean;
+  hasPhoto: boolean;
   onShare: () => void;
   onAddPhoto: () => void;
   onViewPosts: () => void;
 }) {
   const { t } = useTranslation();
-  const [statusIndex, setStatusIndex] = useState(0);
-  const place = location
-    ? t("confirmedLive.nearCity", { city: location, defaultValue: `near ${location}` })
-    : t("confirmedLive.nearby", { defaultValue: "nearby" });
-  const statuses = [
-    t("confirmedLive.statusNotify", {
-      category,
-      defaultValue: `Notifying nearby ${category} helpers — and others too…`,
-    }),
-    t("confirmedLive.statusVisible", {
-      place,
-      defaultValue: `Helpers ${place} and further away can see your request`,
-    }),
-    t("confirmedLive.statusSoon", {
-      defaultValue: "We’ll show them here as soon as someone confirms",
-    }),
-  ];
-
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      setStatusIndex((value) => (value + 1) % statuses.length);
-    }, 3800);
-    return () => window.clearInterval(id);
-  }, [statuses.length]);
+  const headline = t("confirmedLive.statusNotify", {
+    category,
+    defaultValue: `Notifying nearby ${category} helpers — and others too…`,
+  });
 
   return (
     <section className="border-t border-zinc-100 bg-white px-5 py-4 dark:border-zinc-800 dark:bg-zinc-950">
@@ -352,7 +362,7 @@ function WaitingForHelpers({
           {t("confirmedLive.requestLive", { defaultValue: "Your request is live" })}
         </div>
         <h2 className="mt-1.5 text-[15px] font-semibold leading-snug tracking-tight text-zinc-900 dark:text-zinc-50">
-          {statuses[statusIndex]}
+          {headline}
         </h2>
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-[12px] font-medium text-zinc-600 dark:text-zinc-300">
@@ -385,14 +395,16 @@ function WaitingForHelpers({
           {sharing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Share2 className="h-3.5 w-3.5" />}
           {t("confirmedLive.shareFaster", { defaultValue: "Share to reach more people" })}
         </button>
-        <button
-          type="button"
-          onClick={onAddPhoto}
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 text-[13px] font-semibold text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"
-        >
-          <ImagePlus className="h-3.5 w-3.5" />
-          {t("confirmedLive.addPhoto", { defaultValue: "Add a photo" })}
-        </button>
+        {hasPhoto ? null : (
+          <button
+            type="button"
+            onClick={onAddPhoto}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 text-[13px] font-semibold text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"
+          >
+            <ImagePlus className="h-3.5 w-3.5" />
+            {t("confirmedLive.addPhoto", { defaultValue: "Add a photo" })}
+          </button>
+        )}
       </div>
       <button
         type="button"
@@ -571,7 +583,7 @@ export default function ConfirmedListParity() {
     if (!jobId) return;
     try {
       const data = await apiGet<{ freelancers: Freelancer[]; job: any }>(`/api/jobs/${jobId}/confirmed`);
-      setJob((current: any) => current ? { ...current, ...data.job } : data.job);
+      setJob((current: any) => mergeJobPreserveMedia(current, data.job));
       setFreelancers(data.freelancers || []);
       const ids = (data.freelancers || []).map((item) => item.id);
       if (ids.length) {
@@ -774,8 +786,8 @@ export default function ConfirmedListParity() {
           {!helpersLoading && !freelancers.length ? (
             <WaitingForHelpers
               category={(categoryLabel || "help").toLowerCase()}
-              location={job?.location_city?.trim() || null}
               sharing={sharing}
+              hasPhoto={jobAttachmentImageUrls({ service_details: job?.service_details }).length > 0}
               onShare={() => void shareRequest()}
               onAddPhoto={() => jobId && navigate(editOpenRequestPath(jobId))}
               onViewPosts={() => navigate("/community/feed")}

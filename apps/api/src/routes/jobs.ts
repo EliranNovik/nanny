@@ -282,6 +282,52 @@ jobsRouter.post("/", async (req: Request, res: Response): Promise<void> => {
 
   const payload = parsed.data;
 
+  const duplicateSince = new Date(Date.now() - 90_000).toISOString();
+  const { data: recentJobs } = await supabaseAdmin
+    .from("job_requests")
+    .select("id, confirm_ends_at, notes, location_city, service_type, service_details, budget_min")
+    .eq("client_id", user.id)
+    .in("status", ["ready", "notifying", "confirmations_closed"])
+    .gte("created_at", duplicateSince)
+    .order("created_at", { ascending: false })
+    .limit(8);
+  const duplicateFingerprint = (row: {
+    service_type?: unknown;
+    location_city?: unknown;
+    notes?: unknown;
+    budget_min?: unknown;
+    service_details?: unknown;
+  }) => {
+    const details =
+      row.service_details && typeof row.service_details === "object" && !Array.isArray(row.service_details)
+        ? (row.service_details as Record<string, unknown>)
+        : {};
+    const original =
+      typeof details.original_service_type === "string" ? details.original_service_type.trim() : "";
+    const service = (original || String(row.service_type || "")).trim().toLowerCase();
+    const slugs = Array.isArray(details.suggestion_slugs)
+      ? details.suggestion_slugs.map((item) => String(item)).join(",")
+      : "";
+    return [
+      service,
+      String(row.location_city || "").trim().toLowerCase(),
+      String(row.notes || "").replace(/\s+/g, " ").trim(),
+      row.budget_min == null ? "" : String(row.budget_min),
+      slugs,
+    ].join("\n");
+  };
+  const duplicate = (recentJobs || []).find(
+    (row) => duplicateFingerprint(row) === duplicateFingerprint(payload),
+  );
+  if (duplicate?.id) {
+    const ends =
+      typeof duplicate.confirm_ends_at === "string"
+        ? duplicate.confirm_ends_at
+        : new Date(Date.now() + 90_000).toISOString();
+    res.json({ job_id: duplicate.id, confirm_ends_at: ends });
+    return;
+  }
+
   // INTEGRITY: budget_max must be >= budget_min if both present
   if (
     payload.budget_min != null &&
