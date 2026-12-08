@@ -164,7 +164,7 @@ export default async function handler(req, res) {
   let image = `${origin}/tebnu-mark.png`;
   let videoUrl = null;
   let canonicalPath =
-    kind === "request" ? `/requests/${encodeURIComponent(id)}` : `/posts/${encodeURIComponent(id)}`;
+    kind === "request" ? `/requests/${encodeURIComponent(id)}` : `/offers/${encodeURIComponent(id)}`;
 
   if (kind === "request") {
     const reqUrl = `${supabaseUrl.replace(/\/$/, "")}/rest/v1/job_requests?id=eq.${encodeURIComponent(id)}&select=id,notes,service_type,service_details,location_address,city,client_id&limit=1`;

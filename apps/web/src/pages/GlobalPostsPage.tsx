@@ -519,7 +519,7 @@ export default function GlobalPostsPage() {
   useEffect(() => {
     const parsedPost = parseProfilePostShareId(rawPostParam);
     if (parsedPost) {
-      navigate(`/posts/${encodeURIComponent(parsedPost)}`, { replace: true });
+      navigate(`/offers/${encodeURIComponent(parsedPost)}`, { replace: true });
       return;
     }
     const parsedReq = parseJobRequestShareId(rawRequestParam);

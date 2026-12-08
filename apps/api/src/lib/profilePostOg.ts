@@ -129,8 +129,8 @@ export async function fetchProfilePostOgMeta(
     : categoryImage || brandMarkImageUrl(origin);
 
   const canonicalUrl = origin
-    ? `${origin}/posts/${encodeURIComponent(cleanId)}`
-    : `/posts/${encodeURIComponent(cleanId)}`;
+    ? `${origin}/offers/${encodeURIComponent(cleanId)}`
+    : `/offers/${encodeURIComponent(cleanId)}`;
 
   return {
     id: cleanId,

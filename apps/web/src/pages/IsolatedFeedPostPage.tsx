@@ -71,11 +71,9 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
   useEffect(() => {
     if (!focusedPost) return;
     const path =
-      kind === "offer"
-        ? `/offers/${focusedPost.id}`
-        : kind === "request"
-          ? `/requests/${focusedPost.id}`
-          : `/posts/${focusedPost.id}`;
+      kind === "request"
+        ? `/requests/${focusedPost.id}`
+        : `/offers/${focusedPost.id}`;
 
     let title = "Post on tebnu";
     let description = "";
@@ -153,11 +151,7 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
               focusPostId={postId}
               focusRequestId={requestId}
               filterPostTypeIds={
-                kind === "offer"
-                  ? ["offer_service"]
-                  : kind === "request"
-                    ? ["request_help"]
-                    : undefined
+                kind === "request" ? ["request_help"] : undefined
               }
               externalFavoritesSidePanel
               viewerLocation={viewerLocation}

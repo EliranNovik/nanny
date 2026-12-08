@@ -485,7 +485,7 @@ function AppRoutes() {
             </ProtectedRoute>
           }
         />
-        <Route path="/posts/:id" element={<IsolatedFeedPostPage kind="post" />} />
+        <Route path="/posts/:id" element={<LegacySharedPostRedirect />} />
         <Route path="/requests/:id" element={<IsolatedFeedPostPage kind="request" />} />
         <Route path="/groups/:id/invite" element={<GroupInviteLandingPage />} />
         <Route path="/groups/:id" element={<GroupInviteLandingPage />} />

@@ -9,8 +9,13 @@ import { fileURLToPath } from "url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.join(__dirname, "dist");
 
-const BOT_UA =
-  /bot|facebookexternalhit|WhatsApp|Twitterbot|LinkedInBot|Slackbot|TelegramBot|Discordbot|applebot|Pinterest|Google-InspectionTool/i;
+const OG_CRAWLER_UA =
+  /facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|TelegramBot|Discordbot|applebot|Pinterest|Googlebot|bingbot|Embedly|Iframely|redditbot|Google-InspectionTool/i;
+
+function isOgCrawler(ua) {
+  if (OG_CRAWLER_UA.test(ua)) return true;
+  return /^WhatsApp\//i.test(String(ua).trim());
+}
 
 const PROFILE_POST_UUID_RE =
   /[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i;
@@ -32,7 +37,7 @@ function apiBaseUrl() {
 
 async function maybeServeOg(req, res, next, apiPath) {
   const ua = req.get("user-agent") ?? "";
-  if (!BOT_UA.test(ua)) {
+  if (!isOgCrawler(ua)) {
     next();
     return;
   }

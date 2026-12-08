@@ -73,16 +73,15 @@ export function parseProfilePostShareId(
   return match ? match[0].toLowerCase() : null;
 }
 
-/** Canonical public share path for a profile / community post. */
-export function globalProfilePostSharePath(postId: string): string {
-  const cleanId = parseProfilePostShareId(postId) ?? postId.trim();
-  return `/posts/${encodeURIComponent(cleanId)}`;
-}
-
-/** In-app isolated offer post page. */
+/** In-app post details page (also the public share path). */
 export function isolatedOfferPostPath(postId: string): string {
   const cleanId = parseProfilePostShareId(postId) ?? postId.trim();
   return `/offers/${encodeURIComponent(cleanId)}`;
+}
+
+/** Canonical public share path — same page as tapping the post in the feed. */
+export function globalProfilePostSharePath(postId: string): string {
+  return isolatedOfferPostPath(postId);
 }
 
 /** In-app path to open a profile post focused in the global feed. */

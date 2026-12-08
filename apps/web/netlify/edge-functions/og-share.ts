@@ -1,7 +1,12 @@
 import type { Context } from "@netlify/edge-functions";
 
-const BOT_UA =
-  /bot|facebookexternalhit|WhatsApp|Twitterbot|LinkedInBot|Slackbot|TelegramBot|Discordbot|applebot|Pinterest|Google-InspectionTool/i;
+const OG_CRAWLER_UA =
+  /facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|TelegramBot|Discordbot|applebot|Pinterest|Googlebot|bingbot|Embedly|Iframely|redditbot|Google-InspectionTool/i;
+
+function isOgCrawler(ua: string): boolean {
+  if (OG_CRAWLER_UA.test(ua)) return true;
+  return /^WhatsApp\//i.test(ua.trim());
+}
 
 const PROFILE_POST_UUID_RE =
   /[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i;
@@ -15,7 +20,7 @@ function parseShareId(raw: string | null): string | null {
 export default async function handler(request: Request, context: Context) {
   const url = new URL(request.url);
   const ua = request.headers.get("user-agent") ?? "";
-  if (!BOT_UA.test(ua)) {
+  if (!isOgCrawler(ua)) {
     return context.next();
   }
 
