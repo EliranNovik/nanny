@@ -21,11 +21,21 @@ import { useTabletViewport } from "@/hooks/useIsTabletViewport";
 import { parseProfilePostShareId } from "@/lib/profilePostShare";
 import { parseJobRequestShareId } from "@/lib/jobRequestShare";
 import type { ViewerLocation } from "@/lib/globalFeedPostUi";
+import { getProfilePostMediaItems } from "@/lib/profilePostMedia";
+import { publicProfileMediaPublicUrl } from "@/lib/publicProfileMedia";
+import { applyPageSeo } from "@/lib/seo";
+import {
+  resolveSharedPostDescription,
+  resolveSharedPostTitle,
+  resolveSharedRequestTitle,
+} from "@/lib/shareLandingMeta";
+import { useTranslation } from "react-i18next";
 
 type IsolatedKind = "offer" | "request" | "post";
 
 export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
   const { id: rawId } = useParams<{ id: string }>();
+  const { t } = useTranslation();
   const { user, profile } = useAuth();
   const { openGuestAuthPrompt } = useGuestAuthPrompt();
   const { isTablet } = useTabletViewport();
@@ -57,6 +67,57 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
   const handleFocusedPostResolved = useCallback((post: FeedPost | null) => {
     if (post) setFocusedPost(post);
   }, []);
+
+  useEffect(() => {
+    if (!focusedPost) return;
+    const path =
+      kind === "offer"
+        ? `/offers/${focusedPost.id}`
+        : kind === "request"
+          ? `/requests/${focusedPost.id}`
+          : `/posts/${focusedPost.id}`;
+
+    let title = "Post on tebnu";
+    let description = "";
+    if (focusedPost.source === "job_request") {
+      title = resolveSharedRequestTitle(t, {
+        generatedCopy: focusedPost.ai_generated_copy ?? null,
+        serviceType: focusedPost.post_metadata?.category ?? focusedPost.row?.service_type,
+        notes: focusedPost.caption,
+      });
+      description = resolveSharedPostDescription({
+        generatedCopy: focusedPost.ai_generated_copy ?? null,
+        caption: focusedPost.caption,
+        title,
+      });
+    } else if (focusedPost.source === "post") {
+      title = resolveSharedPostTitle(t, {
+        generatedCopy: focusedPost.ai_generated_copy ?? null,
+        postTypeId: focusedPost.post_type_id,
+        postMetadata: focusedPost.post_metadata,
+        caption: focusedPost.caption,
+      });
+      description = resolveSharedPostDescription({
+        generatedCopy: focusedPost.ai_generated_copy ?? null,
+        caption: focusedPost.caption,
+        title,
+      });
+    }
+
+    const imageItem =
+      focusedPost.source === "post" || focusedPost.source === "job_request"
+        ? getProfilePostMediaItems(focusedPost).find((item) => item.media_type === "image")
+        : undefined;
+
+    applyPageSeo({
+      title,
+      description,
+      path,
+      image: imageItem?.storage_path
+        ? publicProfileMediaPublicUrl(imageItem.storage_path)
+        : undefined,
+    });
+  }, [focusedPost, kind, t]);
   const selectedPanelKey = postId
     ? `post:${postId}`
     : requestId

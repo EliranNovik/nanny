@@ -21,8 +21,9 @@ export default async function handler(request: Request, context: Context) {
 
   let apiPath: string | null = null;
 
-  if (url.pathname.startsWith("/posts/")) {
-    const postId = parseShareId(url.pathname.slice("/posts/".length));
+  if (url.pathname.startsWith("/posts/") || url.pathname.startsWith("/offers/")) {
+    const prefix = url.pathname.startsWith("/offers/") ? "/offers/" : "/posts/";
+    const postId = parseShareId(url.pathname.slice(prefix.length));
     if (postId) {
       apiPath = `/api/og/profile-post/${encodeURIComponent(postId)}`;
     }
@@ -79,5 +80,5 @@ export default async function handler(request: Request, context: Context) {
 }
 
 export const config = {
-  path: ["/community/feed", "/posts/*", "/requests/*"],
+  path: ["/community/feed", "/posts/*", "/offers/*", "/requests/*"],
 };

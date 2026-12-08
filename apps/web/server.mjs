@@ -62,8 +62,8 @@ async function maybeServeOg(req, res, next, apiPath) {
 
 const app = express();
 
-app.get("/posts/:id", (req, res, next) => {
-  const postId = parseShareId(req.params.id);
+function serveProfilePostOg(req, res, next, id) {
+  const postId = parseShareId(id);
   if (!postId) {
     next();
     return;
@@ -74,6 +74,14 @@ app.get("/posts/:id", (req, res, next) => {
     next,
     `/api/og/profile-post/${encodeURIComponent(postId)}`,
   );
+}
+
+app.get("/posts/:id", (req, res, next) => {
+  serveProfilePostOg(req, res, next, req.params.id);
+});
+
+app.get("/offers/:id", (req, res, next) => {
+  serveProfilePostOg(req, res, next, req.params.id);
 });
 
 app.get("/requests/:id", (req, res, next) => {

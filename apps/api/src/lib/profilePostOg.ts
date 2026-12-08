@@ -24,34 +24,43 @@ type MediaItem = {
   media_type?: string;
 };
 
+function isVideoPath(path: string | null | undefined, mediaType?: string | null): boolean {
+  if (mediaType === "video") return true;
+  if (mediaType === "image") return false;
+  return /\.(mp4|mov|webm|m4v)(\?|$)/i.test(String(path || ""));
+}
+
 function firstOgImagePath(post: {
   media_type: string | null;
   storage_path: string | null;
   post_metadata: unknown;
 }): string | null {
-  if (post.media_type === "image" && post.storage_path) {
-    return post.storage_path;
-  }
-
   const meta = post.post_metadata as Record<string, unknown> | null;
-  const items = meta?.media_items;
-  if (Array.isArray(items)) {
-    for (const raw of items) {
-      if (!raw || typeof raw !== "object") continue;
-      const item = raw as MediaItem;
-      if (item.media_type === "image" && item.storage_path) {
-        return item.storage_path;
-      }
-    }
-    for (const raw of items) {
-      if (!raw || typeof raw !== "object") continue;
-      const item = raw as MediaItem;
-      if (item.storage_path) return item.storage_path;
+  const items = Array.isArray(meta?.media_items) ? meta.media_items : [];
+  const candidates: Array<{ path: string; type?: string | null }> = [];
+
+  if (post.storage_path) {
+    candidates.push({ path: post.storage_path, type: post.media_type });
+  }
+  for (const raw of items) {
+    if (!raw || typeof raw !== "object") continue;
+    const item = raw as MediaItem;
+    const path = item.storage_path;
+    if (path) candidates.push({ path, type: item.media_type });
+  }
+  for (const key of ["cover_image", "cover_url", "image_url", "photo_url", "flyer"]) {
+    const value = meta?.[key];
+    if (typeof value === "string" && value.trim()) {
+      candidates.push({ path: value.trim(), type: "image" });
     }
   }
 
-  if (post.storage_path) return post.storage_path;
-  return null;
+  const image = candidates.find(
+    (item) => item.path && !isVideoPath(item.path, item.type) && item.type !== "video",
+  );
+  if (image) return image.path;
+  const fallback = candidates.find((item) => item.path && !isVideoPath(item.path, item.type));
+  return fallback?.path ?? null;
 }
 
 export async function fetchProfilePostOgMeta(
