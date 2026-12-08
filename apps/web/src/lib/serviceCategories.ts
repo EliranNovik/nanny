@@ -88,6 +88,23 @@ export function isServiceCategoryId(
   return !!value && (SERVICE_CATEGORY_IDS as readonly string[]).includes(value);
 }
 
+/** If Postgres rejected a newer category id, we persist other_help and keep the UI id here. */
+export function originalServiceTypeFromDetails(details: unknown): string | null {
+  if (!details || typeof details !== "object" || Array.isArray(details)) return null;
+  const value = (details as { original_service_type?: unknown }).original_service_type;
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+export function canonicalJobServiceType(
+  serviceType: string | null | undefined,
+  details?: unknown,
+): string {
+  const original = originalServiceTypeFromDetails(details);
+  if (original && isServiceCategoryId(original)) return original;
+  const current = (serviceType || "").trim();
+  return current || "other_help";
+}
+
 export function getServiceCategoryImage(id?: string | null): string {
   if (!id) return "/pexels-rdne-6646861.jpg";
   return (

@@ -54,6 +54,7 @@ const SKIP_DETAIL_KEYS = new Set([
   "cleaning_type",
   "kids_count",
   "people_count",
+  "original_service_type",
 ]);
 
 const NOTE_KEYS = new Set([
@@ -273,6 +274,9 @@ export function isolatedFeedDetailRows(input: {
   }
 
   const serviceType =
+    (typeof row?.service_details?.original_service_type === "string"
+      ? row.service_details.original_service_type
+      : null) ||
     row?.service_type ||
     (typeof metadata?.category === "string" ? metadata.category : null) ||
     (typeof metadata?.service_type === "string" ? metadata.service_type : null);

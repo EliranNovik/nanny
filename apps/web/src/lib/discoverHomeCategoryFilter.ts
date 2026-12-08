@@ -1,4 +1,5 @@
 import {
+  canonicalJobServiceType,
   OTHER_HELP_SUBCATEGORIES,
   type ServiceCategoryId,
 } from "@/lib/serviceCategories";
@@ -149,14 +150,18 @@ export function filterOpenHelpRequestsByCategory<
   if (categoryFilter === "all") return rows;
   if (categoryFilter === "other_help") {
     return rows.filter((row) => {
-      if (row.service_type !== "other_help") return false;
+      if (canonicalJobServiceType(row.service_type, row.service_details) !== "other_help") {
+        return false;
+      }
       if (!otherSubFilter) return true;
       const sub = helpCategoryIdFromServiceDetails(row.service_details);
       return sub === otherSubFilter;
     });
   }
   return rows.filter(
-    (row) => (row.service_type ?? "").toLowerCase() === categoryFilter,
+    (row) =>
+      canonicalJobServiceType(row.service_type, row.service_details).toLowerCase() ===
+      categoryFilter,
   );
 }
 

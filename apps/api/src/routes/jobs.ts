@@ -7,8 +7,49 @@ import {
   buildPostTextInputFromJob,
   generatePostText,
 } from "../lib/postTextTemplates";
+import { JOB_IMAGES_BUCKET } from "../lib/shareOgCommon";
 
 export const jobsRouter = Router();
+
+function jobImageStoragePathsFromDetails(details: unknown): string[] {
+  if (!details || typeof details !== "object") return [];
+  const images = (details as { images?: unknown }).images;
+  if (!Array.isArray(images)) return [];
+  const paths: string[] = [];
+  for (const item of images) {
+    if (typeof item !== "string" || !item.trim()) continue;
+    const markers = [
+      `/object/public/${JOB_IMAGES_BUCKET}/`,
+      `/object/sign/${JOB_IMAGES_BUCKET}/`,
+      `/object/authenticated/${JOB_IMAGES_BUCKET}/`,
+    ];
+    let path: string | null = null;
+    for (const marker of markers) {
+      const idx = item.indexOf(marker);
+      if (idx >= 0) {
+        path = item.slice(idx + marker.length).split("?")[0];
+        break;
+      }
+    }
+    if (!path && !item.includes("://")) path = item.replace(/^\/+/, "");
+    if (!path) continue;
+    try {
+      path = decodeURIComponent(path);
+    } catch {
+      /* keep raw */
+    }
+    if (path) paths.push(path);
+  }
+  return paths;
+}
+
+async function removeJobImages(paths: string[]): Promise<void> {
+  if (paths.length === 0) return;
+  const { error } = await supabaseAdmin.storage.from(JOB_IMAGES_BUCKET).remove(paths);
+  if (error) {
+    console.error("[JobsAPI] Failed to remove job images after failed insert:", error);
+  }
+}
 
 // ─── Allowed field lists ───────────────────────────────────────────────────────
 
@@ -251,20 +292,49 @@ jobsRouter.post("/", async (req: Request, res: Response): Promise<void> => {
     return;
   }
 
-  const { data: job, error: jobErr } = await supabaseAdmin
+  const baseInsert = {
+    client_id: user.id,
+    status: "ready",
+    stage: "Request" as const,
+    ...payload,
+    start_at: toIsoDateTime(payload.start_at),
+    custom_when_at: toIsoDateTime(payload.custom_when_at),
+  };
+
+  let { data: job, error: jobErr } = await supabaseAdmin
     .from("job_requests")
-    .insert({
-      client_id: user.id,
-      status: "ready",
-      stage: "Request" as const,
-      ...payload,
-      start_at: toIsoDateTime(payload.start_at),
-      custom_when_at: toIsoDateTime(payload.custom_when_at),
-    })
+    .insert(baseInsert)
     .select(JOB_SAFE_FIELDS)
     .single();
 
+  // Older live DBs still have job_requests_service_type_check without home_maintenance.
+  if (
+    jobErr &&
+    /service_type_check/i.test(jobErr.message) &&
+    payload.service_type !== "other_help"
+  ) {
+    const fallbackDetails =
+      payload.service_details && typeof payload.service_details === "object"
+        ? { ...payload.service_details, original_service_type: payload.service_type }
+        : { original_service_type: payload.service_type };
+    const retry = await supabaseAdmin
+      .from("job_requests")
+      .insert({
+        ...baseInsert,
+        service_type: "other_help",
+        service_details: fallbackDetails,
+      })
+      .select(JOB_SAFE_FIELDS)
+      .single();
+    job = retry.data;
+    jobErr = retry.error;
+    if (!jobErr && job) {
+      (job as { service_type?: string }).service_type = payload.service_type;
+    }
+  }
+
   if (jobErr) {
+    void removeJobImages(jobImageStoragePathsFromDetails(payload.service_details));
     res.status(500).json({ error: jobErr.message });
     return;
   }

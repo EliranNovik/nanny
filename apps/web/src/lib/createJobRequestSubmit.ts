@@ -15,7 +15,7 @@ import {
   generatePostText,
 } from "@/utils/postTextTemplates";
 
-export const CREATE_JOB_FORM_STORAGE_KEY = "create_job_form_data_v2";
+export { CREATE_JOB_FORM_STORAGE_KEY } from "@/lib/createJobFormDraft";
 export const CREATE_REQUEST_PATH = "/client/create?postType=request_help";
 export const CONFIRM_WINDOW_SECONDS = 90;
 
@@ -382,11 +382,35 @@ async function insertJobRequestDirectly(
     requirements: [],
     ...payload,
   };
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from("job_requests")
     .insert(insertRow)
     .select("id")
     .single();
+  if (
+    error &&
+    /service_type_check/i.test(error.message) &&
+    typeof payload.service_type === "string" &&
+    payload.service_type !== "other_help"
+  ) {
+    const details =
+      payload.service_details &&
+      typeof payload.service_details === "object" &&
+      !Array.isArray(payload.service_details)
+        ? { ...(payload.service_details as Record<string, unknown>) }
+        : {};
+    const retry = await supabase
+      .from("job_requests")
+      .insert({
+        ...insertRow,
+        service_type: "other_help",
+        service_details: { ...details, original_service_type: payload.service_type },
+      })
+      .select("id")
+      .single();
+    data = retry.data;
+    error = retry.error;
+  }
   if (error || !data?.id) {
     throw new Error(error?.message || "Failed to create request");
   }

@@ -29,6 +29,7 @@ import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
 import {
+  canonicalJobServiceType,
   getServiceCategoryImage,
   isServiceCategoryId,
   otherHelpSubcategoryLabel,
@@ -709,19 +710,20 @@ export default function ConfirmedListParity() {
 
   const categoryLabel = useMemo(() => {
     if (!job) return "Live request";
-    if (job.service_type === "other_help") {
+    const type = canonicalJobServiceType(job.service_type, job.service_details);
+    if (type === "other_help") {
       const subtype = job.service_details?.other_type;
-      return otherHelpSubcategoryLabel(subtype) || serviceCategoryLabel(job.service_type);
+      return otherHelpSubcategoryLabel(subtype) || serviceCategoryLabel(type);
     }
-    return serviceCategoryLabel(job.service_type);
+    return serviceCategoryLabel(type);
   }, [job]);
   const offersCategoryFilter = useMemo((): DiscoverHomeCategoryFilter => {
-    const type = job?.service_type;
+    const type = canonicalJobServiceType(job?.service_type, job?.service_details);
     if (isServiceCategoryId(type) && type !== "other_help") return type;
     return "other_help";
-  }, [job?.service_type]);
+  }, [job?.service_details, job?.service_type]);
   const offersOtherSubFilter = useMemo(() => {
-    if (job?.service_type !== "other_help") return null;
+    if (canonicalJobServiceType(job?.service_type, job?.service_details) !== "other_help") return null;
     return helpCategoryIdFromServiceDetails(job?.service_details) ?? null;
   }, [job?.service_details, job?.service_type]);
   const offersViewerLocation = useMemo(() => {
@@ -739,7 +741,7 @@ export default function ConfirmedListParity() {
   const categoryImageSrc = useMemo(
     () =>
       categoryIllustrationSrc(
-        job?.service_type,
+        canonicalJobServiceType(job?.service_type, job?.service_details),
         helpCategoryIdFromServiceDetails(job?.service_details),
       ),
     [job?.service_details, job?.service_type],

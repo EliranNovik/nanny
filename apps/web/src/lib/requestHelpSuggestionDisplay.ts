@@ -36,6 +36,7 @@ export const REQUEST_HELP_HIDDEN_DETAIL_KEYS = new Set([
   "renewedat",
   "volunteering",
   "other_type",
+  "original_service_type",
   "custom_category",
   "subcategory",
   "children_ages",

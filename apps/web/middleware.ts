@@ -25,7 +25,7 @@ function apiBaseUrl(): string | null {
   return apiBase ? apiBase.replace(/\/$/, "") : null;
 }
 
-async function fetchOgHtml(apiPath: string): Promise<string | null> {
+async function fetchOgHtml(apiPath: string, pageOrigin: string): Promise<string | null> {
   const apiBase = apiBaseUrl();
   if (!apiBase) return null;
 
@@ -33,7 +33,7 @@ async function fetchOgHtml(apiPath: string): Promise<string | null> {
     const ogRes = await fetch(`${apiBase}${apiPath}`, {
       headers: {
         Accept: "text/html",
-        "X-Share-Origin": new URL(request.url).origin,
+        "X-Share-Origin": pageOrigin,
       },
     });
     if (!ogRes.ok) return null;
@@ -89,12 +89,13 @@ export default async function middleware(request: Request): Promise<Response | u
 
   if (!apiPath) return undefined;
 
-  const html = await fetchOgHtml(apiPath);
+  const html = await fetchOgHtml(apiPath, url.origin);
   if (!html) return undefined;
   return ogResponse(html);
 }
 
 export const config = {
+  runtime: "nodejs",
   matcher: [
     "/community/feed",
     "/posts/:path*",

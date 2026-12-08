@@ -16,7 +16,6 @@ import { useTheme } from "@/context/ThemeContext";
 import { useKycGate } from "@/context/KycGateContext";
 import { useUnreadCounts } from "@/hooks/useUnreadCounts";
 import { HeaderBackChevron } from "@/components/HeaderBackChevron";
-import { useScheduleChanges } from "@/hooks/useScheduleChanges";
 import {
   badgeCountForJobsTab,
   useJobsTabCounts,
@@ -216,7 +215,6 @@ export function BottomNav() {
   const { t } = useTranslation();
   const { collapsed: desktopSidePanelCollapsed } = useDesktopSidePanel();
   const { activityInboxCount, unreadMessages } = useUnreadCounts();
-  const { scheduleChanges } = useScheduleChanges();
   const jobsTabCounts = useJobsTabCounts(user);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -526,8 +524,8 @@ export function BottomNav() {
     return null;
   }
 
-  /** Bell: same pipeline as News & Activity modal + schedule ping counts (not in modal). */
-  const notificationBadgeCount = scheduleChanges + activityInboxCount;
+  /** Bell: same list as News & Activity. Don't count banners or schedule pings that aren't in the modal. */
+  const notificationBadgeCount = activityInboxCount;
 
   const searchHelpersPath =
     profile?.role === "client" ? "/client/helpers" : "/public/posts";

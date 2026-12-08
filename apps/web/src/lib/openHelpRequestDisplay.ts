@@ -6,6 +6,7 @@ import {
   type RequestHelpTimeframe,
 } from "@/lib/requestHelpWhen";
 import {
+  canonicalJobServiceType,
   isServiceCategoryId,
   serviceCategoryLabel,
   otherHelpSubcategoryLabel,
@@ -174,8 +175,9 @@ export function openHelpRequestTitle(
   },
   t?: TFunction,
 ): string {
+  const serviceType = canonicalJobServiceType(job.service_type, job.service_details);
   const suggestionTitle = requestHelpSuggestionTitle(
-    job.service_type,
+    serviceType,
     job.service_details,
   );
   if (suggestionTitle) return suggestionTitle;
@@ -195,7 +197,7 @@ export function openHelpRequestTitle(
           : null;
     const rebuilt = localizedListingTitle(t, {
       kind: "request",
-      categoryLabel: postServiceCategoryLabel(job.service_type, customCategory),
+      categoryLabel: postServiceCategoryLabel(serviceType, customCategory),
       when: listingWhenLabel(t, job.when_timeframe, job.custom_when_at),
       location: feedLocationDisplayLabel(t, listingCityPart(job.location_city)),
     });
@@ -203,7 +205,7 @@ export function openHelpRequestTitle(
   }
 
   const generated = parseGeneratedPostCopy(job.ai_generated_copy);
-  const service = serviceCategoryTitle(job.service_type ?? null).toLowerCase();
+  const service = serviceCategoryTitle(serviceType).toLowerCase();
   const city = (job.location_city || "").trim();
   const when = job.when_timeframe as RequestHelpTimeframe | null | undefined;
 
@@ -213,7 +215,7 @@ export function openHelpRequestTitle(
   if (when === "this_week" && city) return `Need ${service} this week in ${city}`;
   if (when === "not_sure" && city) return `Need ${service} in ${city}`;
   if (city) return `Need ${service} in ${city}`;
-  return generated?.title?.trim() || serviceCategoryTitle(job.service_type ?? null);
+  return generated?.title?.trim() || serviceCategoryTitle(serviceType);
 }
 
 export function openHelpRequestDescription(
@@ -233,6 +235,7 @@ export function openHelpRequestDescription(
   t?: TFunction,
 ): string | null {
   const notes = job.notes?.trim() || null;
+  const serviceType = canonicalJobServiceType(job.service_type, job.service_details);
   if (t) {
     const customCategory =
       typeof job.service_details?.other_type === "string"
@@ -245,8 +248,8 @@ export function openHelpRequestDescription(
       joinListingLeadAndNotes(
         localizedListingBody(t, {
           kind: "request",
-          categoryId: job.service_type,
-          categoryLabel: postServiceCategoryLabel(job.service_type, customCategory),
+          categoryId: serviceType,
+          categoryLabel: postServiceCategoryLabel(serviceType, customCategory),
           when: listingWhenLabel(t, job.when_timeframe, job.custom_when_at),
           location: feedLocationDisplayLabel(t, listingCityPart(job.location_city)),
           duration: listingDurationLabel(t, job.time_duration),
@@ -277,10 +280,11 @@ export function openHelpRequestDetailLine(job: {
   const sd = job.service_details;
   if (!sd || typeof sd !== "object") return null;
 
-  const fromSuggestions = requestHelpSuggestionDetailLine(job.service_type, sd);
+  const serviceType = canonicalJobServiceType(job.service_type, sd);
+  const fromSuggestions = requestHelpSuggestionDetailLine(serviceType, sd);
   if (fromSuggestions) return fromSuggestions;
 
-  const type = (job.service_type ?? "").toLowerCase();
+  const type = serviceType.toLowerCase();
 
   if (type === "nanny" && typeof sd.kids_count === "string") {
     return `${humanizeSnake(sd.kids_count)} kids`;

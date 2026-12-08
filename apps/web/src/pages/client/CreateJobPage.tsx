@@ -53,13 +53,20 @@ import {
   buildAiWriterRequestDetails,
   buildCreateJobPayload,
   chipLabel,
-  CREATE_JOB_FORM_STORAGE_KEY,
   followUpOptionLabel,
   followUpPrompt,
   submitCreateJobRequest,
   taskSummaryFromDraft,
   type FollowUpAnswers,
 } from "@/lib/createJobRequestSubmit";
+import {
+  clearCreateJobFormDraft,
+  createJobFormDraftKey,
+  loadActiveCreateJobFormDraft,
+  loadCreateJobFormDraft,
+  peekCreateJobUrlPreset,
+  saveCreateJobFormDraft,
+} from "@/lib/createJobFormDraft";
 import { EmailVerifyDialog } from "@/components/EmailVerifyDialog";
 import { isUserEmailConfirmed } from "@/lib/emailVerified";
 import { clearOnboardingNeed, readOnboardingNeed } from "@/lib/onboardingNeed";
@@ -92,7 +99,6 @@ function TypeHelpIllustration({
 const JOB_CHOICE_IDLE =
   "border-2 border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)] dark:border-transparent dark:bg-white/[0.06] dark:shadow-none";
 
-const STORAGE_KEY = CREATE_JOB_FORM_STORAGE_KEY;
 const TOTAL_STEPS = 4;
 const MAX_CREATE_JOB_MEDIA = 5;
 const PREVIEW_COL_CLASS = "hidden w-[22.5rem] shrink-0 xl:block";
@@ -176,69 +182,98 @@ function parseFollowUp(raw: unknown): FollowUpAnswers {
   return out;
 }
 
+function parsePersistedJobData(savedJobData: Record<string, unknown>): JobData {
+  const loc = typeof savedJobData.location_city === "string" ? savedJobData.location_city : "";
+  const slugs = Array.isArray(savedJobData.suggestion_slugs)
+    ? savedJobData.suggestion_slugs.filter((s: unknown) => typeof s === "string")
+    : [];
+  return {
+    ...emptyJobData(),
+    service_type: typeof savedJobData.service_type === "string" ? savedJobData.service_type : "",
+    location_city: loc,
+    location_city_confirmed:
+      typeof savedJobData.location_city_confirmed === "boolean"
+        ? savedJobData.location_city_confirmed
+        : !!loc,
+    location_lat:
+      typeof savedJobData.location_lat === "number" ? savedJobData.location_lat : null,
+    location_lng:
+      typeof savedJobData.location_lng === "number" ? savedJobData.location_lng : null,
+    budget_amount: String(savedJobData.budget_amount || "").replace(/\D/g, ""),
+    budget_rate_type:
+      savedJobData.budget_rate_type === "fixed" || savedJobData.budget_rate_type === "volunteer"
+        ? savedJobData.budget_rate_type
+        : "per_hour",
+    when_timeframe: savedJobData.when_timeframe === "now" ? "now" : "not_sure",
+    additional_notes:
+      typeof savedJobData.additional_notes === "string" ? savedJobData.additional_notes : "",
+    suggestion_slugs: slugs,
+    follow_up: parseFollowUp(savedJobData.follow_up),
+    service_details:
+      savedJobData.service_details &&
+      typeof savedJobData.service_details === "object" &&
+      !Array.isArray(savedJobData.service_details)
+        ? (savedJobData.service_details as JobData["service_details"])
+        : {},
+  };
+}
+
+function jobDataFromStoredPayload(payload: Record<string, unknown>): JobData {
+  return parsePersistedJobData(payload);
+}
+
+function storedDraftToState(draft: { step: number; payload: Record<string, unknown> }): {
+  step: number;
+  jobData: JobData;
+} {
+  const savedStep = Number(draft.step);
+  return {
+    step: savedStep >= 1 && savedStep <= TOTAL_STEPS ? savedStep : 1,
+    jobData: jobDataFromStoredPayload(draft.payload),
+  };
+}
+
+function emptyJobForCategory(serviceType: string, otherType?: string, locationFrom?: JobData): JobData {
+  return {
+    ...emptyJobData(),
+    service_type: serviceType,
+    location_city: locationFrom?.location_city ?? "",
+    location_city_confirmed: locationFrom?.location_city_confirmed ?? false,
+    location_lat: locationFrom?.location_lat ?? null,
+    location_lng: locationFrom?.location_lng ?? null,
+    service_details: otherType ? { other_type: otherType } : {},
+  };
+}
+
+function initialCreateJobState(): { step: number; jobData: JobData } {
+  const preset = peekCreateJobUrlPreset();
+  if (preset) {
+    const key = createJobFormDraftKey(preset.service_type, preset.other_type);
+    const saved = loadCreateJobFormDraft(key);
+    if (saved) return storedDraftToState(saved);
+    return {
+      step: preset.service_type !== "other_help" || preset.other_type ? 2 : 1,
+      jobData: emptyJobForCategory(preset.service_type, preset.other_type),
+    };
+  }
+  const active = loadActiveCreateJobFormDraft();
+  if (active) return storedDraftToState(active);
+  return { step: 1, jobData: emptyJobData() };
+}
+
 export default function CreateJobPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { user, profile } = useAuth();
-  const appliedPresetFromUrl = useRef(false);
   const { addToast } = useToast();
   const { t } = useTranslation();
   const queryClient = useQueryClient();
 
-  const [step, setStep] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        const savedStep = Number(parsed.step);
-        if (savedStep >= 1 && savedStep <= TOTAL_STEPS) return savedStep;
-      }
-    } catch (error) {
-      console.error("Error loading saved step:", error);
-    }
-    return 1;
-  });
+  const [step, setStep] = useState(() => initialCreateJobState().step);
 
-  const [jobData, setJobData] = useState<JobData>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        const { step: _step, ...savedJobData } = parsed;
-        const loc = savedJobData.location_city || "";
-        const slugs = Array.isArray(savedJobData.suggestion_slugs)
-          ? savedJobData.suggestion_slugs.filter((s: unknown) => typeof s === "string")
-          : [];
-        return {
-          ...emptyJobData(),
-          service_type: savedJobData.service_type || "",
-          location_city: loc,
-          location_city_confirmed:
-            typeof savedJobData.location_city_confirmed === "boolean"
-              ? savedJobData.location_city_confirmed
-              : !!loc,
-          location_lat:
-            typeof savedJobData.location_lat === "number" ? savedJobData.location_lat : null,
-          location_lng:
-            typeof savedJobData.location_lng === "number" ? savedJobData.location_lng : null,
-          budget_amount: String(savedJobData.budget_amount || "").replace(/\D/g, ""),
-          budget_rate_type:
-            savedJobData.budget_rate_type === "fixed" || savedJobData.budget_rate_type === "volunteer"
-              ? savedJobData.budget_rate_type
-              : "per_hour",
-          when_timeframe:
-            savedJobData.when_timeframe === "now" ? "now" : "not_sure",
-          additional_notes: savedJobData.additional_notes || "",
-          suggestion_slugs: slugs,
-          follow_up: parseFollowUp(savedJobData.follow_up),
-          service_details: savedJobData.service_details || {},
-        };
-      }
-    } catch (error) {
-      console.error("Error loading saved form data:", error);
-    }
-    return emptyJobData();
-  });
+  const [jobData, setJobData] = useState<JobData>(
+    () => initialCreateJobState().jobData,
+  );
 
   const { data: liveCounts = {} } = useLiveJobCounts();
   const [loading, setLoading] = useState(false);
@@ -271,6 +306,10 @@ export default function CreateJobPage() {
   const prevStepRef = useRef<number | null>(null);
   const prevJobDataRef = useRef<string | null>(null);
   const isInitialMountRef = useRef(true);
+  const stepRef = useRef(step);
+  const jobDataRef = useRef(jobData);
+  stepRef.current = step;
+  jobDataRef.current = jobData;
 
   useEffect(() => {
     return () => {
@@ -289,8 +328,10 @@ export default function CreateJobPage() {
     if (prevStepRef.current === step && prevJobDataRef.current === currentDataStr) return;
     prevStepRef.current = step;
     prevJobDataRef.current = currentDataStr;
+    const key = createJobFormDraftKey(jobData.service_type, jobData.service_details.other_type);
+    if (key === "_") return;
     const timeoutId = setTimeout(() => {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...jobData, step }));
+      saveCreateJobFormDraft(key, step, { ...jobData });
     }, 150);
     return () => clearTimeout(timeoutId);
   }, [jobData, step]);
@@ -315,33 +356,45 @@ export default function CreateJobPage() {
   }, [step, profile?.city, savedLocationShown, jobData.location_city, savedLocationDismissed]);
 
   useEffect(() => {
-    if (appliedPresetFromUrl.current) return;
     const raw = searchParams.get("category") || searchParams.get("service");
     const sub = searchParams.get("sub");
     const preset = resolveRequestCategoryPreset(raw, sub);
-    appliedPresetFromUrl.current = true;
-    if (preset) {
-      setJobData((prev) => ({
-        ...prev,
-        service_type: preset.service_type,
-        suggestion_slugs: [],
-        follow_up: {},
-        service_details: {
-          ...prev.service_details,
-          other_type: preset.other_type,
-        },
-      }));
-      if (preset.service_type !== "other_help" || preset.other_type) {
-        setStep(2);
-      } else {
-        setStep(1);
-      }
-    }
     const next = new URLSearchParams(searchParams);
     next.delete("category");
     next.delete("service");
     next.delete("sub");
-    if (next.toString() !== searchParams.toString()) {
+    const shouldStrip = next.toString() !== searchParams.toString();
+
+    if (preset) {
+      const current = jobDataRef.current;
+      const key = createJobFormDraftKey(preset.service_type, preset.other_type);
+      const alreadyOnPreset =
+        current.service_type === preset.service_type &&
+        (preset.service_type !== "other_help" ||
+          current.service_details.other_type === preset.other_type);
+      if (!alreadyOnPreset) {
+        const currentKey = createJobFormDraftKey(
+          current.service_type,
+          current.service_details.other_type,
+        );
+        if (currentKey !== "_") {
+          saveCreateJobFormDraft(currentKey, stepRef.current, { ...current });
+        }
+        revokeCreateJobMediaUrls(composeMediaRef.current);
+        setComposeMedia([]);
+        const saved = loadCreateJobFormDraft(key);
+        if (saved) {
+          const restored = storedDraftToState(saved);
+          setJobData(restored.jobData);
+          setStep(restored.step);
+        } else {
+          setJobData(emptyJobForCategory(preset.service_type, preset.other_type));
+          setStep(preset.service_type !== "other_help" || preset.other_type ? 2 : 1);
+        }
+      }
+    }
+
+    if (shouldStrip) {
       setSearchParams(next, { replace: true });
     }
   }, [searchParams, setSearchParams]);
@@ -490,26 +543,24 @@ export default function CreateJobPage() {
   }
 
   function selectCategory(id: string) {
-    setJobData((prev) => {
-      const isOther = isOtherRequestSubcategory(id);
-      return {
-        ...prev,
-        service_type: isOther ? "other_help" : id,
-        suggestion_slugs: [],
-        follow_up: {},
-        service_details: {
-          ...prev.service_details,
-          other_type: isOther ? id : undefined,
-          from_address: undefined,
-          from_lat: undefined,
-          from_lng: undefined,
-          to_address: undefined,
-          to_lat: undefined,
-          to_lng: undefined,
-          description: undefined,
-        },
-      };
-    });
+    const isOther = isOtherRequestSubcategory(id);
+    const nextType = isOther ? "other_help" : id;
+    const nextOther = isOther ? id : undefined;
+    const nextKey = createJobFormDraftKey(nextType, nextOther);
+    const prev = jobDataRef.current;
+    const prevKey = createJobFormDraftKey(prev.service_type, prev.service_details.other_type);
+    if (prevKey === nextKey) return;
+    if (prevKey !== "_") {
+      saveCreateJobFormDraft(prevKey, stepRef.current, { ...prev });
+    }
+    revokeCreateJobMediaUrls(composeMediaRef.current);
+    setComposeMedia([]);
+    const saved = loadCreateJobFormDraft(nextKey);
+    if (saved) {
+      setJobData(storedDraftToState(saved).jobData);
+      return;
+    }
+    setJobData(emptyJobForCategory(nextType, nextOther, prev));
   }
 
   async function handleGetLocation() {
@@ -673,7 +724,9 @@ export default function CreateJobPage() {
       }
       revokeCreateJobMediaUrls(composeMedia);
       setComposeMedia([]);
-      localStorage.removeItem(STORAGE_KEY);
+      clearCreateJobFormDraft(
+        createJobFormDraftKey(jobData.service_type, jobData.service_details.other_type),
+      );
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.jobs }),
         queryClient.invalidateQueries({ queryKey: queryKeys.communityFeed }),
