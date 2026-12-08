@@ -331,6 +331,8 @@ function PageLayoutWithHeader() {
     isFindHelperPath ||
     isPostDetailPath ||
     isHomePath ||
+    /^\/client\/jobs\/[^/]+\/(live|confirmed)\/?$/.test(pathname) ||
+    /^\/freelancer\/availability\/[^/]+\/live\/?$/.test(pathname) ||
     pathname === "/client/create" ||
     pathname.startsWith("/client/create/") ||
     pathname.startsWith("/chat/") ||

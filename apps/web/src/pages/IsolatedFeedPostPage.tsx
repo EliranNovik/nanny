@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { PanelRightOpen, Pencil } from "lucide-react";
+import { Loader2, PanelRightOpen, Pencil, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useNavigate, useParams } from "react-router-dom";
+import { supabase } from "@/lib/supabase";
 import { PageFrame } from "@/components/page-frame";
 import {
   AuthorPostsSidePanel,
@@ -16,6 +17,7 @@ import {
   type FeedPost,
 } from "@/components/profile/ProfilePostsFeed";
 import { useAuth } from "@/context/AuthContext";
+import { useToast } from "@/components/ui/toast";
 import { useGuestAuthPrompt } from "@/context/GuestAuthPromptContext";
 import { useTabletViewport } from "@/hooks/useIsTabletViewport";
 import { parseProfilePostShareId } from "@/lib/profilePostShare";
@@ -30,6 +32,11 @@ import {
   resolveSharedPostTitle,
   resolveSharedRequestTitle,
 } from "@/lib/shareLandingMeta";
+import {
+  jobRequestAppSchemeUrl,
+  offerPostAppSchemeUrl,
+  tryOpenTebnuApp,
+} from "@/lib/appStoreLinks";
 import { useTranslation } from "react-i18next";
 
 type IsolatedKind = "offer" | "request" | "post";
@@ -39,9 +46,12 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { user, profile } = useAuth();
+  const { addToast } = useToast();
+  const [deleting, setDeleting] = useState(false);
   const { openGuestAuthPrompt } = useGuestAuthPrompt();
   const { isTablet } = useTabletViewport();
   const [focusedPost, setFocusedPost] = useState<FeedPost | null>(null);
+  const [waitingCount, setWaitingCount] = useState(0);
   const [sidePanelOpen, setSidePanelOpen] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth >= 1280 : true,
   );
@@ -57,6 +67,14 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
   const postId = kind === "request" ? null : parseProfilePostShareId(rawId);
   const requestId = kind === "request" ? parseJobRequestShareId(rawId) : null;
 
+  useEffect(() => {
+    const id = kind === "request" ? requestId : postId;
+    if (!id) return;
+    return tryOpenTebnuApp(
+      kind === "request" ? jobRequestAppSchemeUrl(id) : offerPostAppSchemeUrl(id),
+    );
+  }, [kind, postId, requestId]);
+
   const viewerLocation = useMemo<ViewerLocation | null>(() => {
     if (!profile) return null;
     return {
@@ -65,6 +83,78 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
       lng: profile.location_lng ?? null,
     };
   }, [profile]);
+
+  const ownRequestId =
+    kind === "request" &&
+    user?.id &&
+    focusedPost?.source === "job_request" &&
+    focusedPost.author_id === user.id
+      ? focusedPost.id
+      : null;
+
+  useEffect(() => {
+    if (!ownRequestId) {
+      setWaitingCount(0);
+      return;
+    }
+    let cancelled = false;
+    const load = async () => {
+      const { count } = await supabase
+        .from("job_confirmations")
+        .select("*", { count: "exact", head: true })
+        .eq("job_id", ownRequestId)
+        .eq("status", "available");
+      if (!cancelled) setWaitingCount(count || 0);
+    };
+    void load();
+    const channel = supabase
+      .channel(`own-request-waiting:${ownRequestId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "job_confirmations",
+          filter: `job_id=eq.${ownRequestId}`,
+        },
+        () => {
+          void load();
+        },
+      )
+      .subscribe();
+    return () => {
+      cancelled = true;
+      supabase.removeChannel(channel);
+    };
+  }, [ownRequestId]);
+
+  async function deleteOwnRequest() {
+    if (!ownRequestId) return;
+    if (
+      !window.confirm(
+        t("confirmedLive.deleteConfirm", {
+          defaultValue:
+            "Delete request?\n\nThis removes your open request. Helpers will no longer see it.",
+        }),
+      )
+    ) {
+      return;
+    }
+    setDeleting(true);
+    const { error } = await supabase.from("job_requests").delete().eq("id", ownRequestId);
+    if (error) {
+      addToast({
+        title: t("confirmedLive.deleteFailed", { defaultValue: "Couldn’t delete request" }),
+        description: error.message,
+        variant: "error",
+      });
+      setDeleting(false);
+      return;
+    }
+    navigate(profile?.role === "freelancer" ? "/freelancer/home" : "/client/home", {
+      replace: true,
+    });
+  }
 
   const handleFocusedPostResolved = useCallback((post: FeedPost | null) => {
     if (post) setFocusedPost(post);
@@ -108,14 +198,24 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
       focusedPost.source === "post" || focusedPost.source === "job_request"
         ? getProfilePostMediaItems(focusedPost).find((item) => item.media_type === "image")
         : undefined;
+    const mediaImage = imageItem?.storage_path
+      ? publicProfileMediaPublicUrl(imageItem.storage_path)
+      : undefined;
+    const apiBase = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
+    const ogImagePath =
+      focusedPost.source === "job_request"
+        ? `/api/og/job-request/${encodeURIComponent(focusedPost.id)}/image`
+        : `/api/og/profile-post/${encodeURIComponent(focusedPost.id)}/image`;
+    const generatedOgImage =
+      apiBase && !/localhost|127\.0\.0\.1/.test(apiBase)
+        ? `${apiBase}${ogImagePath}`
+        : undefined;
 
     applyPageSeo({
       title,
       description,
       path,
-      image: imageItem?.storage_path
-        ? publicProfileMediaPublicUrl(imageItem.storage_path)
-        : undefined,
+      image: mediaImage || generatedOgImage,
     });
   }, [focusedPost, kind, t]);
   const selectedPanelKey = postId
@@ -146,7 +246,28 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
         <main className="min-h-0 w-full flex-1 overflow-y-auto overscroll-y-contain [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <div className={user ? "mx-auto w-full max-w-5xl px-1.5 pb-24 pt-4 md:px-6 md:pb-10" : "w-full px-4 pb-24 pt-4 md:px-8 md:pb-10"}>
             {user && focusedPost && focusedPost.author_id === user.id ? (
-              <div className="mb-4 flex justify-end px-1.5 md:px-0">
+              <div className="mb-4 flex flex-wrap justify-end gap-2 px-1.5 md:px-0">
+                {ownRequestId ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      navigate(`/client/jobs/${encodeURIComponent(ownRequestId)}/live`)
+                    }
+                    className="inline-flex h-11 items-center gap-2 rounded-full bg-zinc-100 px-5 text-sm font-extrabold text-zinc-700 shadow-sm transition hover:bg-zinc-200/80 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+                  >
+                    <Users className="h-4 w-4" />
+                    {t("confirmedLive.seeHelpers", { defaultValue: "See helpers" })}
+                    <span className="inline-flex h-6 min-w-[1.5rem] items-center justify-center rounded-full bg-black/[0.06] px-1.5 text-[12px] font-black tabular-nums dark:bg-white/15">
+                      {waitingCount}
+                    </span>
+                    <span className="text-[12px] font-bold text-zinc-600 dark:text-zinc-300">
+                      {t("confirmedLive.waiting", {
+                        count: waitingCount,
+                        defaultValue: "waiting",
+                      })}
+                    </span>
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   onClick={() =>
@@ -161,6 +282,20 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
                   <Pencil className="h-4 w-4" />
                   {kind === "request" ? "Edit request" : "Edit post"}
                 </button>
+                {ownRequestId ? (
+                  <button
+                    type="button"
+                    onClick={() => void deleteOwnRequest()}
+                    disabled={deleting}
+                    className="inline-flex h-11 items-center justify-center rounded-full bg-red-500/15 px-5 text-sm font-extrabold text-red-500/80 transition hover:bg-red-500/20 disabled:opacity-60"
+                  >
+                    {deleting ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      t("confirmedLive.deleteRequest", { defaultValue: "Delete request" })
+                    )}
+                  </button>
+                ) : null}
               </div>
             ) : null}
             <ProfilePostsFeed

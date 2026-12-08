@@ -26,8 +26,16 @@
             "comment": "Tebnu posts and offers"
           },
           {
+            "/": "/offers/*",
+            "comment": "Shared offers and profile posts"
+          },
+          {
             "/": "/requests/*",
             "comment": "Tebnu help requests"
+          },
+          {
+            "/": "/open-requests/*",
+            "comment": "In-app open help requests"
           },
           {
             "/": "/groups/*",

@@ -24,7 +24,7 @@ import {
 import { getCurrentLocation } from "@/lib/location";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Loader2, Navigation } from "lucide-react";
+import { Check, Loader2, MapPin, Navigation } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type { CityPlaceSelection };
@@ -56,6 +56,31 @@ export interface CreateJobCityAutocompleteProps {
   autoFocus?: boolean;
   /** Floating label inside the field (used on registration). */
   label?: string;
+}
+
+function regionLabel(secondary?: string | null): string | null {
+  if (!secondary) return null;
+  const cleaned = secondary
+    .replace(/,\s*Israel$/i, "")
+    .replace(/^Israel$/i, "")
+    .trim();
+  return cleaned || null;
+}
+
+function highlightQuery(text: string, query: string) {
+  const needle = query.trim();
+  if (!needle) return text;
+  const index = text.toLocaleLowerCase().indexOf(needle.toLocaleLowerCase());
+  if (index < 0) return text;
+  return (
+    <>
+      {text.slice(0, index)}
+      <mark className="rounded-[3px] bg-orange-50 px-0.5 font-semibold text-zinc-950 ring-0 dark:bg-orange-500/15 dark:text-white">
+        {text.slice(index, index + needle.length)}
+      </mark>
+      {text.slice(index + needle.length)}
+    </>
+  );
 }
 
 function assignRef<T>(ref: Ref<T> | undefined, value: T | null) {
@@ -107,7 +132,9 @@ export function CreateJobCityAutocomplete({
     null,
   );
   const inputElRef = useRef<HTMLInputElement | null>(null);
-  const listRef = useRef<HTMLUListElement | null>(null);
+  const fieldRowRef = useRef<HTMLDivElement | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const [searching, setSearching] = useState(false);
   const [menuBox, setMenuBox] = useState<{
     top: number;
     left: number;
@@ -169,11 +196,14 @@ export function CreateJobCityAutocomplete({
       const trimmed = query.trim();
       if (!isLoaded || trimmed.length < 2) {
         requestIdRef.current += 1;
+        setSearching(false);
         setPredictions([]);
         setOpen(false);
         return;
       }
 
+      setSearching(true);
+      setOpen(true);
       debounceRef.current = setTimeout(() => {
         const requestId = ++requestIdRef.current;
         serviceRef.current?.getPlacePredictions(
@@ -184,12 +214,13 @@ export function CreateJobCityAutocomplete({
           },
           (results, status) => {
             if (requestId !== requestIdRef.current) return;
+            setSearching(false);
             if (
               status !== google.maps.places.PlacesServiceStatus.OK ||
               !results?.length
             ) {
               setPredictions([]);
-              setOpen(false);
+              setOpen(true);
               return;
             }
             setPredictions(
@@ -306,17 +337,17 @@ export function CreateJobCityAutocomplete({
   };
 
   useEffect(() => {
-    if (!open || predictions.length === 0) {
+    if (!open) {
       setMenuBox(null);
       return;
     }
 
     const updateBox = () => {
-      const el = inputElRef.current;
+      const el = fieldRowRef.current ?? inputElRef.current;
       if (!el) return;
       const rect = el.getBoundingClientRect();
       setMenuBox({
-        top: rect.bottom + 6,
+        top: rect.bottom + 8,
         left: rect.left,
         width: rect.width,
       });
@@ -329,7 +360,7 @@ export function CreateJobCityAutocomplete({
       window.removeEventListener("resize", updateBox);
       window.removeEventListener("scroll", updateBox, true);
     };
-  }, [open, predictions.length, inputValue]);
+  }, [open, predictions.length, searching, inputValue]);
 
   useEffect(() => {
     if (!open) return;
@@ -356,7 +387,7 @@ export function CreateJobCityAutocomplete({
         : null
       : isConfirmed
         ? "City selected. Change the text only if you want to pick a different city."
-        : "Pick a city from the list, or type yours.";
+        : "Pick a city from the list.";
 
   const inputClass = cn(
     fieldHeightClass,
@@ -368,9 +399,9 @@ export function CreateJobCityAutocomplete({
   );
 
   const suggestionMenu =
-    open && predictions.length > 0 && menuBox && typeof document !== "undefined"
+    open && menuBox && typeof document !== "undefined"
       ? createPortal(
-          <ul
+          <div
             ref={listRef}
             id={listId}
             role="listbox"
@@ -380,39 +411,102 @@ export function CreateJobCityAutocomplete({
               left: menuBox.left,
               width: menuBox.width,
             }}
-            className="z-[80] max-h-64 overflow-auto rounded-2xl border border-border bg-card p-1.5 shadow-xl"
+            className="z-[80] overflow-hidden rounded-2xl border border-zinc-200/80 bg-white/95 shadow-[0_18px_50px_-24px_rgba(15,23,42,0.45),0_8px_20px_-12px_rgba(15,23,42,0.18)] ring-1 ring-black/[0.04] backdrop-blur-xl dark:border-white/10 dark:bg-zinc-900/95 dark:ring-white/[0.06]"
           >
-            {predictions.map((prediction, index) => {
-              const active = index === highlight;
-              return (
-                <li key={prediction.placeId} role="option" aria-selected={active}>
-                  <button
-                    type="button"
-                    className={cn(
-                      "flex w-full flex-col items-start rounded-xl px-3 py-3 text-left transition-colors",
-                      active
-                        ? "bg-primary/12 text-foreground"
-                        : "text-foreground hover:bg-muted/70",
-                    )}
-                    onPointerDown={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      pickPrediction(prediction);
-                    }}
-                  >
-                    <span className="text-sm font-semibold">
-                      {prediction.label}
-                    </span>
-                    {prediction.secondary ? (
-                      <span className="text-xs text-muted-foreground">
-                        {prediction.secondary}
-                      </span>
-                    ) : null}
-                  </button>
+            <div className="flex items-center justify-between border-b border-zinc-100 px-3 py-2 dark:border-white/10">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+                Cities
+              </p>
+              {searching ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-zinc-400" />
+              ) : (
+                <p className="text-[11px] font-medium text-zinc-400">
+                  {predictions.length
+                    ? `${predictions.length} match${predictions.length === 1 ? "" : "es"}`
+                    : "No matches"}
+                </p>
+              )}
+            </div>
+            <ul className="max-h-64 overflow-auto p-1.5 [scrollbar-width:thin]">
+              {predictions.length === 0 && !searching ? (
+                <li className="px-3 py-8 text-center">
+                  <MapPin className="mx-auto mb-2 h-5 w-5 text-zinc-300" />
+                  <p className="text-sm font-semibold text-zinc-700 dark:text-zinc-200">
+                    No cities found
+                  </p>
+                  <p className="mt-1 text-xs text-zinc-400">
+                    Try a different spelling, then pick from the list.
+                  </p>
                 </li>
-              );
-            })}
-          </ul>,
+              ) : (
+                predictions.map((prediction, index) => {
+                  const active = index === highlight;
+                  const region = regionLabel(prediction.secondary);
+                  return (
+                    <li key={prediction.placeId} role="option" aria-selected={active}>
+                      <button
+                        type="button"
+                        className={cn(
+                          "flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors",
+                          active
+                            ? "bg-zinc-950 text-white dark:bg-white dark:text-zinc-950"
+                            : "text-zinc-800 hover:bg-zinc-50 dark:text-zinc-100 dark:hover:bg-white/5",
+                        )}
+                        onMouseEnter={() => setHighlight(index)}
+                        onPointerDown={(event) => {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          pickPrediction(prediction);
+                        }}
+                      >
+                        <span
+                          className={cn(
+                            "flex h-8 w-8 shrink-0 items-center justify-center rounded-full",
+                            active
+                              ? "bg-white/15 text-white dark:bg-zinc-950/10 dark:text-zinc-950"
+                              : "bg-zinc-100 text-zinc-500 dark:bg-white/10 dark:text-zinc-300",
+                          )}
+                        >
+                          <MapPin className="h-3.5 w-3.5" strokeWidth={2.25} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span
+                            className={cn(
+                              "block truncate text-sm",
+                              active ? "font-semibold" : "font-medium",
+                            )}
+                          >
+                            {active
+                              ? prediction.label
+                              : highlightQuery(prediction.label, inputValue)}
+                          </span>
+                          {region ? (
+                            <span
+                              className={cn(
+                                "mt-0.5 block truncate text-[11px] leading-none",
+                                active
+                                  ? "text-white/70 dark:text-zinc-600"
+                                  : "text-zinc-400",
+                              )}
+                            >
+                              {region}
+                            </span>
+                          ) : null}
+                        </span>
+                        {active ? (
+                          <Check className="h-4 w-4 shrink-0 opacity-90" strokeWidth={2.5} />
+                        ) : null}
+                      </button>
+                    </li>
+                  );
+                })
+              )}
+            </ul>
+            <div className="hidden border-t border-zinc-100 px-3 py-1.5 text-[11px] text-zinc-400 sm:flex sm:justify-between dark:border-white/10">
+              <span>↑↓ to move</span>
+              <span>Enter to select</span>
+            </div>
+          </div>,
           document.body,
         )
       : null;
@@ -457,7 +551,7 @@ export function CreateJobCityAutocomplete({
 
   return (
     <div className="create-job-city-field space-y-2">
-      <div className="flex gap-2">
+      <div ref={fieldRowRef} className="flex gap-2">
         <div className="relative min-w-0 flex-1">
           <Input
             id={inputId}
@@ -510,7 +604,10 @@ export function CreateJobCityAutocomplete({
           size="icon"
           onClick={handleGpsClick}
           disabled={gpsLoading}
-          className={cn("shrink-0", gpsButtonClass)}
+          className={cn(
+            "shrink-0 rounded-xl border-2 border-zinc-200/90 bg-white shadow-none hover:bg-zinc-50 dark:border-white/10 dark:bg-white/[0.04]",
+            gpsButtonClass,
+          )}
           title="Use my current location (sets city from GPS)"
         >
           {gpsLoading ? (

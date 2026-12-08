@@ -92,11 +92,6 @@ export function CommunitySpotlightGuide() {
               title: t("communityGuide.clientSearchTitle"),
               body: t("communityGuide.clientSearchBody"),
             },
-            {
-              target: "",
-              title: t("communityGuide.closing"),
-              body: "",
-            },
           ],
     [isFreelancer, t],
   );
@@ -125,8 +120,7 @@ export function CommunitySpotlightGuide() {
       }
       tries += 1;
       if (tries > 24) {
-        if (user?.id) closeCommunitySpotlight(user.id);
-        setSession((value) => value + 1);
+        finish();
         return;
       }
       timer = window.setTimeout(look, 150);
@@ -177,7 +171,6 @@ export function CommunitySpotlightGuide() {
 
   const current = steps[step];
   if (!current) return null;
-  const finale = !current.target;
   const accent = isFreelancer ? "bg-emerald-600 hover:bg-emerald-700" : "bg-orange-600 hover:bg-orange-700";
   const last = step >= steps.length - 1;
 
@@ -197,31 +190,6 @@ export function CommunitySpotlightGuide() {
     }
     setStep(step + 1);
   };
-
-  if (finale) {
-    return createPortal(
-      <div className="fixed inset-0 z-[340] flex items-center justify-center bg-black/55 p-4">
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="community-guide-title"
-          className="w-full max-w-[380px] rounded-3xl bg-white px-6 py-8 text-center shadow-2xl dark:bg-zinc-900"
-        >
-          <h2 id="community-guide-title" className="text-[28px] font-black leading-tight tracking-tight text-foreground">
-            {current.title}
-          </h2>
-          <button
-            type="button"
-            onClick={finish}
-            className={`mt-6 h-12 w-full rounded-full text-[15px] font-bold text-white ${accent}`}
-          >
-            {t("communityGuide.done")}
-          </button>
-        </div>
-      </div>,
-      document.body,
-    );
-  }
 
   if (!rect) return null;
 

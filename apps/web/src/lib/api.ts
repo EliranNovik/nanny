@@ -43,6 +43,35 @@ async function authHeader(): Promise<Record<string, string>> {
   }
 }
 
+async function readResponseJson<T>(res: Response): Promise<T> {
+  const text = await res.text();
+  if (!text.trim()) {
+    throw new Error(
+      res.ok
+        ? "Empty response from server"
+        : `HTTP ${res.status}: ${res.statusText}`,
+    );
+  }
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    throw new Error(
+      res.ok
+        ? "Invalid response from server"
+        : `HTTP ${res.status}: ${res.statusText}`,
+    );
+  }
+}
+
+async function readErrorMessage(res: Response, fallback = "API error"): Promise<string> {
+  try {
+    const err = await readResponseJson<{ error?: string }>(res);
+    return err.error || fallback;
+  } catch {
+    return `HTTP ${res.status}: ${res.statusText}`;
+  }
+}
+
 export async function apiPost<T = unknown>(
   path: string,
   body: unknown,
@@ -58,13 +87,7 @@ export async function apiPost<T = unknown>(
     });
 
     if (!res.ok) {
-      let errorMessage = "API error";
-      try {
-        const err = await res.json();
-        errorMessage = err.error || errorMessage;
-      } catch {
-        errorMessage = `HTTP ${res.status}: ${res.statusText}`;
-      }
+      const errorMessage = await readErrorMessage(res);
       console.error(
         "[apiPost] API error:",
         errorMessage,
@@ -74,7 +97,7 @@ export async function apiPost<T = unknown>(
       throw new Error(errorMessage);
     }
 
-    return res.json();
+    return readResponseJson<T>(res);
   } catch (err: any) {
     if (
       err.message?.includes("fetch failed") ||
@@ -251,18 +274,12 @@ export async function apiGet<T = unknown>(path: string): Promise<T> {
     const res = await fetch(`${base}${path}`, { headers });
 
     if (!res.ok) {
-      let errorMessage = "API error";
-      try {
-        const err = await res.json();
-        errorMessage = err.error || errorMessage;
-      } catch {
-        errorMessage = `HTTP ${res.status}: ${res.statusText}`;
-      }
+      const errorMessage = await readErrorMessage(res);
       console.error("[apiGet] API error:", errorMessage, "Status:", res.status);
       throw new Error(errorMessage);
     }
 
-    return res.json();
+    return readResponseJson<T>(res);
   } catch (err: any) {
     if (
       err.message?.includes("fetch failed") ||
@@ -292,13 +309,7 @@ export async function apiPatch<T = unknown>(
     });
 
     if (!res.ok) {
-      let errorMessage = "API error";
-      try {
-        const err = await res.json();
-        errorMessage = err.error || errorMessage;
-      } catch {
-        errorMessage = `HTTP ${res.status}: ${res.statusText}`;
-      }
+      const errorMessage = await readErrorMessage(res);
       console.error(
         "[apiPatch] API error:",
         errorMessage,
@@ -308,7 +319,7 @@ export async function apiPatch<T = unknown>(
       throw new Error(errorMessage);
     }
 
-    return res.json();
+    return readResponseJson<T>(res);
   } catch (err: any) {
     if (
       err.message?.includes("fetch failed") ||
@@ -334,13 +345,7 @@ export async function apiDelete<T = unknown>(path: string): Promise<T> {
     });
 
     if (!res.ok) {
-      let errorMessage = "API error";
-      try {
-        const err = await res.json();
-        errorMessage = err.error || errorMessage;
-      } catch {
-        errorMessage = `HTTP ${res.status}: ${res.statusText}`;
-      }
+      const errorMessage = await readErrorMessage(res);
       console.error(
         "[apiDelete] API error:",
         errorMessage,
@@ -350,7 +355,7 @@ export async function apiDelete<T = unknown>(path: string): Promise<T> {
       throw new Error(errorMessage);
     }
 
-    return res.json();
+    return readResponseJson<T>(res);
   } catch (err: any) {
     if (
       err.message?.includes("fetch failed") ||

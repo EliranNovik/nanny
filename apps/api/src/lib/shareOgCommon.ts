@@ -275,13 +275,52 @@ export type ShareOgMeta = {
   imageType?: string;
 };
 
+const VIDEO_EXT_RE = /\.(mp4|mov|webm|m4v)(\?|$)/i;
+const IMAGE_EXT_RE = /\.(jpe?g|png|webp|gif|heic|avif)(\?|$)/i;
+
+function mediaUrlFromUnknown(value: unknown): string | null {
+  if (typeof value === "string" && value.trim()) return value.trim();
+  if (!value || typeof value !== "object") return null;
+  const rec = value as Record<string, unknown>;
+  for (const key of ["url", "src", "public_url", "image", "path", "storage_path"]) {
+    const next = rec[key];
+    if (typeof next === "string" && next.trim()) return next.trim();
+  }
+  return null;
+}
+
+/** First attached photo on a help request (`service_details.images`, etc.). */
+export function firstRequestImageUrl(
+  details: Record<string, unknown> | null | undefined,
+): string | null {
+  if (!details) return null;
+  const buckets = [
+    details.images,
+    details.photos,
+    details.media,
+    details.attachments,
+    details.media_items,
+  ];
+  const urls: string[] = [];
+  for (const bucket of buckets) {
+    if (!bucket) continue;
+    const list = Array.isArray(bucket) ? bucket : [bucket];
+    for (const item of list) {
+      const url = mediaUrlFromUnknown(item);
+      if (url) urls.push(url);
+    }
+  }
+  const photo = urls.find((url) => IMAGE_EXT_RE.test(url) && !VIDEO_EXT_RE.test(url));
+  if (photo) return photo;
+  const video = urls.find((url) => VIDEO_EXT_RE.test(url));
+  if (video) return `${video.split("?")[0]}.jpg`;
+  return urls[0] ?? null;
+}
+
 export function buildShareOgHtml(meta: ShareOgMeta): string {
   const title = escapeHtml(truncateOgText(meta.title, 90));
-  const authorName = escapeHtml(flattenOgText(meta.authorName) || "Member");
   const descriptionBody = escapeHtml(truncateOgText(meta.description, 180));
-  const ogDescription = descriptionBody
-    ? `by ${authorName} — ${descriptionBody}`
-    : `by ${authorName}`;
+  const ogDescription = descriptionBody || title;
   const imageUrl = escapeHtml(meta.imageUrl);
   const canonicalUrl = escapeHtml(meta.canonicalUrl);
   const imageType = escapeHtml(meta.imageType || "image/jpeg");

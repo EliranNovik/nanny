@@ -22,7 +22,7 @@ import {
   NEW_USER_FIRST_POST_ID,
 } from "@/lib/featureAnnouncements";
 
-const SHOW_DELAY_MS = 10_000;
+const SHOW_DELAY_MS = 180;
 const NEW_USER_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 const HIDDEN_ON = [
   "/onboarding",
@@ -259,7 +259,7 @@ export function NewUserFirstPostPopup() {
       >
         <div
           className={cn(
-            "relative flex shrink-0 flex-col items-center px-5 pb-4 pt-6 text-center",
+            "relative flex shrink-0 flex-col items-center px-5 pb-3 pt-5 text-center",
             isHelper
               ? "bg-gradient-to-br from-emerald-50 via-white to-teal-50 dark:from-emerald-500/10 dark:via-zinc-900 dark:to-teal-500/10"
               : "bg-gradient-to-br from-orange-50 via-white to-rose-50 dark:from-orange-500/10 dark:via-zinc-900 dark:to-rose-500/10",
@@ -273,41 +273,21 @@ export function NewUserFirstPostPopup() {
           >
             <X className="h-5 w-5" />
           </button>
-          <CreateActionButton label={createLabel} size="hero" decorative />
-          <p
-            className={cn(
-              "mt-3 text-[11px] font-black uppercase tracking-[0.18em]",
-              isHelper ? "text-emerald-600" : "text-orange-600",
-            )}
-          >
-            {t("firstPostPrompt.eyebrow", { defaultValue: "Your main button" })}
-          </p>
           <h2
             id="first-post-prompt-title"
-            className="mt-1.5 text-[1.45rem] font-black leading-tight tracking-tight text-foreground"
+            className="max-w-[18rem] text-[1.25rem] font-black leading-snug tracking-tight text-foreground"
           >
-            {t("firstPostPrompt.createIntroTitle", {
-              defaultValue: "Create is how you start on Tebnu",
+            {t("firstPostPrompt.title", {
+              defaultValue: "Let's get started with your first post",
             })}
           </h2>
-          <p className="mt-2 text-[14.5px] font-medium leading-snug text-muted-foreground">
-            {isHelper
-              ? t("firstPostPrompt.helperBody", {
-                  defaultValue:
-                    "Tap Create anytime to post an offer. Pick a category and get started.",
-                })
-              : t("firstPostPrompt.clientBody", {
-                  defaultValue:
-                    "Tap Create anytime to post a request. Pick a category and get started.",
-                })}
-          </p>
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto bg-background px-5 pb-3 pt-4">
           <p className="mb-3 text-center text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">
             {isHelper
-              ? t("firstPostPrompt.pickOffer", { defaultValue: "What can you help with?" })
-              : t("firstPostPrompt.pickRequest", { defaultValue: "What do you need help with?" })}
+              ? t("firstPostPrompt.pickOffer", { defaultValue: "Where can you help soon, or usually?" })
+              : t("firstPostPrompt.pickRequest", { defaultValue: "Where do you need help soon, or usually?" })}
           </p>
           <div className="grid grid-cols-3 gap-x-2 gap-y-3">
             {SERVICE_CATEGORIES.map((item) => {

@@ -31,6 +31,9 @@ export function useAuthenticatedShellLayout({
     pathname.startsWith("/client/helpers/");
   const isIsolatedPostDetail =
     pathname.startsWith("/offers/") || pathname.startsWith("/open-requests/");
+  const isLiveRequest =
+    /^\/client\/jobs\/[^/]+\/(live|confirmed)\/?$/.test(pathname) ||
+    /^\/freelancer\/availability\/[^/]+\/live\/?$/.test(pathname);
   const isMessageThread =
     pathname.startsWith("/messages/") ||
     (pathname === "/messages" &&
@@ -48,6 +51,7 @@ export function useAuthenticatedShellLayout({
       isPublicProfile ||
       isProfileSettings ||
       isIsolatedPostDetail ||
+      isLiveRequest ||
       (isFeed && (!effectiveFeedPanelOpen || isLandscape)) ||
       (isProfile && (isLandscape || !effectiveProfilePanelOpen)) ||
       isMessages);
@@ -63,6 +67,7 @@ export function useAuthenticatedShellLayout({
     isFeed ||
     isFindHelpers ||
     isIsolatedPostDetail ||
+    isLiveRequest ||
     isPublicProfile ||
     isProfileSettings;
 

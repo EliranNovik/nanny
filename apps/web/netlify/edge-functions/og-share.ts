@@ -1,7 +1,7 @@
 import type { Context } from "@netlify/edge-functions";
 
 const OG_CRAWLER_UA =
-  /facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|TelegramBot|Discordbot|applebot|Pinterest|Googlebot|bingbot|Embedly|Iframely|redditbot|Google-InspectionTool/i;
+  /facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|TelegramBot|Discordbot|applebot|Pinterest|Googlebot|bingbot|Embedly|Iframely|redditbot|Google-InspectionTool|Google-PageRenderer/i;
 
 function isOgCrawler(ua: string): boolean {
   if (OG_CRAWLER_UA.test(ua)) return true;
@@ -32,8 +32,14 @@ export default async function handler(request: Request, context: Context) {
     if (postId) {
       apiPath = `/api/og/profile-post/${encodeURIComponent(postId)}`;
     }
-  } else if (url.pathname.startsWith("/requests/")) {
-    const requestId = parseShareId(url.pathname.slice("/requests/".length));
+  } else if (
+    url.pathname.startsWith("/requests/") ||
+    url.pathname.startsWith("/open-requests/")
+  ) {
+    const prefix = url.pathname.startsWith("/open-requests/")
+      ? "/open-requests/"
+      : "/requests/";
+    const requestId = parseShareId(url.pathname.slice(prefix.length));
     if (requestId) {
       apiPath = `/api/og/job-request/${encodeURIComponent(requestId)}`;
     }
@@ -85,5 +91,5 @@ export default async function handler(request: Request, context: Context) {
 }
 
 export const config = {
-  path: ["/community/feed", "/posts/*", "/offers/*", "/requests/*"],
+  path: ["/community/feed", "/posts/*", "/offers/*", "/requests/*", "/open-requests/*"],
 };

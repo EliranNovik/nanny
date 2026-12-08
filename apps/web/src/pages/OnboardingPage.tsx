@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { flushSync } from "react-dom";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
@@ -29,9 +29,9 @@ import {
   readPendingProfile,
 } from "@/lib/pendingProfile";
 import { needsKycVerification, roleHomePath } from "@/lib/kyc";
+import { writeDiscoverHomeIntent } from "@/lib/discoverHomeIntent";
 import { apiPost } from "@/lib/api";
 import { LandingSignupAppPreview } from "@/components/landing/LandingSignupAppPreview";
-import { createRequestHref } from "@/lib/createJobRequestSubmit";
 import {
   AI_FEATURES_POPUP_ID,
   closeAnnouncement,
@@ -39,9 +39,21 @@ import {
 } from "@/lib/featureAnnouncements";
 import { saveOnboardingNeed } from "@/lib/onboardingNeed";
 import { isOtherRequestSubcategory } from "@/lib/requestHelpSuggestionCatalog";
+import {
+  hasPendingLegalAcceptance,
+  legalAcceptanceWriteFields,
+  markPendingLegalAcceptance,
+  recordLegalAcceptance,
+} from "@/lib/legalAcceptance";
 
 type Role = "client" | "freelancer";
 type FlowStep = "account" | "role" | "categories" | "details" | "need";
+
+function homeAfterOnboarding(role: string | null | undefined): string {
+  const isHelper = role === "freelancer";
+  writeDiscoverHomeIntent(isHelper ? "work" : "hire");
+  return isHelper ? "/freelancer/home?home=work" : "/client/home?home=hire";
+}
 
 const ONBOARDING_CATEGORY_OPTIONS = [
   ...SERVICE_CATEGORIES.filter((cat) => cat.id !== "other_help").map((cat) => ({
@@ -93,14 +105,15 @@ export default function OnboardingPage({
   );
   const [cityDraft, setCityDraft] = useState("");
   const cityConfirmed = citySelection !== null;
-  const hasCity = cityConfirmed || cityDraft.trim().length >= 2;
+  const hasCity = cityConfirmed;
   const [categories, setCategories] = useState<string[]>([]);
   const [otherHelpSubs, setOtherHelpSubs] = useState<string[]>([]);
-  const [needCategory, setNeedCategory] = useState<string | null>(null);
+  const [needCategories, setNeedCategories] = useState<string[]>([]);
   const [needNote, setNeedNote] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [agreeTerms, setAgreeTerms] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -291,7 +304,7 @@ export default function OnboardingPage({
             const createdTarget =
               createdProfile && needsKycVerification(createdProfile)
                 ? "/onboarding/verify"
-                : roleHomePath(createdProfile?.role ?? "client");
+                : homeAfterOnboarding(createdProfile?.role ?? pending.role);
             navigate(createdTarget, { replace: true });
             void refreshProfile();
           } catch (createError) {
@@ -425,18 +438,22 @@ export default function OnboardingPage({
   });
 
   function pendingCityFields() {
-    if (!hasCity) return null;
+    if (!citySelection) return null;
     return {
-      city: (citySelection?.label || cityDraft).trim(),
-      city_place_id: citySelection?.placeId || null,
-      location_lat: citySelection?.lat ?? null,
-      location_lng: citySelection?.lng ?? null,
+      city: citySelection.label.trim(),
+      city_place_id: citySelection.placeId || null,
+      location_lat: citySelection.lat ?? null,
+      location_lng: citySelection.lng ?? null,
     };
   }
 
   async function handleNameCitySubmit() {
     if (!fullName.trim() || !hasCity) {
-      setError(t("onboarding.errors.nameCityRequired"));
+      setError(
+        !fullName.trim()
+          ? t("onboarding.errors.nameCityRequired")
+          : t("onboarding.errors.cityRequired"),
+      );
       return;
     }
     setError("");
@@ -448,9 +465,9 @@ export default function OnboardingPage({
   }
 
   async function handleNeedContinue(skip = false) {
-    if (!skip && (needCategory || needNote.trim())) {
+    if (!skip && (needCategories.length > 0 || needNote.trim())) {
       saveOnboardingNeed({
-        category: needCategory,
+        category: needCategories[0] ?? null,
         note: needNote.trim() || null,
       });
     } else if (skip) {
@@ -470,6 +487,23 @@ export default function OnboardingPage({
     );
   }
 
+  function clientHelpCategories() {
+    if (needCategories.length === 0) return [];
+    const mains: string[] = [];
+    const subs: string[] = [];
+    for (const id of needCategories) {
+      if (isOtherRequestSubcategory(id)) subs.push(id);
+      else mains.push(id);
+    }
+    return Array.from(
+      new Set([
+        ...mains,
+        ...subs,
+        ...(subs.length > 0 ? ["other_help"] : []),
+      ]),
+    );
+  }
+
   async function handleCategoriesContinue() {
     if (categories.length === 0 && otherHelpSubs.length === 0) {
       setError(t("onboarding.errors.categoriesRequired"));
@@ -480,8 +514,13 @@ export default function OnboardingPage({
   }
 
   async function handleGoogleSignUp() {
+    if (!agreeTerms) {
+      setError(t("onboarding.errors.agreeTerms"));
+      return;
+    }
     setLoading(true);
     setError("");
+    markPendingLegalAcceptance();
     const redirect = roleLocked
       ? `${window.location.origin}/onboarding?role=${role}`
       : `${window.location.origin}/onboarding`;
@@ -506,6 +545,10 @@ export default function OnboardingPage({
     }
     if (password !== confirmPassword) {
       setError(t("onboarding.errors.passwordMismatch", { defaultValue: "Passwords don't match" }));
+      return;
+    }
+    if (!user && !agreeTerms) {
+      setError(t("onboarding.errors.agreeTerms"));
       return;
     }
     if (user) {
@@ -546,6 +589,7 @@ export default function OnboardingPage({
       }
     }
 
+    markPendingLegalAcceptance();
     setLoading(false);
     goToRegisterStep(stepAfterAccount());
   }
@@ -625,6 +669,9 @@ export default function OnboardingPage({
         "[OnboardingPage] Profile already exists, skipping creation",
         existingProfile,
       );
+      if (hasPendingLegalAcceptance() || agreeTerms) {
+        await recordLegalAcceptance(currentUser.id);
+      }
       clearPendingProfile();
       setProfileChecked(true);
       setLoading(false);
@@ -633,8 +680,9 @@ export default function OnboardingPage({
 
       const target = needsKycVerification(existingProfile)
         ? "/onboarding/verify"
-        : roleHomePath(existingProfile.role);
+        : homeAfterOnboarding(existingProfile.role || role);
       navigate(target, { replace: true });
+      void refreshProfile();
       return;
     }
 
@@ -654,6 +702,10 @@ export default function OnboardingPage({
       city: cityFields.city,
     });
 
+    const profileCategories =
+      role === "freelancer" ? helperCategories() : clientHelpCategories();
+    const acceptLegal = hasPendingLegalAcceptance() || agreeTerms;
+
     const { error: profileError, data: profileData } = await supabase
       .from("profiles")
       .upsert({
@@ -666,9 +718,8 @@ export default function OnboardingPage({
         location_lng: cityFields.location_lng,
         kyc_status: "not_started",
         app_locale: appLocale,
-        ...(role === "freelancer" && helperCategories().length
-          ? { categories: helperCategories() }
-          : {}),
+        ...(acceptLegal ? legalAcceptanceWriteFields() : {}),
+        ...(profileCategories.length ? { categories: profileCategories } : {}),
       })
       .select();
 
@@ -731,6 +782,10 @@ export default function OnboardingPage({
       }
     }
 
+    if (acceptLegal) {
+      await recordLegalAcceptance(currentUser.id);
+    }
+
     clearPendingProfile();
     setProfileChecked(true);
     setCheckingProfile(false);
@@ -741,7 +796,10 @@ export default function OnboardingPage({
     closeCommunityWelcome(currentUser.id);
     closeAnnouncement(currentUser.id, AI_FEATURES_POPUP_ID);
 
-    applyProfile(profileData[0]);
+    applyProfile({
+      ...profileData[0],
+      ...(acceptLegal ? legalAcceptanceWriteFields() : {}),
+    });
     const createdTarget = destinationAfterProfile(profileData[0]);
     navigate(createdTarget, { replace: true });
     void refreshProfile();
@@ -751,20 +809,7 @@ export default function OnboardingPage({
     if (needsKycVerification(created as { kyc_status?: string | null })) {
       return "/onboarding/verify";
     }
-    if (created.role === "client") {
-      if (needCategory) {
-        return createRequestHref(
-          isOtherRequestSubcategory(needCategory)
-            ? { category: "other_help", sub: needCategory }
-            : { category: needCategory },
-        );
-      }
-      if (needNote.trim()) {
-        saveOnboardingNeed({ note: needNote.trim() });
-        return createRequestHref();
-      }
-    }
-    return roleHomePath(created.role || role);
+    return homeAfterOnboarding(created.role || role);
   }
 
   console.log("[OnboardingPage] Rendering onboarding form");
@@ -782,7 +827,7 @@ export default function OnboardingPage({
         : item === "categories"
           ? t("onboarding.stepCategories")
           : item === "need"
-            ? t("onboarding.stepNeed", { defaultValue: "Request" })
+            ? t("onboarding.stepNeed", { defaultValue: "Help" })
             : t("onboarding.stepDetails"),
   );
   const primaryBtnClass = isHelper
@@ -923,7 +968,7 @@ export default function OnboardingPage({
                   : step === "categories"
                     ? t("onboarding.titleCategories")
                     : step === "need"
-                      ? t("onboarding.titleNeed", { defaultValue: "What do you need help with?" })
+                      ? t("onboarding.titleNeed", { defaultValue: "What help do you need most?" })
                       : t("onboarding.titleNameCity")}
             </h1>
             {step === "categories" ? (
@@ -932,9 +977,10 @@ export default function OnboardingPage({
               </p>
             ) : null}
             {step === "need" ? (
-              <p className="mt-2 text-sm text-muted-foreground">
+              <p className="mx-auto mt-2 max-w-[28rem] text-sm leading-relaxed text-muted-foreground">
                 {t("onboarding.subtitleNeed", {
-                  defaultValue: "Pick a category so we can start your request. You can skip this.",
+                  defaultValue:
+                    "Choose the help you look for most often so we can show the right people nearby. You can change this later.",
                 })}
               </p>
             ) : null}
@@ -1078,7 +1124,7 @@ export default function OnboardingPage({
                 />
                 <p className="text-xs font-medium text-muted-foreground">
                   {t("onboarding.cityHint", {
-                    defaultValue: "Pick a city from the list, or type yours.",
+                    defaultValue: "Pick a city from the list.",
                   })}
                 </p>
               </div>
@@ -1088,7 +1134,7 @@ export default function OnboardingPage({
               <div className="space-y-5">
                 <div className="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 sm:gap-x-5 sm:gap-y-6">
                   {ONBOARDING_CATEGORY_OPTIONS.map((item) => {
-                    const selected = needCategory === item.id;
+                    const selected = needCategories.includes(item.id);
                     const label = item.isSub
                       ? t(`otherHelpSubcategories.${item.id}`, { defaultValue: item.label })
                       : t(`feed.categories.${item.id}`, { defaultValue: item.label });
@@ -1097,7 +1143,11 @@ export default function OnboardingPage({
                         key={item.id}
                         type="button"
                         onClick={() => {
-                          setNeedCategory((prev) => (prev === item.id ? null : item.id));
+                          setNeedCategories((prev) =>
+                            prev.includes(item.id)
+                              ? prev.filter((id) => id !== item.id)
+                              : [...prev, item.id],
+                          );
                           setError("");
                         }}
                         aria-pressed={selected}
@@ -1138,7 +1188,7 @@ export default function OnboardingPage({
                 </div>
                 <FloatingLabelInput
                   id={`${idPrefix}needNote`}
-                  label={t("onboarding.needNote", { defaultValue: "Describe it in one line (optional)" })}
+                  label={t("onboarding.needNote", { defaultValue: "Anything specific? (optional)" })}
                   value={needNote}
                   onChange={(e) => setNeedNote(e.target.value)}
                   enterKeyHint="go"
@@ -1148,13 +1198,6 @@ export default function OnboardingPage({
                     void handleNeedContinue();
                   }}
                 />
-                <button
-                  type="button"
-                  className="w-full text-center text-sm font-semibold text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-                  onClick={() => void handleNeedContinue(true)}
-                >
-                  {t("onboarding.skipNeed", { defaultValue: "Skip for now" })}
-                </button>
               </div>
             )}
 
@@ -1333,10 +1376,43 @@ export default function OnboardingPage({
                   />
                 </div>
 
+                <label className="flex cursor-pointer items-start gap-2 pt-0.5">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-orange-600"
+                    checked={agreeTerms}
+                    onChange={(event) => {
+                      setAgreeTerms(event.target.checked);
+                      if (event.target.checked) setError("");
+                    }}
+                  />
+                  <span className="text-[12px] font-medium leading-snug text-zinc-600 dark:text-zinc-400">
+                    {t("legalAcceptance.oneCheckbox", { defaultValue: "I am 18+ and agree to the" })}{" "}
+                    <Link
+                      to="/terms"
+                      target="_blank"
+                      className="font-semibold text-orange-600 underline underline-offset-2"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      {t("legalHub.documents.terms")}
+                    </Link>{" "}
+                    {t("legalAcceptance.and")}{" "}
+                    <Link
+                      to="/privacy"
+                      target="_blank"
+                      className="font-semibold text-orange-600 underline underline-offset-2"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      {t("legalHub.documents.privacy")}
+                    </Link>
+                    .
+                  </span>
+                </label>
+
                 {embedded ? (
                   <Button
                     onClick={() => void handleRegister()}
-                    disabled={loading || !email.trim() || !password.trim() || !confirmPassword.trim()}
+                    disabled={loading || !email.trim() || !password.trim() || !confirmPassword.trim() || !agreeTerms}
                     className="mt-1 h-11 w-full rounded-full bg-gradient-to-r from-[#F97316] to-[#EA580C] font-semibold text-white shadow-[0_14px_28px_-12px_rgba(249,115,22,0.8)] transition hover:brightness-105 active:scale-[0.99] disabled:opacity-55"
                   >
                     {loading ? t("onboarding.creatingAccount") : t("onboarding.createAccount")}
@@ -1377,7 +1453,7 @@ export default function OnboardingPage({
                 )}
                 <Button
                   onClick={() => void handleRegister()}
-                  disabled={loading || !email.trim() || !password.trim() || !confirmPassword.trim()}
+                  disabled={loading || !email.trim() || !password.trim() || !confirmPassword.trim() || !agreeTerms}
                   className={cn("flex-1", primaryBtnClass)}
                 >
                   {loading ? t("onboarding.creatingAccount") : t("onboarding.createAccount")}
@@ -1430,7 +1506,9 @@ export default function OnboardingPage({
                   disabled={loading}
                   className={cn("flex-1", primaryBtnClass)}
                 >
-                  {t("onboarding.getStarted", { defaultValue: "Get started" })}
+                  {needCategories.length > 0
+                    ? t("onboarding.getStarted", { defaultValue: "Get started" })
+                    : t("onboarding.skipNeed", { defaultValue: "Skip for now" })}
                   <ArrowRight className="ml-2 w-4 h-4" />
                 </Button>
               </>
@@ -1450,7 +1528,7 @@ export default function OnboardingPage({
                   disabled={loading || !fullName.trim() || !hasCity}
                   className={cn("flex-1", primaryBtnClass)}
                 >
-                  {t("onboarding.getStarted", { defaultValue: "Get started" })}
+                  {t("onboarding.continue")}
                   <ArrowRight className="ml-2 w-4 h-4" />
                 </Button>
               </>

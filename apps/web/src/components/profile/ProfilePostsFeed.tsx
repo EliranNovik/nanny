@@ -100,6 +100,7 @@ import {
   buildProfilePostSharePayloadSync,
   copyTextToClipboard,
   isTouchMobileShareEnvironment,
+  shareViaNativeSheet,
 } from "@/lib/profilePostShare";
 import { ShareLinkModal } from "@/components/ShareLinkModal";
 import { fetchProfilePostById, preloadedProfilePostImageRatio } from "@/lib/fetchProfilePostById";
@@ -5115,21 +5116,10 @@ function PostCard({
           });
 
     let sharedViaNative = false;
-    if (
-      isTouchMobileShareEnvironment() &&
-      typeof navigator !== "undefined" &&
-      typeof navigator.share === "function"
-    ) {
-      try {
-        await navigator.share({
-          title: payload.title,
-          text: payload.text,
-          url: payload.url,
-        });
-        sharedViaNative = true;
-      } catch (err: unknown) {
-        if ((err as { name?: string })?.name === "AbortError") return;
-      }
+    if (isTouchMobileShareEnvironment()) {
+      const native = await shareViaNativeSheet(payload);
+      if (native === "cancelled") return;
+      sharedViaNative = native === "shared";
     }
 
     if (!sharedViaNative) {
@@ -5405,7 +5395,8 @@ function PostCard({
       const rest = visible.filter(
         (item) =>
           !(isEventOrCommunity && placeKinds.has(item.kind)) &&
-          !(isOfferOrRequest && (item.kind === "budget" || item.kind === "rate")),
+          !(isOfferOrRequest && (item.kind === "budget" || item.kind === "rate")) &&
+          !((postTypeId === "request_help" || isJobRequest) && item.kind === "schedule"),
       );
       return (
         <>
@@ -7307,7 +7298,7 @@ function PostCard({
                 className={cn(
                   "min-w-0 flex-1 w-full",
                   focusedContactBox
-                    ? "rounded-2xl bg-zinc-100/75 p-5 dark:bg-zinc-900/75"
+                    ? "rounded-2xl bg-zinc-50 p-5 dark:bg-zinc-900/75"
                     : cn(
                         "px-4",
                         isolateFocusedPost ? "pb-4 pt-6" : "pb-2 pt-0",
@@ -7391,7 +7382,7 @@ function PostCard({
                 className={cn(
                   "min-w-0 flex-1",
                   focusedContactBox &&
-                    "rounded-2xl bg-zinc-100/75 p-5 dark:bg-zinc-900/75",
+                    "rounded-2xl bg-zinc-50 p-5 dark:bg-zinc-900/75",
                 )}
               >
               {(displayPostTitle || displayPostDescription) && (

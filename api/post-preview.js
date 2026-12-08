@@ -81,6 +81,23 @@ function firstUrlFromUnknown(value) {
   return null;
 }
 
+function collectDetailUrls(value, out = []) {
+  if (!value) return out;
+  if (typeof value === "string") {
+    if (value.trim()) out.push(value.trim());
+    return out;
+  }
+  if (Array.isArray(value)) {
+    for (const entry of value) collectDetailUrls(entry, out);
+    return out;
+  }
+  if (typeof value === "object") {
+    const found = firstUrlFromUnknown(value);
+    if (found) out.push(found);
+  }
+  return out;
+}
+
 function firstImageFromDetails(supabaseUrl, details) {
   let obj = details;
   if (typeof obj === "string") {
@@ -91,10 +108,20 @@ function firstImageFromDetails(supabaseUrl, details) {
     }
   }
   if (!obj || typeof obj !== "object") return null;
+  const urls = [];
   for (const key of ["images", "photos", "media", "attachments", "media_items"]) {
-    const raw = firstUrlFromUnknown(obj[key]);
+    collectDetailUrls(obj[key], urls);
+  }
+  for (const raw of urls) {
+    if (looksLikeVideo(raw, null)) continue;
     const url = mediaPublicUrl(supabaseUrl, raw);
-    if (url && !looksLikeVideo(raw, null)) return url;
+    if (url) return url;
+  }
+  for (const raw of urls) {
+    if (!looksLikeVideo(raw, null)) continue;
+    const poster = `${String(raw).split("?")[0]}.jpg`;
+    const url = mediaPublicUrl(supabaseUrl, poster);
+    if (url) return url;
   }
   return null;
 }
@@ -181,13 +208,24 @@ export default async function handler(req, res) {
       [author] = pr.ok ? await pr.json() : [];
     }
 
-    const authorName = author?.full_name?.trim() || "Member";
     const serviceLabel = String(row.service_type || "Help request").replace(/_/g, " ");
-    title = `${serviceLabel.charAt(0).toUpperCase() + serviceLabel.slice(1)} request by ${authorName}`;
+    title = `Help with ${serviceLabel.charAt(0).toUpperCase() + serviceLabel.slice(1)}`;
     description = flatten(row.notes) || row.location_address || row.city || `${siteName} community request`;
+    const attachedImage = firstImageFromDetails(supabaseUrl, row.service_details);
+    const apiBase = (
+      process.env.API_BASE_URL ||
+      process.env.OG_API_BASE_URL ||
+      process.env.VITE_API_BASE_URL ||
+      ""
+    )
+      .split(",")[0]
+      .trim()
+      .replace(/\/$/, "");
     image =
-      firstImageFromDetails(supabaseUrl, row.service_details) ||
-      author?.photo_url ||
+      (attachedImage && apiBase
+        ? `${apiBase}/api/og/job-request/${encodeURIComponent(id)}/image`
+        : attachedImage) ||
+      attachedImage ||
       `${origin}/tebnu-mark.png`;
   } else {
     const postUrl = `${supabaseUrl.replace(/\/$/, "")}/rest/v1/profile_posts?id=eq.${encodeURIComponent(id)}&select=id,caption,storage_path,media_type,post_metadata,author_id,post_type_id,custom_category,ai_generated_copy&limit=1`;

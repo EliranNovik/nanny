@@ -9,11 +9,80 @@ const MAX_SOURCE_BYTES = 8 * 1024 * 1024;
 const TARGET_EDGE = 1200;
 const TARGET_JPEG_BYTES = 280_000;
 
+export async function loadRemoteImageBuffer(url: string): Promise<Buffer | null> {
+  try {
+    const res = await fetch(url, {
+      headers: { Accept: "image/*,*/*;q=0.8" },
+      signal: AbortSignal.timeout(12_000),
+    });
+    if (!res.ok) return null;
+    const ab = await res.arrayBuffer();
+    if (ab.byteLength < 80 || ab.byteLength > MAX_SOURCE_BYTES) return null;
+    return Buffer.from(ab);
+  } catch {
+    return null;
+  }
+}
+
+/** Storage path in public-profile-media, or a full public image URL. */
+function storagePathFromPublicUrl(url: string, bucket: string): string | null {
+  const marker = `/object/public/${bucket}/`;
+  const idx = url.indexOf(marker);
+  if (idx === -1) return null;
+  try {
+    return decodeURIComponent(url.slice(idx + marker.length).split("?")[0]);
+  } catch {
+    return url.slice(idx + marker.length).split("?")[0] || null;
+  }
+}
+
+async function downloadBucketObject(
+  bucket: string,
+  storagePath: string,
+): Promise<Buffer | null> {
+  try {
+    const { data, error } = await supabaseAdmin.storage.from(bucket).download(storagePath);
+    if (error || !data) return null;
+    const buf = Buffer.from(await data.arrayBuffer());
+    if (buf.length > 80 && buf.length <= MAX_SOURCE_BYTES) return buf;
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
+export async function loadShareImageBuffer(
+  urlOrPath: string,
+): Promise<Buffer | null> {
+  const trimmed = urlOrPath.trim();
+  if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed)) {
+    const jobPath = storagePathFromPublicUrl(trimmed, "job-images");
+    if (jobPath) {
+      const fromBucket = await downloadBucketObject("job-images", jobPath);
+      if (fromBucket) return fromBucket;
+    }
+    const profilePath = storagePathFromPublicUrl(trimmed, PUBLIC_PROFILE_MEDIA_BUCKET);
+    if (profilePath) {
+      const fromBucket = await downloadBucketObject(PUBLIC_PROFILE_MEDIA_BUCKET, profilePath);
+      if (fromBucket) return fromBucket;
+    }
+    return loadRemoteImageBuffer(trimmed);
+  }
+  if (trimmed.startsWith("data:")) {
+    return loadRemoteImageBuffer(trimmed);
+  }
+  return loadPublicProfileMediaBuffer(trimmed);
+}
+
 export async function loadPublicProfileMediaBuffer(
   storagePath: string,
 ): Promise<Buffer | null> {
   const trimmed = storagePath.trim();
   if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed)) {
+    return loadRemoteImageBuffer(trimmed);
+  }
 
   try {
     const { data, error } = await supabaseAdmin.storage

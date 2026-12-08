@@ -155,26 +155,70 @@ export async function buildProfilePostSharePayload(
 
 export type ShareProfilePostResult = "shared" | "copied" | "cancelled" | "failed";
 
+/**
+ * Native iOS/Android share sheets generate the link preview from `url`.
+ * Keep the formatted message in `text`, but strip the URL so the sheet does
+ * not fall back to the homepage / default Tebnu card.
+ */
+export function shareMessageTextWithoutUrl(text: string, url: string): string {
+  const stripped = url.replace(/^https?:\/\//i, "").trim();
+  const skip = new Set(
+    [url.trim(), stripped, `*View on tebnu:* ${stripped}`, `*View on tebnu:* ${url.trim()}`].filter(
+      Boolean,
+    ),
+  );
+  return text
+    .split("\n")
+    .filter((line) => {
+      const trimmed = line.trim();
+      if (!trimmed) return true;
+      if (skip.has(trimmed)) return false;
+      if (trimmed === "*View on tebnu:*") return false;
+      return true;
+    })
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+export async function shareViaNativeSheet(payload: {
+  title: string;
+  text: string;
+  url: string;
+}): Promise<"shared" | "cancelled" | "unsupported"> {
+  if (typeof navigator === "undefined" || typeof navigator.share !== "function") {
+    return "unsupported";
+  }
+
+  const data: ShareData = {
+    title: payload.title,
+    text: shareMessageTextWithoutUrl(payload.text, payload.url),
+    url: payload.url,
+  };
+
+  try {
+    await navigator.share(data);
+    return "shared";
+  } catch (e: unknown) {
+    if ((e as { name?: string })?.name === "AbortError") return "cancelled";
+    try {
+      await navigator.share({ title: payload.title, url: payload.url });
+      return "shared";
+    } catch (retry: unknown) {
+      if ((retry as { name?: string })?.name === "AbortError") return "cancelled";
+      return "unsupported";
+    }
+  }
+}
+
 export async function shareProfilePost(
   input: ProfilePostShareInput,
 ): Promise<ShareProfilePostResult> {
   const payload = buildProfilePostSharePayloadSync(input);
 
-  if (
-    isTouchMobileShareEnvironment() &&
-    typeof navigator !== "undefined" &&
-    typeof navigator.share === "function"
-  ) {
-    try {
-      await navigator.share({
-        title: payload.title,
-        text: payload.text,
-        url: payload.url,
-      });
-      return "shared";
-    } catch (e: unknown) {
-      if ((e as { name?: string })?.name === "AbortError") return "cancelled";
-    }
+  if (isTouchMobileShareEnvironment()) {
+    const native = await shareViaNativeSheet(payload);
+    if (native === "shared" || native === "cancelled") return native;
   }
 
   const copied = await copyTextToClipboard(payload.url);

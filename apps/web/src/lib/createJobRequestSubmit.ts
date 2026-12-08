@@ -140,10 +140,15 @@ export async function uploadCreateJobMedia(
     if (item.kind === "video") {
       const poster = await captureVideoPosterBlob(item.file);
       if (poster) {
-        await supabase.storage.from("job-images").upload(`${filePath}.jpg`, poster, {
+        const posterPath = `${filePath}.jpg`;
+        await supabase.storage.from("job-images").upload(posterPath, poster, {
           contentType: "image/jpeg",
           upsert: true,
         });
+        const {
+          data: { publicUrl: posterUrl },
+        } = supabase.storage.from("job-images").getPublicUrl(posterPath);
+        urls.push(posterUrl);
       }
     }
   }

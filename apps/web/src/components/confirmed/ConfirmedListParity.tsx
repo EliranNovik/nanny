@@ -1,20 +1,23 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import {
   ArrowUp,
   BadgeCheck,
   Briefcase,
+  Check,
   ChevronLeft,
   ChevronRight,
   Clock3,
   Flag,
   HelpCircle,
-  Hourglass,
+  ImagePlus,
   List,
   Loader2,
   MapPin,
   MessageCircle,
   Radar,
+  Share2,
   Star,
   Tag,
   User,
@@ -24,6 +27,7 @@ import {
 import { apiGet, apiPost } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/context/AuthContext";
 import {
   getServiceCategoryImage,
   isServiceCategoryId,
@@ -42,8 +46,19 @@ import {
 import { bidirectionalTextProps } from "@/lib/textDirection";
 import { useToast } from "@/components/ui/toast";
 import { DiscoverHomeOffersForYou } from "@/components/discover/DiscoverHomeOffersForYou";
-import { isolatedOpenRequestPath } from "@/lib/jobRequestShare";
+import { ShareLinkModal } from "@/components/ShareLinkModal";
+import { buildJobRequestSharePayload, isolatedOpenRequestPath } from "@/lib/jobRequestShare";
+import {
+  copyTextToClipboard,
+  isTouchMobileShareEnvironment,
+  shareViaNativeSheet,
+} from "@/lib/profilePostShare";
 import { editOpenRequestPath } from "@/lib/editPostPaths";
+import { jobAttachmentImageUrls } from "@/components/JobAttachedPhotosStrip";
+import {
+  openHelpRequestDescription,
+  openHelpRequestTitle,
+} from "@/lib/openHelpRequestDisplay";
 import {
   categoryIllustrationSrc,
   helpCategoryIdFromServiceDetails,
@@ -120,6 +135,14 @@ function elapsed(createdAt?: string | null) {
     : `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
+const SEARCH_BLIPS = [
+  { x: "24%", y: "36%", delay: "0s" },
+  { x: "72%", y: "28%", delay: "0.7s" },
+  { x: "78%", y: "64%", delay: "1.5s" },
+  { x: "30%", y: "72%", delay: "2.2s" },
+  { x: "54%", y: "20%", delay: "0.35s" },
+] as const;
+
 function FakeStaticMap() {
   return (
     <svg
@@ -155,12 +178,10 @@ function FakeStaticMap() {
 function StaticMapHero({
   job,
   freelancers,
-  searchLabel,
   categoryImageSrc,
 }: {
   job: any;
   freelancers: Freelancer[];
-  searchLabel?: string;
   categoryImageSrc?: string | null;
 }) {
   const [, tick] = useState(0);
@@ -168,13 +189,11 @@ function StaticMapHero({
     const id = window.setInterval(() => tick((value) => value + 1), 1000);
     return () => window.clearInterval(id);
   }, []);
-  const category = (searchLabel || serviceCategoryLabel(job?.service_type)).toLowerCase();
-  const location = job?.location_city?.trim();
+  const { t } = useTranslation();
   const pickup = job?.service_type === "pickup_delivery";
 
   return (
-    <div className="flex w-full justify-center px-4 pt-1 md:px-10">
-    <section className="relative h-[min(28vh,240px)] min-h-[176px] w-full max-w-[40rem] overflow-hidden rounded-[28px] shadow-[0_10px_32px_rgba(15,23,42,0.12)] dark:shadow-none">
+    <section className="relative h-[240px] w-full overflow-hidden md:h-[280px]">
       <FakeStaticMap />
       {pickup ? (
         <>
@@ -185,12 +204,12 @@ function StaticMapHero({
           </svg>
         </>
       ) : (
-        <div className="absolute left-1/2 top-1/2 z-10 h-28 w-28 -translate-x-1/2 -translate-y-1/2">
-          {[0, 1, 2].map((index) => (
-            <span key={index} className="absolute inset-0 animate-ping rounded-full border border-emerald-500/50" style={{ animationDelay: `${index * 600}ms`, animationDuration: "2400ms" }} />
+        <div className="absolute left-1/2 top-1/2 z-10 h-24 w-24 -translate-x-1/2 -translate-y-1/2">
+          {[0, 1].map((index) => (
+            <span key={index} className="absolute inset-0 animate-ping rounded-full border border-emerald-500/35" style={{ animationDelay: `${index * 900}ms`, animationDuration: "2800ms" }} />
           ))}
-          <span className="absolute inset-5 rounded-full border border-emerald-500/50" />
-          <span className="absolute inset-[33px] rounded-full border border-emerald-500/60" />
+          <span className="absolute inset-4 rounded-full border border-emerald-500/40" />
+          <span className="absolute inset-[28px] rounded-full border border-emerald-500/50" />
           <span className="absolute left-1/2 top-1/2 flex h-[52px] w-[52px] -translate-x-1/2 -translate-y-1/2 items-center justify-center overflow-hidden rounded-full border-[3px] border-white bg-white shadow-lg">
             {categoryImageSrc ? (
               <img src={categoryImageSrc} alt="" className="h-full w-full object-cover" />
@@ -200,35 +219,195 @@ function StaticMapHero({
           </span>
         </div>
       )}
-      {!pickup && freelancers.slice(0, 30).map((helper, index) => {
-        const angle = index * 2.4;
-        const radius = 58 + (index % 3) * 12;
-        return (
-          <span
-            key={helper.id}
-            className={cn("absolute left-1/2 top-1/2 z-20 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white text-white shadow", helper.is_open_job_accepted ? "bg-amber-500" : "bg-emerald-500")}
-            style={{ transform: `translate(calc(-50% + ${Math.cos(angle) * radius}px), calc(-50% + ${Math.sin(angle) * radius}px))` }}
-          >
-            <User className="h-[13px] w-[13px] fill-current" />
-          </span>
-        );
-      })}
-      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_bottom,rgba(0,0,0,.18),transparent_25%,transparent_50%,rgba(0,0,0,.66))]" />
-      <div className="absolute left-3 top-3 z-30 inline-flex h-[34px] items-center gap-2 rounded-full bg-black/55 px-3 font-mono text-[13px] font-bold tabular-nums text-white">
-        <Clock3 className="h-[18px] w-[18px]" /> {elapsed(job?.created_at)}
+      {!pickup && freelancers.length
+        ? freelancers.slice(0, 30).map((helper, index) => {
+            const angle = index * 2.4;
+            const radius = 58 + (index % 3) * 12;
+            return (
+              <span
+                key={helper.id}
+                className={cn("absolute left-1/2 top-1/2 z-20 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white text-white shadow", helper.is_open_job_accepted ? "bg-amber-500" : "bg-emerald-500")}
+                style={{ transform: `translate(calc(-50% + ${Math.cos(angle) * radius}px), calc(-50% + ${Math.sin(angle) * radius}px))` }}
+              >
+                <User className="h-[13px] w-[13px] fill-current" />
+              </span>
+            );
+          })
+        : !pickup
+          ? SEARCH_BLIPS.map((blip, index) => (
+              <span
+                key={index}
+                className="absolute z-20 h-2 w-2 -translate-x-1/2 -translate-y-1/2 animate-pulse rounded-full bg-emerald-400/90 shadow-[0_0_0_4px_rgba(52,211,153,0.16)]"
+                style={{ left: blip.x, top: blip.y, animationDelay: blip.delay }}
+              />
+            ))
+          : null}
+      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_bottom,rgba(15,23,42,.16),transparent_28%,transparent_100%)]" />
+      <div className="absolute left-3 top-3 z-30 inline-flex h-7 items-center gap-1.5 rounded-full bg-zinc-950/70 px-2.5 font-mono text-[11px] font-semibold tabular-nums text-white backdrop-blur-sm">
+        <Clock3 className="h-3.5 w-3.5" /> {elapsed(job?.created_at)}
       </div>
-      <p className="absolute inset-x-4 bottom-3 z-30 text-center text-[15px] font-semibold text-white">
-        Searching for {category} {location ? `near ${location}` : "near you"}…
-      </p>
+      <div className="absolute right-3 top-3 z-30 inline-flex h-7 items-center gap-1.5 rounded-full bg-emerald-600 px-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-white">
+        <span className="relative flex h-1.5 w-1.5">
+          <span className="absolute inset-0 animate-ping rounded-full bg-white/80" />
+          <span className="relative h-1.5 w-1.5 rounded-full bg-white" />
+        </span>
+        {t("confirmedLive.live", { defaultValue: "Live" })}
+      </div>
     </section>
-    </div>
+  );
+}
+
+function RequestPreviewBox({
+  job,
+  categoryLabel,
+  categoryImageSrc,
+  onOpen,
+}: {
+  job: any;
+  categoryLabel: string;
+  categoryImageSrc?: string | null;
+  onOpen: () => void;
+}) {
+  const { t } = useTranslation();
+  const photos = jobAttachmentImageUrls({ service_details: job?.service_details });
+  const image = photos[0] || categoryImageSrc || null;
+  const title = openHelpRequestTitle(job, t);
+  const description = openHelpRequestDescription(job, t);
+  const city = typeof job?.location_city === "string" ? job.location_city.trim() : "";
+
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="absolute bottom-3 left-3 z-30 flex max-w-[min(calc(100%-1.5rem),17.5rem)] items-center gap-2.5 overflow-hidden rounded-xl border border-white/80 bg-white/95 p-1.5 pe-3 text-start shadow-[0_8px_24px_rgba(15,23,42,0.12)] backdrop-blur-md transition hover:bg-white dark:border-zinc-700 dark:bg-zinc-950/90 dark:hover:bg-zinc-900"
+    >
+      <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-zinc-100 dark:bg-zinc-800">
+        {image ? <img src={image} alt="" className="h-full w-full object-cover" /> : null}
+      </div>
+      <div className="min-w-0 py-0.5">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-zinc-400">
+          {t("confirmedLive.yourRequest", { defaultValue: "Your request" })}
+        </p>
+        <h2 className="mt-0.5 line-clamp-1 text-[13px] font-semibold leading-snug tracking-tight text-zinc-900 dark:text-zinc-50">
+          {title || categoryLabel}
+        </h2>
+        <p className="mt-0.5 line-clamp-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+          {city || description}
+        </p>
+      </div>
+    </button>
+  );
+}
+
+function WaitingForHelpers({
+  category,
+  location,
+  sharing,
+  onShare,
+  onAddPhoto,
+  onViewPosts,
+}: {
+  category: string;
+  location?: string | null;
+  sharing: boolean;
+  onShare: () => void;
+  onAddPhoto: () => void;
+  onViewPosts: () => void;
+}) {
+  const { t } = useTranslation();
+  const [statusIndex, setStatusIndex] = useState(0);
+  const place = location
+    ? t("confirmedLive.nearCity", { city: location, defaultValue: `near ${location}` })
+    : t("confirmedLive.nearby", { defaultValue: "nearby" });
+  const statuses = [
+    t("confirmedLive.statusNotify", {
+      category,
+      defaultValue: `Notifying nearby ${category} helpers — and others too…`,
+    }),
+    t("confirmedLive.statusVisible", {
+      place,
+      defaultValue: `Helpers ${place} and further away can see your request`,
+    }),
+    t("confirmedLive.statusSoon", {
+      defaultValue: "We’ll show them here as soon as someone confirms",
+    }),
+  ];
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setStatusIndex((value) => (value + 1) % statuses.length);
+    }, 3800);
+    return () => window.clearInterval(id);
+  }, [statuses.length]);
+
+  return (
+    <section className="border-t border-zinc-100 bg-white px-5 py-4 dark:border-zinc-800 dark:bg-zinc-950">
+      <div className="min-w-0">
+        <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-zinc-400">
+          <span className="relative flex h-1.5 w-1.5">
+            <span className="absolute inset-0 animate-ping rounded-full bg-emerald-400/80" />
+            <span className="relative h-1.5 w-1.5 rounded-full bg-emerald-500" />
+          </span>
+          {t("confirmedLive.requestLive", { defaultValue: "Your request is live" })}
+        </div>
+        <h2 className="mt-1.5 text-[15px] font-semibold leading-snug tracking-tight text-zinc-900 dark:text-zinc-50">
+          {statuses[statusIndex]}
+        </h2>
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-[12px] font-medium text-zinc-600 dark:text-zinc-300">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-white">
+            <Check className="h-3 w-3" strokeWidth={3} />
+          </span>
+          {t("confirmedLive.stepPosted", { defaultValue: "Request posted" })}
+        </span>
+        <span className="hidden h-px w-6 bg-zinc-200 sm:block dark:bg-zinc-700" />
+        <span className="inline-flex items-center gap-1.5">
+          <span className="relative flex h-5 w-5 items-center justify-center rounded-full bg-emerald-50 ring-1 ring-emerald-200 dark:bg-emerald-950/40 dark:ring-emerald-800">
+            <span className="relative h-1.5 w-1.5 rounded-full bg-emerald-500" />
+          </span>
+          {t("confirmedLive.stepNotifying", { defaultValue: "Helpers being notified" })}
+        </span>
+        <span className="hidden h-px w-6 bg-zinc-200 sm:block dark:bg-zinc-700" />
+        <span className="inline-flex items-center gap-1.5 text-zinc-400">
+          <span className="flex h-5 w-5 items-center justify-center rounded-full border border-dashed border-zinc-300 dark:border-zinc-600" />
+          {t("confirmedLive.stepPick", { defaultValue: "You choose a helper" })}
+        </span>
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={onShare}
+          disabled={sharing}
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-4 text-[13px] font-semibold text-zinc-800 transition hover:bg-zinc-100 disabled:opacity-70 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+        >
+          {sharing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Share2 className="h-3.5 w-3.5" />}
+          {t("confirmedLive.shareFaster", { defaultValue: "Share to reach more people" })}
+        </button>
+        <button
+          type="button"
+          onClick={onAddPhoto}
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 text-[13px] font-semibold text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"
+        >
+          <ImagePlus className="h-3.5 w-3.5" />
+          {t("confirmedLive.addPhoto", { defaultValue: "Add a photo" })}
+        </button>
+      </div>
+      <button
+        type="button"
+        onClick={onViewPosts}
+        className="mt-3 text-[12px] font-medium text-zinc-400 transition hover:text-zinc-700 dark:hover:text-zinc-200"
+      >
+        {t("confirmedLive.viewPosts", { defaultValue: "View community posts" })}
+      </button>
+    </section>
   );
 }
 
 function RowSkeleton() {
   return (
-    <div className="flex h-[114px] gap-3 rounded-[20px] bg-white p-[5px] shadow-[0_4px_12px_rgba(15,23,42,.08)] dark:bg-[#111214] dark:shadow-none">
-      <div className="h-[104px] w-[104px] animate-pulse rounded-[15px] bg-muted" />
+    <div className="flex h-[114px] gap-3 rounded-2xl border border-zinc-200/80 bg-white p-[5px] dark:border-zinc-800 dark:bg-zinc-950">
+      <div className="h-[104px] w-[104px] animate-pulse rounded-xl bg-muted" />
       <div className="flex flex-1 flex-col gap-2 py-2">
         <div className="h-4 w-1/2 animate-pulse rounded bg-muted" />
         <div className="h-3 w-4/5 animate-pulse rounded bg-muted" />
@@ -241,16 +420,18 @@ function RowSkeleton() {
 
 function PageSkeleton({ onBack }: { onBack: () => void }) {
   return (
-    <main className="min-h-screen bg-white pb-28 dark:bg-black">
-      <header className="flex h-[58px] items-center gap-2 px-2 pb-2 pt-2">
-        <button onClick={onBack} className="flex h-10 w-10 items-center justify-center"><ChevronLeft /></button>
-        <div className="h-[34px] w-[34px] animate-pulse rounded-full bg-muted" />
-        <div className="h-4 w-[132px] animate-pulse rounded bg-muted" />
-        <div className="ml-auto h-9 w-[52px] animate-pulse rounded-full bg-muted" />
+    <main className="min-h-screen bg-zinc-50/80 pb-28 dark:bg-black">
+      <header className="flex h-[46px] items-center gap-2 px-2 pb-1 pt-2">
+        <button onClick={onBack} className="flex h-10 w-10 items-center justify-center md:hidden"><ChevronLeft /></button>
       </header>
-      <div className="flex w-full justify-center px-4 pt-1"><div className="relative h-[min(28vh,240px)] min-h-[176px] w-full max-w-[40rem] overflow-hidden rounded-[28px]"><FakeStaticMap /><div className="absolute inset-0 bg-white/25 dark:bg-black/25" /><div className="absolute left-1/2 top-1/2 h-24 w-24 -translate-x-1/2 -translate-y-1/2 animate-pulse rounded-full bg-muted/80" /></div></div>
-      <div className="flex gap-2 px-3 py-4">{[72, 82, 62].map((w) => <div key={w} className="h-9 animate-pulse rounded-full bg-muted" style={{ width: w }} />)}</div>
-      <div className="grid grid-cols-1 gap-2.5 px-2.5 md:grid-cols-2 xl:grid-cols-3">{[0, 1, 2, 3].map((key) => <RowSkeleton key={key} />)}</div>
+      <div className="px-4 pt-3 md:px-8">
+        <div className="relative h-[240px] w-full overflow-hidden rounded-2xl border border-zinc-200/80 bg-white dark:border-zinc-800 md:h-[280px]">
+          <FakeStaticMap />
+          <div className="absolute inset-0 bg-white/25 dark:bg-black/25" />
+          <div className="absolute left-1/2 top-1/2 h-20 w-20 -translate-x-1/2 -translate-y-1/2 animate-pulse rounded-full bg-muted/80" />
+        </div>
+      </div>
+      <div className="grid grid-cols-1 gap-2.5 px-4 py-8 md:grid-cols-2">{[0, 1, 2, 3].map((key) => <RowSkeleton key={key} />)}</div>
     </main>
   );
 }
@@ -266,7 +447,7 @@ function ApplicantRow({ helper, gallery, replyLabel, onClick }: { helper: Freela
       : `₪${fp.hourly_rate_min}/hr`
     : null;
   return (
-    <button type="button" onClick={onClick} className="relative flex w-full gap-3 rounded-[20px] bg-white p-[5px] pe-3 text-start shadow-[0_4px_12px_rgba(15,23,42,.08)] transition active:opacity-80 dark:bg-[#111214] dark:shadow-none">
+    <button type="button" onClick={onClick} className="relative flex w-full gap-3 rounded-2xl border border-zinc-200/80 bg-white p-[5px] pe-3 text-start transition hover:bg-zinc-50/80 active:opacity-80 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:bg-zinc-900">
       <div className="relative h-[104px] w-[104px] shrink-0 overflow-hidden rounded-[15px] bg-muted">
         {image ? <img src={image} alt="" className="h-full w-full object-cover" /> : <img src={getServiceCategoryImage("other_help")} alt="" className="h-full w-full object-cover" />}
         <span className={cn("absolute bottom-1.5 right-1.5 h-4 w-4 rounded-full border-[2.5px] border-white", isFreelancerInActive24hLiveWindow(fp) ? "bg-emerald-500" : "bg-slate-400")} />
@@ -361,8 +542,19 @@ export default function ConfirmedListParity() {
   const navigate = useNavigate();
   const location = useLocation();
   const { addToast } = useToast();
+  const { t } = useTranslation();
+  const { user, profile: viewerProfile } = useAuth();
+  const [sharing, setSharing] = useState(false);
+  const [shareModal, setShareModal] = useState<{
+    url: string;
+    title: string;
+    text: string;
+    autoCopied: boolean;
+  } | null>(null);
   const seededJob = (location.state as { job?: any } | null)?.job ?? null;
   const [job, setJob] = useState<any>(seededJob);
+  const jobRef = useRef(job);
+  jobRef.current = job;
   const [freelancers, setFreelancers] = useState<Freelancer[]>([]);
   const [gallery, setGallery] = useState<Record<string, ProfileMedia[]>>({});
   const [replyStats, setReplyStats] = useState<Record<string, { avg_seconds: number; sample_count: number }>>({});
@@ -372,7 +564,6 @@ export default function ConfirmedListParity() {
   const [profile, setProfile] = useState<ProfileDetails>(EMPTY_PROFILE);
   const [profileLoading, setProfileLoading] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
 
   const fetchConfirmed = useCallback(async () => {
@@ -396,7 +587,13 @@ export default function ConfirmedListParity() {
       }
       setError("");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Failed to load job details");
+      const message =
+        cause instanceof Error ? cause.message : "Failed to load job details";
+      const friendly = /JSON\.parse|Empty response|Invalid response/i.test(message)
+        ? "Couldn’t load this request"
+        : message;
+      if (!jobRef.current) setError(friendly);
+      else console.warn("[ConfirmedList] refresh failed", message);
     } finally {
       setLoading(false);
       setHelpersLoading(false);
@@ -462,16 +659,52 @@ export default function ConfirmedListParity() {
     }
   }
 
-  async function stopRequest() {
-    if (!jobId || !window.confirm("Stop request?\n\nThis removes your open request. Helpers will no longer see it.")) return;
-    setDeleting(true);
-    const { error: deleteError } = await supabase.from("job_requests").delete().eq("id", jobId);
-    if (deleteError) {
-      addToast({ title: "Failed to stop request", description: deleteError.message, variant: "error" });
-      setDeleting(false);
-      return;
+  async function shareRequest() {
+    if (!jobId) return;
+    setSharing(true);
+    try {
+      const caption = job?.notes || job?.service_details?.description || null;
+      const payload = buildJobRequestSharePayload({
+        jobId,
+        authorName: viewerProfile?.full_name,
+        caption,
+        title: categoryLabel,
+        body: caption,
+      });
+
+      let sharedViaNative = false;
+      if (isTouchMobileShareEnvironment()) {
+        const native = await shareViaNativeSheet(payload);
+        if (native === "cancelled") return;
+        sharedViaNative = native === "shared";
+      }
+
+      if (!sharedViaNative) {
+        const copied = await copyTextToClipboard(payload.url);
+        setShareModal({ ...payload, autoCopied: copied });
+        if (copied) {
+          addToast({
+            title: t("confirmedLive.linkCopied", { defaultValue: "Link copied" }),
+            description: t("confirmedLive.pasteToShare", {
+              defaultValue: "Paste anywhere to share this request.",
+            }),
+            variant: "success",
+          });
+        }
+      }
+
+      if (user?.id) {
+        const { error: shareError } = await supabase.from("job_request_shares").insert({
+          job_id: jobId,
+          user_id: user.id,
+        });
+        if (shareError) {
+          console.error("[ConfirmedList] job_request_shares insert", shareError);
+        }
+      }
+    } finally {
+      setSharing(false);
     }
-    navigate(-1);
   }
 
   const categoryLabel = useMemo(() => {
@@ -517,50 +750,60 @@ export default function ConfirmedListParity() {
   return (
     <main
       data-confirmed-live-request-page=""
-      className="relative flex min-h-[calc(100dvh-var(--app-mobile-header-stack)-1.5rem)] flex-col bg-white pb-[calc(88px+env(safe-area-inset-bottom))] dark:bg-black"
+      className="relative flex min-h-[calc(100dvh-var(--app-mobile-header-stack)-1.5rem)] flex-col bg-zinc-50/80 pb-[calc(88px+env(safe-area-inset-bottom))] dark:bg-black"
     >
-      <header className="flex min-h-[58px] items-center gap-2 px-2 pb-2 pt-[max(8px,env(safe-area-inset-top))]">
+      <header className="flex min-h-[46px] items-center gap-2 px-2 pb-1 pt-[max(8px,env(safe-area-inset-top))] md:hidden">
         <button onClick={() => navigate(-1)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" aria-label="Back"><ChevronLeft className="h-6 w-6" /></button>
-        <div className="flex min-w-0 flex-1 items-center gap-2.5">
-          <img src={categoryImageSrc} alt="" className="h-[34px] w-[34px] shrink-0 rounded-full bg-muted object-cover" />
-          <h1 className="truncate text-base font-extrabold">{categoryLabel || "Live request"}</h1>
-        </div>
-        <button onClick={stopRequest} disabled={deleting} className="flex h-9 min-w-[52px] items-center justify-center rounded-full bg-red-500/15 px-3 text-[13px] font-extrabold text-red-500/75">{deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Stop"}</button>
+        <h1 className="sr-only">{categoryLabel || "Live request"}</h1>
       </header>
-      <StaticMapHero job={job} freelancers={freelancers} searchLabel={categoryLabel} categoryImageSrc={categoryImageSrc} />
-      <div className="flex w-full flex-1 flex-col items-center justify-center px-6">
+      <div className="px-4 pt-3 md:px-8 md:pt-5">
+        <div className="overflow-hidden rounded-2xl border border-zinc-200/80 bg-white dark:border-zinc-800 dark:bg-zinc-950">
+          <div className="relative">
+            <StaticMapHero job={job} freelancers={freelancers} categoryImageSrc={categoryImageSrc} />
+            {job ? (
+              <RequestPreviewBox
+                job={job}
+                categoryLabel={categoryLabel}
+                categoryImageSrc={categoryImageSrc}
+                onOpen={() => jobId && navigate(isolatedOpenRequestPath(jobId))}
+              />
+            ) : null}
+          </div>
+          {!helpersLoading && !freelancers.length ? (
+            <WaitingForHelpers
+              category={(categoryLabel || "help").toLowerCase()}
+              location={job?.location_city?.trim() || null}
+              sharing={sharing}
+              onShare={() => void shareRequest()}
+              onAddPhoto={() => jobId && navigate(editOpenRequestPath(jobId))}
+              onViewPosts={() => navigate("/community/feed")}
+            />
+          ) : null}
+        </div>
+      </div>
+      <div className="flex w-full flex-1 flex-col px-4 pt-4 md:px-8">
         {showStatusChips ? (
-          <section className="flex flex-wrap items-center justify-center gap-2 py-4">
-            {freelancers.length ? <span className="inline-flex h-9 items-center gap-2 rounded-full bg-black/[.06] px-3 text-[15px] font-extrabold dark:bg-white/[.06]"><Users className="h-5 w-5" />{freelancers.length} helper{freelancers.length === 1 ? "" : "s"}</span> : null}
+          <section className="mb-3 flex flex-wrap items-center gap-2">
+            {freelancers.length ? <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3 text-[12px] font-semibold text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"><Users className="h-3.5 w-3.5" />{freelancers.length} helper{freelancers.length === 1 ? "" : "s"}</span> : null}
             {onlineCount > 0 ? (
-              <button onClick={() => navigate(`/client/helpers?category=${encodeURIComponent(job?.service_type || "")}`)} className="inline-flex h-9 items-center gap-2 rounded-full bg-green-500/15 px-3 text-[15px] font-extrabold text-green-600"><span className="h-2.5 w-2.5 rounded-full bg-green-500" />{onlineCount} online</button>
+              <button onClick={() => navigate(`/client/helpers?category=${encodeURIComponent(job?.service_type || "")}`)} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-emerald-200 bg-white px-3 text-[12px] font-semibold text-emerald-700 dark:border-emerald-800 dark:bg-zinc-900 dark:text-emerald-400"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />{onlineCount} online</button>
             ) : null}
             {unreadCount > 0 ? (
-              <span className="inline-flex h-9 items-center gap-2 rounded-full bg-[#25282f] px-3 text-[15px] font-extrabold text-white"><MessageCircle className="h-[18px] w-[18px]" />{unreadCount}</span>
+              <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-900 px-3 text-[12px] font-semibold text-white"><MessageCircle className="h-3.5 w-3.5" />{unreadCount}</span>
             ) : null}
           </section>
         ) : null}
         {error ? <div className="mb-3 w-full max-w-md rounded-xl bg-red-500/10 p-3 text-center text-sm text-red-600">{error}</div> : null}
         {helpersLoading || freelancers.length ? (
-          <section className="grid w-full max-w-3xl grid-cols-1 gap-2.5 md:grid-cols-2">
+          <section className="grid w-full grid-cols-1 gap-2.5 md:grid-cols-2">
             {helpersLoading ? [0, 1, 2].map((key) => <RowSkeleton key={key} />) : freelancers.map((helper) => {
               const stat = replyStats[helper.id];
               return <ApplicantRow key={helper.id} helper={helper} gallery={gallery[helper.id] || []} replyLabel={respondsWithinCardLabel(stat?.avg_seconds, stat?.sample_count)} onClick={() => setSelected(helper)} />;
             })}
           </section>
         ) : null}
-        {!helpersLoading && !freelancers.length ? (
-          <section className="flex flex-col items-center justify-center px-5 py-8 text-center">
-            <Hourglass className="mx-auto h-10 w-10 text-muted-foreground" />
-            <h2 className="mt-4 text-lg font-extrabold">No confirmations yet</h2>
-            <button onClick={() => navigate("/community/feed")} className="mt-6 h-12 rounded-[14px] bg-emerald-600 px-5 font-bold text-white">View or share posts</button>
-            <div>
-              <button onClick={() => jobId && navigate(editOpenRequestPath(jobId))} className="mt-3 rounded-full bg-muted px-4 py-2 text-sm font-bold">Add media</button>
-            </div>
-          </section>
-        ) : null}
       </div>
-      <section className="mt-auto w-full border-t border-zinc-200/75 px-4 pb-2 pt-8 dark:border-zinc-800">
+      <section className="mt-auto w-full border-t border-zinc-200/70 bg-white px-4 pb-2 pt-8 dark:border-zinc-800 dark:bg-black">
         <DiscoverHomeOffersForYou
           layout="carousel"
           showSortButton={false}
@@ -573,12 +816,22 @@ export default function ConfirmedListParity() {
       </section>
       <button
         onClick={() => jobId && navigate(isolatedOpenRequestPath(jobId))}
-        className="fixed bottom-[max(18px,env(safe-area-inset-bottom))] right-[max(16px,env(safe-area-inset-right))] z-40 flex h-[52px] min-w-[88px] items-center justify-center rounded-full bg-background px-[22px] shadow-xl"
-        aria-label="Open post details"
+        className="fixed bottom-[max(18px,env(safe-area-inset-bottom))] end-[max(16px,env(safe-area-inset-right))] z-40 inline-flex h-11 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-orange-500 via-orange-500 to-rose-500 px-4 text-[13px] font-semibold text-white shadow-lg shadow-orange-500/25"
       >
-        <List className="h-7 w-7" />
+        <List className="h-4 w-4" />
+        {t("confirmedLive.editPost", { defaultValue: "Edit post" })}
       </button>
       <ProfileSheet helper={selected} profile={profile} loading={profileLoading} busy={busy} onClose={() => !busy && setSelected(null)} onDecline={() => void decline()} onSelect={() => void selectAndChat()} onProfile={() => { if (selected) { setSelected(null); navigate(`/profile/${encodeURIComponent(selected.id)}`); } }} />
+      <ShareLinkModal
+        open={Boolean(shareModal)}
+        onOpenChange={(open) => {
+          if (!open) setShareModal(null);
+        }}
+        url={shareModal?.url ?? ""}
+        title={shareModal?.title ?? ""}
+        text={shareModal?.text ?? ""}
+        autoCopied={shareModal?.autoCopied ?? false}
+      />
     </main>
   );
 }

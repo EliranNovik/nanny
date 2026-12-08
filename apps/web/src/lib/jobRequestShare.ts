@@ -4,6 +4,7 @@ import {
   isTouchMobileShareEnvironment,
   parseProfilePostShareId,
   publicShareOrigin,
+  shareViaNativeSheet,
   shortenPostCaption,
 } from "@/lib/profilePostShare";
 import { formatShareMessageText } from "@/lib/shareLandingMeta";
@@ -78,21 +79,9 @@ export async function shareJobRequest(
 ): Promise<ShareJobRequestResult> {
   const payload = buildJobRequestSharePayload(input);
 
-  if (
-    isTouchMobileShareEnvironment() &&
-    typeof navigator !== "undefined" &&
-    typeof navigator.share === "function"
-  ) {
-    try {
-      await navigator.share({
-        title: payload.title,
-        text: payload.text,
-        url: payload.url,
-      });
-      return "shared";
-    } catch (e: unknown) {
-      if ((e as { name?: string })?.name === "AbortError") return "cancelled";
-    }
+  if (isTouchMobileShareEnvironment()) {
+    const native = await shareViaNativeSheet(payload);
+    if (native === "shared" || native === "cancelled") return native;
   }
 
   const copied = await copyTextToClipboard(payload.url);

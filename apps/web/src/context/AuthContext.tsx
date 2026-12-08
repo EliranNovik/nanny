@@ -26,6 +26,7 @@ interface Profile {
   telegram_username?: string | null;
   share_whatsapp?: boolean;
   share_telegram?: boolean;
+  /** Get Help: needed categories. Helper: services they offer. */
   categories?: string[];
   is_available_for_jobs?: boolean;
   /** New-request push alerts; null/undefined means on. */

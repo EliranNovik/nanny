@@ -199,7 +199,9 @@ export function isolatedFeedDetailRows(input: {
     });
   }
 
-  if (row?.start_at) {
+  const isHelpRequest =
+    source === "job_request" || postTypeId === "request_help";
+  if (row?.start_at && !isHelpRequest) {
     const start = new Date(row.start_at);
     if (!Number.isNaN(start.getTime())) {
       push({

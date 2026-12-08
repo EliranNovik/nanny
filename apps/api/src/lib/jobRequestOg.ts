@@ -3,19 +3,29 @@ import {
   brandMarkImageUrl,
   buildShareOgHtml,
   categoryIconImageUrl,
+  firstRequestImageUrl,
   parseGeneratedCopy,
   parseShareUuid,
+  publicSiteOrigin,
   resolveShareDescription,
   resolveShareTitle,
   shareCategoryId,
   type ShareOgMeta,
-  webAppOrigin,
 } from "./shareOgCommon";
+import { loadShareImageBuffer, toShareOgJpeg } from "./shareOgImage";
 
 export { parseShareUuid as parseJobRequestShareId } from "./shareOgCommon";
 
+function requestServiceDetails(raw: unknown): Record<string, unknown> | null {
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    return raw as Record<string, unknown>;
+  }
+  return null;
+}
+
 export async function fetchJobRequestOgMeta(
   requestId: string,
+  opts?: { pageOrigin?: string | null; apiOrigin?: string | null },
 ): Promise<ShareOgMeta | null> {
   const cleanId = parseShareUuid(requestId);
   if (!cleanId) return null;
@@ -50,20 +60,23 @@ export async function fetchJobRequestOgMeta(
     title,
   });
 
-  const origin = webAppOrigin();
-  const details =
-    row.service_details && typeof row.service_details === "object" && !Array.isArray(row.service_details)
-      ? (row.service_details as Record<string, unknown>)
-      : null;
-  const imageUrl =
-    categoryIconImageUrl(
-      origin,
-      shareCategoryId({
-        postTypeId: "request_help",
-        serviceType: row.service_type as string | null,
-        serviceDetails: details,
-      }),
-    ) || brandMarkImageUrl(origin);
+  const origin = publicSiteOrigin(opts?.pageOrigin);
+  const details = requestServiceDetails(row.service_details);
+  const attachedImage = firstRequestImageUrl(details);
+  const categoryImage = categoryIconImageUrl(
+    origin,
+    shareCategoryId({
+      postTypeId: "request_help",
+      serviceType: row.service_type as string | null,
+      serviceDetails: details,
+    }),
+  );
+  const apiOrigin = (opts?.apiOrigin || "").replace(/\/$/, "");
+  const imageUrl = attachedImage
+    ? apiOrigin
+      ? `${apiOrigin}/api/og/job-request/${encodeURIComponent(cleanId)}/image`
+      : attachedImage
+    : categoryImage || brandMarkImageUrl(origin);
   const canonicalUrl = origin
     ? `${origin}/requests/${encodeURIComponent(cleanId)}`
     : `/requests/${encodeURIComponent(cleanId)}`;
@@ -75,7 +88,32 @@ export async function fetchJobRequestOgMeta(
     authorName,
     imageUrl,
     canonicalUrl,
+    imageWidth: attachedImage ? 1200 : 512,
+    imageHeight: attachedImage ? 1200 : 512,
+    imageType: attachedImage ? "image/jpeg" : "image/png",
   };
+}
+
+export async function renderJobRequestOgJpeg(
+  requestId: string,
+): Promise<{ jpeg: Buffer; width: number; height: number } | null> {
+  const cleanId = parseShareUuid(requestId);
+  if (!cleanId) return null;
+
+  const { data: row, error } = await supabaseAdmin
+    .from("job_requests")
+    .select("service_details")
+    .eq("id", cleanId)
+    .maybeSingle();
+
+  if (error || !row) return null;
+
+  const imageUrl = firstRequestImageUrl(requestServiceDetails(row.service_details));
+  if (!imageUrl) return null;
+
+  const source = await loadShareImageBuffer(imageUrl);
+  if (!source) return null;
+  return toShareOgJpeg(source);
 }
 
 export function buildJobRequestOgHtml(meta: ShareOgMeta): string {

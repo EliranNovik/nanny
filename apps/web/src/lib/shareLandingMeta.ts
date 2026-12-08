@@ -79,14 +79,16 @@ export function resolveSharedRequestTitle(
 
 export function formatShareMessageText(input: {
   title: string;
-  authorName: string;
+  authorName?: string;
   body?: string | null;
   url: string;
 }): string {
-  const lines = [`*${input.title}*`, `by ${input.authorName}`];
+  const lines = [`*${input.title}*`];
   const body = input.body?.trim();
   if (body) lines.push(body);
   const displayUrl = input.url.replace(/^https?:\/\//i, "");
-  lines.push(`*View on tebnu:* ${displayUrl}`);
+  lines.push("");
+  lines.push(`*View on tebnu:*`);
+  lines.push(displayUrl);
   return lines.join("\n");
 }

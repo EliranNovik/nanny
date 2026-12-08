@@ -70,11 +70,15 @@ export function applyPageSeo({
   setMetaByProperty("og:title", nextTitle);
   setMetaByProperty("og:description", nextDescription);
   setMetaByProperty("og:url", url);
-  setMetaByProperty("og:type", "website");
+  setMetaByProperty("og:type", "article");
+  setMetaByName("twitter:title", nextTitle);
+  setMetaByName("twitter:description", nextDescription);
   if (image?.trim()) {
-    setMetaByProperty("og:image", absoluteUrl(image.trim()));
+    const imageUrl = absoluteUrl(image.trim());
+    setMetaByProperty("og:image", imageUrl);
+    setMetaByProperty("og:image:secure_url", imageUrl);
     setMetaByName("twitter:card", "summary_large_image");
-    setMetaByName("twitter:image", absoluteUrl(image.trim()));
+    setMetaByName("twitter:image", imageUrl);
   }
   setCanonical(url);
 }

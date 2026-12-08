@@ -9,7 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { WhatsAppIcon, TelegramIcon } from "@/components/BrandIcons";
-import { copyTextToClipboard } from "@/lib/profilePostShare";
+import { copyTextToClipboard, shareViaNativeSheet } from "@/lib/profilePostShare";
 import { cn } from "@/lib/utils";
 
 type ShareLinkModalProps = {
@@ -54,12 +54,8 @@ export function ShareLinkModal({
 
   async function handleNativeShare() {
     if (!canNativeShare) return;
-    try {
-      await navigator.share({ title, text, url });
-      onOpenChange(false);
-    } catch (err) {
-      if ((err as { name?: string })?.name === "AbortError") return;
-    }
+    const native = await shareViaNativeSheet({ title, text, url });
+    if (native === "shared") onOpenChange(false);
   }
 
   const socialTargets = [

@@ -10,7 +10,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.join(__dirname, "dist");
 
 const OG_CRAWLER_UA =
-  /facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|TelegramBot|Discordbot|applebot|Pinterest|Googlebot|bingbot|Embedly|Iframely|redditbot|Google-InspectionTool/i;
+  /facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|TelegramBot|Discordbot|applebot|Pinterest|Googlebot|bingbot|Embedly|Iframely|redditbot|Google-InspectionTool|Google-PageRenderer/i;
 
 function isOgCrawler(ua) {
   if (OG_CRAWLER_UA.test(ua)) return true;
@@ -90,6 +90,20 @@ app.get("/offers/:id", (req, res, next) => {
 });
 
 app.get("/requests/:id", (req, res, next) => {
+  const requestId = parseShareId(req.params.id);
+  if (!requestId) {
+    next();
+    return;
+  }
+  void maybeServeOg(
+    req,
+    res,
+    next,
+    `/api/og/job-request/${encodeURIComponent(requestId)}`,
+  );
+});
+
+app.get("/open-requests/:id", (req, res, next) => {
   const requestId = parseShareId(req.params.id);
   if (!requestId) {
     next();

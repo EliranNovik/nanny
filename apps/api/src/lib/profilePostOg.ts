@@ -12,7 +12,7 @@ import {
   truncateOgText,
   type ShareOgMeta,
 } from "./shareOgCommon";
-import { loadPublicProfileMediaBuffer, toShareOgJpeg } from "./shareOgImage";
+import { loadShareImageBuffer, toShareOgJpeg } from "./shareOgImage";
 
 export {
   buildShareOgHtml,
@@ -125,7 +125,9 @@ export async function fetchProfilePostOgMeta(
   const imageUrl = imagePath
     ? apiOrigin
       ? `${apiOrigin}/api/og/profile-post/${encodeURIComponent(cleanId)}/image`
-      : publicProfileMediaObjectUrl(imagePath)
+      : /^https?:\/\//i.test(imagePath)
+        ? imagePath
+        : publicProfileMediaObjectUrl(imagePath)
     : categoryImage || brandMarkImageUrl(origin);
 
   const canonicalUrl = origin
@@ -166,7 +168,7 @@ export async function renderProfilePostOgJpeg(
   });
   if (!imagePath) return null;
 
-  const source = await loadPublicProfileMediaBuffer(imagePath);
+  const source = await loadShareImageBuffer(imagePath);
   if (!source) return null;
   return toShareOgJpeg(source);
 }

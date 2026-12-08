@@ -63,7 +63,7 @@ export default function ClientProfileServicesPage() {
   return (
     <ProfileSubpageLayout
       title="Services & area"
-      description="What you offer and where"
+      description="Help you need most, and where"
     >
       <div className="space-y-8">
         <div className="flex justify-end">
@@ -136,10 +136,13 @@ export default function ClientProfileServicesPage() {
               )}
             >
               <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/90">
-                Categories
+                Needed help
               </p>
               <p className="mt-2 text-[15px] leading-relaxed text-foreground">
                 {serviceLabelsForIds(ctx.categories)}
+              </p>
+              <p className="mt-1 text-[13px] text-muted-foreground">
+                The help you look for most often
               </p>
             </div>
 
@@ -191,8 +194,11 @@ export default function ClientProfileServicesPage() {
             />
 
             <div>
-              <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/90">
-                Categories
+              <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/90">
+                Needed help
+              </p>
+              <p className="mb-3 text-[13px] text-muted-foreground">
+                The help you look for most often. You can change this anytime.
               </p>
               <ServiceCategoriesPicker
                 selectedCategories={ctx.categories}

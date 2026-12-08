@@ -1,7 +1,7 @@
 import type { Context } from "@netlify/edge-functions";
 
 const OG_CRAWLER_UA =
-  /facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|TelegramBot|Discordbot|applebot|Pinterest|Googlebot|bingbot|Embedly|Iframely|redditbot|Google-InspectionTool/i;
+  /facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|TelegramBot|Discordbot|applebot|Pinterest|Googlebot|bingbot|Embedly|Iframely|redditbot|Google-InspectionTool|Google-PageRenderer/i;
 
 function isOgCrawler(ua: string): boolean {
   if (OG_CRAWLER_UA.test(ua)) return true;

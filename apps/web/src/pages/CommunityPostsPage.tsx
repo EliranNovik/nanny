@@ -8,7 +8,12 @@ import {
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/components/ui/toast";
-import { globalProfilePostShareUrl } from "@/lib/profilePostShare";
+import {
+  buildProfilePostSharePayloadSync,
+  copyTextToClipboard,
+  isTouchMobileShareEnvironment,
+  shareViaNativeSheet,
+} from "@/lib/profilePostShare";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -150,37 +155,26 @@ function OwnAvailabilityPostCard({
   );
 
   const sharePost = useCallback(async () => {
-    const url = globalProfilePostShareUrl(post.id);
-    const title = post.title;
-    const text =
-      [post.note, post.body].find((t) => t && String(t).trim()) || title;
-    try {
-      if (
-        typeof navigator !== "undefined" &&
-        typeof navigator.share === "function"
-      ) {
-        await navigator.share({ title, text, url });
-        return;
-      }
-    } catch (e: unknown) {
-      const name = (e as { name?: string })?.name;
-      if (name === "AbortError") return;
+    const payload = buildProfilePostSharePayloadSync({
+      postId: post.id,
+      authorName: post.author?.full_name,
+      caption: post.note || post.body,
+      title: post.title,
+      body: post.note || post.body,
+    });
+    if (isTouchMobileShareEnvironment()) {
+      const native = await shareViaNativeSheet(payload);
+      if (native === "shared" || native === "cancelled") return;
     }
-    try {
-      await navigator.clipboard.writeText(url);
-      addToast({
-        title: "Link copied",
-        description: "Paste anywhere to share this post.",
-        variant: "success",
-      });
-    } catch {
-      addToast({
-        title: "Could not share",
-        description: "Try copying the page URL manually.",
-        variant: "error",
-      });
-    }
-  }, [post.id, post.title, post.note, post.body, addToast]);
+    const copied = await copyTextToClipboard(payload.url);
+    addToast({
+      title: copied ? "Link copied" : "Could not share",
+      description: copied
+        ? "Paste anywhere to share this post."
+        : "Try copying the page URL manually.",
+      variant: copied ? "success" : "error",
+    });
+  }, [post.id, post.title, post.note, post.body, post.author?.full_name, addToast]);
 
   const showTimeUnderNotes = !expired && imageUrls.length === 0;
 

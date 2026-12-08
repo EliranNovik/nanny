@@ -781,8 +781,8 @@ export function DiscoverHomeActionFirst({
         className={cn(
           "pointer-events-auto inline-flex items-center",
           featured
-            ? "gap-1 rounded-full bg-black/40 p-1.5 shadow-[0_20px_50px_-18px_rgba(0,0,0,0.7)] ring-1 ring-white/35 backdrop-blur-xl"
-            : "gap-2",
+            ? "h-11 rounded-full bg-black/55 p-[3px] backdrop-blur-xl"
+            : "rounded-full bg-black/40 p-0.5 backdrop-blur-md",
         )}
       >
         {options.map((option) => {
@@ -796,28 +796,29 @@ export function DiscoverHomeActionFirst({
               aria-selected={active}
               onClick={() => writeDiscoverHomeIntent(option.id)}
               className={cn(
+                "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full transition-colors",
                 featured
                   ? cn(
-                      "inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-[15px] font-bold tracking-tight transition-all md:px-7 md:py-3 md:text-[16px]",
+                      "h-full px-5 text-[14.5px] tracking-[-0.01em]",
                       active
                         ? cn(
-                            "bg-white shadow-[0_8px_24px_-10px_rgba(0,0,0,0.45)]",
-                            option.id === "hire" ? "text-orange-700" : "text-emerald-800",
+                            "bg-white font-semibold shadow-sm",
+                            option.id === "hire" ? "text-orange-800" : "text-emerald-800",
                           )
-                        : "text-white/90 hover:bg-white/15 hover:text-white",
+                        : "font-semibold text-white hover:bg-white/15",
                     )
                   : cn(
-                      "rounded-full px-3.5 py-1 text-[13px] transition-colors md:text-[13.5px]",
+                      "h-7 px-2.5 text-[12.5px]",
                       active
-                        ? cn(
-                            "bg-white font-semibold",
-                            option.id === "hire" ? "text-orange-700" : "text-emerald-800",
-                          )
-                        : "bg-white/15 font-medium text-white hover:bg-white/25",
+                        ? "bg-white font-semibold text-zinc-900 shadow-sm"
+                        : "font-medium text-white hover:bg-white/15",
                     ),
               )}
             >
-              {featured ? <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={2.35} /> : null}
+              <Icon
+                className={featured ? "h-6 w-6 shrink-0" : "h-4 w-4 shrink-0"}
+                strokeWidth={2.15}
+              />
               {option.label}
             </button>
           );
@@ -828,8 +829,8 @@ export function DiscoverHomeActionFirst({
 
   function renderDesktopHeroModeSwitch() {
     return (
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-[24] hidden h-full items-center justify-center md:flex">
-        <div className="pointer-events-auto -translate-y-2">
+      <div className="pointer-events-none absolute inset-x-0 bottom-5 z-[24] hidden h-11 items-center justify-center px-28 md:flex">
+        <div className="pointer-events-auto">
           {renderHeroModeSwitch({ featured: true })}
         </div>
       </div>
