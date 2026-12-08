@@ -54,11 +54,16 @@ export async function fetchJobRequestOgMeta(
     serviceType: row.service_type as string | null,
     caption: row.notes as string | null,
   });
-  const description = resolveShareDescription({
-    generatedCopy,
-    caption: row.notes as string | null,
-    title,
-  });
+  const notes = (row.notes as string | null)?.trim() || "";
+  const city = (row.location_city as string | null)?.trim() || "";
+  const description =
+    resolveShareDescription({
+      generatedCopy,
+      caption: notes,
+      title,
+    }) ||
+    [notes, city].filter(Boolean).join(" · ") ||
+    `${title}${city ? ` in ${city}` : ""}`;
 
   const origin = publicSiteOrigin(opts?.pageOrigin);
   const details = requestServiceDetails(row.service_details);
@@ -71,12 +76,7 @@ export async function fetchJobRequestOgMeta(
       serviceDetails: details,
     }),
   );
-  const apiOrigin = (opts?.apiOrigin || "").replace(/\/$/, "");
-  const imageUrl = attachedImage
-    ? apiOrigin
-      ? `${apiOrigin}/api/og/job-request/${encodeURIComponent(cleanId)}/image`
-      : attachedImage
-    : categoryImage || brandMarkImageUrl(origin);
+  const imageUrl = attachedImage || categoryImage || brandMarkImageUrl(origin);
   const canonicalUrl = origin
     ? `${origin}/requests/${encodeURIComponent(cleanId)}`
     : `/requests/${encodeURIComponent(cleanId)}`;

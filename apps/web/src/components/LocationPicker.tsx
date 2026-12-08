@@ -304,10 +304,16 @@ export function LocationPicker({
     return (
       <div className="space-y-3">
         <label className={cn("text-sm font-medium", labelClassName)}>{label}</label>
-        <div className="flex items-center gap-2 rounded-lg border p-3">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          <span className="text-sm text-muted-foreground">Loading map...</span>
-        </div>
+        <Input
+          placeholder={placeholder || "Enter address"}
+          value={inputValue}
+          readOnly
+          className={cn("flex-1", inputClassName)}
+        />
+        <p className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          Loading map…
+        </p>
       </div>
     );
   }

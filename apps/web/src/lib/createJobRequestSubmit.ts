@@ -1,4 +1,6 @@
+import { apiUrl, PRODUCTION_API_BASE } from "@/lib/api";
 import { jobRequestCoordinates } from "@/lib/createJobFromRequestHelpCompose";
+import { schedulePublishedPostReview } from "@/lib/qualityReview";
 import { computeJobStartAtFromWhen } from "@/lib/createJobWhen";
 import {
   REQUEST_HELP_FOLLOW_UP_LABELS,
@@ -62,9 +64,39 @@ type CreateJobMediaDraft = {
 
 function isNetworkOrServerFailure(status: number | null, error: unknown): boolean {
   if (status == null || status === 0) return true;
-  if (status === 404 || status >= 500) return true;
+  // 405 = this host has no POST handler (SPA/static), so retry the real API / direct insert.
+  if (status === 404 || status === 405 || status >= 500) return true;
   const message = error instanceof Error ? error.message : String(error ?? "");
-  return /failed to fetch|network error|cannot connect/i.test(message);
+  return /failed to fetch|network error|cannot connect|method not allowed/i.test(message);
+}
+
+function jobImageStoragePathFromUrl(url: string): string | null {
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  const markers = [
+    "/object/public/job-images/",
+    "/object/sign/job-images/",
+    "/object/authenticated/job-images/",
+  ];
+  for (const marker of markers) {
+    const idx = trimmed.indexOf(marker);
+    if (idx >= 0) {
+      const path = trimmed.slice(idx + marker.length).split("?")[0];
+      return path ? decodeURIComponent(path) : null;
+    }
+  }
+  return null;
+}
+
+async function removeUploadedJobImages(urls: string[]): Promise<void> {
+  const paths = urls
+    .map(jobImageStoragePathFromUrl)
+    .filter((path): path is string => Boolean(path));
+  if (paths.length === 0) return;
+  const { error } = await supabase.storage.from("job-images").remove(paths);
+  if (error) {
+    console.error("[createJobRequest] failed to clean up uploaded images:", error);
+  }
 }
 
 function isKycError(message: string): boolean {
@@ -254,7 +286,7 @@ export function buildCreateJobPayload(
     service_details: serviceDetails,
     confirm_window_seconds: CONFIRM_WINDOW_SECONDS,
   };
-  const notes = draft.additional_notes.trim();
+  const notes = draft.additional_notes.trim().slice(0, 2000);
   if (notes) payload.notes = notes;
 
   if (hasBudget) {
@@ -278,18 +310,20 @@ class HttpStatusError extends Error {
   }
 }
 
-async function postJson(path: string, body: unknown): Promise<PostJobResult> {
-  const { data, error } = await getSupabaseSession();
-  if (error || !data.session?.access_token) {
-    throw new Error("Not authenticated. Please log in.");
-  }
+function jobPostUrls(path: string): string[] {
+  const normalized = path.startsWith("/") ? path : `/${path}`;
+  const urls = [apiUrl(normalized), `${PRODUCTION_API_BASE}${normalized}`];
+  return [...new Set(urls.filter(Boolean))];
+}
+
+async function postJsonTo(url: string, token: string, body: unknown): Promise<PostJobResult> {
   let res: Response;
   try {
-    res = await fetch(path, {
+    res = await fetch(url, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${data.session.access_token}`,
+        Authorization: `Bearer ${token}`,
       },
       body: JSON.stringify(body),
     });
@@ -312,6 +346,30 @@ async function postJson(path: string, body: unknown): Promise<PostJobResult> {
   return res.json() as Promise<PostJobResult>;
 }
 
+async function postJson(path: string, body: unknown): Promise<PostJobResult> {
+  const { data, error } = await getSupabaseSession();
+  if (error || !data.session?.access_token) {
+    throw new Error("Not authenticated. Please log in.");
+  }
+  const token = data.session.access_token;
+  const urls = jobPostUrls(path);
+  let lastErr: unknown = new Error("Failed to create request");
+  for (const url of urls) {
+    try {
+      return await postJsonTo(url, token, body);
+    } catch (err) {
+      lastErr = err;
+      const status = err instanceof HttpStatusError ? err.status : null;
+      if (status === 401 || status === 403) throw err;
+      const message = err instanceof Error ? err.message : "";
+      if (isKycError(message) && status !== 404 && status !== 405 && (status == null || status < 500)) {
+        throw err;
+      }
+    }
+  }
+  throw lastErr;
+}
+
 async function insertJobRequestDirectly(
   userId: string,
   payload: Record<string, unknown>,
@@ -320,6 +378,8 @@ async function insertJobRequestDirectly(
     client_id: userId,
     status: "ready",
     stage: "Request",
+    languages_pref: [],
+    requirements: [],
     ...payload,
   };
   const { data, error } = await supabase
@@ -352,7 +412,7 @@ async function insertLinkedRequestHelpProfilePost(params: {
   jobId: string;
   draft: CreateJobRequestDraft;
   imageUrls: string[];
-}): Promise<void> {
+}): Promise<string | null> {
   const volunteering =
     params.draft.budget_rate_type === "volunteer" || params.draft.volunteering;
   const budgetParsed = parseInt(params.draft.budget_amount, 10);
@@ -435,9 +495,9 @@ async function insertLinkedRequestHelpProfilePost(params: {
     .maybeSingle();
   if (error) {
     console.error("[createJobRequest] profile_post insert failed:", error);
-    return;
+    return null;
   }
-  if (!inserted?.id) return;
+  if (!inserted?.id) return null;
   const { error: linkErr } = await supabase
     .from("job_requests")
     .update({
@@ -450,6 +510,7 @@ async function insertLinkedRequestHelpProfilePost(params: {
   if (linkErr) {
     console.error("[createJobRequest] profile_post_id link failed:", linkErr);
   }
+  return inserted.id;
 }
 
 async function jobServiceDetailsForLink(
@@ -475,13 +536,22 @@ export async function submitCreateJobRequest(params: {
   userId: string;
   draft: CreateJobRequestDraft;
   media: CreateJobMediaDraft[];
+  onQualityBlocked?: (note: string) => void;
 }): Promise<SubmitCreateJobOutcome> {
   const imageUrls = await uploadCreateJobMedia(params.userId, params.media);
   const payload = buildCreateJobPayload(params.draft, imageUrls);
 
+  const fail = async (message: string, kyc = false): Promise<SubmitCreateJobOutcome> => {
+    await removeUploadedJobImages(imageUrls);
+    return kyc
+      ? { ok: false as const, kyc: true as const, message }
+      : { ok: false as const, message };
+  };
+
   const finishOk = async (jobId: string, confirmEndsAt: string) => {
+    let profilePostId: string | null = null;
     try {
-      await insertLinkedRequestHelpProfilePost({
+      profilePostId = await insertLinkedRequestHelpProfilePost({
         userId: params.userId,
         jobId,
         draft: params.draft,
@@ -490,21 +560,35 @@ export async function submitCreateJobRequest(params: {
     } catch (linkErr) {
       console.error("[createJobRequest] profile listing failed:", linkErr);
     }
+    if (profilePostId) {
+      schedulePublishedPostReview(
+        {
+          postType: "request_help",
+          title:
+            taskSummaryFromDraft(params.draft) ||
+            params.draft.service_type.replace(/_/g, " "),
+          text: params.draft.additional_notes.trim(),
+          images: imageUrls.filter((url) => /^https?:\/\//i.test(url)).slice(0, 3),
+          profilePostId,
+        },
+        params.onQualityBlocked,
+      );
+    }
     return { ok: true as const, jobId, confirmEndsAt };
   };
 
   const tryDirect = async (status: number | null, error: unknown) => {
     if (!isNetworkOrServerFailure(status, error)) {
       const message = error instanceof Error ? error.message : "Failed to create request";
-      if (isKycError(message)) return { ok: false as const, kyc: true as const, message };
-      return { ok: false as const, message };
+      if (isKycError(message)) return fail(message, true);
+      return fail(message);
     }
     try {
       const direct = await insertJobRequestDirectly(params.userId, payload);
       return finishOk(direct.job_id, direct.confirm_ends_at);
     } catch (directErr) {
       const message = directErr instanceof Error ? directErr.message : "Failed to create request";
-      return { ok: false as const, message };
+      return fail(message);
     }
   };
 
@@ -514,19 +598,18 @@ export async function submitCreateJobRequest(params: {
   } catch (firstErr) {
     const firstStatus = firstErr instanceof HttpStatusError ? firstErr.status : null;
     const firstMessage = firstErr instanceof Error ? firstErr.message : "";
-    if (isKycError(firstMessage) && firstStatus !== 404 && (firstStatus == null || firstStatus < 500)) {
-      return { ok: false, kyc: true, message: firstMessage };
+    if (
+      isKycError(firstMessage) &&
+      firstStatus !== 404 &&
+      firstStatus !== 405 &&
+      (firstStatus == null || firstStatus < 500)
+    ) {
+      return fail(firstMessage, true);
     }
-    if (!isNetworkOrServerFailure(firstStatus, firstErr) && firstStatus !== 404) {
-      return { ok: false, message: firstMessage || "Failed to create request" };
+    if (!isNetworkOrServerFailure(firstStatus, firstErr)) {
+      return fail(firstMessage || "Failed to create request");
     }
-    try {
-      const fallback = await postJson("/jobs", payload);
-      return finishOk(fallback.job_id, fallback.confirm_ends_at);
-    } catch (secondErr) {
-      const secondStatus = secondErr instanceof HttpStatusError ? secondErr.status : firstStatus;
-      return tryDirect(secondStatus, secondErr);
-    }
+    return tryDirect(firstStatus, firstErr);
   }
 }
 

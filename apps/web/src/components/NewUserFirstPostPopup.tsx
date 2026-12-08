@@ -19,6 +19,7 @@ import {
   COMMUNITY_SPOTLIGHT_CLOSED_EVENT,
   isAnnouncementOpen,
   isCommunitySpotlightPending,
+  isCommunitySpotlightSessionActive,
   NEW_USER_FIRST_POST_ID,
 } from "@/lib/featureAnnouncements";
 
@@ -79,7 +80,11 @@ export function NewUserFirstPostPopup() {
 
   useEffect(() => {
     const sync = () => {
-      setSpotlightSettled(!!user?.id && !isCommunitySpotlightPending(user.id));
+      setSpotlightSettled(
+        !!user?.id &&
+          !isCommunitySpotlightPending(user.id) &&
+          !isCommunitySpotlightSessionActive(),
+      );
     };
     sync();
     window.addEventListener(COMMUNITY_SPOTLIGHT_CLOSED_EVENT, sync);
@@ -101,7 +106,10 @@ export function NewUserFirstPostPopup() {
       setOpen(false);
       return;
     }
-    const id = window.setTimeout(() => setOpen(true), SHOW_DELAY_MS);
+    const id = window.setTimeout(() => {
+      closeAnnouncement(user.id, NEW_USER_FIRST_POST_ID);
+      setOpen(true);
+    }, SHOW_DELAY_MS);
     return () => window.clearTimeout(id);
   }, [eligible, user?.id]);
 
@@ -140,6 +148,7 @@ export function NewUserFirstPostPopup() {
   };
 
   const snooze = () => {
+    if (user?.id) closeAnnouncement(user.id, NEW_USER_FIRST_POST_ID);
     setSnoozed(true);
     setOpen(false);
   };

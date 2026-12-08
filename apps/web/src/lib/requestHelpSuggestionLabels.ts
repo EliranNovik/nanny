@@ -358,6 +358,14 @@ export const REQUEST_HELP_OPTION_LABELS: Record<string, string> = {
   "find_officiant": "Find an officiant or community contact",
   "find_venue": "Find a suitable venue",
   "coordinate_arrangements": "Coordinate practical arrangements",
+  "leaking_pipe": "Leaking pipe",
+  "kitchen_sink": "Kitchen sink",
+  "faucet_tap": "Faucet or tap",
+  "toilet": "Toilet",
+  "door_lock": "Door or lock",
+  "window": "Window",
+  "light_fixture": "Light or electrical",
+  "appliance": "Appliance",
 };
 
 export const REQUEST_HELP_FOLLOW_UP_LABELS: Record<string, string> = {
@@ -376,6 +384,7 @@ export const REQUEST_HELP_FOLLOW_UP_LABELS: Record<string, string> = {
   "how_much_paint": "How much needs painting?",
   "order_ready": "Is the order ready?",
   "item_description": "What\u2019s the item?",
+  "item_kind": "What needs fixing?",
   "dimensions": "Add dimensions",
   "stairs_lift": "Stairs or lift details",
   "moreSpecifically": "More specifically",

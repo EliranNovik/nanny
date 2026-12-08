@@ -38,6 +38,10 @@
             "comment": "In-app open help requests"
           },
           {
+            "/": "/jobs/*/open",
+            "comment": "Mobile push deep link for an open help request"
+          },
+          {
             "/": "/groups/*",
             "comment": "Group chat invites"
           }

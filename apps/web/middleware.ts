@@ -2,11 +2,10 @@
  * Serve Open Graph HTML to link-preview crawlers for shared posts and requests.
  */
 const OG_CRAWLER_UA =
-  /facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|TelegramBot|Discordbot|applebot|Pinterest|Googlebot|bingbot|Embedly|Iframely|redditbot|Google-InspectionTool|Google-PageRenderer/i;
+  /WhatsApp|facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|TelegramBot|Discordbot|applebot|Pinterest|Googlebot|bingbot|Embedly|Iframely|redditbot|Google-InspectionTool|Google-PageRenderer/i;
 
 function isOgCrawler(ua: string): boolean {
-  if (OG_CRAWLER_UA.test(ua)) return true;
-  return /^WhatsApp\//i.test(ua.trim());
+  return OG_CRAWLER_UA.test(ua);
 }
 
 const PROFILE_POST_UUID_RE =

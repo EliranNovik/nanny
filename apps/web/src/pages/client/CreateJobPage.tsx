@@ -650,10 +650,24 @@ export default function CreateJobPage() {
           volunteering: jobData.budget_rate_type === "volunteer",
         },
         media: composeMedia,
+        onQualityBlocked: (note) => {
+          addToast({
+            title: "Post was removed",
+            description: note,
+            variant: "warning",
+            duration: 12000,
+          });
+        },
       });
       if (!result.ok) {
         setError(result.message);
         if (result.kyc) setKycBlocked(true);
+        addToast({
+          title: result.kyc ? t("createJob.nav.verifyNow") : t("createJob.errors.failed"),
+          description: result.message,
+          variant: "error",
+          duration: 12000,
+        });
         setLoading(false);
         return;
       }
@@ -670,6 +684,12 @@ export default function CreateJobPage() {
     } catch (err) {
       const message = err instanceof Error ? err.message : t("createJob.errors.failed");
       setError(message);
+      addToast({
+        title: t("createJob.errors.failed"),
+        description: message,
+        variant: "error",
+        duration: 12000,
+      });
       setLoading(false);
     }
   }
@@ -1042,28 +1062,23 @@ export default function CreateJobPage() {
         })}
       />
     );
+    const photoDescribe = (
+      <DescribeHelpFromPhotoButton
+        category={jobData.service_type}
+        variant="inline"
+        hasExistingText={jobData.additional_notes.trim().length > 0}
+        onPhotoFile={(file) => handleMediaPick([file])}
+        onDescription={(description) => updateField("additional_notes", description)}
+      />
+    );
     return (
       <div className="space-y-3">
         {compact ? null : (
-          <>
-            <p className="text-sm text-muted-foreground">{t("createJob.need.describeHint")}</p>
-            <DescribeHelpFromPhotoButton
-              category={jobData.service_type}
-              onDescription={(description) => updateField("additional_notes", description)}
-            />
-          </>
+          <p className="text-sm text-muted-foreground">{t("createJob.need.describeHint")}</p>
         )}
-        {compact ? (
-          <>
-            {textarea}
-            {aiWrite}
-          </>
-        ) : (
-          <>
-            {aiWrite}
-            {textarea}
-          </>
-        )}
+        {textarea}
+        {aiWrite}
+        <div className="px-1">{photoDescribe}</div>
       </div>
     );
   }
@@ -1508,13 +1523,28 @@ export default function CreateJobPage() {
       >
         <div
           className={cn(
-            "mx-auto flex w-full max-w-2xl items-center gap-3 px-4 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-3",
+            "mx-auto flex w-full max-w-2xl items-end gap-3 px-4 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-3",
             "xl:max-w-[70rem] xl:gap-10",
             aiWriterOpen && "xl:max-w-2xl",
           )}
         >
           <div className={cn(PREVIEW_COL_CLASS, aiWriterOpen && "xl:hidden")} aria-hidden />
-          <div className="flex min-w-0 flex-1 items-center gap-3 xl:max-w-2xl">
+          <div className="flex min-w-0 flex-1 flex-col gap-2 xl:max-w-2xl">
+          {error ? (
+            <div className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              <p>{error}</p>
+              {kycBlocked ? (
+                <Button
+                  type="button"
+                  className="mt-2 h-10 rounded-xl bg-orange-600 font-bold text-white hover:bg-orange-700"
+                  onClick={() => navigate(roleAccountVerifyPath(profile?.role ?? "client"))}
+                >
+                  {t("createJob.nav.verifyNow")}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+          <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
             className="inline-flex h-[3.35rem] shrink-0 items-center gap-0.5 px-1 text-[15px] font-semibold text-zinc-700 transition-colors hover:text-zinc-900 active:scale-[0.98] dark:text-zinc-200 dark:hover:text-white sm:h-14"
@@ -1548,6 +1578,7 @@ export default function CreateJobPage() {
               )}
             </span>
           </button>
+          </div>
           </div>
         </div>
       </div>

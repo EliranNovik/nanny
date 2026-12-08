@@ -10,11 +10,10 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.join(__dirname, "dist");
 
 const OG_CRAWLER_UA =
-  /facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|TelegramBot|Discordbot|applebot|Pinterest|Googlebot|bingbot|Embedly|Iframely|redditbot|Google-InspectionTool|Google-PageRenderer/i;
+  /WhatsApp|facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|TelegramBot|Discordbot|applebot|Pinterest|Googlebot|bingbot|Embedly|Iframely|redditbot|Google-InspectionTool|Google-PageRenderer/i;
 
 function isOgCrawler(ua) {
-  if (OG_CRAWLER_UA.test(ua)) return true;
-  return /^WhatsApp\//i.test(String(ua).trim());
+  return OG_CRAWLER_UA.test(String(ua || ""));
 }
 
 const PROFILE_POST_UUID_RE =

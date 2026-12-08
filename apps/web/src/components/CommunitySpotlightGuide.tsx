@@ -7,6 +7,7 @@ import {
   closeCommunitySpotlight,
   COMMUNITY_WELCOME_CLOSED_EVENT,
   isCommunitySpotlightPending,
+  setCommunitySpotlightSessionActive,
 } from "@/lib/featureAnnouncements";
 import { profileHasCurrentLegalAcceptance } from "@/lib/legalAcceptance";
 
@@ -98,10 +99,20 @@ export function CommunitySpotlightGuide() {
 
   const finish = () => {
     if (user?.id) closeCommunitySpotlight(user.id);
+    setCommunitySpotlightSessionActive(false);
     setStep(null);
     setRect(null);
     setSession((value) => value + 1);
   };
+
+  useEffect(() => {
+    if (step == null) {
+      setCommunitySpotlightSessionActive(false);
+      return;
+    }
+    setCommunitySpotlightSessionActive(true);
+    if (user?.id) closeCommunitySpotlight(user.id);
+  }, [step, user?.id]);
 
   useEffect(() => {
     if (!ready) return;

@@ -118,9 +118,9 @@ const CreateJobSchema = z.object({
   location_lat: z.number().min(-90).max(90).optional().nullable(),
   location_lng: z.number().min(-180).max(180).optional().nullable(),
   // Expo "I am flexible" (not_sure) omits these; web may still send JSON null.
-  start_at: z.string().datetime().optional().nullable(),
+  start_at: z.string().min(1).max(40).optional().nullable(),
   when_timeframe: z.enum(VALID_WHEN_TIMEFRAMES).optional().nullable(),
-  custom_when_at: z.string().datetime().optional().nullable(),
+  custom_when_at: z.string().min(1).max(40).optional().nullable(),
   languages_pref: z.array(z.string().max(50)).max(10).default([]),
   requirements: z.array(z.string().max(100)).max(20).default([]),
   budget_min: z.number().int().min(0).max(100_000).optional().nullable(),
@@ -133,6 +133,12 @@ const CreateJobSchema = z.object({
 function finiteCoord(v: unknown): number | null {
   const n = typeof v === "string" ? Number(v) : v;
   return typeof n === "number" && Number.isFinite(n) ? n : null;
+}
+
+function toIsoDateTime(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const parsed = new Date(value);
+  return Number.isFinite(parsed.getTime()) ? parsed.toISOString() : null;
 }
 
 /** Pickup point from service_details, else the client's profile pin. */
@@ -252,10 +258,8 @@ jobsRouter.post("/", async (req: Request, res: Response): Promise<void> => {
       status: "ready",
       stage: "Request" as const,
       ...payload,
-      start_at: payload.start_at ? new Date(payload.start_at).toISOString() : null,
-      custom_when_at: payload.custom_when_at
-        ? new Date(payload.custom_when_at).toISOString()
-        : null,
+      start_at: toIsoDateTime(payload.start_at),
+      custom_when_at: toIsoDateTime(payload.custom_when_at),
     })
     .select(JOB_SAFE_FIELDS)
     .single();

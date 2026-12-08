@@ -106,7 +106,26 @@ export const REQUEST_HELP_CHIP_CATALOG: Record<string, ChipDef[]> = {
         },
       ],
     },
-    { slug: "fix_something", followUps: [{ key: "item_description", required: true, kind: "text" }] },
+    {
+      slug: "fix_something",
+      followUps: [
+        {
+          key: "item_kind",
+          required: true,
+          options: [
+            "leaking_pipe",
+            "kitchen_sink",
+            "faucet_tap",
+            "toilet",
+            "door_lock",
+            "window",
+            "light_fixture",
+            "appliance",
+            "other",
+          ],
+        },
+      ],
+    },
     {
       slug: "paint_touch_up",
       followUps: [

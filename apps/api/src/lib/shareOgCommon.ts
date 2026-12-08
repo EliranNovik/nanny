@@ -2,6 +2,7 @@ export const PROFILE_POST_UUID_RE =
   /[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i;
 
 export const PUBLIC_PROFILE_MEDIA_BUCKET = "public-profile-media";
+export const JOB_IMAGES_BUCKET = "job-images";
 
 const SERVICE_CATEGORY_LABELS: Record<string, string> = {
   cleaning: "Cleaning",
@@ -171,6 +172,24 @@ export function publicProfileMediaObjectUrl(storagePath: string): string {
   return `${supabaseUrl}/storage/v1/object/public/${PUBLIC_PROFILE_MEDIA_BUCKET}/${encodedPath}`;
 }
 
+export function jobImagesObjectUrl(storagePath: string): string {
+  const supabaseUrl = (process.env.SUPABASE_URL ?? "").replace(/\/$/, "");
+  const clean = storagePath.replace(/^\/+/, "").replace(/^job-images\//, "");
+  return `${supabaseUrl}/storage/v1/object/public/${JOB_IMAGES_BUCKET}/${encodeStoragePath(clean)}`;
+}
+
+/** Resolve a request/post media path or URL to an absolute public image URL. */
+export function absoluteJobShareImageUrl(candidate: string | null | undefined): string | null {
+  const trimmed = String(candidate || "").trim();
+  if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith("data:")) return trimmed;
+  const clean = trimmed.replace(/^\/+/, "");
+  if (clean.startsWith(`${PUBLIC_PROFILE_MEDIA_BUCKET}/`)) {
+    return publicProfileMediaObjectUrl(clean.slice(PUBLIC_PROFILE_MEDIA_BUCKET.length + 1));
+  }
+  return jobImagesObjectUrl(clean);
+}
+
 export function publicProfileMediaRenderUrl(storagePath: string): string {
   const supabaseUrl = (process.env.SUPABASE_URL ?? "").replace(/\/$/, "");
   const encodedPath = encodeStoragePath(storagePath);
@@ -276,7 +295,6 @@ export type ShareOgMeta = {
 };
 
 const VIDEO_EXT_RE = /\.(mp4|mov|webm|m4v)(\?|$)/i;
-const IMAGE_EXT_RE = /\.(jpe?g|png|webp|gif|heic|avif)(\?|$)/i;
 
 function mediaUrlFromUnknown(value: unknown): string | null {
   if (typeof value === "string" && value.trim()) return value.trim();
@@ -310,11 +328,11 @@ export function firstRequestImageUrl(
       if (url) urls.push(url);
     }
   }
-  const photo = urls.find((url) => IMAGE_EXT_RE.test(url) && !VIDEO_EXT_RE.test(url));
-  if (photo) return photo;
+  const photo = urls.find((url) => !VIDEO_EXT_RE.test(url));
+  if (photo) return absoluteJobShareImageUrl(photo);
   const video = urls.find((url) => VIDEO_EXT_RE.test(url));
-  if (video) return `${video.split("?")[0]}.jpg`;
-  return urls[0] ?? null;
+  if (video) return absoluteJobShareImageUrl(`${video.split("?")[0]}.jpg`);
+  return urls[0] ? absoluteJobShareImageUrl(urls[0]) : null;
 }
 
 export function buildShareOgHtml(meta: ShareOgMeta): string {

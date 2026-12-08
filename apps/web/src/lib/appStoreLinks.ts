@@ -79,10 +79,18 @@ export function tryOpenTebnuApp(appUrl: string): () => void {
   if (typeof window === "undefined") return () => {};
   if (isShareCrawler()) return () => {};
   if (detectMobileStorePlatform() === "other") return () => {};
+  // Safari/Chrome already get universal links from AASA / assetlinks.
+  // In-app browsers (WhatsApp, Instagram, …) often ignore those, so try the scheme.
   if (!isInAppBrowser()) return () => {};
 
+  const iframe = document.createElement("iframe");
+  iframe.style.display = "none";
+  iframe.src = appUrl;
+  document.body.appendChild(iframe);
   window.location.href = appUrl;
-  return () => {};
+  return () => {
+    iframe.remove();
+  };
 }
 
 /**

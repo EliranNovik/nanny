@@ -516,7 +516,8 @@ export function CreateJobCityAutocomplete({
       <div className="space-y-2">
         <div className="flex gap-2">
           <Input
-            disabled
+            readOnly
+            value={confirmedCity}
             placeholder={label || "City search unavailable"}
             className={cn(
               fieldHeightClass,
@@ -537,14 +538,22 @@ export function CreateJobCityAutocomplete({
 
   if (!isLoaded) {
     return (
-      <div
-        className={cn(
-          "flex items-center gap-2 rounded-xl border border-slate-200/90 bg-white px-3 dark:border-white/[0.12] dark:bg-white/[0.04]",
-          fieldHeightClass,
-        )}
-      >
-        <Loader2 className="h-5 w-5 shrink-0 animate-spin text-muted-foreground" />
-        <span className="text-sm text-muted-foreground">Loading city search…</span>
+      <div className="space-y-2">
+        <Input
+          readOnly
+          value={confirmedCity}
+          placeholder="Loading city search…"
+          className={cn(
+            fieldHeightClass,
+            "border-slate-200/90 bg-white dark:border-white/[0.12] dark:bg-white/[0.04]",
+            textSizeClass,
+            inputClassName,
+          )}
+        />
+        <p className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          Loading city search…
+        </p>
       </div>
     );
   }

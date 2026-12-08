@@ -1,6 +1,7 @@
 import sharp from "sharp";
 import {
   publicProfileMediaObjectUrl,
+  JOB_IMAGES_BUCKET,
   PUBLIC_PROFILE_MEDIA_BUCKET,
 } from "./shareOgCommon";
 import { supabaseAdmin } from "../supabase";
@@ -57,9 +58,9 @@ export async function loadShareImageBuffer(
   const trimmed = urlOrPath.trim();
   if (!trimmed) return null;
   if (/^https?:\/\//i.test(trimmed)) {
-    const jobPath = storagePathFromPublicUrl(trimmed, "job-images");
+    const jobPath = storagePathFromPublicUrl(trimmed, JOB_IMAGES_BUCKET);
     if (jobPath) {
-      const fromBucket = await downloadBucketObject("job-images", jobPath);
+      const fromBucket = await downloadBucketObject(JOB_IMAGES_BUCKET, jobPath);
       if (fromBucket) return fromBucket;
     }
     const profilePath = storagePathFromPublicUrl(trimmed, PUBLIC_PROFILE_MEDIA_BUCKET);
@@ -72,6 +73,9 @@ export async function loadShareImageBuffer(
   if (trimmed.startsWith("data:")) {
     return loadRemoteImageBuffer(trimmed);
   }
+  const jobPath = trimmed.replace(/^\/+/, "").replace(new RegExp(`^${JOB_IMAGES_BUCKET}/`), "");
+  const fromJob = await downloadBucketObject(JOB_IMAGES_BUCKET, jobPath);
+  if (fromJob) return fromJob;
   return loadPublicProfileMediaBuffer(trimmed);
 }
 

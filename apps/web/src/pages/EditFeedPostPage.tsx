@@ -17,6 +17,7 @@ import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/context/AuthContext";
 import { LocationPicker } from "@/components/LocationPicker";
 import { DualLocationPicker } from "@/components/DualLocationPicker";
+import { CreateJobCityAutocomplete } from "@/components/CreateJobCityAutocomplete";
 import {
   PUBLIC_PROFILE_MEDIA_BUCKET,
   publicProfileMediaPublicUrl,
@@ -1312,6 +1313,46 @@ export default function EditFeedPostPage({ kind }: { kind: EditKind }) {
                             }
                           />
                         ) : (
+                          <CreateJobCityAutocomplete
+                            confirmedCity={location.address}
+                            isConfirmed={Boolean(location.address.trim())}
+                            onPickCity={(selection) =>
+                              setLocation({
+                                address: selection.label,
+                                lat: selection.lat,
+                                lng: selection.lng,
+                              })
+                            }
+                            onInvalidateSelection={() =>
+                              setLocation({ address: "", lat: null, lng: null })
+                            }
+                            size="compact"
+                          />
+                        )}
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5">
+                        <label className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-zinc-500">
+                          <MapPin className="h-3.5 w-3.5" />
+                          Location
+                        </label>
+                        {postTypeId === "request_help" || postTypeId === "offer_service" ? (
+                          <CreateJobCityAutocomplete
+                            confirmedCity={location.address}
+                            isConfirmed={Boolean(location.address.trim())}
+                            onPickCity={(selection) =>
+                              setLocation({
+                                address: selection.label,
+                                lat: selection.lat,
+                                lng: selection.lng,
+                              })
+                            }
+                            onInvalidateSelection={() =>
+                              setLocation({ address: "", lat: null, lng: null })
+                            }
+                            size="compact"
+                          />
+                        ) : (
                           <LocationPicker
                             label="Location"
                             value={{
@@ -1326,32 +1367,8 @@ export default function EditFeedPostPage({ kind }: { kind: EditKind }) {
                                 lng: v.lng ?? null,
                               })
                             }
-                            requireSelection
                           />
                         )}
-                      </div>
-                    ) : (
-                      <div className="space-y-1.5">
-                        <label className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-zinc-500">
-                          <MapPin className="h-3.5 w-3.5" />
-                          Location
-                        </label>
-                        <LocationPicker
-                          label="Location"
-                          value={{
-                            address: location.address,
-                            lat: location.lat ?? undefined,
-                            lng: location.lng ?? undefined,
-                          }}
-                          onChange={(v) =>
-                            setLocation({
-                              address: v.address,
-                              lat: v.lat ?? null,
-                              lng: v.lng ?? null,
-                            })
-                          }
-                          requireSelection
-                        />
                       </div>
                     )}
                   </div>

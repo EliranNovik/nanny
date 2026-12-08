@@ -44,6 +44,19 @@ function mediaPublicUrl(supabaseUrl, storagePath) {
   return `${supabaseUrl.replace(/\/$/, "")}/storage/v1/object/public/public-profile-media/${encodeStoragePath(trimmed.replace(/^\/+/, ""))}`;
 }
 
+function jobMediaPublicUrl(supabaseUrl, storagePath) {
+  if (!storagePath || typeof storagePath !== "string") return null;
+  const trimmed = storagePath.trim();
+  if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith("data:")) return trimmed;
+  let clean = trimmed.replace(/^\/+/, "");
+  if (clean.startsWith("public-profile-media/")) {
+    return mediaPublicUrl(supabaseUrl, clean.slice("public-profile-media/".length));
+  }
+  if (clean.startsWith("job-images/")) clean = clean.slice("job-images/".length);
+  return `${supabaseUrl.replace(/\/$/, "")}/storage/v1/object/public/job-images/${encodeStoragePath(clean)}`;
+}
+
 function looksLikeVideo(path, mediaType) {
   if (mediaType === "video") return true;
   if (mediaType === "image") return false;
@@ -98,7 +111,7 @@ function collectDetailUrls(value, out = []) {
   return out;
 }
 
-function firstImageFromDetails(supabaseUrl, details) {
+function firstImageFromDetails(supabaseUrl, details, resolveUrl = mediaPublicUrl) {
   let obj = details;
   if (typeof obj === "string") {
     try {
@@ -114,13 +127,13 @@ function firstImageFromDetails(supabaseUrl, details) {
   }
   for (const raw of urls) {
     if (looksLikeVideo(raw, null)) continue;
-    const url = mediaPublicUrl(supabaseUrl, raw);
+    const url = resolveUrl(supabaseUrl, raw);
     if (url) return url;
   }
   for (const raw of urls) {
     if (!looksLikeVideo(raw, null)) continue;
     const poster = `${String(raw).split("?")[0]}.jpg`;
-    const url = mediaPublicUrl(supabaseUrl, poster);
+    const url = resolveUrl(supabaseUrl, poster);
     if (url) return url;
   }
   return null;
@@ -173,11 +186,12 @@ function generatedCopy(raw) {
 export default async function handler(req, res) {
   const id = parseShareId(req.query.id);
   const kind = String(req.query.kind || "post").trim();
+  if (!id) return res.status(404).send("Not found");
+
   const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
   const key =
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
     process.env.VITE_SUPABASE_ANON_KEY;
-  if (!supabaseUrl || !key || !id) return res.status(404).send("Not found");
 
   const host = req.headers["x-forwarded-host"] || req.headers.host || "www.tebnu.com";
   const proto = req.headers["x-forwarded-proto"] || "https";
@@ -194,47 +208,50 @@ export default async function handler(req, res) {
     kind === "request" ? `/requests/${encodeURIComponent(id)}` : `/offers/${encodeURIComponent(id)}`;
 
   if (kind === "request") {
-    const reqUrl = `${supabaseUrl.replace(/\/$/, "")}/rest/v1/job_requests?id=eq.${encodeURIComponent(id)}&select=id,notes,service_type,service_details,location_address,city,client_id&limit=1`;
-    const r = await fetch(reqUrl, { headers });
-    const [row] = r.ok ? await r.json() : [];
-    if (!row) return res.status(404).send("Not found");
+    let row = null;
+    if (supabaseUrl && key) {
+      try {
+        const reqUrl = `${supabaseUrl.replace(/\/$/, "")}/rest/v1/job_requests?id=eq.${encodeURIComponent(id)}&select=id,notes,service_type,service_details,location_city,client_id,ai_generated_copy&limit=1`;
+        const r = await fetch(reqUrl, { headers });
+        [row] = r.ok ? await r.json() : [];
+      } catch {
+        row = null;
+      }
+    }
+    const copy = generatedCopy(row?.ai_generated_copy) || { title: "", short: "", preview: "" };
+    const serviceLabel = String(row?.service_type || "help").replace(/_/g, " ");
+    const prettyService = serviceLabel.charAt(0).toUpperCase() + serviceLabel.slice(1);
+    const notes = flatten(row?.notes);
+    const city = flatten(row?.location_city);
+    title = truncate(copy.title || `Help with ${prettyService}`, 90);
+    description = truncate(
+      copy.short ||
+        copy.preview ||
+        notes ||
+        [prettyService, city].filter(Boolean).join(" in ") ||
+        `${siteName} help request`,
+      180,
+    );
 
-    let author = null;
-    if (row.client_id) {
-      const pr = await fetch(
-        `${supabaseUrl.replace(/\/$/, "")}/rest/v1/profiles?id=eq.${encodeURIComponent(row.client_id)}&select=full_name,photo_url&limit=1`,
-        { headers },
-      );
-      [author] = pr.ok ? await pr.json() : [];
+    const attachedImage = firstImageFromDetails(supabaseUrl, row?.service_details, jobMediaPublicUrl);
+    const categoryImage = row?.service_type
+      ? `${origin}/images/share-category/${encodeURIComponent(String(row.service_type))}.jpg`
+      : null;
+    image = attachedImage || categoryImage || `${origin}/tebnu-mark.png`;
+  } else {
+    let post = null;
+    if (supabaseUrl && key) {
+      try {
+        const postUrl = `${supabaseUrl.replace(/\/$/, "")}/rest/v1/profile_posts?id=eq.${encodeURIComponent(id)}&select=id,caption,storage_path,media_type,post_metadata,author_id,post_type_id,custom_category,ai_generated_copy&limit=1`;
+        const r = await fetch(postUrl, { headers });
+        [post] = r.ok ? await r.json() : [];
+      } catch {
+        post = null;
+      }
     }
 
-    const serviceLabel = String(row.service_type || "Help request").replace(/_/g, " ");
-    title = `Help with ${serviceLabel.charAt(0).toUpperCase() + serviceLabel.slice(1)}`;
-    description = flatten(row.notes) || row.location_address || row.city || `${siteName} community request`;
-    const attachedImage = firstImageFromDetails(supabaseUrl, row.service_details);
-    const apiBase = (
-      process.env.API_BASE_URL ||
-      process.env.OG_API_BASE_URL ||
-      process.env.VITE_API_BASE_URL ||
-      ""
-    )
-      .split(",")[0]
-      .trim()
-      .replace(/\/$/, "");
-    image =
-      (attachedImage && apiBase
-        ? `${apiBase}/api/og/job-request/${encodeURIComponent(id)}/image`
-        : attachedImage) ||
-      attachedImage ||
-      `${origin}/tebnu-mark.png`;
-  } else {
-    const postUrl = `${supabaseUrl.replace(/\/$/, "")}/rest/v1/profile_posts?id=eq.${encodeURIComponent(id)}&select=id,caption,storage_path,media_type,post_metadata,author_id,post_type_id,custom_category,ai_generated_copy&limit=1`;
-    const r = await fetch(postUrl, { headers });
-    const [post] = r.ok ? await r.json() : [];
-    if (!post) return res.status(404).send("Not found");
-
     let author = null;
-    if (post.author_id) {
+    if (post?.author_id && supabaseUrl && key) {
       const pr = await fetch(
         `${supabaseUrl.replace(/\/$/, "")}/rest/v1/profiles?id=eq.${encodeURIComponent(post.author_id)}&select=full_name,photo_url&limit=1`,
         { headers },
@@ -243,10 +260,10 @@ export default async function handler(req, res) {
     }
 
     const authorName = author?.full_name?.trim() || "Member";
-    const meta = post.post_metadata && typeof post.post_metadata === "object" ? post.post_metadata : {};
-    const copy = generatedCopy(post.ai_generated_copy);
+    const meta = post?.post_metadata && typeof post.post_metadata === "object" ? post.post_metadata : {};
+    const copy = generatedCopy(post?.ai_generated_copy);
     const eventName = flatten(meta.event_name);
-    const caption = flatten(post.caption || meta.title || "");
+    const caption = flatten(post?.caption || meta.title || "");
     title = truncate(
       copy?.title ||
         eventName ||
@@ -266,7 +283,7 @@ export default async function handler(req, res) {
       (m) => m && looksLikeVideo(m.storage_path, m.media_type) && m.storage_path,
     );
     const firstVideoPath =
-      (looksLikeVideo(post.storage_path, post.media_type) && post.storage_path) ||
+      (looksLikeVideo(post?.storage_path, post?.media_type) && post.storage_path) ||
       firstVideoItem?.storage_path ||
       null;
     if (firstVideoPath) {
@@ -277,7 +294,7 @@ export default async function handler(req, res) {
       process.env.API_BASE_URL ||
       process.env.OG_API_BASE_URL ||
       process.env.VITE_API_BASE_URL ||
-      ""
+      "https://mamalama-backend.onrender.com"
     )
       .split(",")[0]
       .trim()
@@ -293,8 +310,35 @@ export default async function handler(req, res) {
   }
 
   const canonical = `${origin}${canonicalPath}`;
+  const viewUrl =
+    kind === "request"
+      ? `${origin}/open-requests/${encodeURIComponent(id)}`
+      : canonical;
   const flatTitle = truncate(title, 90);
-  const flatDescription = truncate(description, 180);
+  const flatDescription = truncate(description, 180) || flatTitle;
+  const ua = String(req.headers["user-agent"] || "");
+  const isBot =
+    /bot|crawler|spider|facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|TelegramBot|Discordbot|Applebot|Googlebot|bingbot|Embedly|Iframely|redditbot|Google-InspectionTool|Google-PageRenderer|WhatsApp/i.test(
+      ua,
+    ) && !/iPhone|iPad|iPod|Android/i.test(ua);
+  const isMobile = /iPhone|iPad|iPod|Android/i.test(ua);
+  const inApp = /FBAN|FBAV|Instagram|Line\/|Twitter|WhatsApp|Messenger/i.test(ua);
+  const appUrl =
+    !isBot && isMobile && inApp
+      ? kind === "request"
+        ? `tebnu://jobs/${id}/open`
+        : `tebnu://offers/${id}`
+      : "";
+  const refreshTag = isBot
+    ? ""
+    : appUrl
+      ? ""
+      : `<meta http-equiv="refresh" content="0;url=${viewUrl}">`;
+  const landingScript = isBot
+    ? ""
+    : appUrl
+      ? `<script>(function(){var a=${JSON.stringify(appUrl)},w=${JSON.stringify(viewUrl)};try{location.href=a;}catch(e){}setTimeout(function(){if(document.visibilityState==="visible")location.replace(w);},900);})();</script>`
+      : `<script>location.replace(${JSON.stringify(viewUrl)})</script>`;
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.setHeader("Cache-Control", "public, max-age=60, s-maxage=60");
   res.send(`<!doctype html><html><head>
@@ -315,6 +359,7 @@ ${videoUrl ? `<meta property="og:video" content="${escapeHtml(videoUrl)}">` : ""
 <meta name="twitter:description" content="${escapeHtml(flatDescription)}">
 <meta name="twitter:image" content="${escapeHtml(image)}">
 <link rel="canonical" href="${canonical}">
-<meta http-equiv="refresh" content="0;url=${canonical}">
-</head><body><a href="${canonical}">${escapeHtml(flatTitle)}</a></body></html>`);
+${refreshTag}
+${landingScript}
+</head><body><a href="${viewUrl}">${escapeHtml(flatTitle)}</a></body></html>`);
 }

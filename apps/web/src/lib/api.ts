@@ -1,22 +1,32 @@
 import { getSupabaseSession, supabase } from "./supabase";
 
+/** Production API host. Never fall back to localhost in a shipped web build. */
+export const PRODUCTION_API_BASE = "https://mamalama-backend.onrender.com";
+
+function isLocalApiHost(url: string): boolean {
+  return url.includes("localhost:4000") || url.includes("127.0.0.1:4000");
+}
+
 /** In dev, route local API calls through the Vite proxy (same-origin). */
 function resolveApiBase(): string {
-  const configured = import.meta.env.VITE_API_BASE_URL?.trim();
+  const configured = import.meta.env.VITE_API_BASE_URL?.trim().replace(/\/$/, "") || "";
   if (import.meta.env.DEV) {
-    if (
-      !configured ||
-      configured.includes("localhost:4000") ||
-      configured.includes("127.0.0.1:4000")
-    ) {
+    if (!configured || isLocalApiHost(configured)) {
       return "";
     }
     return configured;
   }
-  return configured || "http://localhost:4000";
+  if (configured && !isLocalApiHost(configured)) return configured;
+  return PRODUCTION_API_BASE;
 }
 
 const base = resolveApiBase();
+
+/** Absolute API URL, using the same base as apiPost (Render in production). */
+export function apiUrl(path: string): string {
+  const normalized = path.startsWith("/") ? path : `/${path}`;
+  return `${base}${normalized}`;
+}
 
 async function authHeader(): Promise<Record<string, string>> {
   try {

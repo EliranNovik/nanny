@@ -57,6 +57,22 @@ export function isCommunitySpotlightPending(userId: string): boolean {
   return isAnnouncementOpen(userId, COMMUNITY_SPOTLIGHT_ID);
 }
 
+let spotlightSessionActive = false;
+
+export function isCommunitySpotlightSessionActive(): boolean {
+  return spotlightSessionActive;
+}
+
+export function setCommunitySpotlightSessionActive(active: boolean): void {
+  spotlightSessionActive = active;
+  if (active) return;
+  try {
+    window.dispatchEvent(new CustomEvent(COMMUNITY_SPOTLIGHT_CLOSED_EVENT));
+  } catch {
+    /* ignore */
+  }
+}
+
 export function closeCommunitySpotlight(userId: string): void {
   closeAnnouncement(userId, COMMUNITY_SPOTLIGHT_ID);
   try {

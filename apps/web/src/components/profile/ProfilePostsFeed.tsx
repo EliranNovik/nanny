@@ -2997,6 +2997,8 @@ export function ComposeModal({
                   <DescribeHelpFromPhotoButton
                     category={requestHelpCategory}
                     disabled={submitting}
+                    variant="inline"
+                    hasExistingText={caption.trim().length > 0}
                     onDescription={(description) =>
                       setCaption(description.slice(0, POST_FREE_TEXT_MAX_CHARS))
                     }
