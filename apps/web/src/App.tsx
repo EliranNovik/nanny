@@ -26,8 +26,8 @@ import { NotificationListener } from "@/components/NotificationListener";
 import { IncomingRequestToastListener } from "@/components/IncomingRequestToastListener";
 import { ReportIssueModal } from "@/components/ReportIssueModal";
 import { AiFeaturesPopup } from "@/components/AiFeaturesPopup";
-import { CommunityWelcomeModal } from "@/components/CommunityWelcomeModal";
 import { CommunitySpotlightGuide } from "@/components/CommunitySpotlightGuide";
+import { NewUserFirstPostPopup } from "@/components/NewUserFirstPostPopup";
 import { SessionAnalyticsInit } from "@/components/SessionAnalyticsInit";
 import { AppBootSplash } from "@/components/AppBootSplash";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -331,6 +331,8 @@ function PageLayoutWithHeader() {
     isFindHelperPath ||
     isPostDetailPath ||
     isHomePath ||
+    pathname === "/client/create" ||
+    pathname.startsWith("/client/create/") ||
     pathname.startsWith("/chat/") ||
     pathname === "/admin" ||
     pathname.startsWith("/admin/");
@@ -960,8 +962,8 @@ export default function App() {
                       <DesktopSidePanel />
                       <BottomNav />
                       <ReportIssueModal />
-                      <CommunityWelcomeModal />
                       <CommunitySpotlightGuide />
+                      <NewUserFirstPostPopup />
                       <AiFeaturesPopup />
                     </ReportIssueProvider>
                     </DesktopSidePanelProvider>

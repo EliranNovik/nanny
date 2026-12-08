@@ -40,6 +40,7 @@ export interface CreateJobCityAutocompleteProps {
   isConfirmed: boolean;
   onPickCity: (selection: CityPlaceSelection) => void;
   onInvalidateSelection: () => void;
+  onInputChange?: (value: string) => void;
   /** Parent-driven GPS (e.g. OpenStreetMap). Omit to use built-in Google geocoder. */
   onGpsClick?: () => void;
   /** Required when `onGpsClick` is provided. Ignored when using built-in GPS. */
@@ -71,6 +72,7 @@ export function CreateJobCityAutocomplete({
   isConfirmed,
   onPickCity,
   onInvalidateSelection,
+  onInputChange,
   onGpsClick,
   gpsLoading: externalGpsLoading = false,
   inputClassName,
@@ -210,6 +212,7 @@ export function CreateJobCityAutocomplete({
 
   const handleInputChange = (value: string) => {
     setInputValue(value);
+    onInputChange?.(value);
     if (suppressInvalidateRef.current) return;
     onInvalidateSelection();
     fetchPredictions(value);
@@ -353,7 +356,7 @@ export function CreateJobCityAutocomplete({
         : null
       : isConfirmed
         ? "City selected. Change the text only if you want to pick a different city."
-        : null;
+        : "Pick a city from the list, or type yours.";
 
   const inputClass = cn(
     fieldHeightClass,

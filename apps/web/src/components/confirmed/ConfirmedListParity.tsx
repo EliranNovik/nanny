@@ -41,6 +41,14 @@ import {
 } from "@/components/profile/PublicProfileAppFeatures";
 import { bidirectionalTextProps } from "@/lib/textDirection";
 import { useToast } from "@/components/ui/toast";
+import { DiscoverHomeOffersForYou } from "@/components/discover/DiscoverHomeOffersForYou";
+import { isolatedOpenRequestPath } from "@/lib/jobRequestShare";
+import { editOpenRequestPath } from "@/lib/editPostPaths";
+import {
+  categoryIllustrationSrc,
+  helpCategoryIdFromServiceDetails,
+} from "@/lib/discoverCategoryTileIcons";
+import type { DiscoverHomeCategoryFilter } from "@/lib/discoverHomeCategoryFilter";
 
 type FreelancerProfile = {
   bio: string | null;
@@ -144,18 +152,29 @@ function FakeStaticMap() {
   );
 }
 
-function StaticMapHero({ job, freelancers }: { job: any; freelancers: Freelancer[] }) {
+function StaticMapHero({
+  job,
+  freelancers,
+  searchLabel,
+  categoryImageSrc,
+}: {
+  job: any;
+  freelancers: Freelancer[];
+  searchLabel?: string;
+  categoryImageSrc?: string | null;
+}) {
   const [, tick] = useState(0);
   useEffect(() => {
     const id = window.setInterval(() => tick((value) => value + 1), 1000);
     return () => window.clearInterval(id);
   }, []);
-  const category = serviceCategoryLabel(job?.service_type).toLowerCase();
+  const category = (searchLabel || serviceCategoryLabel(job?.service_type)).toLowerCase();
   const location = job?.location_city?.trim();
   const pickup = job?.service_type === "pickup_delivery";
 
   return (
-    <section className="relative h-[min(26vh,220px)] min-h-[168px] w-full overflow-hidden">
+    <div className="flex w-full justify-center px-4 pt-1 md:px-10">
+    <section className="relative h-[min(28vh,240px)] min-h-[176px] w-full max-w-[40rem] overflow-hidden rounded-[28px] shadow-[0_10px_32px_rgba(15,23,42,0.12)] dark:shadow-none">
       <FakeStaticMap />
       {pickup ? (
         <>
@@ -172,8 +191,12 @@ function StaticMapHero({ job, freelancers }: { job: any; freelancers: Freelancer
           ))}
           <span className="absolute inset-5 rounded-full border border-emerald-500/50" />
           <span className="absolute inset-[33px] rounded-full border border-emerald-500/60" />
-          <span className="absolute left-1/2 top-1/2 flex h-[46px] w-[46px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-[3px] border-white bg-orange-500 text-white shadow-lg">
-            <Radar className="h-[26px] w-[26px]" />
+          <span className="absolute left-1/2 top-1/2 flex h-[52px] w-[52px] -translate-x-1/2 -translate-y-1/2 items-center justify-center overflow-hidden rounded-full border-[3px] border-white bg-white shadow-lg">
+            {categoryImageSrc ? (
+              <img src={categoryImageSrc} alt="" className="h-full w-full object-cover" />
+            ) : (
+              <Radar className="h-[26px] w-[26px] text-orange-500" />
+            )}
           </span>
         </div>
       )}
@@ -195,9 +218,10 @@ function StaticMapHero({ job, freelancers }: { job: any; freelancers: Freelancer
         <Clock3 className="h-[18px] w-[18px]" /> {elapsed(job?.created_at)}
       </div>
       <p className="absolute inset-x-4 bottom-3 z-30 text-center text-[15px] font-semibold text-white">
-        Searching for {category} help {location ? `near ${location}` : "near you"}…
+        Searching for {category} {location ? `near ${location}` : "near you"}…
       </p>
     </section>
+    </div>
   );
 }
 
@@ -224,7 +248,7 @@ function PageSkeleton({ onBack }: { onBack: () => void }) {
         <div className="h-4 w-[132px] animate-pulse rounded bg-muted" />
         <div className="ml-auto h-9 w-[52px] animate-pulse rounded-full bg-muted" />
       </header>
-      <div className="relative h-[min(26vh,220px)] min-h-[168px] overflow-hidden"><FakeStaticMap /><div className="absolute inset-0 bg-white/25 dark:bg-black/25" /><div className="absolute left-1/2 top-1/2 h-24 w-24 -translate-x-1/2 -translate-y-1/2 animate-pulse rounded-full bg-muted/80" /></div>
+      <div className="flex w-full justify-center px-4 pt-1"><div className="relative h-[min(28vh,240px)] min-h-[176px] w-full max-w-[40rem] overflow-hidden rounded-[28px]"><FakeStaticMap /><div className="absolute inset-0 bg-white/25 dark:bg-black/25" /><div className="absolute left-1/2 top-1/2 h-24 w-24 -translate-x-1/2 -translate-y-1/2 animate-pulse rounded-full bg-muted/80" /></div></div>
       <div className="flex gap-2 px-3 py-4">{[72, 82, 62].map((w) => <div key={w} className="h-9 animate-pulse rounded-full bg-muted" style={{ width: w }} />)}</div>
       <div className="grid grid-cols-1 gap-2.5 px-2.5 md:grid-cols-2 xl:grid-cols-3">{[0, 1, 2, 3].map((key) => <RowSkeleton key={key} />)}</div>
     </main>
@@ -458,34 +482,102 @@ export default function ConfirmedListParity() {
     }
     return serviceCategoryLabel(job.service_type);
   }, [job]);
+  const offersCategoryFilter = useMemo((): DiscoverHomeCategoryFilter => {
+    const type = job?.service_type;
+    if (isServiceCategoryId(type) && type !== "other_help") return type;
+    return "other_help";
+  }, [job?.service_type]);
+  const offersOtherSubFilter = useMemo(() => {
+    if (job?.service_type !== "other_help") return null;
+    return helpCategoryIdFromServiceDetails(job?.service_details) ?? null;
+  }, [job?.service_details, job?.service_type]);
+  const offersViewerLocation = useMemo(() => {
+    const lat = Number(job?.location_lat);
+    const lng = Number(job?.location_lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+    return { lat, lng, city: job?.location_city ?? null };
+  }, [job?.location_city, job?.location_lat, job?.location_lng]);
+  const onlineCount = useMemo(
+    () => freelancers.filter((item) => isFreelancerInActive24hLiveWindow(item.freelancer_profiles)).length,
+    [freelancers],
+  );
+  const unreadCount = 0;
+  const showStatusChips = freelancers.length > 0 || onlineCount > 0 || unreadCount > 0;
+  const categoryImageSrc = useMemo(
+    () =>
+      categoryIllustrationSrc(
+        job?.service_type,
+        helpCategoryIdFromServiceDetails(job?.service_details),
+      ),
+    [job?.service_details, job?.service_type],
+  );
 
   if (loading) return <PageSkeleton onBack={() => navigate(-1)} />;
 
   return (
-    <main className="relative min-h-screen bg-white pb-[calc(88px+env(safe-area-inset-bottom))] dark:bg-black">
+    <main
+      data-confirmed-live-request-page=""
+      className="relative flex min-h-[calc(100dvh-var(--app-mobile-header-stack)-1.5rem)] flex-col bg-white pb-[calc(88px+env(safe-area-inset-bottom))] dark:bg-black"
+    >
       <header className="flex min-h-[58px] items-center gap-2 px-2 pb-2 pt-[max(8px,env(safe-area-inset-top))]">
         <button onClick={() => navigate(-1)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" aria-label="Back"><ChevronLeft className="h-6 w-6" /></button>
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
-          {isServiceCategoryId(job?.service_type) ? <img src={getServiceCategoryImage(job.service_type)} alt="" className="h-[34px] w-[34px] shrink-0 rounded-full object-cover" /> : <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600"><HelpCircle className="h-[22px] w-[22px]" /></span>}
+          <img src={categoryImageSrc} alt="" className="h-[34px] w-[34px] shrink-0 rounded-full bg-muted object-cover" />
           <h1 className="truncate text-base font-extrabold">{categoryLabel || "Live request"}</h1>
         </div>
         <button onClick={stopRequest} disabled={deleting} className="flex h-9 min-w-[52px] items-center justify-center rounded-full bg-red-500/15 px-3 text-[13px] font-extrabold text-red-500/75">{deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Stop"}</button>
       </header>
-      <StaticMapHero job={job} freelancers={freelancers} />
-      <section className="flex flex-wrap gap-2 px-3 py-4">
-        {freelancers.length ? <span className="inline-flex h-9 items-center gap-2 rounded-full bg-black/[.06] px-3 text-[15px] font-extrabold dark:bg-white/[.06]"><Users className="h-5 w-5" />{freelancers.length} helper{freelancers.length === 1 ? "" : "s"}</span> : null}
-        <button onClick={() => navigate(`/client/helpers?category=${encodeURIComponent(job?.service_type || "")}`)} className="inline-flex h-9 items-center gap-2 rounded-full bg-green-500/15 px-3 text-[15px] font-extrabold text-green-600"><span className="h-2.5 w-2.5 rounded-full bg-green-500" />{freelancers.filter((item) => isFreelancerInActive24hLiveWindow(item.freelancer_profiles)).length} online</button>
-        <span className="inline-flex h-9 items-center gap-2 rounded-full bg-[#25282f] px-3 text-[15px] font-extrabold text-white"><MessageCircle className="h-[18px] w-[18px]" />0</span>
+      <StaticMapHero job={job} freelancers={freelancers} searchLabel={categoryLabel} categoryImageSrc={categoryImageSrc} />
+      <div className="flex w-full flex-1 flex-col items-center justify-center px-6">
+        {showStatusChips ? (
+          <section className="flex flex-wrap items-center justify-center gap-2 py-4">
+            {freelancers.length ? <span className="inline-flex h-9 items-center gap-2 rounded-full bg-black/[.06] px-3 text-[15px] font-extrabold dark:bg-white/[.06]"><Users className="h-5 w-5" />{freelancers.length} helper{freelancers.length === 1 ? "" : "s"}</span> : null}
+            {onlineCount > 0 ? (
+              <button onClick={() => navigate(`/client/helpers?category=${encodeURIComponent(job?.service_type || "")}`)} className="inline-flex h-9 items-center gap-2 rounded-full bg-green-500/15 px-3 text-[15px] font-extrabold text-green-600"><span className="h-2.5 w-2.5 rounded-full bg-green-500" />{onlineCount} online</button>
+            ) : null}
+            {unreadCount > 0 ? (
+              <span className="inline-flex h-9 items-center gap-2 rounded-full bg-[#25282f] px-3 text-[15px] font-extrabold text-white"><MessageCircle className="h-[18px] w-[18px]" />{unreadCount}</span>
+            ) : null}
+          </section>
+        ) : null}
+        {error ? <div className="mb-3 w-full max-w-md rounded-xl bg-red-500/10 p-3 text-center text-sm text-red-600">{error}</div> : null}
+        {helpersLoading || freelancers.length ? (
+          <section className="grid w-full max-w-3xl grid-cols-1 gap-2.5 md:grid-cols-2">
+            {helpersLoading ? [0, 1, 2].map((key) => <RowSkeleton key={key} />) : freelancers.map((helper) => {
+              const stat = replyStats[helper.id];
+              return <ApplicantRow key={helper.id} helper={helper} gallery={gallery[helper.id] || []} replyLabel={respondsWithinCardLabel(stat?.avg_seconds, stat?.sample_count)} onClick={() => setSelected(helper)} />;
+            })}
+          </section>
+        ) : null}
+        {!helpersLoading && !freelancers.length ? (
+          <section className="flex flex-col items-center justify-center px-5 py-8 text-center">
+            <Hourglass className="mx-auto h-10 w-10 text-muted-foreground" />
+            <h2 className="mt-4 text-lg font-extrabold">No confirmations yet</h2>
+            <button onClick={() => navigate("/community/feed")} className="mt-6 h-12 rounded-[14px] bg-emerald-600 px-5 font-bold text-white">View or share posts</button>
+            <div>
+              <button onClick={() => jobId && navigate(editOpenRequestPath(jobId))} className="mt-3 rounded-full bg-muted px-4 py-2 text-sm font-bold">Add media</button>
+            </div>
+          </section>
+        ) : null}
+      </div>
+      <section className="mt-auto w-full border-t border-zinc-200/75 px-4 pb-2 pt-8 dark:border-zinc-800">
+        <DiscoverHomeOffersForYou
+          layout="carousel"
+          showSortButton={false}
+          hideWhenEmpty
+          fallbackToAllWhenEmpty
+          categoryFilter={offersCategoryFilter}
+          otherSubFilter={offersOtherSubFilter}
+          viewerLocation={offersViewerLocation}
+        />
       </section>
-      {error ? <div className="mx-2.5 mb-3 rounded-xl bg-red-500/10 p-3 text-sm text-red-600">{error}</div> : null}
-      <section className="grid grid-cols-1 gap-2.5 px-2.5 md:grid-cols-2 xl:grid-cols-3">
-        {helpersLoading ? [0, 1, 2].map((key) => <RowSkeleton key={key} />) : freelancers.map((helper) => {
-          const stat = replyStats[helper.id];
-          return <ApplicantRow key={helper.id} helper={helper} gallery={gallery[helper.id] || []} replyLabel={respondsWithinCardLabel(stat?.avg_seconds, stat?.sample_count)} onClick={() => setSelected(helper)} />;
-        })}
-      </section>
-      {!helpersLoading && !freelancers.length ? <section className="px-5 py-10 text-center"><Hourglass className="mx-auto h-10 w-10 text-muted-foreground" /><h2 className="mt-4 text-lg font-extrabold">No confirmations yet</h2><button onClick={() => navigate("/community/feed")} className="mt-6 h-12 rounded-[14px] bg-emerald-600 px-5 font-bold text-white">View or share posts</button><div><button onClick={() => navigate(`/jobs/${jobId}/details?edit=1`)} className="mt-3 rounded-full bg-muted px-4 py-2 text-sm font-bold">Add media</button></div></section> : null}
-      <button onClick={() => navigate(`/jobs/${jobId}/details`)} className="fixed bottom-[max(18px,env(safe-area-inset-bottom))] right-[max(16px,env(safe-area-inset-right))] z-40 flex h-[52px] min-w-[88px] items-center justify-center rounded-full bg-background px-[22px] shadow-xl" aria-label="Add more information to your request"><List className="h-7 w-7" /></button>
+      <button
+        onClick={() => jobId && navigate(isolatedOpenRequestPath(jobId))}
+        className="fixed bottom-[max(18px,env(safe-area-inset-bottom))] right-[max(16px,env(safe-area-inset-right))] z-40 flex h-[52px] min-w-[88px] items-center justify-center rounded-full bg-background px-[22px] shadow-xl"
+        aria-label="Open post details"
+      >
+        <List className="h-7 w-7" />
+      </button>
       <ProfileSheet helper={selected} profile={profile} loading={profileLoading} busy={busy} onClose={() => !busy && setSelected(null)} onDecline={() => void decline()} onSelect={() => void selectAndChat()} onProfile={() => { if (selected) { setSelected(null); navigate(`/profile/${encodeURIComponent(selected.id)}`); } }} />
     </main>
   );

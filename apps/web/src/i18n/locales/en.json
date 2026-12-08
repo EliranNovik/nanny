@@ -10,6 +10,7 @@
     "closeSearch": "Close search",
     "openSearch": "Open search",
     "back": "Back",
+    "backToHome": "Back to home",
     "showMore": "Show more",
     "more": "More",
     "showLess": "Show less",
@@ -108,10 +109,13 @@
     "helperRequestsBody": "Requests from people nearby show up here."
   },
   "legalAcceptance": {
-    "title": "Review our updated terms",
-    "description": "Before continuing, confirm your age and accept the current legal documents.",
+    "title": "Agree to our terms",
+    "titleUpdated": "Review our updated terms",
+    "description": "Confirm you are 18+ and accept the Terms and Privacy Policy to continue.",
+    "descriptionUpdated": "We've updated our terms. Confirm your age and accept the current legal documents.",
     "age": "I confirm that I am at least 18 years old.",
     "agreeBefore": "I have read and agree to the",
+    "oneCheckbox": "I am 18+ and agree to the",
     "and": "and acknowledge the",
     "continue": "Accept and continue",
     "required": "You must confirm that you are 18+ and accept the Terms and Privacy Policy.",
@@ -243,13 +247,34 @@
     "emailPlaceholder": "you@example.com",
     "password": "Password",
     "passwordPlaceholder": "Min. 6 characters",
+    "confirmPassword": "Confirm password",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "agreeTerms": "I am 18+ and agree to the Terms and Privacy Policy.",
+    "stepNeed": "Request",
+    "titleNeed": "What do you need help with?",
+    "subtitleNeed": "Pick a category so we can start your request. You can skip this.",
+    "needNote": "Describe it in one line (optional)",
+    "skipNeed": "Skip for now",
+    "cityHint": "Pick a city from the list, or type yours.",
+    "settingUpConnecting": "Connecting…",
+    "settingUpSaving": "Saving your profile…",
+    "settingUpReady": "Almost ready…",
     "createAccount": "Create Account",
     "creatingAccount": "Creating Account...",
+    "verifyEmail": {
+      "title": "Confirm your email",
+      "body": "Please confirm your email before posting. Open the link we sent, then try again.",
+      "resend": "Resend email",
+      "sent": "Email sent. Check your inbox."
+    },
     "errors": {
       "nameCityRequired": "Please enter your name and pick your city from the list",
-      "cityRequired": "Please pick your city from the list before continuing",
+      "cityRequired": "Please pick a city from the list, or type your city",
       "emailPasswordRequired": "Please fill in email and password",
       "passwordShort": "Password must be at least 6 characters",
+      "passwordMismatch": "Passwords don't match",
+      "agreeTerms": "Please confirm you are 18+ and agree to the terms",
       "signUpFailed": "Failed to create account. Please try again.",
       "signInAfterSignUpFailed": "Account created but sign-in failed. Please try logging in.",
       "missingProfile": "Missing required profile information. Please complete the form.",
@@ -400,26 +425,16 @@
     "eyebrow": "Post your request",
     "titles": {
       "default": "Post your request",
-      "step1": "Type of help",
-      "step2": "Type of Care",
-      "step3": "Location",
-      "step4": "Time Duration",
-      "step5": "Budget",
-      "step6": "When",
-      "step7": "Additional details",
-      "step8": "Photos & videos",
-      "step9": "Service Details"
+      "step1": "Category",
+      "step2": "What they need",
+      "step3": "When and budget",
+      "step4": "Review and place"
     },
     "tips": {
-      "1": "Pick the category that best matches what you need — you can post another request anytime.",
-      "2": "One-time is for a single visit; part-time and regular suit ongoing or repeating help.",
-      "3": "Pick your city from the suggestions (or GPS). Free text alone won’t unlock the next step.",
-      "4": "Choose a duration that fits the visit; helpers use it to decide if they can commit.",
-      "5": "Add a budget if you have one in mind — you can skip this and continue.",
-      "6": "When do you need help? Choose Now for urgent requests.",
-      "7": "Add any extra details that might help — or skip if you're all set.",
-      "8": "Photos or videos are optional but can clarify the job.",
-      "9": "Specific details get faster, better matches — add anything that clarifies the task."
+      "1": "Pick a category. There is no generic Other — choose a specific type of help.",
+      "2": "Pick suggestion chips and answer follow-ups, or write a description or add a photo.",
+      "3": "Choose Now or I’m flexible. Budget is optional — add an amount, a rate, or volunteer.",
+      "4": "Check the summary, set a place, then post your request."
     },
     "serviceDescriptions": {
       "cleaning": "Professional home care",
@@ -473,15 +488,22 @@
       "optionalHint": "Optional — leave blank to continue without a budget.",
       "label": "Budget",
       "perHour": "per hour",
-      "fixed": "fixed"
+      "fixed": "fixed",
+      "volunteer": "Volunteer",
+      "none": "No budget set"
     },
     "when": {
       "options": {
         "now": "Now",
+        "not_sure": "I’m flexible",
         "today": "Today",
         "tomorrow": "Tomorrow",
         "this_week": "This week",
         "custom": "Custom"
+      },
+      "hints": {
+        "now": "Need help as soon as possible",
+        "not_sure": "Whenever a helper is free"
       },
       "pickDate": "Pick a date",
       "dialogTitle": "When do you need help?"
@@ -493,6 +515,7 @@
     "media": {
       "hint": "Optional — add photos or videos to show the job.",
       "addButton": "Add photos or videos",
+      "addPhotos": "Add photos",
       "removeAria": "Remove media"
     },
     "pickup": {
@@ -507,9 +530,35 @@
     },
     "nav": {
       "back": "Back",
-      "next": "Next Step",
+      "next": "Next",
       "skip": "Skip",
-      "submit": "Post My Request Now"
+      "submit": "Post request",
+      "verifyNow": "Verify now"
+    },
+    "need": {
+      "chipsHint": "What do you need help with?",
+      "describeHint": "Or skip the chips and write a description or add a photo."
+    },
+    "review": {
+      "task": "Task",
+      "when": "When",
+      "budget": "Budget",
+      "description": "Description",
+      "descriptionEmpty": "Add a description helpers can act on",
+      "taskFallback": "Help request"
+    },
+    "preview": {
+      "title": "Live preview",
+      "hint": "How helpers will see your request",
+      "justNow": "Just now"
+    },
+    "place": {
+      "profileCity": "Use {{city}} from your profile",
+      "useProfile": "Use profile location"
+    },
+    "errors": {
+      "signIn": "Sign in to post a request.",
+      "failed": "Failed to create request"
     },
     "liveNow": "{{count}} Live Now",
     "toast": {
@@ -655,11 +704,24 @@
     "locationBody": "Set your city and service area in settings before going live.",
     "errorTitle": "Could not go live"
   },
+  "firstPostPrompt": {
+    "eyebrow": "Your main button",
+    "createIntroTitle": "Create is how you start on Tebnu",
+    "clientTitle": "Post your first request",
+    "helperTitle": "Post your first offer",
+    "clientBody": "Use Create anytime to post a request, share an update, or start an action. Pick a category and get started.",
+    "helperBody": "Use Create anytime to post an offer, share an update, or start an action. Pick a category and get started.",
+    "pickRequest": "What do you need help with?",
+    "pickOffer": "What can you help with?",
+    "getStarted": "Get started",
+    "later": "Maybe later"
+  },
   "discover": {
     "whatAreYouHereFor": "What are you here for?",
     "getHelpNow": "Get help now",
     "helpOthersNow": "Help others now",
     "myRequests": "My requests",
+    "myOffers": "My offers",
     "myRequestsSubtitle": "Your open help requests",
     "myHelpLive": "My help live",
     "myHelpLiveSubtitle": "Active help sessions with a confirmed helper",

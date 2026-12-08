@@ -28,8 +28,20 @@ export const queryKeys = {
     [...queryKeys.jobs, "discoverOpen", excludeUserId ?? "none", limit] as const,
 
   /** Get help mobile — offer_service posts for the "Offers for you" carousel. */
-  discoverOffersForYou: (excludeUserId?: string | null, limit = 10) =>
-    [...queryKeys.communityFeed, "offersForYou", excludeUserId ?? "anon", limit] as const,
+  discoverOffersForYou: (
+    excludeUserId?: string | null,
+    limit = 10,
+    categoryFilter: string = "all",
+    otherSubFilter: string | null = null,
+  ) =>
+    [
+      ...queryKeys.communityFeed,
+      "offersForYou",
+      excludeUserId ?? "anon",
+      limit,
+      categoryFilter,
+      otherSubFilter ?? "none",
+    ] as const,
 
   /** Explore "Live help now" cards — scoped by viewer + mode so hire/work cache independently. */
   exploreLiveHelp: (userId: string | undefined, mode: "hire" | "work") =>

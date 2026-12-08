@@ -34,6 +34,7 @@ import { WhatIsTebnuDialog } from "@/components/WhatIsTebnuDialog";
 import { ContactUsButton } from "@/components/ContactUsButton";
 import { Footer } from "@/components/Footer";
 import OnboardingPage from "@/pages/OnboardingPage";
+import { useIsMinMd } from "@/hooks/useIsMinMd";
 import { cn } from "@/lib/utils";
 import { DEFAULT_DESCRIPTION, DEFAULT_TITLE, usePageSeo } from "@/lib/seo";
 import {
@@ -51,7 +52,6 @@ import { useForceLightTheme } from "@/context/ThemeContext";
 import { useLandingPagePreview } from "@/hooks/data/useLandingPagePreview";
 import { LandingCreamHero } from "@/components/landing/LandingCreamHero";
 import { LandingOffersCarousel } from "@/components/landing/LandingOffersCarousel";
-import { LandingSignupPopup } from "@/components/landing/LandingSignupPopup";
 import {
   HIRE_CATEGORY_TILE_UI,
   OTHER_HELP_SUBCATEGORY_UI,
@@ -547,6 +547,7 @@ export default function LandingPage() {
     image: "/images/landing-hero-og-v3.jpg",
   });
   const navigate = useNavigate();
+  const isMdUp = useIsMinMd();
   const { t, i18n } = useTranslation();
   // Dark mode is intentionally disabled on the landing page for now.
   useForceLightTheme();
@@ -744,14 +745,19 @@ export default function LandingPage() {
           <LandingCreamHero
             onFindHelp={handleHiringHelper}
             onOfferHelp={handleSearchingForJob}
+            showSignupForm={!isMdUp}
           />
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-y-12 z-40 hidden w-px bg-gradient-to-b from-transparent via-zinc-300 to-transparent end-[min(400px,34vw)] md:block dark:via-zinc-700"
-          />
-          <aside className="absolute inset-y-0 end-0 z-30 hidden w-[min(400px,34vw)] flex-col overflow-y-auto border-s border-zinc-200/70 bg-[#FAF6EF] scrollbar-hide dark:border-zinc-800 dark:bg-[#09090b] md:flex">
-            <OnboardingPage embedded />
-          </aside>
+          {isMdUp ? (
+            <>
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-y-12 z-40 w-px bg-gradient-to-b from-transparent via-zinc-300 to-transparent end-[min(400px,34vw)] dark:via-zinc-700"
+              />
+              <aside className="absolute inset-y-0 end-0 z-30 flex w-[min(400px,34vw)] flex-col overflow-y-auto border-s border-zinc-200/70 bg-[#FAF6EF] scrollbar-hide dark:border-zinc-800 dark:bg-[#09090b]">
+                <OnboardingPage embedded />
+              </aside>
+            </>
+          ) : null}
         </section>
 
         <LandingOffersCarousel />
@@ -1545,7 +1551,7 @@ export default function LandingPage() {
 
         <section className="px-5 pb-20 pt-10 sm:px-8 md:pb-28 lg:px-12">
           <div className="relative mx-auto grid max-w-[82rem] overflow-hidden rounded-[2.5rem] bg-[#F26822] shadow-[0_30px_80px_-45px_rgba(194,65,12,0.7)] md:min-h-[25rem] md:grid-cols-[1.05fr_0.95fr]">
-            <div className="relative z-10 flex flex-col justify-center px-7 py-12 text-white sm:px-10 md:px-14 md:py-16">
+            <div className="relative z-10 flex flex-col justify-center px-7 py-12 text-white sm:px-10 md:px-14 md:py-16 md:pb-28">
               <p className="text-xs font-black uppercase tracking-[0.28em] text-orange-100">
                 {t("landing.communityCta.eyebrow")}
               </p>
@@ -1555,7 +1561,7 @@ export default function LandingPage() {
               <p className="mt-5 max-w-lg text-lg font-medium leading-relaxed text-orange-50/90">
                 {t("landing.communityCta.description")}
               </p>
-              <div className="mt-8 flex flex-wrap items-center gap-4">
+              <div className="mt-8 flex flex-wrap items-center gap-4 md:hidden">
                 <button
                   type="button"
                   onClick={handleHiringHelper}
@@ -1582,11 +1588,29 @@ export default function LandingPage() {
               />
               <div className="absolute inset-0 bg-gradient-to-b from-[#F26822]/35 via-transparent to-[#F26822]/10 md:bg-gradient-to-r md:from-[#F26822] md:via-[#F26822]/20 md:to-transparent" />
             </div>
+            <div className="pointer-events-none absolute inset-x-0 bottom-8 z-20 hidden justify-center md:flex lg:bottom-10">
+              <div className="pointer-events-auto flex items-center gap-1 rounded-full bg-black/25 p-1.5 shadow-[0_22px_50px_-20px_rgba(0,0,0,0.55)] ring-1 ring-white/30 backdrop-blur-xl">
+                <button
+                  type="button"
+                  onClick={handleHiringHelper}
+                  className="inline-flex h-14 items-center gap-2 rounded-full bg-white px-8 text-[16px] font-black tracking-tight text-orange-600 shadow-[0_10px_24px_-12px_rgba(0,0,0,0.45)] transition hover:-translate-y-0.5 hover:bg-orange-50"
+                >
+                  {t("landing.communityCta.getHelp")}
+                  <ArrowUpRight className="h-5 w-5 rtl:-scale-x-100" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSearchingForJob}
+                  className="inline-flex h-14 items-center gap-2 rounded-full px-8 text-[16px] font-black tracking-tight text-white transition hover:bg-white/15"
+                >
+                  {t("landing.communityCta.helpOthers")}
+                  <ArrowUpRight className="h-5 w-5 rtl:-scale-x-100" />
+                </button>
+              </div>
+            </div>
           </div>
         </section>
       </main>
-
-      <LandingSignupPopup />
 
       <Footer />
     </div>

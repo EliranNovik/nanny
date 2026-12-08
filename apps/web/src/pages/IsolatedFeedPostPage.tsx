@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { PanelRightOpen } from "lucide-react";
+import { PanelRightOpen, Pencil } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { PageFrame } from "@/components/page-frame";
 import {
   AuthorPostsSidePanel,
@@ -20,6 +20,7 @@ import { useGuestAuthPrompt } from "@/context/GuestAuthPromptContext";
 import { useTabletViewport } from "@/hooks/useIsTabletViewport";
 import { parseProfilePostShareId } from "@/lib/profilePostShare";
 import { parseJobRequestShareId } from "@/lib/jobRequestShare";
+import { editOpenRequestPath, editProfilePostPath } from "@/lib/editPostPaths";
 import type { ViewerLocation } from "@/lib/globalFeedPostUi";
 import { getProfilePostMediaItems } from "@/lib/profilePostMedia";
 import { publicProfileMediaPublicUrl } from "@/lib/publicProfileMedia";
@@ -35,6 +36,7 @@ type IsolatedKind = "offer" | "request" | "post";
 
 export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
   const { id: rawId } = useParams<{ id: string }>();
+  const navigate = useNavigate();
   const { t } = useTranslation();
   const { user, profile } = useAuth();
   const { openGuestAuthPrompt } = useGuestAuthPrompt();
@@ -143,6 +145,24 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
         ) : null}
         <main className="min-h-0 w-full flex-1 overflow-y-auto overscroll-y-contain [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <div className={user ? "mx-auto w-full max-w-5xl px-1.5 pb-24 pt-4 md:px-6 md:pb-10" : "w-full px-4 pb-24 pt-4 md:px-8 md:pb-10"}>
+            {user && focusedPost && focusedPost.author_id === user.id ? (
+              <div className="mb-4 flex justify-end px-1.5 md:px-0">
+                <button
+                  type="button"
+                  onClick={() =>
+                    navigate(
+                      focusedPost.source === "job_request"
+                        ? editOpenRequestPath(focusedPost.id)
+                        : editProfilePostPath(focusedPost.id),
+                    )
+                  }
+                  className="inline-flex h-11 items-center gap-2 rounded-full bg-orange-600 px-5 text-sm font-extrabold text-white shadow-sm transition hover:bg-orange-700"
+                >
+                  <Pencil className="h-4 w-4" />
+                  {kind === "request" ? "Edit request" : "Edit post"}
+                </button>
+              </div>
+            ) : null}
             <ProfilePostsFeed
               appearance="discover"
               plainCards

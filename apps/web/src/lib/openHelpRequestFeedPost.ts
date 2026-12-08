@@ -23,7 +23,13 @@ function videoPosterUrl(videoUrl: string): string {
 function absoluteJobMediaUrl(candidate: string): string | null {
   const trimmed = candidate.trim();
   if (!trimmed) return null;
-  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith("data:")) return trimmed;
+  if (
+    /^https?:\/\//i.test(trimmed) ||
+    trimmed.startsWith("data:") ||
+    trimmed.startsWith("blob:")
+  ) {
+    return trimmed;
+  }
   // Storage path from older / mobile clients — resolve against known public buckets.
   const clean = trimmed.replace(/^\/+/, "");
   if (!clean) return null;

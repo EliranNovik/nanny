@@ -5,6 +5,7 @@ export const COMMUNITY_WELCOME_ID = "community-welcome-v1";
 export const COMMUNITY_WELCOME_CLOSED_EVENT = "community-welcome-closed";
 export const COMMUNITY_SPOTLIGHT_ID = "community-spotlight-v1";
 export const COMMUNITY_SPOTLIGHT_CLOSED_EVENT = "community-spotlight-closed";
+export const NEW_USER_FIRST_POST_ID = "new-user-first-post-v1";
 
 function storageKey(userId: string) {
   return `feature_announcements_closed_v1_${userId}`;

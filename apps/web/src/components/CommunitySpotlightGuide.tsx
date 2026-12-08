@@ -7,11 +7,20 @@ import {
   closeCommunitySpotlight,
   COMMUNITY_WELCOME_CLOSED_EVENT,
   isCommunitySpotlightPending,
-  isCommunityWelcomePending,
 } from "@/lib/featureAnnouncements";
 import { profileHasCurrentLegalAcceptance } from "@/lib/legalAcceptance";
 
-const HIDDEN_ON = ["/onboarding", "/login", "/signup", "/register", "/auth", "/admin", "/reset-password"];
+const HIDDEN_ON = [
+  "/onboarding",
+  "/login",
+  "/signup",
+  "/register",
+  "/auth",
+  "/admin",
+  "/reset-password",
+  "/client/create",
+  "/freelancer/create",
+];
 
 type GuideStep = {
   target: string;
@@ -48,9 +57,8 @@ export function CommunitySpotlightGuide() {
   const isClient = profile?.role === "client";
   const hidden = HIDDEN_ON.some((path) => pathname.startsWith(path));
   const pending = !!user?.id && isCommunitySpotlightPending(user.id);
-  const welcomeDone = !!user?.id && !isCommunityWelcomePending(user.id);
   const legalOk = !!profile && profileHasCurrentLegalAcceptance(profile);
-  const ready = (isClient || isFreelancer) && pending && welcomeDone && legalOk && !hidden && revision >= 0;
+  const ready = (isClient || isFreelancer) && pending && legalOk && !hidden && revision >= 0;
   const home = isFreelancer ? "/freelancer/home" : "/client/home";
 
   const steps = useMemo<GuideStep[]>(

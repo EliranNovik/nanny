@@ -1,0 +1,344 @@
+/** Chip catalog for the 4-step post-a-request wizard. Keys are service_type, or other_type when service_type is other_help. */
+
+export type FollowUpKind = "text" | "chips" | "addresses";
+
+export type FollowUpDef = {
+  key: string;
+  required?: boolean;
+  multi?: boolean;
+  options?: string[];
+  kind?: FollowUpKind;
+};
+
+export type ChipDef = {
+  slug: string;
+  followUps?: FollowUpDef[];
+};
+
+const HOME_SIZE: FollowUpDef = {
+  key: "home_size",
+  required: true,
+  options: ["studio", "one_bedroom", "two_bedrooms", "three_bedrooms", "four_plus"],
+};
+
+const PEOPLE_COUNT: FollowUpDef = {
+  key: "people_count",
+  required: true,
+  options: ["people_1_2", "people_3_5", "people_6_10", "people_11_plus"],
+};
+
+const CHILDREN_AGES: FollowUpDef = {
+  key: "children_ages",
+  required: true,
+  multi: true,
+  options: ["age_under_1", "age_1_2", "age_3_5", "age_6_9", "age_10_plus"],
+};
+
+const DURATION: FollowUpDef = {
+  key: "duration",
+  required: true,
+  options: ["duration_1", "duration_2", "duration_3", "duration_4_plus", "duration_flexible"],
+};
+
+const ADDRESSES: FollowUpDef = {
+  key: "pickup_dropoff",
+  required: true,
+  kind: "addresses",
+};
+
+export const REQUEST_HELP_CHIP_CATALOG: Record<string, ChipDef[]> = {
+  cleaning: [
+    { slug: "general_home_cleaning", followUps: [HOME_SIZE] },
+    { slug: "kitchen" },
+    { slug: "bathroom" },
+    {
+      slug: "laundry_ironing",
+      followUps: [
+        {
+          key: "laundry_tasks",
+          required: true,
+          multi: true,
+          options: ["wash", "fold", "iron"],
+        },
+      ],
+    },
+    { slug: "after_event" },
+  ],
+  cooking: [
+    { slug: "cook_a_meal", followUps: [PEOPLE_COUNT] },
+    { slug: "prepare_meals_week", followUps: [PEOPLE_COUNT] },
+    { slug: "prep_ingredients" },
+    {
+      slug: "cook_for_guests",
+      followUps: [
+        {
+          key: "guests_count",
+          required: true,
+          options: ["people_1_2", "people_3_5", "people_6_10", "people_11_plus"],
+        },
+      ],
+    },
+  ],
+  nanny: [
+    { slug: "babysitting", followUps: [CHILDREN_AGES, DURATION] },
+    { slug: "after_school_care", followUps: [CHILDREN_AGES] },
+    { slug: "school_pickup", followUps: [CHILDREN_AGES, ADDRESSES] },
+    { slug: "extra_hands", followUps: [CHILDREN_AGES] },
+  ],
+  home_maintenance: [
+    {
+      slug: "assemble_furniture",
+      followUps: [
+        {
+          key: "what_assembling",
+          required: true,
+          options: ["desk", "bed", "wardrobe", "shelving", "other"],
+        },
+      ],
+    },
+    {
+      slug: "hang_install",
+      followUps: [
+        {
+          key: "what_installing",
+          required: true,
+          options: ["shelf", "curtains", "mirror", "other"],
+        },
+      ],
+    },
+    { slug: "fix_something", followUps: [{ key: "item_description", required: true, kind: "text" }] },
+    {
+      slug: "paint_touch_up",
+      followUps: [
+        {
+          key: "how_much_paint",
+          required: true,
+          options: ["small_touch_up", "one_wall", "one_room"],
+        },
+      ],
+    },
+  ],
+  pickup_delivery: [
+    { slug: "package_documents", followUps: [ADDRESSES] },
+    { slug: "groceries", followUps: [ADDRESSES] },
+    { slug: "food_order", followUps: [ADDRESSES] },
+    { slug: "furniture_bulky", followUps: [ADDRESSES] },
+  ],
+  beauty_personal_care: [
+    {
+      slug: "haircut_or_trim",
+      followUps: [
+        {
+          key: "moreSpecifically",
+          required: true,
+          options: ["adult_haircut", "child_haircut", "beard_trim"],
+        },
+      ],
+    },
+    {
+      slug: "hair_styling",
+      followUps: [
+        {
+          key: "moreSpecifically",
+          required: true,
+          options: ["blow_dry", "braids", "curls_straightening", "updo"],
+        },
+      ],
+    },
+    {
+      slug: "makeup",
+      followUps: [
+        {
+          key: "moreSpecifically",
+          required: true,
+          options: ["event_makeup", "bridal_makeup", "everyday_makeup_lesson"],
+        },
+      ],
+    },
+    {
+      slug: "nails",
+      followUps: [
+        {
+          key: "moreSpecifically",
+          required: true,
+          options: ["manicure", "pedicure", "gel_polish", "gel_removal"],
+        },
+      ],
+    },
+    {
+      slug: "brows_hair_removal",
+      followUps: [
+        {
+          key: "moreSpecifically",
+          required: true,
+          options: ["brow_shaping", "threading", "waxing"],
+        },
+      ],
+    },
+  ],
+  heavy_lifting_moving: [
+    { slug: "move_one_heavy_item", followUps: [{ key: "item_description", required: true, kind: "text" }] },
+    { slug: "carry_boxes" },
+    { slug: "load_unload_vehicle" },
+    { slug: "move_furniture_in_home" },
+    { slug: "pack_or_unpack" },
+    { slug: "clear_bulky_items" },
+  ],
+  coaching_lessons: [
+    { slug: "schoolwork_exam_prep" },
+    { slug: "language_practice" },
+    { slug: "computer_skills" },
+    { slug: "music_lessons" },
+    { slug: "fitness_sports" },
+    { slug: "career_interview" },
+  ],
+  shopping_errands: [
+    { slug: "shop_for_groceries" },
+    { slug: "buy_from_store" },
+    { slug: "find_something_locally" },
+    { slug: "return_or_exchange" },
+    { slug: "post_something" },
+    { slug: "run_several_errands" },
+  ],
+  pet_help: [
+    { slug: "walk_my_dog" },
+    { slug: "visit_and_feed" },
+    { slug: "look_after_pet" },
+    { slug: "groom_my_pet" },
+    { slug: "take_pet_somewhere" },
+    { slug: "help_with_training" },
+  ],
+  elderly_help: [
+    { slug: "company_check_in" },
+    { slug: "accompany_someone" },
+    { slug: "everyday_errands" },
+    { slug: "phone_or_device" },
+    { slug: "everyday_tasks_home" },
+    { slug: "read_organize_mail" },
+  ],
+  paperwork_bureaucracy: [
+    { slug: "understand_a_letter" },
+    { slug: "fill_out_a_form" },
+    { slug: "book_change_appointment" },
+    { slug: "prepare_submit_documents" },
+    { slug: "contact_an_office" },
+    { slug: "get_language_help" },
+  ],
+  event_help: [
+    { slug: "set_up_the_space" },
+    { slug: "food_and_drinks" },
+    { slug: "welcome_guide_guests" },
+    { slug: "run_an_activity" },
+    { slug: "help_during_event" },
+    { slug: "pack_up_clean" },
+  ],
+  digital_creative: [
+    { slug: "set_up_or_fix_device" },
+    { slug: "move_organize_files" },
+    { slug: "design_something" },
+    { slug: "edit_photos_video" },
+    { slug: "help_with_website" },
+    { slug: "improve_a_document" },
+  ],
+  religious_community: [
+    { slug: "prepare_for_holiday" },
+    { slug: "help_with_service" },
+    { slug: "learn_or_practice" },
+    { slug: "find_community_resource" },
+    { slug: "organize_volunteers" },
+    { slug: "family_occasion" },
+  ],
+};
+
+export const MAIN_REQUEST_SERVICE_TYPES = [
+  "cleaning",
+  "cooking",
+  "pickup_delivery",
+  "nanny",
+  "home_maintenance",
+] as const;
+
+export const OTHER_REQUEST_SUBCATEGORIES = [
+  "beauty_personal_care",
+  "heavy_lifting_moving",
+  "coaching_lessons",
+  "shopping_errands",
+  "pet_help",
+  "elderly_help",
+  "paperwork_bureaucracy",
+  "event_help",
+  "digital_creative",
+  "religious_community",
+] as const;
+
+export type MainRequestServiceType = (typeof MAIN_REQUEST_SERVICE_TYPES)[number];
+export type OtherRequestSubcategory = (typeof OTHER_REQUEST_SUBCATEGORIES)[number];
+
+export function isMainRequestServiceType(value: string | null | undefined): value is MainRequestServiceType {
+  return !!value && (MAIN_REQUEST_SERVICE_TYPES as readonly string[]).includes(value);
+}
+
+export function isOtherRequestSubcategory(value: string | null | undefined): value is OtherRequestSubcategory {
+  return !!value && (OTHER_REQUEST_SUBCATEGORIES as readonly string[]).includes(value);
+}
+
+export function catalogKeyFor(serviceType: string, otherType?: string | null): string {
+  if (serviceType === "other_help") return otherType?.trim() || "other_help";
+  return serviceType;
+}
+
+export function chipsForCategory(serviceType: string, otherType?: string | null): ChipDef[] {
+  return REQUEST_HELP_CHIP_CATALOG[catalogKeyFor(serviceType, otherType)] ?? [];
+}
+
+export function requiredFollowUpsForSlugs(
+  serviceType: string,
+  otherType: string | null | undefined,
+  slugs: string[],
+): FollowUpDef[] {
+  const chips = chipsForCategory(serviceType, otherType);
+  const selected = new Set(slugs);
+  const seen = new Set<string>();
+  const out: FollowUpDef[] = [];
+  for (const chip of chips) {
+    if (!selected.has(chip.slug) || !chip.followUps) continue;
+    for (const followUp of chip.followUps) {
+      if (!followUp.required) continue;
+      if (seen.has(followUp.key)) continue;
+      seen.add(followUp.key);
+      out.push(followUp);
+    }
+  }
+  return out;
+}
+
+export function followUpValueFilled(value: unknown): boolean {
+  if (typeof value === "string") return value.trim().length > 0;
+  if (Array.isArray(value)) return value.some((item) => typeof item === "string" && item.trim());
+  return false;
+}
+
+export type ResolvedRequestCategory = {
+  service_type: string;
+  other_type?: string;
+};
+
+/** Map URL `category` / `service` (and optional `sub`) to the wizard service type. */
+export function resolveRequestCategoryPreset(
+  raw: string | null | undefined,
+  sub?: string | null,
+): ResolvedRequestCategory | null {
+  const value = raw?.trim() || "";
+  if (!value) return null;
+  if (isMainRequestServiceType(value)) return { service_type: value };
+  if (isOtherRequestSubcategory(value)) {
+    return { service_type: "other_help", other_type: value };
+  }
+  if (value === "other_help") {
+    if (sub && isOtherRequestSubcategory(sub)) {
+      return { service_type: "other_help", other_type: sub };
+    }
+    return { service_type: "other_help" };
+  }
+  return null;
+}

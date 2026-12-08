@@ -139,7 +139,7 @@ export const CLIENT_PAGE_SUGGESTIONS: SmartSearchSuggestion[] = [
     kind: "action",
     title: "Post a request",
     subtitle: "Describe what you need — I need a helper",
-    to: "/client/create",
+    to: "/client/create?postType=request_help",
     keywords: ["post", "request", "create", "need", "job"],
     icon: Plus,
     roleLimit: "client",

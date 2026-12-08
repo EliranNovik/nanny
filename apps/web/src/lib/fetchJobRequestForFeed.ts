@@ -1,5 +1,6 @@
 import { supabase } from "@/lib/supabase";
 import type { DiscoverOpenHelpRequestRow } from "@/hooks/data/useDiscoverOpenHelpRequests";
+import { fetchOpenJobRequestById } from "@/lib/fetchAcceptedJobRequestsForFeed";
 import { preloadProfilePostImage } from "@/lib/fetchProfilePostById";
 import { mediaUrl as optimizedMediaUrl } from "@/lib/imageTransform";
 import {
@@ -98,12 +99,17 @@ export async function fetchJobRequestForFeedById(
     p_id: jobId,
   });
 
-  if (error || !data?.length) {
+  let row = !error && data?.length
+    ? (data[0] as DiscoverOpenHelpRequestRow)
+    : null;
+  // RPC hides admin authors and some newly-created option rows; read the table.
+  if (!row) {
+    row = await fetchOpenJobRequestById(jobId);
+  }
+  if (!row) {
     console.error("[fetchJobRequestForFeedById]", error?.message ?? "not found");
     return null;
   }
-
-  const row = data[0] as DiscoverOpenHelpRequestRow;
   const author =
     row.client_id
       ? {

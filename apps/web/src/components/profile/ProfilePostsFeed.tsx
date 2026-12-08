@@ -152,7 +152,10 @@ import {
   fetchJobRequestEngagement,
   fetchJobRequestForFeedById,
 } from "@/lib/fetchJobRequestForFeed";
-import { fetchAcceptedJobRequestsForFeed } from "@/lib/fetchAcceptedJobRequestsForFeed";
+import {
+  fetchAcceptedJobRequestsForFeed,
+  fetchClientOpenJobRequestsForFeed,
+} from "@/lib/fetchAcceptedJobRequestsForFeed";
 import {
   feedItemDomId,
   isolatedOpenRequestPath,
@@ -1584,16 +1587,19 @@ export function ComposeModal({
   onPosted,
   authorProfile,
   initialPostTypeId = null,
+  initialServiceCategory = null,
 }: {
   open: boolean;
   onClose: () => void;
   onPosted: (postId?: string) => void;
   authorProfile: ProfileSnippet;
   initialPostTypeId?: string | null;
+  initialServiceCategory?: string | null;
 }) {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const { addToast } = useToast();
+  const navigate = useNavigate();
   const [caption, setCaption] = useState("");
   const [composeMedia, setComposeMedia] = useState<ComposeMediaDraft[]>([]);
   const [tagQuery, setTagQuery] = useState("");
@@ -1691,11 +1697,36 @@ export function ComposeModal({
     }
     if (open) {
       void loadPostTypes();
+      if (initialPostTypeId === "request_help") {
+        onClose();
+        navigate("/client/create?postType=request_help");
+        return;
+      }
       if (initialPostTypeId) {
         setSelectedPostTypeId(initialPostTypeId);
       }
+      if (initialServiceCategory) {
+        const otherSub = OTHER_HELP_SUBCATEGORIES.some((item) => item.id === initialServiceCategory)
+          ? initialServiceCategory
+          : null;
+        if (initialPostTypeId === "offer_service") {
+          if (otherSub) {
+            setOfferServiceCategory("other_help");
+            setCustomCategory(otherSub);
+          } else {
+            setOfferServiceCategory(initialServiceCategory);
+          }
+        } else if (initialPostTypeId === "request_help") {
+          if (otherSub) {
+            setRequestHelpCategory("other_help");
+            setCustomCategory(otherSub);
+          } else {
+            setRequestHelpCategory(initialServiceCategory);
+          }
+        }
+      }
     }
-  }, [open, initialPostTypeId]);
+  }, [open, initialPostTypeId, initialServiceCategory, navigate, onClose]);
 
   const mediaInputRef = useRef<HTMLInputElement>(null);
   const [mediaDragOver, setMediaDragOver] = useState(false);
@@ -2662,6 +2693,11 @@ export function ComposeModal({
                         key={pt.id}
                         type="button"
                         onClick={() => {
+                          if (pt.id === "request_help") {
+                            onClose();
+                            navigate("/client/create?postType=request_help");
+                            return;
+                          }
                           setSelectedPostTypeId(pt.id);
                           setCustomCategory("");
                         }}
@@ -4406,10 +4442,13 @@ function PostCard({
     Boolean(currentUserId) && post.author_id !== currentUserId && !isJobRequest;
   const canSaveJobRequest =
     isJobRequest && Boolean(currentUserId) && post.author_id !== currentUserId;
+  const canSavePost = post.source === "post" || post.source === "job_request";
   const { data: savedJobIds = new Set<string>() } = useJobRequestFavoriteIds(
-    canSaveJobRequest ? user?.id : undefined,
+    isJobRequest ? user?.id : undefined,
   );
   const jobSaved = isJobRequest && savedJobIds.has(post.id);
+  const postSaved = isJobRequest ? jobSaved : Boolean(post.liked_by_me);
+  const saveBusy = isJobRequest ? jobSaveBusy : liking;
 
   useEffect(() => {
     if (!isJobRequest) return;
@@ -4716,8 +4755,8 @@ function PostCard({
     }
   }
 
-  async function toggleSaveJobRequest(e: React.MouseEvent) {
-    e.stopPropagation();
+  async function toggleSaveJobRequest(e?: { stopPropagation?: () => void }) {
+    e?.stopPropagation?.();
     if (!currentUserId) {
       openGuestAuthPrompt({ variant: "engage" });
       return;
@@ -4740,6 +4779,51 @@ function PostCard({
       });
     } finally {
       setJobSaveBusy(false);
+    }
+  }
+
+  async function handleOverflowSave() {
+    if (!currentUserId) {
+      openGuestAuthPrompt({ variant: "engage" });
+      return;
+    }
+    if (isJobRequest) {
+      await toggleSaveJobRequest();
+      return;
+    }
+    if (post.source !== "post") return;
+    const saved = Boolean(post.liked_by_me);
+    setLiking(true);
+    try {
+      if (saved) {
+        const { error } = await supabase
+          .from("profile_post_likes")
+          .delete()
+          .eq("post_id", post.id)
+          .eq("user_id", currentUserId);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase
+          .from("profile_post_likes")
+          .insert({ post_id: post.id, user_id: currentUserId });
+        if (error) throw error;
+      }
+      onLikeToggle(post.id, !saved);
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.profilePostSaves(currentUserId),
+      });
+      addToast({
+        title: saved ? "Removed from saved" : "Post saved",
+        variant: "success",
+      });
+    } catch (err) {
+      addToast({
+        title: "Could not save",
+        description: err instanceof Error ? err.message : "Try again.",
+        variant: "error",
+      });
+    } finally {
+      setLiking(false);
     }
   }
 
@@ -5508,6 +5592,7 @@ function PostCard({
     Boolean(currentUserId) &&
     currentUserId === post.author_id &&
     (post.source === "post" || post.source === "job_request");
+  const canSharePost = post.source === "post" || post.source === "job_request";
   const canReportPost =
     (post.source === "post" || post.source === "job_request") &&
     currentUserId !== post.author_id;
@@ -6090,11 +6175,15 @@ function PostCard({
           post={post}
           onOpen={openPostFromCard}
         />
-        {canShowOwnerMenu || canReportPost ? (
+        {canShowOwnerMenu || canReportPost || canSharePost ? (
           <div className="absolute end-3 top-3 z-10">
             <PostOverflowMenu
               size="sm"
               onEdit={canShowOwnerMenu ? openEditPostPage : undefined}
+              onShare={canSharePost ? () => void handleShare() : undefined}
+              onSave={canSavePost ? () => void handleOverflowSave() : undefined}
+              saved={postSaved}
+              saving={saveBusy}
               onDelete={
                 canShowOwnerMenu && post.source === "post"
                   ? () => void handleDelete()
@@ -6267,6 +6356,10 @@ function PostCard({
               <PostOverflowMenu
                 size="sm"
                 onEdit={canShowOwnerMenu ? openEditPostPage : undefined}
+                onShare={canSharePost ? () => void handleShare() : undefined}
+                onSave={canSavePost ? () => void handleOverflowSave() : undefined}
+                saved={postSaved}
+                saving={saveBusy}
                 onDelete={
                   canShowOwnerMenu && post.source === "post"
                     ? () => void handleDelete()
@@ -6382,6 +6475,10 @@ function PostCard({
           <PostOverflowMenu
             size="sm"
             onEdit={canShowOwnerMenu ? openEditPostPage : undefined}
+            onShare={canSharePost ? () => void handleShare() : undefined}
+            onSave={canSavePost ? () => void handleOverflowSave() : undefined}
+            saved={postSaved}
+            saving={saveBusy}
             onDelete={
               canShowOwnerMenu && post.source === "post"
                 ? () => void handleDelete()
@@ -6534,6 +6631,10 @@ function PostCard({
                         overlay
                         className="ms-auto"
                         onEdit={canShowOwnerMenu ? openEditPostPage : undefined}
+                        onShare={canSharePost ? () => void handleShare() : undefined}
+                        onSave={canSavePost ? () => void handleOverflowSave() : undefined}
+                        saved={postSaved}
+                        saving={saveBusy}
                         onDelete={
                           canShowOwnerMenu && post.source === "post"
                             ? () => void handleDelete()
@@ -6831,6 +6932,10 @@ function PostCard({
                         overlay
                         className="ms-auto"
                         onEdit={canShowOwnerMenu ? openEditPostPage : undefined}
+                        onShare={canSharePost ? () => void handleShare() : undefined}
+                        onSave={canSavePost ? () => void handleOverflowSave() : undefined}
+                        saved={postSaved}
+                        saving={saveBusy}
                         onDelete={
                           canShowOwnerMenu && post.source === "post"
                             ? () => void handleDelete()
@@ -8382,7 +8487,6 @@ export function ProfilePostsFeed({
         (advancedFilters?.budgetMax != null && !includesRequestHelp);
 
       const skipJobRequests =
-        Boolean(userId) ||
         Boolean(filterLikedByUserId) ||
         Boolean(filterCommentedOwnPosts) ||
         Boolean(filterTaggedUserId) ||
@@ -8425,7 +8529,14 @@ export function ProfilePostsFeed({
         : Promise.resolve({ data: [] as Record<string, unknown>[], error: null });
 
       const jobRequestsPromise = !skipJobRequests
-        ? supabase.rpc("get_discover_open_help_requests", { p_limit: limitPosts })
+        ? userId
+          ? fetchClientOpenJobRequestsForFeed(userId)
+              .then((data) => ({ data, error: null }))
+              .catch((error: unknown) => ({
+                data: [] as DiscoverOpenHelpRequestRow[],
+                error,
+              }))
+          : supabase.rpc("get_discover_open_help_requests", { p_limit: limitPosts })
         : Promise.resolve({ data: [] as DiscoverOpenHelpRequestRow[], error: null });
 
       const [{ data: profilePostRows, error: ppErr }, availRes, jobRes] =
@@ -8433,7 +8544,9 @@ export function ProfilePostsFeed({
 
       if (ppErr) throw ppErr;
       if (availRes.error) throw availRes.error;
-      if (jobRes.error) throw jobRes.error;
+      if (jobRes.error) {
+        console.error("[ProfilePostsFeed] job_requests", jobRes.error);
+      }
       const availRows = !skipAvailability ? (availRes.data ?? []) : [];
       let jobRequestRows = !skipJobRequests
         ? ((jobRes.data ?? []) as DiscoverOpenHelpRequestRow[]).filter((r) => {

@@ -1,80 +1,68 @@
 import {
   useState,
   useEffect,
+  useLayoutEffect,
   useRef,
   useMemo,
   useCallback,
 } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/components/ui/toast";
-import { apiPost } from "@/lib/api";
-import { supabase } from "@/lib/supabase";
-import { getLocationDataFromGps } from "@/lib/location";
-import { jobRequestCoordinates } from "@/lib/createJobFromRequestHelpCompose";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { AiPostWriterDialog, AiWriteButton } from "@/components/compose/AiPostWriterDialog";
 import { DescribeHelpFromPhotoButton } from "@/components/compose/DescribeHelpFromPhotoButton";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { SimpleCalendar } from "@/components/SimpleCalendar";
 import { DualLocationPicker } from "@/components/DualLocationPicker";
 import { CreateJobCityAutocomplete } from "@/components/CreateJobCityAutocomplete";
+import { DiscoverNearbyRequestCard } from "@/components/discover/DiscoverHomePostedHelpRequests";
+import type { DiscoverOpenHelpRequestRow } from "@/hooks/data/useDiscoverOpenHelpRequests";
 import type { CityPlaceSelection } from "@/lib/cityPlace";
-import {
-  buildCustomWhenAtIso,
-  computeJobStartAtFromWhen,
-} from "@/lib/createJobWhen";
-import {
-  REQUEST_HELP_WHEN_OPTIONS,
-  requestHelpWhenOptionButtonClass,
-  type RequestHelpTimeframe,
-} from "@/lib/requestHelpWhen";
-import { format } from "date-fns";
 import {
   ChevronRight,
   Loader2,
   Lightbulb,
   Sparkles,
   Check,
-  Baby,
-  Calendar,
-  Timer,
-  Repeat,
-  Hourglass,
-  Watch,
-  History as HistoryIcon,
-  Sun,
-  Home,
-  Building2,
-  Trees,
-  User,
-  Users,
-  UserPlus,
-  Clock,
-  CalendarDays,
   ImagePlus,
+  MapPin,
+  Pencil,
   X,
 } from "lucide-react";
 import { HeaderBackChevron } from "@/components/HeaderBackChevron";
-import { AdminHeaderMenuButton } from "@/components/nav/AdminHeaderMenuButton";
 import { cn } from "@/lib/utils";
-import {
-  SERVICE_CATEGORIES,
-  OTHER_HELP_SUBCATEGORIES,
-  isServiceCategoryId,
-  type ServiceCategoryId,
-} from "@/lib/serviceCategories";
 import { categoryIllustrationSrc } from "@/lib/discoverCategoryTileIcons";
 import { useLiveJobCounts } from "@/hooks/data/useLiveJobCounts";
+import { queryKeys } from "@/hooks/data/keys";
+import { getLocationDataFromGps } from "@/lib/location";
+import { roleAccountVerifyPath } from "@/lib/kyc";
+import {
+  chipsForCategory,
+  followUpValueFilled,
+  isMainRequestServiceType,
+  isOtherRequestSubcategory,
+  MAIN_REQUEST_SERVICE_TYPES,
+  OTHER_REQUEST_SUBCATEGORIES,
+  requiredFollowUpsForSlugs,
+  resolveRequestCategoryPreset,
+  type FollowUpDef,
+} from "@/lib/requestHelpSuggestionCatalog";
+import {
+  buildAiWriterRequestDetails,
+  buildCreateJobPayload,
+  chipLabel,
+  CREATE_JOB_FORM_STORAGE_KEY,
+  followUpOptionLabel,
+  followUpPrompt,
+  submitCreateJobRequest,
+  taskSummaryFromDraft,
+  type FollowUpAnswers,
+} from "@/lib/createJobRequestSubmit";
+import { EmailVerifyDialog } from "@/components/EmailVerifyDialog";
+import { isUserEmailConfirmed } from "@/lib/emailVerified";
+import { clearOnboardingNeed, readOnboardingNeed } from "@/lib/onboardingNeed";
 
 function TypeHelpIllustration({
   categoryId,
@@ -101,221 +89,17 @@ function TypeHelpIllustration({
   );
 }
 
-/** Step 2+ list tiles — white surfaces, emerald selection (matches availability wizard) */
 const JOB_CHOICE_IDLE =
   "border-2 border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)] dark:border-transparent dark:bg-white/[0.06] dark:shadow-none";
-const JOB_CHOICE_HOVER =
-  "hover:border-emerald-400/50 hover:shadow-[0_8px_24px_-12px_rgba(16,185,129,0.2)] dark:hover:bg-white/[0.1]";
-const JOB_CHOICE_SELECTED =
-  "border-2 border-transparent bg-emerald-600 text-white shadow-[0_12px_40px_-16px_rgba(16,185,129,0.45)] [&_svg]:text-white dark:border-transparent dark:bg-emerald-600 dark:text-white";
 
-const SERVICE_TYPES = SERVICE_CATEGORIES.map((c) => ({
-  id: c.id,
-  label: c.label,
-  description: c.description,
-  imageSrc: c.imageSrc,
-}));
-
-/** Step 1 tiles — box fill matches each badge PNG background. */
-const SERVICE_TYPE_META: Record<
-  string,
-  { idle: string; selected: string }
-> = {
-  cleaning: {
-    idle: "bg-[#aed8ef] text-slate-900 dark:bg-[#aed8ef] dark:text-slate-900",
-    selected: "bg-[#3d8eb8] text-white",
-  },
-  cooking: {
-    idle: "bg-[#fabb97] text-slate-900 dark:bg-[#fabb97] dark:text-slate-900",
-    selected: "bg-[#e07840] text-white",
-  },
-  pickup_delivery: {
-    idle: "bg-[#ddccf5] text-slate-900 dark:bg-[#ddccf5] dark:text-slate-900",
-    selected: "bg-[#8f6fd4] text-white",
-  },
-  nanny: {
-    idle: "bg-[#bbd0b5] text-slate-900 dark:bg-[#bbd0b5] dark:text-slate-900",
-    selected: "bg-[#6a8f5a] text-white",
-  },
-  home_maintenance: {
-    idle: "bg-[#f3d5b5] text-slate-900 dark:bg-[#f3d5b5] dark:text-slate-900",
-    selected: "bg-[#c9955a] text-white",
-  },
-  other_help: {
-    idle: "bg-[#e5dbf6] text-slate-900 dark:bg-[#e5dbf6] dark:text-slate-900",
-    selected: "bg-[#8b6fc7] text-white",
-  },
-};
-
-/** Other-help subcategory tiles — box fill matches each badge PNG background. */
-const OTHER_HELP_SUBCATEGORY_META: Record<
-  string,
-  { idle: string; selected: string }
-> = {
-  beauty_personal_care: {
-    idle: "bg-[#fad6d2] text-slate-900 dark:bg-[#fad6d2] dark:text-slate-900",
-    selected: "bg-[#d47a72] text-white",
-  },
-  heavy_lifting_moving: {
-    idle: "bg-[#dbcefa] text-slate-900 dark:bg-[#dbcefa] dark:text-slate-900",
-    selected: "bg-[#8f6fd4] text-white",
-  },
-  coaching_lessons: {
-    idle: "bg-[#aad3eb] text-slate-900 dark:bg-[#aad3eb] dark:text-slate-900",
-    selected: "bg-[#3d8eb8] text-white",
-  },
-  shopping_errands: {
-    idle: "bg-[#fdf1e1] text-slate-900 dark:bg-[#fdf1e1] dark:text-slate-900",
-    selected: "bg-[#d4a06a] text-white",
-  },
-  pet_help: {
-    idle: "bg-[#fcc19e] text-slate-900 dark:bg-[#fcc19e] dark:text-slate-900",
-    selected: "bg-[#e07840] text-white",
-  },
-  elderly_help: {
-    idle: "bg-[#bbd0b2] text-slate-900 dark:bg-[#bbd0b2] dark:text-slate-900",
-    selected: "bg-[#6a8f5a] text-white",
-  },
-  paperwork_bureaucracy: {
-    idle: "bg-[#afc7d4] text-slate-900 dark:bg-[#afc7d4] dark:text-slate-900",
-    selected: "bg-[#5a7d8f] text-white",
-  },
-  event_help: {
-    idle: "bg-[#d7c9ee] text-slate-900 dark:bg-[#d7c9ee] dark:text-slate-900",
-    selected: "bg-[#8b6fc7] text-white",
-  },
-  technical_help: {
-    idle: "bg-[#abc2cf] text-slate-900 dark:bg-[#abc2cf] dark:text-slate-900",
-    selected: "bg-[#5a7d8f] text-white",
-  },
-  digital_creative: {
-    idle: "bg-[#afd6e9] text-slate-900 dark:bg-[#afd6e9] dark:text-slate-900",
-    selected: "bg-[#3d8eb8] text-white",
-  },
-  religious_community: {
-    idle: "bg-[#c6d7bf] text-slate-900 dark:bg-[#c6d7bf] dark:text-slate-900",
-    selected: "bg-[#6a8f5a] text-white",
-  },
-};
-
-// Step 2: Care Frequency
-const CARE_FREQUENCIES = [
-  {
-    id: "one_time",
-    label: "One time",
-    icon: <Calendar className="w-8 h-8 text-primary" />,
-  },
-  {
-    id: "part_time",
-    label: "Part time",
-    icon: <Timer className="w-8 h-8 text-emerald-500" />,
-  },
-  {
-    id: "regularly",
-    label: "Regularly",
-    icon: <Repeat className="w-8 h-8 text-indigo-500" />,
-  },
-];
-
-// Step 4: Time Duration
-const TIME_DURATIONS = [
-  {
-    id: "1_2_hours",
-    label: "1-2 hours",
-    icon: <Hourglass className="w-8 h-8 text-amber-500" />,
-  },
-  {
-    id: "3_4_hours",
-    label: "3-4 hours",
-    icon: <Watch className="w-8 h-8 text-emerald-500" />,
-  },
-  {
-    id: "5_6_hours",
-    label: "5-6 hours",
-    icon: <HistoryIcon className="w-8 h-8 text-blue-500" />,
-  },
-  {
-    id: "full_day",
-    label: "Full day",
-    icon: <Sun className="w-8 h-8 text-orange-500" />,
-  },
-];
-
-// Step 5: Service-specific options
-const CLEANING_TYPES = [
-  {
-    id: "house",
-    label: "House cleaning",
-    icon: <Home className="w-8 h-8 text-primary" />,
-  },
-  {
-    id: "office",
-    label: "Office cleaning",
-    icon: <Building2 className="w-8 h-8 text-slate-500" />,
-  },
-  {
-    id: "garden",
-    label: "Garden (outdoor)",
-    icon: <Trees className="w-8 h-8 text-emerald-600" />,
-  },
-];
-
-const COOKING_PEOPLE_COUNTS = [
-  {
-    id: "1_4",
-    label: "1-4 people",
-    icon: <User className="w-8 h-8 text-primary" />,
-  },
-  {
-    id: "4_6",
-    label: "4-6 people",
-    icon: <Users className="w-8 h-8 text-primary" />,
-  },
-  {
-    id: "6_10",
-    label: "6-10 people",
-    icon: <Users className="w-8 h-8 text-primary" />,
-  },
-  {
-    id: "10_plus",
-    label: "10+ people",
-    icon: <UserPlus className="w-8 h-8 text-primary" />,
-  },
-];
-
-const NANNY_KIDS_COUNTS = [
-  {
-    id: "1_2",
-    label: "1-2 kids",
-    icon: <Baby className="w-8 h-8 text-primary" />,
-  },
-  {
-    id: "2_4",
-    label: "2-4 kids",
-    icon: <Baby className="w-8 h-8 text-primary" />,
-  },
-  {
-    id: "4_6",
-    label: "4-6 kids",
-    icon: <Users className="w-8 h-8 text-primary" />,
-  },
-  {
-    id: "8_plus",
-    label: "8+ kids",
-    icon: <UserPlus className="w-8 h-8 text-primary" />,
-  },
-];
-
-const OTHER_HELP_TYPES = OTHER_HELP_SUBCATEGORIES.map((sub) => ({
-  id: sub.id,
-  label: sub.label,
-}));
-
-const STORAGE_KEY = "create_job_form_data";
-
-const TOTAL_STEPS = 9;
-
+const STORAGE_KEY = CREATE_JOB_FORM_STORAGE_KEY;
+const TOTAL_STEPS = 4;
 const MAX_CREATE_JOB_MEDIA = 5;
+const PREVIEW_COL_CLASS = "hidden w-[22.5rem] shrink-0 xl:block";
+const WHEN_OPTIONS = [
+  { id: "now" as const, labelKey: "now", art: "/when-icons/now.jpg" },
+  { id: "not_sure" as const, labelKey: "not_sure", art: "/when-icons/not_sure.jpg" },
+];
 
 const noFieldSpinnerClass =
   "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none";
@@ -329,37 +113,42 @@ type CreateJobMediaDraft = {
 
 interface JobData {
   service_type: string;
-  care_frequency: string;
   location_city: string;
-  /** Set when city comes from Places/GPS/profile — required to leave step 3 */
   location_city_confirmed: boolean;
-  /** Pin for the chosen city; sent so helper alerts can use service radius right away. */
   location_lat?: number | null;
   location_lng?: number | null;
-  time_duration: string;
   budget_amount: string;
-  budget_rate_type: "per_hour" | "fixed";
-  when_timeframe: RequestHelpTimeframe | "";
-  custom_when_date: string | null;
-  custom_when_time: string;
+  budget_rate_type: "per_hour" | "fixed" | "volunteer";
+  when_timeframe: "now" | "not_sure";
   additional_notes: string;
+  suggestion_slugs: string[];
+  follow_up: FollowUpAnswers;
   service_details: {
-    // For cleaning
-    cleaning_type?: string;
-    // For cooking
-    people_count?: string;
-    // For pickup_delivery
+    other_type?: string;
     from_address?: string;
     from_lat?: number;
     from_lng?: number;
     to_address?: string;
     to_lat?: number;
     to_lng?: number;
-    // For nanny
-    kids_count?: string;
-    // For other_help
-    other_type?: string;
     description?: string;
+  };
+}
+
+function emptyJobData(): JobData {
+  return {
+    service_type: "",
+    location_city: "",
+    location_city_confirmed: false,
+    location_lat: null,
+    location_lng: null,
+    budget_amount: "",
+    budget_rate_type: "per_hour",
+    when_timeframe: "not_sure",
+    additional_notes: "",
+    suggestion_slugs: [],
+    follow_up: {},
+    service_details: {},
   };
 }
 
@@ -375,29 +164,34 @@ function revokeCreateJobMediaUrls(items: CreateJobMediaDraft[]) {
   }
 }
 
-function parseStoredCustomWhenDate(value: unknown): string | null {
-  return typeof value === "string" && value.trim() ? value : null;
+function parseFollowUp(raw: unknown): FollowUpAnswers {
+  if (!raw || typeof raw !== "object") return {};
+  const out: FollowUpAnswers = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof value === "string") out[key] = value;
+    else if (Array.isArray(value) && value.every((item) => typeof item === "string")) {
+      out[key] = value;
+    }
+  }
+  return out;
 }
 
 export default function CreateJobPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { user, profile } = useAuth();
-  const appliedServiceFromUrl = useRef(false);
+  const appliedPresetFromUrl = useRef(false);
   const { addToast } = useToast();
   const { t } = useTranslation();
-  /** When `other_help` is picked on step 1, show its subcategory grid first. */
-  const [otherHelpSubOpen, setOtherHelpSubOpen] = useState(false);
-  // Lazy initializer for step - only runs once
+  const queryClient = useQueryClient();
+
   const [step, setStep] = useState(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        const savedStep = parsed.step;
-        if (savedStep && savedStep > 0) {
-          return savedStep;
-        }
+        const savedStep = Number(parsed.step);
+        if (savedStep >= 1 && savedStep <= TOTAL_STEPS) return savedStep;
       }
     } catch (error) {
       console.error("Error loading saved step:", error);
@@ -405,93 +199,78 @@ export default function CreateJobPage() {
     return 1;
   });
 
-  // Lazy initializer for jobData - only runs once
   const [jobData, setJobData] = useState<JobData>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        const { step: _, ...savedJobData } = parsed;
-
-        // Validate that we have meaningful data
-        const hasData =
-          savedJobData.service_type ||
-          savedJobData.location_city ||
-          savedJobData.time_duration ||
-          savedJobData.care_frequency ||
-          (savedJobData.service_details &&
-            Object.keys(savedJobData.service_details).length > 0);
-
-        if (hasData) {
-          const loc = savedJobData.location_city || "";
-          return {
-            service_type: savedJobData.service_type || "",
-            care_frequency: savedJobData.care_frequency || "",
-            location_city: loc,
-            location_city_confirmed:
-              typeof savedJobData.location_city_confirmed === "boolean"
-                ? savedJobData.location_city_confirmed
-                : !!loc,
-            location_lat:
-              typeof savedJobData.location_lat === "number" ? savedJobData.location_lat : null,
-            location_lng:
-              typeof savedJobData.location_lng === "number" ? savedJobData.location_lng : null,
-            time_duration: savedJobData.time_duration || "",
-            budget_amount: savedJobData.budget_amount || "",
-            budget_rate_type:
-              savedJobData.budget_rate_type === "fixed" ? "fixed" : "per_hour",
-            when_timeframe: savedJobData.when_timeframe || "",
-            custom_when_date: parseStoredCustomWhenDate(
-              savedJobData.custom_when_date,
-            ),
-            custom_when_time: savedJobData.custom_when_time || "",
-            additional_notes: savedJobData.additional_notes || "",
-            service_details: savedJobData.service_details || {},
-          } as JobData;
-        }
+        const { step: _step, ...savedJobData } = parsed;
+        const loc = savedJobData.location_city || "";
+        const slugs = Array.isArray(savedJobData.suggestion_slugs)
+          ? savedJobData.suggestion_slugs.filter((s: unknown) => typeof s === "string")
+          : [];
+        return {
+          ...emptyJobData(),
+          service_type: savedJobData.service_type || "",
+          location_city: loc,
+          location_city_confirmed:
+            typeof savedJobData.location_city_confirmed === "boolean"
+              ? savedJobData.location_city_confirmed
+              : !!loc,
+          location_lat:
+            typeof savedJobData.location_lat === "number" ? savedJobData.location_lat : null,
+          location_lng:
+            typeof savedJobData.location_lng === "number" ? savedJobData.location_lng : null,
+          budget_amount: String(savedJobData.budget_amount || "").replace(/\D/g, ""),
+          budget_rate_type:
+            savedJobData.budget_rate_type === "fixed" || savedJobData.budget_rate_type === "volunteer"
+              ? savedJobData.budget_rate_type
+              : "per_hour",
+          when_timeframe:
+            savedJobData.when_timeframe === "now" ? "now" : "not_sure",
+          additional_notes: savedJobData.additional_notes || "",
+          suggestion_slugs: slugs,
+          follow_up: parseFollowUp(savedJobData.follow_up),
+          service_details: savedJobData.service_details || {},
+        };
       }
     } catch (error) {
       console.error("Error loading saved form data:", error);
     }
-    // Return defaults if no saved data
-    return {
-      service_type: "",
-      care_frequency: "",
-      location_city: "",
-      location_city_confirmed: false,
-      time_duration: "",
-      budget_amount: "",
-      budget_rate_type: "per_hour",
-      when_timeframe: "",
-      custom_when_date: null,
-      custom_when_time: "",
-      additional_notes: "",
-      service_details: {},
-    };
+    return emptyJobData();
   });
 
   const { data: liveCounts = {} } = useLiveJobCounts();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [kycBlocked, setKycBlocked] = useState(false);
   const [gettingLocation, setGettingLocation] = useState(false);
   const [savedLocationShown, setSavedLocationShown] = useState(false);
+  const [savedLocationDismissed, setSavedLocationDismissed] = useState(false);
   const [composeMedia, setComposeMedia] = useState<CreateJobMediaDraft[]>([]);
-  const [customWhenDatePickerOpen, setCustomWhenDatePickerOpen] = useState(false);
   const [aiWriterOpen, setAiWriterOpen] = useState(false);
+  const [verifyEmailOpen, setVerifyEmailOpen] = useState(false);
+  const [editingReview, setEditingReview] = useState<"task" | "when" | "budget" | null>(null);
   const mediaInputRef = useRef<HTMLInputElement>(null);
+  const descriptionTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const previewCreatedAtRef = useRef(new Date().toISOString());
   const composeMediaRef = useRef(composeMedia);
   composeMediaRef.current = composeMedia;
 
-  const customWhenDate = useMemo(() => {
-    if (!jobData.custom_when_date) return null;
-    const [year, month, day] = jobData.custom_when_date
-      .split("-")
-      .map((part) => parseInt(part, 10));
-    if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) {
-      return null;
-    }
-    return new Date(year, month - 1, day);
-  }, [jobData.custom_when_date]);
+  const syncDescriptionFieldHeight = useCallback(() => {
+    const el = descriptionTextareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, []);
+
+  useLayoutEffect(() => {
+    syncDescriptionFieldHeight();
+  }, [jobData.additional_notes, step, syncDescriptionFieldHeight]);
+
+  const prevStepRef = useRef<number | null>(null);
+  const prevJobDataRef = useRef<string | null>(null);
+  const isInitialMountRef = useRef(true);
 
   useEffect(() => {
     return () => {
@@ -499,50 +278,26 @@ export default function CreateJobPage() {
     };
   }, []);
 
-  // Track previous values to only save when they actually change
-  const prevStepRef = useRef<number | null>(null);
-  const prevJobDataRef = useRef<string | null>(null);
-  const isInitialMountRef = useRef(true);
-
-  // Save to localStorage only when values actually change (not on mount)
   useEffect(() => {
-    // Skip on initial mount
     if (isInitialMountRef.current) {
       isInitialMountRef.current = false;
       prevStepRef.current = step;
       prevJobDataRef.current = JSON.stringify(jobData);
       return;
     }
-
     const currentDataStr = JSON.stringify(jobData);
-    const stepChanged = prevStepRef.current !== step;
-    const dataChanged = prevJobDataRef.current !== currentDataStr;
-
-    // Only save if something actually changed
-    if (!stepChanged && !dataChanged) return;
-
-    // Update refs
+    if (prevStepRef.current === step && prevJobDataRef.current === currentDataStr) return;
     prevStepRef.current = step;
     prevJobDataRef.current = currentDataStr;
-
-    // Small delay to batch rapid changes
     const timeoutId = setTimeout(() => {
-      const dataToSave = {
-        ...jobData,
-        step,
-      };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(dataToSave));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...jobData, step }));
     }, 150);
-
     return () => clearTimeout(timeoutId);
   }, [jobData, step]);
 
-  // Show saved location when reaching step 3 and auto-apply it if no location is set
-  const [savedLocationDismissed, setSavedLocationDismissed] = useState(false);
-
   useEffect(() => {
     if (
-      step === 3 &&
+      step === 4 &&
       profile?.city &&
       !savedLocationShown &&
       !jobData.location_city &&
@@ -559,42 +314,51 @@ export default function CreateJobPage() {
     }
   }, [step, profile?.city, savedLocationShown, jobData.location_city, savedLocationDismissed]);
 
-  // Deep link: ?service=cleaning skips to step 2 with type preselected
   useEffect(() => {
-    if (appliedServiceFromUrl.current) return;
-    const raw = searchParams.get("service");
-    if (!raw || !isServiceCategoryId(raw)) return;
-    appliedServiceFromUrl.current = true;
+    if (appliedPresetFromUrl.current) return;
+    const raw = searchParams.get("category") || searchParams.get("service");
     const sub = searchParams.get("sub");
-    const knownSub = raw === "other_help" && OTHER_HELP_TYPES.some((type) => type.id === sub);
-    setJobData((prev) => ({
-      ...prev,
-      service_type: raw,
-      ...(knownSub ? { service_details: { ...prev.service_details, other_type: sub as string } } : {}),
-    }));
-    if (raw === "other_help" && !knownSub) {
-      setStep(1);
-      setOtherHelpSubOpen(true);
-    } else {
-      setStep(2);
+    const preset = resolveRequestCategoryPreset(raw, sub);
+    appliedPresetFromUrl.current = true;
+    if (preset) {
+      setJobData((prev) => ({
+        ...prev,
+        service_type: preset.service_type,
+        suggestion_slugs: [],
+        follow_up: {},
+        service_details: {
+          ...prev.service_details,
+          other_type: preset.other_type,
+        },
+      }));
+      if (preset.service_type !== "other_help" || preset.other_type) {
+        setStep(2);
+      } else {
+        setStep(1);
+      }
     }
-    setSearchParams({}, { replace: true });
+    const next = new URLSearchParams(searchParams);
+    next.delete("category");
+    next.delete("service");
+    next.delete("sub");
+    if (next.toString() !== searchParams.toString()) {
+      setSearchParams(next, { replace: true });
+    }
   }, [searchParams, setSearchParams]);
 
-  const categoryId: ServiceCategoryId | null =
-    jobData.service_type && isServiceCategoryId(jobData.service_type)
-      ? jobData.service_type
-      : null;
-
-  const categoryImageSrc = useMemo(
-    () =>
-      categoryId
-        ? SERVICE_CATEGORIES.find((c) => c.id === categoryId)?.imageSrc
-        : undefined,
-    [categoryId],
-  );
-
-  const categoryLabel = categoryId ? t(`feed.categories.${categoryId}`) : "";
+  useEffect(() => {
+    const need = readOnboardingNeed();
+    if (!need?.note?.trim()) {
+      if (need) clearOnboardingNeed();
+      return;
+    }
+    setJobData((prev) =>
+      prev.additional_notes.trim()
+        ? prev
+        : { ...prev, additional_notes: need.note!.trim() },
+    );
+    clearOnboardingNeed();
+  }, []);
 
   const chosenCategoryLabel = useMemo(() => {
     if (!jobData.service_type) return "";
@@ -612,18 +376,43 @@ export default function CreateJobPage() {
     return jobData.service_type;
   }, [jobData.service_type, jobData.service_details.other_type]);
 
-  /** Step 1 = choosing category — no hero image or category name in header */
-  const showCategoryHero = Boolean(categoryImageSrc && step > 1);
+  const catalogChips = useMemo(
+    () => chipsForCategory(jobData.service_type, jobData.service_details.other_type),
+    [jobData.service_type, jobData.service_details.other_type],
+  );
+  const requiredFollowUps = useMemo(
+    () =>
+      requiredFollowUpsForSlugs(
+        jobData.service_type,
+        jobData.service_details.other_type,
+        jobData.suggestion_slugs,
+      ),
+    [jobData.service_type, jobData.service_details.other_type, jobData.suggestion_slugs],
+  );
+
+  const chipPathComplete =
+    jobData.suggestion_slugs.length > 0 &&
+    requiredFollowUps.every((followUp) => {
+      if (followUp.kind === "addresses") {
+        return Boolean(
+          jobData.service_details.from_address?.trim() &&
+            jobData.service_details.to_address?.trim(),
+        );
+      }
+      return followUpValueFilled(jobData.follow_up[followUp.key]);
+    });
+
+  const needStepValid =
+    chipPathComplete ||
+    jobData.additional_notes.trim().length > 0 ||
+    composeMedia.length > 0;
 
   const renderShellTitle = useCallback(() => {
     const baseTitle =
       step >= 1 && step <= TOTAL_STEPS
         ? t(`createJob.titles.step${step}`)
-        : categoryLabel || t("createJob.titles.default");
-
-    const shouldShowCategory = step > 1 || (step === 1 && otherHelpSubOpen);
-
-    if (shouldShowCategory && chosenCategoryLabel) {
+        : t("createJob.titles.default");
+    if (step > 1 && chosenCategoryLabel) {
       return (
         <span className="inline-flex items-center gap-2 align-middle justify-center md:justify-start">
           {chosenCategoryIllustrationId && (
@@ -639,12 +428,10 @@ export default function CreateJobPage() {
       );
     }
     return <span>{baseTitle}</span>;
-  }, [step, otherHelpSubOpen, chosenCategoryLabel, chosenCategoryIllustrationId, categoryLabel, t]);
+  }, [step, chosenCategoryLabel, chosenCategoryIllustrationId, t]);
 
   const stepTip =
-    step >= 1 && step <= TOTAL_STEPS
-      ? t(`createJob.tips.${step}`)
-      : "";
+    step >= 1 && step <= TOTAL_STEPS ? t(`createJob.tips.${step}`) : "";
 
   const selectLocationCity = useCallback((selection: CityPlaceSelection) => {
     setJobData((prev) => ({
@@ -667,69 +454,32 @@ export default function CreateJobPage() {
   }, []);
 
   const handleHeaderBack = useCallback(() => {
-    if (step === 1 && otherHelpSubOpen) {
-      setOtherHelpSubOpen(false);
+    if (step > 1) {
+      setEditingReview(null);
+      setStep((s) => s - 1);
       return;
     }
-    if (step > 1) setStep((s: number) => s - 1);
+    if (window.history.length > 1) navigate(-1);
     else navigate("/client/home");
-  }, [navigate, step, otherHelpSubOpen]);
+  }, [navigate, step]);
 
-  /** Mobile hero: glass pills — shared by Back / Next / Post now (md:hidden block only) */
-  const mobileHeroPillClass =
-    "mt-0.5 h-10 shrink-0 gap-1.5 rounded-full border border-white/30 bg-white/15 px-4 text-sm font-semibold text-white backdrop-blur-md hover:bg-white/25 disabled:opacity-40 sm:h-11 sm:px-[1.125rem] sm:text-[0.9375rem]";
-
-  /** Mobile plain header (no category image) */
-  const mobilePlainHeaderPillClass =
-    "mt-0.5 h-11 shrink-0 gap-1.5 rounded-full border border-border/70 bg-background/95 px-4 text-base font-semibold shadow-sm backdrop-blur-sm hover:bg-muted/60 dark:border-white/15 dark:bg-background/90";
-
-  /** Post now — high-contrast orange CTA */
-  const postNowOrangeBase =
-    "gap-1.5 border border-orange-400/90 bg-gradient-to-r from-orange-500 to-orange-600 font-bold text-white shadow-lg shadow-orange-950/35 ring-1 ring-orange-300/50 transition hover:from-orange-500 hover:to-orange-500 hover:brightness-105 hover:shadow-orange-900/40 focus-visible:ring-orange-500/60 dark:border-orange-400/70 dark:from-orange-500 dark:to-orange-600 dark:ring-orange-400/30";
+  const wizardNavBtnClass =
+    "group relative flex h-[3.35rem] min-w-0 items-center justify-center gap-1.5 overflow-hidden rounded-2xl bg-gradient-to-r from-orange-500 via-orange-500 to-rose-500 px-5 text-[15px] font-bold text-white shadow-md shadow-orange-500/25 transition-all hover:shadow-lg hover:shadow-orange-500/35 active:scale-[0.99] disabled:pointer-events-none disabled:opacity-45 sm:h-14 sm:text-base";
 
   function canProceed(): boolean {
     switch (step) {
       case 1:
-        return !!jobData.service_type;
-      case 2:
-        return !!jobData.care_frequency;
-      case 3:
+        if (isMainRequestServiceType(jobData.service_type)) return true;
         return (
-          !!jobData.location_city.trim() && jobData.location_city_confirmed
+          jobData.service_type === "other_help" &&
+          isOtherRequestSubcategory(jobData.service_details.other_type)
         );
+      case 2:
+        return needStepValid;
+      case 3:
+        return jobData.when_timeframe === "now" || jobData.when_timeframe === "not_sure";
       case 4:
-        return !!jobData.time_duration;
-      case 5:
-        return true;
-      case 6:
-        if (!jobData.when_timeframe) return false;
-        if (jobData.when_timeframe === "custom") {
-          return !!jobData.custom_when_date && !!jobData.custom_when_time.trim();
-        }
-        return true;
-      case 7:
-      case 8:
-        return true;
-      case 9: {
-        // Check service-specific details based on service_type
-        if (jobData.service_type === "cleaning") {
-          return !!jobData.service_details.cleaning_type;
-        } else if (jobData.service_type === "cooking") {
-          return !!jobData.service_details.people_count;
-        } else if (jobData.service_type === "pickup_delivery") {
-          return (
-            !!jobData.service_details.from_address &&
-            !!jobData.service_details.to_address
-          );
-        } else if (jobData.service_type === "nanny") {
-          return !!jobData.service_details.kids_count;
-        } else if (jobData.service_type === "other_help") {
-          return !!jobData.service_details.other_type;
-        } else if (jobData.service_type === "home_maintenance") {
-          return true;
-        }
-        return false;
-      }
+        return !!jobData.location_city.trim() && jobData.location_city_confirmed;
       default:
         return false;
     }
@@ -737,6 +487,29 @@ export default function CreateJobPage() {
 
   function updateField<K extends keyof JobData>(field: K, value: JobData[K]) {
     setJobData((prev) => ({ ...prev, [field]: value }));
+  }
+
+  function selectCategory(id: string) {
+    setJobData((prev) => {
+      const isOther = isOtherRequestSubcategory(id);
+      return {
+        ...prev,
+        service_type: isOther ? "other_help" : id,
+        suggestion_slugs: [],
+        follow_up: {},
+        service_details: {
+          ...prev.service_details,
+          other_type: isOther ? id : undefined,
+          from_address: undefined,
+          from_lat: undefined,
+          from_lng: undefined,
+          to_address: undefined,
+          to_lat: undefined,
+          to_lng: undefined,
+          description: undefined,
+        },
+      };
+    });
   }
 
   async function handleGetLocation() {
@@ -755,11 +528,11 @@ export default function CreateJobPage() {
         description: t("createJob.toast.locationSet", { city: cityName }),
         variant: "success",
       });
-    } catch (error: any) {
-      console.error("Error getting location:", error);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : t("createJob.toast.locationFailed");
       addToast({
         title: t("createJob.toast.locationError"),
-        description: error.message || t("createJob.toast.locationFailed"),
+        description: message,
         variant: "error",
       });
     } finally {
@@ -767,14 +540,41 @@ export default function CreateJobPage() {
     }
   }
 
-  function updateServiceDetail<K extends keyof JobData["service_details"]>(
-    field: K,
-    value: JobData["service_details"][K],
-  ) {
+  function toggleChip(slug: string) {
+    setJobData((prev) => {
+      const selected = prev.suggestion_slugs.includes(slug);
+      const suggestion_slugs = selected
+        ? prev.suggestion_slugs.filter((s) => s !== slug)
+        : [...prev.suggestion_slugs, slug];
+      const stillRequired = new Set(
+        requiredFollowUpsForSlugs(prev.service_type, prev.service_details.other_type, suggestion_slugs).map(
+          (f) => f.key,
+        ),
+      );
+      const follow_up: FollowUpAnswers = {};
+      for (const [key, value] of Object.entries(prev.follow_up)) {
+        if (stillRequired.has(key)) follow_up[key] = value;
+      }
+      return { ...prev, suggestion_slugs, follow_up };
+    });
+  }
+
+  function setFollowUp(key: string, value: string | string[]) {
     setJobData((prev) => ({
       ...prev,
-      service_details: { ...prev.service_details, [field]: value },
+      follow_up: { ...prev.follow_up, [key]: value },
     }));
+  }
+
+  function toggleFollowUpOption(followUp: FollowUpDef, option: string) {
+    const current = jobData.follow_up[followUp.key];
+    if (followUp.multi) {
+      const list = Array.isArray(current) ? current : current ? [current] : [];
+      const next = list.includes(option) ? list.filter((id) => id !== option) : [...list, option];
+      setFollowUp(followUp.key, next);
+      return;
+    }
+    setFollowUp(followUp.key, option);
   }
 
   function handleMediaPick(files: FileList | File[]) {
@@ -787,9 +587,7 @@ export default function CreateJobPage() {
         id: crypto.randomUUID(),
         file,
         previewUrl: URL.createObjectURL(file),
-        kind: (file.type.startsWith("video/") ? "video" : "image") as
-          | "image"
-          | "video",
+        kind: (file.type.startsWith("video/") ? "video" : "image") as "image" | "video",
       }));
       return [...prev, ...next];
     });
@@ -803,314 +601,605 @@ export default function CreateJobPage() {
     });
   }
 
-  function setCustomWhenDate(date: Date | null) {
+  function applyProfilePlace() {
+    if (!profile?.city) return;
     setJobData((prev) => ({
       ...prev,
-      custom_when_date: date ? format(date, "yyyy-MM-dd") : null,
+      location_city: profile.city!,
+      location_city_confirmed: true,
+      location_lat: profile.location_lat ?? null,
+      location_lng: profile.location_lng ?? null,
     }));
+    setSavedLocationShown(true);
+    setSavedLocationDismissed(false);
   }
 
   async function handleSubmit() {
+    if (!user?.id) {
+      setError(t("createJob.errors.signIn"));
+      return;
+    }
+    if (!isUserEmailConfirmed(user)) {
+      setVerifyEmailOpen(true);
+      return;
+    }
     setLoading(true);
     setError("");
-
+    setKycBlocked(false);
     try {
-      const uploadedImages: string[] = [];
-      if (user?.id && composeMedia.length > 0) {
-        for (const item of composeMedia) {
-          const fileExt = item.file.name.split(".").pop() || (item.kind === "video" ? "mp4" : "jpg");
-          const filePath = `${user.id}/${crypto.randomUUID()}.${fileExt}`;
-          const { error: uploadError } = await supabase.storage
-            .from("job-images")
-            .upload(filePath, item.file, {
-              contentType: item.file.type || undefined,
-            });
-          if (uploadError) throw uploadError;
-          const {
-            data: { publicUrl },
-          } = supabase.storage.from("job-images").getPublicUrl(filePath);
-          uploadedImages.push(publicUrl);
-        }
+      const result = await submitCreateJobRequest({
+        userId: user.id,
+        draft: {
+          service_type: jobData.service_type,
+          other_type: jobData.service_details.other_type,
+          location_city: jobData.location_city,
+          location_lat: jobData.location_lat,
+          location_lng: jobData.location_lng,
+          from_address: jobData.service_details.from_address,
+          from_lat: jobData.service_details.from_lat,
+          from_lng: jobData.service_details.from_lng,
+          to_address: jobData.service_details.to_address,
+          to_lat: jobData.service_details.to_lat,
+          to_lng: jobData.service_details.to_lng,
+          when_timeframe: jobData.when_timeframe,
+          budget_amount: jobData.budget_amount,
+          budget_rate_type: jobData.budget_rate_type,
+          additional_notes: jobData.additional_notes,
+          suggestion_slugs: jobData.suggestion_slugs,
+          follow_up: jobData.follow_up,
+          volunteering: jobData.budget_rate_type === "volunteer",
+        },
+        media: composeMedia,
+      });
+      if (!result.ok) {
+        setError(result.message);
+        if (result.kyc) setKycBlocked(true);
+        setLoading(false);
+        return;
       }
-
-      const budgetParsed = parseInt(jobData.budget_amount, 10);
-      const hasBudget =
-        jobData.budget_amount.trim() !== "" &&
-        Number.isFinite(budgetParsed) &&
-        budgetParsed > 0;
-
-      const customWhenAtIso =
-        jobData.when_timeframe === "custom" && customWhenDate
-          ? buildCustomWhenAtIso(customWhenDate, jobData.custom_when_time)
-          : null;
-
-      const whenTimeframe = jobData.when_timeframe as RequestHelpTimeframe;
-      const startAt = whenTimeframe
-        ? computeJobStartAtFromWhen(whenTimeframe, customWhenAtIso)
-        : undefined;
-
-      const {
-        location_city_confirmed: _confirmed,
-        location_lat: _lat,
-        location_lng: _lng,
-        ...restJobData
-      } = jobData;
-      const coords = jobRequestCoordinates(
-        { lat: restJobData.service_details.from_lat, lng: restJobData.service_details.from_lng },
-        { lat: jobData.location_lat, lng: jobData.location_lng },
-      );
-      const serviceDetails = {
-        ...restJobData.service_details,
-        ...(uploadedImages.length > 0 ? { images: uploadedImages } : {}),
-      };
-
-      const jobPayload = {
-        service_type: restJobData.service_type,
-        care_frequency: restJobData.care_frequency,
-        time_duration: restJobData.time_duration,
-        location_city: restJobData.location_city,
-        ...coords,
-        service_details: serviceDetails,
-        when_timeframe: whenTimeframe || undefined,
-        custom_when_at: customWhenAtIso ?? undefined,
-        start_at: startAt,
-        budget_min: hasBudget ? budgetParsed : null,
-        budget_max:
-          hasBudget && restJobData.budget_rate_type === "fixed"
-            ? budgetParsed
-            : null,
-        budget_rate_type: hasBudget ? restJobData.budget_rate_type : null,
-        notes: restJobData.additional_notes.trim() || null,
-        confirm_window_seconds: 90,
-      };
-
-      console.log("[CreateJobPage] Submitting job request:", jobPayload);
-      const result = await apiPost<{ job_id: string; confirm_ends_at: string }>(
-        "/api/jobs",
-        jobPayload,
-      );
-      console.log("[CreateJobPage] Job created successfully:", result);
       revokeCreateJobMediaUrls(composeMedia);
       setComposeMedia([]);
       localStorage.removeItem(STORAGE_KEY);
-      navigate(`/client/jobs/${result.job_id}/live`, {
-        state: {
-          job: {
-            id: result.job_id,
-            service_type: jobData.service_type,
-            service_details: serviceDetails,
-            location_city: jobData.location_city,
-            time_duration: jobData.time_duration,
-            care_frequency: jobData.care_frequency,
-            when_timeframe: whenTimeframe || null,
-            custom_when_at: customWhenAtIso,
-            budget_min: jobPayload.budget_min,
-            budget_max: jobPayload.budget_max,
-            budget_rate_type: jobPayload.budget_rate_type,
-            notes: jobPayload.notes,
-          },
-        },
-      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.jobs }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.communityFeed }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.community }),
+        queryClient.invalidateQueries({ queryKey: ["liveJobCounts"] }),
+      ]);
+      navigate(`/client/jobs/${result.jobId}/live`, { replace: true });
     } catch (err) {
-      console.error("[CreateJobPage] Error creating job:", err);
-      const message = err instanceof Error ? err.message : "Failed to create job";
+      const message = err instanceof Error ? err.message : t("createJob.errors.failed");
       setError(message);
       setLoading(false);
     }
   }
 
-  /** Mobile fixed banner: flush below notch — app chrome hidden on /client/create (see BottomNav + index.css). */
+  const taskSummary =
+    taskSummaryFromDraft({
+      service_type: jobData.service_type,
+      other_type: jobData.service_details.other_type,
+      location_city: jobData.location_city,
+      when_timeframe: jobData.when_timeframe,
+      budget_amount: jobData.budget_amount,
+      budget_rate_type: jobData.budget_rate_type,
+      additional_notes: jobData.additional_notes,
+      suggestion_slugs: jobData.suggestion_slugs,
+      follow_up: jobData.follow_up,
+      volunteering: jobData.budget_rate_type === "volunteer",
+    }) || jobData.additional_notes.trim() || t("createJob.review.taskFallback");
+
+  const whenSummary =
+    jobData.when_timeframe === "now"
+      ? t("createJob.when.options.now")
+      : t("createJob.when.options.not_sure");
+
+  const budgetSummary =
+    jobData.budget_rate_type === "volunteer"
+      ? t("createJob.budget.volunteer")
+      : jobData.budget_amount.trim()
+        ? `₪${jobData.budget_amount} ${
+            jobData.budget_rate_type === "fixed"
+              ? t("createJob.budget.fixed")
+              : t("createJob.budget.perHour")
+          }`
+        : t("createJob.budget.none");
+
+  const previewRow = useMemo((): DiscoverOpenHelpRequestRow => {
+    const imageUrls = composeMedia
+      .filter((item) => item.kind === "image")
+      .map((item) => item.previewUrl);
+    const payload = buildCreateJobPayload(
+      {
+        service_type: jobData.service_type || "other_help",
+        other_type: jobData.service_details.other_type,
+        location_city: jobData.location_city,
+        location_lat: jobData.location_lat,
+        location_lng: jobData.location_lng,
+        from_address: jobData.service_details.from_address,
+        from_lat: jobData.service_details.from_lat,
+        from_lng: jobData.service_details.from_lng,
+        to_address: jobData.service_details.to_address,
+        to_lat: jobData.service_details.to_lat,
+        to_lng: jobData.service_details.to_lng,
+        when_timeframe: jobData.when_timeframe,
+        budget_amount: jobData.budget_amount,
+        budget_rate_type: jobData.budget_rate_type,
+        additional_notes: jobData.additional_notes,
+        suggestion_slugs: jobData.suggestion_slugs,
+        follow_up: jobData.follow_up,
+        volunteering: jobData.budget_rate_type === "volunteer",
+      },
+      imageUrls,
+    );
+    const details =
+      payload.service_details && typeof payload.service_details === "object"
+        ? (payload.service_details as Record<string, unknown>)
+        : {};
+    return {
+      id: "create-job-preview",
+      service_type: jobData.service_type || null,
+      location_city:
+        (payload.location_city as string | null) || jobData.location_city || null,
+      start_at: (payload.start_at as string | null) ?? null,
+      created_at: previewCreatedAtRef.current,
+      shift_hours: null,
+      time_duration: (payload.time_duration as string | null) ?? "1_2_hours",
+      care_type: null,
+      care_frequency: (payload.care_frequency as string | null) ?? "one_time",
+      client_photo_url: profile?.photo_url ?? null,
+      client_display_name: profile?.full_name ?? null,
+      client_id: user?.id ?? null,
+      is_verified: profile?.is_verified ?? null,
+      status: "open",
+      location_lat: jobData.location_lat ?? null,
+      location_lng: jobData.location_lng ?? null,
+      service_details: details,
+      notes: typeof payload.notes === "string" ? payload.notes : jobData.additional_notes.trim() || null,
+      when_timeframe: (payload.when_timeframe as string | null) ?? jobData.when_timeframe,
+      budget_min: typeof payload.budget_min === "number" ? payload.budget_min : null,
+      budget_max: typeof payload.budget_max === "number" ? payload.budget_max : null,
+      budget_rate_type: typeof payload.budget_rate_type === "string" ? payload.budget_rate_type : jobData.budget_rate_type,
+    };
+  }, [composeMedia, jobData, profile, user?.id]);
+
+  const selectedCategoryId =
+    jobData.service_type === "other_help"
+      ? jobData.service_details.other_type || ""
+      : jobData.service_type;
+
+  const categoryTiles = [
+    ...MAIN_REQUEST_SERVICE_TYPES.map((id) => ({
+      id,
+      label: t(`feed.categories.${id}`),
+    })),
+    ...OTHER_REQUEST_SUBCATEGORIES.map((id) => ({
+      id,
+      label: t(`otherHelpSubcategories.${id}`),
+    })),
+  ];
+
   const mobileFixedBannerTopClass = "top-[env(safe-area-inset-top,0px)]";
+
+  function renderFollowUp(followUp: FollowUpDef) {
+    if (followUp.kind === "addresses") {
+      return (
+        <DualLocationPicker
+          fromLabel={t("createJob.pickup.fromLabel")}
+          toLabel={t("createJob.pickup.toLabel")}
+          fromPlaceholder={t("createJob.pickup.fromPlaceholder")}
+          toPlaceholder={t("createJob.pickup.toPlaceholder")}
+          fromValue={{
+            address: jobData.service_details.from_address || "",
+            lat: jobData.service_details.from_lat,
+            lng: jobData.service_details.from_lng,
+          }}
+          toValue={{
+            address: jobData.service_details.to_address || "",
+            lat: jobData.service_details.to_lat,
+            lng: jobData.service_details.to_lng,
+          }}
+          onFromChange={(value) => {
+            setJobData((prev) => ({
+              ...prev,
+              service_details: {
+                ...prev.service_details,
+                from_address: value.address,
+                from_lat: value.lat,
+                from_lng: value.lng,
+              },
+            }));
+          }}
+          onToChange={(value) => {
+            setJobData((prev) => ({
+              ...prev,
+              service_details: {
+                ...prev.service_details,
+                to_address: value.address,
+                to_lat: value.lat,
+                to_lng: value.lng,
+              },
+            }));
+          }}
+        />
+      );
+    }
+    if (followUp.options?.length) {
+      const current = jobData.follow_up[followUp.key];
+      const selected = Array.isArray(current) ? current : current ? [current] : [];
+      return (
+        <div className="flex flex-wrap gap-2">
+          {followUp.options.map((option) => {
+            const isSel = selected.includes(option);
+            return (
+              <button
+                key={option}
+                type="button"
+                onClick={() => toggleFollowUpOption(followUp, option)}
+                className={cn(
+                  "rounded-full border px-3.5 py-2 text-sm font-semibold transition",
+                  isSel
+                    ? "border-transparent bg-emerald-600 text-white"
+                    : "border-slate-200 bg-white text-foreground hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04]",
+                )}
+              >
+                {followUpOptionLabel(option)}
+              </button>
+            );
+          })}
+        </div>
+      );
+    }
+    const value = jobData.follow_up[followUp.key];
+    return (
+      <Textarea
+        value={typeof value === "string" ? value : ""}
+        onChange={(e) => setFollowUp(followUp.key, e.target.value)}
+        placeholder={followUpPrompt(followUp.key)}
+        className="min-h-[88px] resize-none rounded-2xl border-slate-200/90 bg-white text-base dark:border-white/[0.12] dark:bg-white/[0.04]"
+      />
+    );
+  }
+
+  function renderWhenBudget(compact = false) {
+    return (
+      <div className="space-y-4">
+        <div className="flex flex-col gap-2.5">
+          {WHEN_OPTIONS.map((opt) => {
+            const isSel = jobData.when_timeframe === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => updateField("when_timeframe", opt.id)}
+                className={cn(
+                  "flex w-full items-center gap-3.5 rounded-[22px] border-2 bg-white p-3 text-left transition-all dark:bg-white/[0.04]",
+                  compact ? "gap-3 p-2.5" : "sm:gap-4 sm:p-3.5",
+                  isSel
+                    ? opt.id === "now"
+                      ? "border-orange-400 bg-orange-50 shadow-sm shadow-orange-500/10 dark:border-orange-400/70 dark:bg-orange-500/10"
+                      : "border-emerald-500 bg-emerald-50 shadow-sm shadow-emerald-500/10 dark:border-emerald-400/70 dark:bg-emerald-500/10"
+                    : "border-slate-200/90 hover:border-slate-300 dark:border-white/[0.12] dark:hover:border-white/20",
+                )}
+              >
+                <img
+                  src={opt.art}
+                  alt=""
+                  className={cn(
+                    "shrink-0 rounded-2xl object-cover",
+                    compact ? "h-14 w-14" : "h-[4.75rem] w-[4.75rem]",
+                  )}
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[16px] font-bold leading-tight text-foreground">
+                    {t(`createJob.when.options.${opt.id}`)}
+                  </span>
+                  <span className="mt-0.5 block text-sm font-medium leading-snug text-muted-foreground">
+                    {t(`createJob.when.hints.${opt.id}`)}
+                  </span>
+                </span>
+                {isSel ? (
+                  <Check
+                    className={cn(
+                      "h-5 w-5 shrink-0",
+                      opt.id === "now" ? "text-orange-500" : "text-emerald-600",
+                    )}
+                    strokeWidth={2.75}
+                  />
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+        <div className="space-y-1.5">
+          <label className="ml-1 text-sm font-medium text-slate-500 dark:text-slate-400">
+            {t("createJob.budget.label")}
+          </label>
+          <div className={cn("flex flex-col gap-2", compact ? "" : "sm:flex-row")}>
+            <div className="relative flex-1">
+              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-muted-foreground">
+                ₪
+              </span>
+              <input
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                autoComplete="off"
+                placeholder="200"
+                value={jobData.budget_rate_type === "volunteer" ? "" : jobData.budget_amount}
+                disabled={jobData.budget_rate_type === "volunteer"}
+                onChange={(e) =>
+                  updateField("budget_amount", e.target.value.replace(/\D/g, ""))
+                }
+                onPaste={(e) => {
+                  e.preventDefault();
+                  const pasted = e.clipboardData.getData("text").replace(/\D/g, "");
+                  updateField("budget_amount", pasted);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key.length === 1 && !/[0-9]/.test(e.key) && !e.metaKey && !e.ctrlKey) {
+                    e.preventDefault();
+                  }
+                }}
+                className={cn(
+                  "h-14 w-full rounded-2xl border border-slate-200/90 bg-white pl-8 pr-4 text-lg font-medium text-foreground outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/20 disabled:opacity-50 dark:border-white/[0.12] dark:bg-white/[0.04]",
+                  noFieldSpinnerClass,
+                )}
+              />
+            </div>
+            <select
+              value={jobData.budget_rate_type}
+              onChange={(e) => {
+                const next = e.target.value as JobData["budget_rate_type"];
+                setJobData((prev) => ({
+                  ...prev,
+                  budget_rate_type: next,
+                  budget_amount: next === "volunteer" ? "" : prev.budget_amount,
+                }));
+              }}
+              className="h-14 rounded-2xl border border-slate-200/90 bg-white px-3.5 text-base font-medium text-foreground outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/20 dark:border-white/[0.12] dark:bg-white/[0.04] sm:w-40"
+            >
+              <option value="per_hour">{t("createJob.budget.perHour")}</option>
+              <option value="fixed">{t("createJob.budget.fixed")}</option>
+              <option value="volunteer">{t("createJob.budget.volunteer")}</option>
+            </select>
+          </div>
+          <p className="text-sm text-muted-foreground">{t("createJob.budget.optionalHint")}</p>
+        </div>
+      </div>
+    );
+  }
+
+  function openMediaPicker() {
+    mediaInputRef.current?.click();
+  }
+
+  function renderMediaPicker() {
+    return (
+      <div className="space-y-3">
+        {composeMedia.length > 0 ? (
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {composeMedia.map((item) => (
+              <div
+                key={item.id}
+                className="relative aspect-square overflow-hidden rounded-2xl border border-slate-200/90 bg-muted/30 dark:border-white/[0.12]"
+              >
+                {item.kind === "image" ? (
+                  <img src={item.previewUrl} alt="" className="h-full w-full object-cover" />
+                ) : (
+                  <video src={item.previewUrl} className="h-full w-full object-cover" muted playsInline />
+                )}
+                <button
+                  type="button"
+                  onClick={() => removeComposeMedia(item.id)}
+                  className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm"
+                  aria-label={t("createJob.media.removeAria")}
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : null}
+        {composeMedia.length < MAX_CREATE_JOB_MEDIA ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="h-14 w-full gap-2 rounded-2xl border-dashed text-base font-semibold"
+            onClick={openMediaPicker}
+          >
+            <ImagePlus className="h-5 w-5" />
+            {t("createJob.media.addButton")}
+          </Button>
+        ) : null}
+      </div>
+    );
+  }
+
+  function renderDescriptionEditor({ compact = false }: { compact?: boolean } = {}) {
+    const textarea = (
+      <Textarea
+        ref={descriptionTextareaRef}
+        placeholder={t("createJob.additional.placeholder")}
+        value={jobData.additional_notes}
+        rows={8}
+        onChange={(e) => {
+          updateField("additional_notes", e.target.value);
+          const el = e.currentTarget;
+          el.style.height = "auto";
+          el.style.height = `${el.scrollHeight}px`;
+        }}
+        className={cn(
+          "min-h-[13rem] overflow-hidden rounded-2xl border-slate-200/90 bg-white text-base leading-relaxed [field-sizing:content] dark:border-white/[0.12] dark:bg-white/[0.04]",
+          "resize-none",
+        )}
+      />
+    );
+    const aiWrite = (
+      <AiWriteButton
+        onClick={() => setAiWriterOpen(true)}
+        hint={t("aiWriter.ctaHintRequest", {
+          defaultValue: "Get a clear description helpers can act on",
+        })}
+      />
+    );
+    return (
+      <div className="space-y-3">
+        {compact ? null : (
+          <>
+            <p className="text-sm text-muted-foreground">{t("createJob.need.describeHint")}</p>
+            <DescribeHelpFromPhotoButton
+              category={jobData.service_type}
+              onDescription={(description) => updateField("additional_notes", description)}
+            />
+          </>
+        )}
+        {compact ? (
+          <>
+            {textarea}
+            {aiWrite}
+          </>
+        ) : (
+          <>
+            {aiWrite}
+            {textarea}
+          </>
+        )}
+      </div>
+    );
+  }
+
+  function renderNeedFields({
+    hideMedia = false,
+    hideDescription = false,
+  }: {
+    hideMedia?: boolean;
+    hideDescription?: boolean;
+  } = {}) {
+    return (
+      <div className="space-y-5">
+        {catalogChips.length > 0 ? (
+          <div className="space-y-2">
+            <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
+              {t("createJob.need.chipsHint")}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {catalogChips.map((chip) => {
+                const selected = jobData.suggestion_slugs.includes(chip.slug);
+                return (
+                  <button
+                    key={chip.slug}
+                    type="button"
+                    onClick={() => toggleChip(chip.slug)}
+                    className={cn(
+                      "rounded-full border px-3.5 py-2 text-sm font-semibold transition",
+                      selected
+                        ? "border-transparent bg-emerald-600 text-white"
+                        : "border-slate-200 bg-white text-foreground hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04]",
+                    )}
+                  >
+                    {chipLabel(chip.slug)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+
+        {requiredFollowUps.map((followUp) => (
+          <div key={followUp.key} className="space-y-2">
+            <label className="text-sm font-medium text-slate-700 dark:text-slate-200">
+              {followUpPrompt(followUp.key)}
+            </label>
+            {renderFollowUp(followUp)}
+          </div>
+        ))}
+
+        {hideDescription ? null : renderDescriptionEditor()}
+
+        {hideMedia ? null : renderMediaPicker()}
+      </div>
+    );
+  }
 
   return (
     <div
       data-create-job-no-mobile-header=""
-      className="min-h-screen bg-slate-50/50 dark:bg-background pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-0 md:pt-7"
+      className="min-h-screen bg-slate-50/50 dark:bg-background pb-[calc(6.75rem+env(safe-area-inset-bottom,0px))] pt-0 md:pt-7"
     >
-      {/* Mobile: fixed top banner (stays visible while page scrolls) */}
       <div className="md:hidden">
-        {showCategoryHero ? (
-          <>
-            <div
-              className={cn(
-                "fixed inset-x-0 z-20 w-full",
-                mobileFixedBannerTopClass,
-              )}
+        <div
+          className={cn(
+            "fixed inset-x-0 z-20 border-b border-border/50 bg-slate-50/95 backdrop-blur-sm dark:bg-background/95",
+            mobileFixedBannerTopClass,
+          )}
+        >
+          <div className="grid w-full grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-1 px-3 py-2.5 sm:px-4">
+            <button
+              type="button"
+              className="-ms-1 inline-flex h-11 w-11 items-center justify-center text-foreground"
+              onClick={handleHeaderBack}
+              aria-label={t("createJob.nav.back")}
             >
-              <div className="relative left-1/2 w-screen max-w-[100vw] -translate-x-1/2">
-                <div className="relative aspect-[16/9] min-h-[6rem] max-h-[9rem] w-full overflow-hidden sm:max-h-[10rem]">
-                  <img
-                    src={categoryImageSrc}
-                    alt=""
-                    className="absolute inset-0 h-full w-full object-cover"
-                  />
-                  <div
-                    className="absolute inset-0 bg-gradient-to-b from-black/80 via-black/35 to-black/60"
-                    aria-hidden
-                  />
-                  <div className="absolute inset-x-0 top-0 grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-1 px-2 pb-3 pt-2 sm:gap-2 sm:px-3 sm:pb-4">
-                    <div className="flex justify-start">
-                      {profile?.is_admin ? (
-                        <AdminHeaderMenuButton className="h-11 w-11 text-white" iconClassName="h-6 w-6" />
-                      ) : null}
-                      {step === 1 ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className={mobileHeroPillClass}
-                          onClick={handleHeaderBack}
-                          aria-label={t("createJob.nav.back")}
-                        >
-                          <HeaderBackChevron />
-                          {t("createJob.nav.back")}
-                        </Button>
-                      ) : (
-                        <div className={cn(mobileHeroPillClass, "opacity-0 pointer-events-none")}>
-                          <HeaderBackChevron />
-                          {t("createJob.nav.back")}
-                        </div>
-                      )}
-                    </div>
-                    <div className="min-w-0 max-w-[min(100%,18rem)] justify-self-center pt-0.5 text-center">
-                      <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/80 sm:text-[11px]">
-                        {t("createJob.eyebrow")}
-                      </p>
-                      <h1 className="text-lg font-black leading-snug tracking-tight text-white drop-shadow-md sm:text-xl">
-                        {renderShellTitle()}
-                      </h1>
-                    </div>
-                    <div className="flex justify-end">
-                      <div className={cn(mobileHeroPillClass, "opacity-0 pointer-events-none")}>
-                        {t("createJob.nav.next")}
-                        <ChevronRight className="h-5 w-5 shrink-0" />
-                      </div>
-                    </div>
-                  </div>
-                  <div className="absolute inset-x-0 bottom-0 z-20 px-3 pb-1">
-                    <div className="flex gap-1" aria-hidden>
-                      {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
-                        <div
-                          key={i}
-                          className={cn(
-                            "h-1 flex-1 rounded-full transition-colors",
-                            i < step ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]" : "bg-white/25",
-                          )}
-                        />
-                      ))}
-                    </div>
-                  </div>
-
-                </div>
-              </div>
+              <HeaderBackChevron className="h-8 w-8" />
+            </button>
+            <div className="min-w-0 justify-self-center text-center">
+              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400">
+                {t("createJob.eyebrow")}
+              </p>
+              <h1 className="text-lg font-black leading-snug tracking-tight text-foreground sm:text-[1.35rem]">
+                {renderShellTitle()}
+              </h1>
             </div>
-            {/* Reserve space so content starts below fixed banner */}
-            <div className="relative left-1/2 w-screen max-w-[100vw] -translate-x-1/2" aria-hidden>
-              <div className="aspect-[16/9] min-h-[6rem] max-h-[9rem] w-full sm:max-h-[10rem]" />
-            </div>
-          </>
-        ) : (
-          <>
-            <div
-              className={cn(
-                "fixed inset-x-0 z-20 border-b border-border/50 bg-slate-50/95 backdrop-blur-sm dark:bg-background/95",
-                mobileFixedBannerTopClass,
-              )}
-            >
-              <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-1 px-3 py-2.5 sm:px-4">
-                <div className="flex justify-start">
-                  {step === 1 ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className={mobilePlainHeaderPillClass}
-                      onClick={handleHeaderBack}
-                      aria-label={t("createJob.nav.back")}
-                    >
-                      <HeaderBackChevron />
-                      {t("createJob.nav.back")}
-                    </Button>
-                  ) : (
-                    <div className={cn(mobilePlainHeaderPillClass, "opacity-0 pointer-events-none")}>
-                      <HeaderBackChevron />
-                      {t("createJob.nav.back")}
-                    </div>
+            <div aria-hidden />
+          </div>
+          <div className="px-3 pb-1.5 sm:px-4">
+            <div className="flex gap-1" aria-hidden>
+              {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
+                <div
+                  key={i}
+                  className={cn(
+                    "h-1 flex-1 rounded-full transition-colors",
+                    i < step ? "bg-emerald-500" : "bg-emerald-500/15 dark:bg-emerald-400/10",
                   )}
-                </div>
-                <div className="min-w-0 max-w-[min(100%,18rem)] justify-self-center text-center">
-                  <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400">
-                    {t("createJob.eyebrow")}
-                  </p>
-                  <h1 className="text-lg font-black leading-snug tracking-tight text-foreground sm:text-[1.35rem]">
-                    {renderShellTitle()}
-                  </h1>
-                </div>
-                <div className="flex justify-end">
-                  <div className={cn(mobilePlainHeaderPillClass, "opacity-0 pointer-events-none")}>
-                    {t("createJob.nav.next")}
-                    <ChevronRight className="h-5 w-5 shrink-0" />
-                  </div>
-                </div>
-              </div>
-              <div className="px-3 pb-1.5 sm:px-4">
-                <div className="flex gap-1" aria-hidden>
-                  {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
-                    <div
-                      key={i}
-                      className={cn(
-                        "h-1 flex-1 rounded-full transition-colors",
-                        i < step
-                          ? "bg-emerald-500"
-                          : "bg-emerald-500/15 dark:bg-emerald-400/10",
-                      )}
-                    />
-                  ))}
-                </div>
-              </div>
+                />
+              ))}
             </div>
-            <div className="h-[5.5rem] shrink-0 sm:h-[5.75rem]" aria-hidden />
-          </>
-        )}
+          </div>
+        </div>
+        <div className="h-[5.5rem] shrink-0 sm:h-[5.75rem]" aria-hidden />
       </div>
 
       <div
         className={cn(
-          "mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 pb-8 pt-2 md:pt-0",
-          aiWriterOpen && "md:ml-6 md:mr-[464px] md:w-auto lg:ml-[max(1.5rem,calc((100vw-440px-42rem)/2))]",
+          "mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 pb-4 pt-2 md:pt-0",
+          "xl:max-w-[70rem] xl:flex-row xl:items-start xl:gap-10",
+          aiWriterOpen && "md:ml-6 md:mr-[464px] md:w-auto xl:max-w-2xl xl:flex-col lg:ml-[max(1.5rem,calc((100vw-440px-42rem)/2))]",
         )}
       >
-        <div className="hidden md:block">
-          {showCategoryHero ? (
-            <div className="relative w-full h-36 md:h-40 rounded-3xl overflow-hidden shadow-lg border border-slate-200/10 dark:border-white/10 flex flex-col justify-end p-6 md:p-8">
-              <img
-                src={categoryImageSrc}
-                alt=""
-                className="absolute inset-0 h-full w-full object-cover"
-              />
-              <div
-                className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-black/60"
-                aria-hidden
-              />
-              <div className="relative z-10 w-full">
-                <p className="text-xs font-bold uppercase tracking-[0.2em] text-white/80 drop-shadow-sm mb-1">
-                  {t("createJob.eyebrow")}
-                </p>
-                <h1 className="text-2xl md:text-3xl font-black leading-tight tracking-tight text-white drop-shadow-md">
-                  {renderShellTitle()}
-                </h1>
-              </div>
-            </div>
-          ) : (
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400">
-                {t("createJob.eyebrow")}
-              </p>
-              <h1 className="text-xl font-black leading-snug tracking-tight text-foreground sm:text-[1.35rem]">
-                {renderShellTitle()}
-              </h1>
-            </div>
+        <aside
+          className={cn(
+            PREVIEW_COL_CLASS,
+            "sticky top-24 self-start",
+            aiWriterOpen && "xl:hidden",
           )}
+        >
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400">
+            {t("createJob.preview.title")}
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">{t("createJob.preview.hint")}</p>
+          <div className="pointer-events-none mt-4 select-none" aria-hidden>
+            <DiscoverNearbyRequestCard row={previewRow} preview />
+          </div>
+        </aside>
+
+        <div className="flex min-w-0 flex-1 flex-col gap-6 xl:max-w-2xl">
+        <div className="hidden min-w-0 flex-1 md:block">
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400">
+            {t("createJob.eyebrow")}
+          </p>
+          <h1 className="text-xl font-black leading-snug tracking-tight text-foreground sm:text-[1.35rem]">
+            {renderShellTitle()}
+          </h1>
         </div>
 
         <div className="hidden md:block">
@@ -1137,193 +1226,214 @@ export default function CreateJobPage() {
             )}
             role="note"
           >
-            <Lightbulb
-              className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
-              aria-hidden
-            />
-            <p className="text-sm leading-snug text-slate-700 dark:text-slate-200">
-              {stepTip}
-            </p>
+            <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />
+            <p className="text-sm leading-snug text-slate-700 dark:text-slate-200">{stepTip}</p>
           </div>
         ) : null}
 
         <div className="animate-fade-in">
           <div>
-            {error && (
-              <div className="p-3 mb-4 rounded-lg bg-destructive/10 text-destructive text-sm">
-                {error}
+            {error ? (
+              <div className="mb-4 space-y-3 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
+                <p>{error}</p>
+                {kycBlocked ? (
+                  <Button
+                    type="button"
+                    className="h-11 rounded-xl bg-orange-600 font-bold text-white hover:bg-orange-700"
+                    onClick={() => navigate(roleAccountVerifyPath(profile?.role ?? "client"))}
+                  >
+                    {t("createJob.nav.verifyNow")}
+                  </Button>
+                ) : null}
               </div>
-            )}
+            ) : null}
 
-            {/* Step 1 (Other help): pick a subcategory first, before the rest of the flow */}
-            {step === 1 && otherHelpSubOpen && (
-              <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-                  {OTHER_HELP_TYPES.map((type) => {
-                    const meta =
-                      OTHER_HELP_SUBCATEGORY_META[type.id] ??
-                      SERVICE_TYPE_META.other_help;
-                    const selected =
-                      jobData.service_details.other_type === type.id;
-                    return (
-                      <button
-                        key={type.id}
-                        type="button"
-                        onClick={() => {
-                          updateServiceDetail("other_type", type.id);
-                          setStep(2);
-                        }}
-                        className={cn(
-                          "group flex h-full flex-col items-center justify-start gap-2 rounded-2xl p-3.5 text-center shadow-sm transition-all duration-200 hover:shadow-md active:scale-[0.97]",
-                          selected ? meta.selected : meta.idle,
-                        )}
-                      >
-                        <TypeHelpIllustration
-                          categoryId={type.id}
-                          className="h-16 w-16 shrink-0"
-                        />
-                        <span className="text-base font-bold leading-snug">
-                          {t(`otherHelpSubcategories.${type.id}`)}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="h-14 w-full text-lg font-bold text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 active:scale-[0.98]"
-                  onClick={() => setOtherHelpSubOpen(false)}
-                >
-                  <HeaderBackChevron className="mr-2" /> {t("createJob.nav.back")}
-                </Button>
-              </div>
-            )}
-
-            {/* Step 1: Service Type — colored boxes with category illustrations; 2 columns on mobile */}
-            {step === 1 && !otherHelpSubOpen && (
-              <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 md:gap-3">
-                {SERVICE_TYPES.map((type) => {
-                  const meta = SERVICE_TYPE_META[type.id] ?? SERVICE_TYPE_META.other_help;
-                  const selected = jobData.service_type === type.id;
+            {step === 1 && (
+              <div className="grid grid-cols-3 gap-x-2 gap-y-5 sm:grid-cols-4 sm:gap-x-3 sm:gap-y-6 md:grid-cols-5">
+                {categoryTiles.map((type) => {
+                  const selected = selectedCategoryId === type.id;
+                  const liveCount =
+                    (isMainRequestServiceType(type.id) ? liveCounts[type.id] : liveCounts.other_help) || 0;
                   return (
                     <button
                       key={type.id}
                       type="button"
-                      onClick={() => {
-                        updateField("service_type", type.id);
-                        if (type.id === "other_help") {
-                          setOtherHelpSubOpen(true);
-                        } else {
-                          setStep(2);
-                        }
-                      }}
-                      className={cn(
-                        "group relative flex aspect-square w-full shrink-0 flex-col items-center justify-center gap-3 overflow-hidden rounded-2xl p-3 text-center outline-none",
-                        "shadow-sm transition-all duration-200 hover:shadow-md active:scale-[0.97]",
-                        "focus-visible:ring-2 focus-visible:ring-emerald-500/65 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-                        selected ? meta.selected : meta.idle,
-                      )}
+                      onClick={() => selectCategory(type.id)}
+                      aria-pressed={selected}
+                      className="group flex flex-col items-center gap-2 bg-transparent p-1 text-center outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/65 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                     >
-                      {liveCounts[type.id] > 0 && (
-                        <div className="absolute right-1.5 top-1.5 z-[10] flex h-6 items-center gap-1.5 rounded-full bg-red-500 pl-1.5 pr-2.5 text-[10px] font-black uppercase tracking-tight text-white shadow-[0_4px_12px_rgba(239,68,68,0.45)] ring-1.5 ring-white animate-in zoom-in-50 duration-300">
-                          <div className="relative flex h-1.5 w-1.5 shrink-0" aria-hidden>
-                            <div className="absolute inset-0 animate-ping rounded-full bg-white/70" />
-                            <div className="relative block h-1.5 w-1.5 rounded-full bg-white" />
-                          </div>
-                          <span className="truncate">
-                            {t("createJob.liveNow", { count: liveCounts[type.id] })}
+                      <span
+                        className={cn(
+                          "relative h-[4.5rem] w-[4.5rem] shrink-0 rounded-full transition-all duration-200 sm:h-20 sm:w-20",
+                          selected
+                            ? "scale-[1.04] ring-2 ring-emerald-500 ring-offset-2 ring-offset-slate-50 dark:ring-offset-background"
+                            : "shadow-sm group-hover:scale-[1.03] group-hover:shadow-md",
+                        )}
+                      >
+                        <TypeHelpIllustration
+                          categoryId={type.id}
+                          className="h-full w-full"
+                        />
+                        {selected ? (
+                          <span className="absolute -end-0.5 -top-0.5 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600 text-white shadow-md">
+                            <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
                           </span>
-                        </div>
-                      )}
-                      <TypeHelpIllustration
-                        categoryId={type.id}
-                        className="h-16 w-16 shrink-0 sm:h-[4.5rem] sm:w-[4.5rem]"
-                      />
-                      <div className="space-y-0.5 px-1">
-                        <div className="text-base font-black leading-tight tracking-tight sm:text-[15px] md:text-base lg:text-lg">
-                          {t(`feed.categories.${type.id}`)}
-                        </div>
-                        <div
-                          className={cn(
-                            "text-[12px] font-semibold leading-snug",
-                            selected ? "text-white/85" : "opacity-70",
-                          )}
-                        >
-                          {t(`createJob.serviceDescriptions.${type.id}`)}
-                        </div>
-                      </div>
+                        ) : null}
+                        {liveCount > 0 && isMainRequestServiceType(type.id) && !selected ? (
+                          <span className="absolute -end-0.5 -top-0.5 z-10 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-black text-white shadow-sm ring-2 ring-white dark:ring-background">
+                            {liveCount}
+                          </span>
+                        ) : null}
+                      </span>
+                      <span
+                        className={cn(
+                          "max-w-[6.5rem] text-[12px] font-semibold leading-tight sm:max-w-[7.5rem] sm:text-[13px]",
+                          selected
+                            ? "font-bold text-emerald-700 dark:text-emerald-400"
+                            : "text-zinc-700 dark:text-zinc-300",
+                        )}
+                      >
+                        {type.label}
+                      </span>
                     </button>
                   );
                 })}
               </div>
             )}
 
-            {/* Step 2: Care Frequency */}
-            {step === 2 && (
-              <div className="grid gap-3">
-                {CARE_FREQUENCIES.map((freq) => (
-                  <button
-                    key={freq.id}
-                    onClick={() => {
-                      updateField("care_frequency", freq.id);
-                      setStep(3);
-                    }}
-                    className={cn(
-                      "flex items-center gap-4 rounded-2xl p-4 text-left transition-all group shadow-sm",
-                      JOB_CHOICE_IDLE,
-                      jobData.care_frequency === freq.id
-                        ? JOB_CHOICE_SELECTED
-                        : JOB_CHOICE_HOVER,
-                    )}
-                  >
-                    <div className="flex-shrink-0">{freq.icon}</div>
-                    <span className="font-bold text-lg">
-                      {t(`createJob.careFrequency.${freq.id}`)}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
+            {step === 2 && renderNeedFields()}
+            {step === 3 && renderWhenBudget()}
 
-            {/* Step 3: Location */}
-            {step === 3 && (
-              <div className="space-y-4">
-                {/* Saved location banner — shown when we've auto-filled from profile */}
-                {savedLocationShown && !savedLocationDismissed && profile?.city && jobData.location_city === profile.city && (
-                  <div className="flex items-center gap-3 rounded-2xl border-2 border-emerald-400/60 bg-emerald-50/80 p-3.5 dark:border-emerald-500/40 dark:bg-emerald-500/10">
-                    <Check className="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-emerald-800 dark:text-emerald-200">
-                        {t("createJob.savedLocation.title")}
-                      </p>
-                      <p className="text-xs text-emerald-700/70 dark:text-emerald-300/70">
-                        {profile.city}
-                      </p>
+            {step === 4 && (
+              <div className="space-y-5">
+                <div className="overflow-hidden rounded-3xl border border-slate-200/90 bg-white dark:border-white/[0.12] dark:bg-white/[0.04]">
+                  <div className="relative aspect-[16/9] bg-muted">
+                    {composeMedia[0] ? (
+                      composeMedia[0].kind === "image" ? (
+                        <img src={composeMedia[0].previewUrl} alt="" className="h-full w-full object-cover" />
+                      ) : (
+                        <video src={composeMedia[0].previewUrl} className="h-full w-full object-cover" muted playsInline />
+                      )
+                    ) : chosenCategoryIllustrationId ? (
+                      <img
+                        src={categoryIllustrationSrc(chosenCategoryIllustrationId)}
+                        alt=""
+                        className="h-full w-full object-cover object-center"
+                      />
+                    ) : null}
+                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-4 pb-3 pt-10">
+                      <p className="text-sm font-bold text-white">{chosenCategoryLabel}</p>
                     </div>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="shrink-0 text-xs text-emerald-700 hover:text-emerald-900 hover:bg-emerald-100 dark:text-emerald-300 dark:hover:bg-emerald-500/20 h-7 px-2"
-                      onClick={() => {
-                        setSavedLocationDismissed(true);
-                        setJobData((prev) => ({
-                          ...prev,
-                          location_city: "",
-                          location_city_confirmed: false,
-                          location_lat: null,
-                          location_lng: null,
-                        }));
-                      }}
-                    >
-                      {t("createJob.savedLocation.change")}
-                    </Button>
+                    {composeMedia.length === 0 ? (
+                      <button
+                        type="button"
+                        onClick={openMediaPicker}
+                        className="absolute end-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-[13px] font-semibold text-zinc-800 shadow-md backdrop-blur-sm transition hover:bg-white active:scale-[0.98] dark:bg-zinc-900/90 dark:text-zinc-100"
+                      >
+                        <ImagePlus className="h-4 w-4" />
+                        {t("createJob.media.addPhotos")}
+                      </button>
+                    ) : null}
                   </div>
-                )}
+                  {composeMedia.length > 0 ? (
+                    <div className="flex gap-2 overflow-x-auto p-3">
+                      {composeMedia.map((item) => (
+                        <div key={item.id} className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-muted">
+                          {item.kind === "image" ? (
+                            <img src={item.previewUrl} alt="" className="h-full w-full object-cover" />
+                          ) : (
+                            <video src={item.previewUrl} className="h-full w-full object-cover" muted playsInline />
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => removeComposeMedia(item.id)}
+                            className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-white"
+                            aria-label={t("createJob.media.removeAria")}
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </div>
+                      ))}
+                      {composeMedia.length < MAX_CREATE_JOB_MEDIA ? (
+                        <button
+                          type="button"
+                          onClick={openMediaPicker}
+                          className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-dashed border-zinc-300 text-zinc-500 transition hover:border-orange-400 hover:text-orange-600 dark:border-white/15"
+                          aria-label={t("createJob.media.addButton")}
+                        >
+                          <ImagePlus className="h-5 w-5" />
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
 
-                {/* Location input — shown when user chose to change or no profile city */}
-                {(!savedLocationShown || savedLocationDismissed || jobData.location_city !== profile?.city) && (
+                <div className={cn("rounded-2xl p-4", JOB_CHOICE_IDLE)}>
+                  <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                    {t("createJob.review.description")}
+                  </p>
+                  <div className="mt-3">
+                    {renderDescriptionEditor({ compact: true })}
+                  </div>
+                </div>
+
+                {[
+                  { id: "task" as const, label: t("createJob.review.task"), value: taskSummary },
+                  { id: "when" as const, label: t("createJob.review.when"), value: whenSummary },
+                  { id: "budget" as const, label: t("createJob.review.budget"), value: budgetSummary },
+                ].map((row) => (
+                  <div
+                    key={row.id}
+                    className={cn("rounded-2xl p-4", JOB_CHOICE_IDLE)}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{row.label}</p>
+                        <p className="mt-1 text-base font-semibold text-foreground">{row.value}</p>
+                      </div>
+                      <button
+                        type="button"
+                        className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
+                        onClick={() => setEditingReview((cur) => (cur === row.id ? null : row.id))}
+                        aria-label={t("createJob.savedLocation.change")}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                    </div>
+                    {editingReview === row.id ? (
+                      <div className="mt-4">
+                        {row.id === "task"
+                          ? renderNeedFields({ hideMedia: true, hideDescription: true })
+                          : renderWhenBudget(true)}
+                      </div>
+                    ) : null}
+                  </div>
+                ))}
+
+                <div className="space-y-2.5">
+                  {profile?.city ? (
+                    <button
+                      type="button"
+                      onClick={applyProfilePlace}
+                      className={cn(
+                        "inline-flex h-8 max-w-full items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold transition-all active:scale-[0.98]",
+                        jobData.location_city === profile.city && jobData.location_city_confirmed
+                          ? "bg-emerald-600 text-white shadow-sm shadow-emerald-600/25"
+                          : "bg-white text-zinc-700 shadow-sm ring-1 ring-zinc-200/90 hover:bg-zinc-50 dark:bg-white/[0.06] dark:text-zinc-200 dark:ring-white/12",
+                      )}
+                    >
+                      {jobData.location_city === profile.city && jobData.location_city_confirmed ? (
+                        <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2.5} />
+                      ) : (
+                        <MapPin className="h-3.5 w-3.5 shrink-0" strokeWidth={2.25} />
+                      )}
+                      <span className="truncate">
+                        {jobData.location_city === profile.city && jobData.location_city_confirmed
+                          ? profile.city
+                          : t("createJob.place.useProfile")}
+                      </span>
+                    </button>
+                  ) : null}
                   <CreateJobCityAutocomplete
                     confirmedCity={jobData.location_city}
                     isConfirmed={jobData.location_city_confirmed}
@@ -1331,545 +1441,121 @@ export default function CreateJobPage() {
                     onInvalidateSelection={invalidateLocationCity}
                     gpsLoading={gettingLocation}
                     onGpsClick={handleGetLocation}
+                    size="compact"
                   />
-                )}
-              </div>
-            )}
-
-            {/* Step 4: Time Duration */}
-            {step === 4 && (
-              <div className="grid grid-cols-2 gap-3">
-                {TIME_DURATIONS.map((duration) => (
-                  <button
-                    key={duration.id}
-                    onClick={() => {
-                      updateField("time_duration", duration.id);
-                      setStep(5);
-                    }}
-                    className={cn(
-                      "group flex flex-col items-center justify-center gap-2 rounded-2xl p-4 text-center shadow-sm transition-all",
-                      JOB_CHOICE_IDLE,
-                      jobData.time_duration === duration.id
-                        ? JOB_CHOICE_SELECTED
-                        : JOB_CHOICE_HOVER,
-                    )}
-                  >
-                    <div className="flex-shrink-0 mb-1">{duration.icon}</div>
-                    <p className="font-bold text-sm">
-                      {t(`createJob.timeDuration.${duration.id}`)}
-                    </p>
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {/* Step 5: Budget (optional) */}
-            {step === 5 && (
-              <div className="space-y-4">
-                <p className="text-sm text-muted-foreground">
-                  {t("createJob.budget.optionalHint")}
-                </p>
-                <div className="space-y-1.5">
-                  <label className="ml-1 text-sm font-medium text-slate-500 dark:text-slate-400">
-                    {t("createJob.budget.label")}
-                  </label>
-                  <div className="flex gap-2">
-                    <div className="relative flex-1">
-                      <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-muted-foreground">
-                        ₪
-                      </span>
-                      <input
-                        type="number"
-                        placeholder="200"
-                        value={jobData.budget_amount}
-                        onChange={(e) => updateField("budget_amount", e.target.value)}
-                        className={cn(
-                          "h-14 w-full rounded-2xl border border-slate-200/90 bg-white pl-8 pr-4 text-lg font-medium text-foreground outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/20 dark:border-white/[0.12] dark:bg-white/[0.04]",
-                          noFieldSpinnerClass,
-                        )}
-                      />
-                    </div>
-                    <select
-                      value={jobData.budget_rate_type}
-                      onChange={(e) =>
-                        updateField(
-                          "budget_rate_type",
-                          e.target.value as JobData["budget_rate_type"],
-                        )
-                      }
-                      className="h-14 w-36 rounded-2xl border border-slate-200/90 bg-white px-3.5 text-base font-medium text-foreground outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/20 dark:border-white/[0.12] dark:bg-white/[0.04]"
-                    >
-                      <option value="per_hour">{t("createJob.budget.perHour")}</option>
-                      <option value="fixed">{t("createJob.budget.fixed")}</option>
-                    </select>
-                  </div>
                 </div>
               </div>
             )}
 
-            {/* Step 6: When */}
-            {step === 6 && (
-              <div className="space-y-4">
-                <div className="flex flex-wrap gap-2">
-                  {REQUEST_HELP_WHEN_OPTIONS.map((opt) => {
-                    const isSel = jobData.when_timeframe === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => {
-                          updateField("when_timeframe", opt.id);
-                          if (opt.id !== "custom") {
-                            setCustomWhenDate(null);
-                            updateField("custom_when_time", "");
-                            setCustomWhenDatePickerOpen(false);
-                          }
-                        }}
-                        className={cn(
-                          "h-11 rounded-xl border px-4 text-sm font-semibold transition-all active:scale-95",
-                          requestHelpWhenOptionButtonClass(isSel, opt.id),
-                        )}
-                      >
-                        {t(`createJob.when.options.${opt.id}`)}
-                      </button>
-                    );
-                  })}
-                </div>
-                {jobData.when_timeframe === "custom" ? (
-                  <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-[1fr_auto]">
-                    <Dialog
-                      open={customWhenDatePickerOpen}
-                      onOpenChange={setCustomWhenDatePickerOpen}
-                    >
-                      <DialogTrigger asChild>
-                        <button
-                          type="button"
-                          className="flex h-14 w-full items-center gap-2 rounded-2xl border border-slate-200/90 bg-white px-3.5 text-left text-base font-medium text-foreground outline-none transition-colors hover:bg-slate-50 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/20 dark:border-white/[0.12] dark:bg-white/[0.04] dark:hover:bg-white/[0.06]"
-                        >
-                          <CalendarDays className="h-5 w-5 shrink-0 text-muted-foreground" />
-                          <span className={cn(!customWhenDate && "text-muted-foreground")}>
-                            {customWhenDate
-                              ? format(customWhenDate, "EEEE, MMMM d, yyyy")
-                              : t("createJob.when.pickDate")}
-                          </span>
-                        </button>
-                      </DialogTrigger>
-                      <DialogContent className="max-w-sm">
-                        <DialogHeader>
-                          <DialogTitle>{t("createJob.when.dialogTitle")}</DialogTitle>
-                        </DialogHeader>
-                        <SimpleCalendar
-                          selectedDate={customWhenDate}
-                          onDateSelect={(date) => {
-                            setCustomWhenDate(date);
-                            setCustomWhenDatePickerOpen(false);
-                          }}
-                        />
-                      </DialogContent>
-                    </Dialog>
-                    <div className="relative sm:w-40">
-                      <Clock className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
-                      <input
-                        type="time"
-                        value={jobData.custom_when_time}
-                        onChange={(e) => updateField("custom_when_time", e.target.value)}
-                        className={cn(
-                          "h-14 w-full rounded-2xl border border-slate-200/90 bg-white pl-11 pr-3.5 text-base font-medium text-foreground outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/20 dark:border-white/[0.12] dark:bg-white/[0.04]",
-                          noFieldSpinnerClass,
-                        )}
-                      />
-                    </div>
-                  </div>
-                ) : null}
-              </div>
-            )}
+          </div>
+        </div>
+        </div>
+      </div>
 
-            {/* Step 7: Additional details (optional) */}
-            {step === 7 && (
-              <div className="space-y-3">
-                <p className="text-sm text-muted-foreground">
-                  {t("createJob.additional.hint")}
-                </p>
-                <DescribeHelpFromPhotoButton
-                  category={jobData.service_type}
-                  onDescription={(description) =>
-                    updateField("additional_notes", description)
-                  }
-                />
-                <AiWriteButton
-                  onClick={() => setAiWriterOpen(true)}
-                  hint={t("aiWriter.ctaHintRequest", {
-                    defaultValue: "Get a clear description helpers can act on",
-                  })}
-                />
-                <Textarea
-                  placeholder={t("createJob.additional.placeholder")}
-                  value={jobData.additional_notes}
-                  onChange={(e) => updateField("additional_notes", e.target.value)}
-                  className="min-h-[140px] resize-none rounded-2xl border-slate-200/90 bg-white text-base dark:border-white/[0.12] dark:bg-white/[0.04]"
-                />
-                <AiPostWriterDialog
-                  open={aiWriterOpen}
-                  onOpenChange={setAiWriterOpen}
-                  postType="request"
-                  firstName={profile?.full_name?.trim().split(/\s+/)[0] || null}
-                  draft={{
-                    description: jobData.additional_notes,
-                    location: jobData.location_city || undefined,
-                    details: {
-                      Category: jobData.service_type
-                        ? t(`feed.categories.${jobData.service_type}`, {
-                            defaultValue: jobData.service_type.replace(/_/g, " "),
-                          })
-                        : "",
-                      Frequency: jobData.care_frequency.replace(/_/g, " "),
-                      Duration: jobData.time_duration.replace(/_/g, " "),
-                      When:
-                        jobData.when_timeframe === "custom" && jobData.custom_when_date
-                          ? `${jobData.custom_when_date} ${jobData.custom_when_time}`.trim()
-                          : jobData.when_timeframe.replace(/_/g, " "),
-                      Budget: jobData.budget_amount
-                        ? `₪${jobData.budget_amount} ${jobData.budget_rate_type === "fixed" ? "fixed" : "per hour"}`
-                        : "",
-                      ...Object.fromEntries(
-                        Object.entries(jobData.service_details)
-                          .filter(
-                            ([key, value]) =>
-                              typeof value === "string" && value.trim() && !/_(lat|lng)$/.test(key),
-                          )
-                          .map(([key, value]) => [key.replace(/_/g, " "), String(value)]),
-                      ),
-                    },
-                  }}
-                  onApply={({ post }) => updateField("additional_notes", post)}
-                />
-              </div>
-            )}
+      <input
+        ref={mediaInputRef}
+        type="file"
+        multiple
+        accept="image/*,video/mp4,video/webm,video/quicktime,video/*"
+        className="hidden"
+        onChange={(e) => {
+          if (e.target.files?.length) handleMediaPick(e.target.files);
+          e.target.value = "";
+        }}
+      />
 
-            {/* Step 8: Media (optional) */}
-            {step === 8 && (
-              <div className="space-y-4">
-                <p className="text-sm text-muted-foreground">
-                  {t("createJob.media.hint")}
-                </p>
-                <input
-                  ref={mediaInputRef}
-                  type="file"
-                  multiple
-                  accept="image/*,video/mp4,video/webm,video/quicktime,video/*"
-                  className="hidden"
-                  onChange={(e) => {
-                    if (e.target.files?.length) handleMediaPick(e.target.files);
-                    e.target.value = "";
-                  }}
-                />
-                {composeMedia.length > 0 ? (
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                    {composeMedia.map((item) => (
-                      <div
-                        key={item.id}
-                        className="relative aspect-square overflow-hidden rounded-2xl border border-slate-200/90 bg-muted/30 dark:border-white/[0.12]"
-                      >
-                        {item.kind === "image" ? (
-                          <img
-                            src={item.previewUrl}
-                            alt=""
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <video
-                            src={item.previewUrl}
-                            className="h-full w-full object-cover"
-                            muted
-                            playsInline
-                          />
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => removeComposeMedia(item.id)}
-                          className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm"
-                          aria-label={t("createJob.media.removeAria")}
-                        >
-                          <X className="h-4 w-4" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                ) : null}
-                {composeMedia.length < MAX_CREATE_JOB_MEDIA ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-14 w-full gap-2 rounded-2xl border-dashed text-base font-semibold"
-                    onClick={() => mediaInputRef.current?.click()}
-                  >
-                    <ImagePlus className="h-5 w-5" />
-                    {t("createJob.media.addButton")}
-                  </Button>
-                ) : null}
-              </div>
-            )}
+      <AiPostWriterDialog
+        open={aiWriterOpen}
+        onOpenChange={setAiWriterOpen}
+        postType="request"
+        firstName={profile?.full_name?.trim().split(/\s+/)[0] || null}
+        draft={{
+          description: jobData.additional_notes,
+          location: jobData.location_city || undefined,
+          details: buildAiWriterRequestDetails({
+            categoryLabel: chosenCategoryLabel,
+            taskSummary: taskSummaryFromDraft({
+              service_type: jobData.service_type,
+              other_type: jobData.service_details.other_type,
+              location_city: jobData.location_city,
+              when_timeframe: jobData.when_timeframe,
+              budget_amount: jobData.budget_amount,
+              budget_rate_type: jobData.budget_rate_type,
+              additional_notes: jobData.additional_notes,
+              suggestion_slugs: jobData.suggestion_slugs,
+              follow_up: jobData.follow_up,
+              volunteering: jobData.budget_rate_type === "volunteer",
+            }),
+            followUp: jobData.follow_up,
+            fromAddress: jobData.service_details.from_address,
+            toAddress: jobData.service_details.to_address,
+            whenLabel: whenSummary,
+            budgetLabel: budgetSummary,
+            hasCustomBudget:
+              jobData.budget_rate_type === "volunteer" ||
+              Boolean(jobData.budget_amount.trim()),
+            photoCount: composeMedia.length,
+          }),
+        }}
+        onApply={({ post }) => updateField("additional_notes", post)}
+      />
 
-            {/* Step 9: Service-Specific Details */}
-            {step === 9 && (
-              <div className="space-y-4">
-                {/* Cleaning Type */}
-                {jobData.service_type === "cleaning" && (
-                  <div className="space-y-4">
-                    <div className="grid gap-3">
-                      <label className="ml-1 text-sm font-medium text-slate-500 dark:text-slate-400">
-                        {t("createJob.cleaning.label")}
-                      </label>
-                      {CLEANING_TYPES.map((type) => (
-                        <button
-                          key={type.id}
-                          onClick={() =>
-                            updateServiceDetail("cleaning_type", type.id)
-                          }
-                          className={cn(
-                            "group flex items-center gap-4 rounded-2xl p-4 text-left shadow-sm transition-all",
-                            JOB_CHOICE_IDLE,
-                            jobData.service_details.cleaning_type === type.id
-                              ? JOB_CHOICE_SELECTED
-                              : JOB_CHOICE_HOVER,
-                          )}
-                        >
-                          <div className="flex-shrink-0">{type.icon}</div>
-                          <span className="font-bold text-lg">
-                            {t(`createJob.cleaning.${type.id}`)}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Cooking People Count */}
-                {jobData.service_type === "cooking" && (
-                  <div className="space-y-4">
-                    <div className="grid gap-3">
-                      <label className="ml-1 text-sm font-medium text-slate-500 dark:text-slate-400">
-                        {t("createJob.cooking.label")}
-                      </label>
-                      {COOKING_PEOPLE_COUNTS.map((count) => (
-                        <button
-                          key={count.id}
-                          onClick={() =>
-                            updateServiceDetail("people_count", count.id)
-                          }
-                          className={cn(
-                            "group flex items-center gap-4 rounded-2xl p-4 text-left shadow-sm transition-all",
-                            JOB_CHOICE_IDLE,
-                            jobData.service_details.people_count === count.id
-                              ? JOB_CHOICE_SELECTED
-                              : JOB_CHOICE_HOVER,
-                          )}
-                        >
-                          <div className="flex-shrink-0">{count.icon}</div>
-                          <span className="font-bold text-lg">
-                            {t(`createJob.cooking.${count.id}`)}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Pickup/Delivery Addresses */}
-                {jobData.service_type === "pickup_delivery" && (
-                  <div className="space-y-4">
-                    <DualLocationPicker
-                      fromLabel={t("createJob.pickup.fromLabel")}
-                      toLabel={t("createJob.pickup.toLabel")}
-                      fromValue={{
-                        address: jobData.service_details.from_address || "",
-                        lat: jobData.service_details.from_lat,
-                        lng: jobData.service_details.from_lng,
-                      }}
-                      toValue={{
-                        address: jobData.service_details.to_address || "",
-                        lat: jobData.service_details.to_lat,
-                        lng: jobData.service_details.to_lng,
-                      }}
-                      onFromChange={(value) => {
-                        updateServiceDetail("from_address", value.address);
-                        updateServiceDetail("from_lat", value.lat);
-                        updateServiceDetail("from_lng", value.lng);
-                      }}
-                      onToChange={(value) => {
-                        updateServiceDetail("to_address", value.address);
-                        updateServiceDetail("to_lat", value.lat);
-                        updateServiceDetail("to_lng", value.lng);
-                      }}
-                      fromPlaceholder={t("createJob.pickup.fromPlaceholder")}
-                      toPlaceholder={t("createJob.pickup.toPlaceholder")}
-                    />
-                  </div>
-                )}
-
-                {/* Nanny Kids Count */}
-                {jobData.service_type === "nanny" && (
-                  <div className="space-y-4">
-                    <div className="grid gap-3">
-                      <label className="ml-1 text-sm font-medium text-slate-500 dark:text-slate-400">
-                        {t("createJob.nanny.label")}
-                      </label>
-                      {NANNY_KIDS_COUNTS.map((count) => (
-                        <button
-                          key={count.id}
-                          onClick={() =>
-                            updateServiceDetail("kids_count", count.id)
-                          }
-                          className={cn(
-                            "group flex items-center gap-4 rounded-2xl p-4 text-left shadow-sm transition-all",
-                            JOB_CHOICE_IDLE,
-                            jobData.service_details.kids_count === count.id
-                              ? JOB_CHOICE_SELECTED
-                              : JOB_CHOICE_HOVER,
-                          )}
-                        >
-                          <div className="flex-shrink-0">{count.icon}</div>
-                          <span className="font-bold text-lg">
-                            {t(`createJob.nanny.${count.id}`)}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Home Maintenance — free-form description */}
-                {jobData.service_type === "home_maintenance" && (
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium text-slate-700 dark:text-slate-200">
-                      {t("createJob.technical.label")}
-                    </label>
-                    <Textarea
-                      placeholder={t("createJob.technical.placeholder")}
-                      value={jobData.service_details.description || ""}
-                      onChange={(e) =>
-                        updateServiceDetail("description", e.target.value)
-                      }
-                      className="min-h-[140px] resize-none rounded-2xl border-slate-200/90 bg-white text-base dark:border-white/[0.12] dark:bg-white/[0.04]"
-                    />
-                  </div>
-                )}
-
-                {/* Other Help: subcategory already chosen on step 1 — show it + extra details */}
-                {jobData.service_type === "other_help" && (
-                  <div className="space-y-4">
-                    <div className="space-y-3">
-                      <label className="ml-1 text-sm font-medium text-slate-500 dark:text-slate-400">
-                        {t("createJob.otherHelp.label")}
-                      </label>
-                      <div
-                        className={cn(
-                          "flex items-center gap-3 rounded-2xl p-4 shadow-sm",
-                          JOB_CHOICE_IDLE,
-                        )}
-                      >
-                        <div className="flex-shrink-0">
-                          {jobData.service_details.other_type ? (
-                            <TypeHelpIllustration
-                              categoryId={jobData.service_details.other_type}
-                              className="h-12 w-12"
-                            />
-                          ) : null}
-                        </div>
-                        <span className="flex-1 text-base font-bold leading-snug">
-                          {jobData.service_details.other_type
-                            ? t(
-                                `otherHelpSubcategories.${jobData.service_details.other_type}`,
-                              )
-                            : ""}
-                        </span>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="shrink-0 text-emerald-700 hover:bg-emerald-100 dark:text-emerald-300 dark:hover:bg-emerald-500/20"
-                          onClick={() => {
-                            setStep(1);
-                            setOtherHelpSubOpen(true);
-                          }}
-                        >
-                          {t("createJob.savedLocation.change")}
-                        </Button>
-                      </div>
-                    </div>
-
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium text-slate-700 dark:text-slate-200">
-                        {t("createJob.otherHelp.additionalDetailsLabel")}
-                      </label>
-                      <Input
-                        placeholder={t("createJob.otherHelp.additionalDetailsPlaceholder")}
-                        value={jobData.service_details.description || ""}
-                        onChange={(e) =>
-                          updateServiceDetail("description", e.target.value)
-                        }
-                        className="h-14 border-slate-200/90 bg-white text-lg dark:border-white/[0.12] dark:bg-white/[0.04]"
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Bottom Navigation Actions (Steps 2-9 only) */}
-            {step > 1 && (
-              <div className="mt-10 flex flex-row items-stretch gap-3 pb-8 px-1 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="order-1 h-14 shrink-0 rounded-xl bg-slate-100 px-5 text-base font-bold text-slate-600 hover:bg-slate-200 active:scale-[0.98] dark:bg-white/[0.06] dark:text-slate-300 dark:hover:bg-white/10 sm:px-7"
-                  onClick={handleHeaderBack}
-                >
-                  <HeaderBackChevron className="mr-1.5" /> {t("createJob.nav.back")}
-                </Button>
-                <Button
-                  type="button"
-                  className={cn(
-                    "order-2 h-14 min-w-0 flex-1 rounded-xl text-base font-black transition-all shadow-xl active:scale-[0.98] sm:text-lg",
-                    step === TOTAL_STEPS
-                      ? postNowOrangeBase
-                      : "bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-950/20 border-b-4 border-emerald-800 active:border-b-0 active:translate-y-[2px]"
-                  )}
-                  onClick={step === TOTAL_STEPS ? handleSubmit : () => setStep((s: number) => s + 1)}
-                  disabled={loading || !canProceed()}
-                >
-                  {step === TOTAL_STEPS ? (
-                    loading ? (
-                      <Loader2 className="h-6 w-6 animate-spin text-white" />
-                    ) : (
-                      <>
-                        {t("createJob.nav.submit")}
-                        <Sparkles className="ml-2 h-6 w-6 text-white" />
-                      </>
-                    )
-                  ) : step === 5 || step === 7 || step === 8 ? (
-                    <>
-                      {step === 5 && !jobData.budget_amount.trim()
-                        ? t("createJob.nav.skip")
-                        : step === 7 && !jobData.additional_notes.trim()
-                          ? t("createJob.nav.skip")
-                          : step === 8 && composeMedia.length === 0
-                            ? t("createJob.nav.skip")
-                            : t("createJob.nav.next")}
-                      <ChevronRight className="ml-2 h-6 w-6" />
-                    </>
-                  ) : (
-                    <>
-                      {t("createJob.nav.next")}
-                      <ChevronRight className="ml-2 h-6 w-6" />
-                    </>
-                  )}
-                </Button>
-              </div>
-            )}
+      <div
+        className={cn(
+          "fixed inset-x-0 bottom-0 z-[140] bg-slate-50/95 backdrop-blur-xl dark:bg-background/95",
+          aiWriterOpen && "md:mr-[464px]",
+        )}
+      >
+        <div
+          className={cn(
+            "mx-auto flex w-full max-w-2xl items-center gap-3 px-4 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-3",
+            "xl:max-w-[70rem] xl:gap-10",
+            aiWriterOpen && "xl:max-w-2xl",
+          )}
+        >
+          <div className={cn(PREVIEW_COL_CLASS, aiWriterOpen && "xl:hidden")} aria-hidden />
+          <div className="flex min-w-0 flex-1 items-center gap-3 xl:max-w-2xl">
+          <button
+            type="button"
+            className="inline-flex h-[3.35rem] shrink-0 items-center gap-0.5 px-1 text-[15px] font-semibold text-zinc-700 transition-colors hover:text-zinc-900 active:scale-[0.98] dark:text-zinc-200 dark:hover:text-white sm:h-14"
+            onClick={handleHeaderBack}
+          >
+            <HeaderBackChevron className="h-7 w-7" />
+            {t("createJob.nav.back")}
+          </button>
+          <button
+            type="button"
+            className={cn(wizardNavBtnClass, "flex-1")}
+            onClick={step === TOTAL_STEPS ? handleSubmit : () => setStep((s) => s + 1)}
+            disabled={loading || !canProceed()}
+          >
+            <span className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/25 via-transparent to-black/10" />
+            <span className="relative z-10 inline-flex items-center">
+              {step === TOTAL_STEPS ? (
+                loading ? (
+                  <Loader2 className="h-5 w-5 animate-spin text-white" />
+                ) : (
+                  <>
+                    {t("createJob.nav.submit")}
+                    <Sparkles className="ml-1.5 h-5 w-5 text-white" />
+                  </>
+                )
+              ) : (
+                <>
+                  {t("createJob.nav.next")}
+                  <ChevronRight className="ml-1 h-5 w-5" />
+                </>
+              )}
+            </span>
+          </button>
           </div>
         </div>
       </div>
+      <EmailVerifyDialog
+        open={verifyEmailOpen}
+        email={user?.email}
+        onOpenChange={setVerifyEmailOpen}
+      />
     </div>
   );
 }

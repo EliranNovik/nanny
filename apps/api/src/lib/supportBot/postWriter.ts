@@ -53,8 +53,8 @@ const TYPE_GUIDE: Record<PostWriterType, string> = {
 Good community posts: a question to neighbours ("Where are the next meetups in Tel Aviv?"), a check-in ("How is everyone doing this week?"), local news, a recommendation, a lost-and-found, an invitation to share. The first line says what it is about. End with one clear, friendly ask so people know how to reply.`,
   event: `They are writing an **Event**: a gathering or a call for helpers. It appears on Feed with an Event Name and a description. The form has its own fields for date, time, place, and how many helpers are needed.
 Good event posts: what it is, who it is for, what to bring or expect, and how to join or reply. Use the date, time, and place from the draft when they are filled in. Do not invent a date, time, place, price, or number of helpers. When one matters and is missing, leave it out of the text and mention once in your reply that they can fill it in the form.`,
-  request: `They are writing a **help request**: they need someone nearby to do a task. The form already has its own fields for the category, place, when, and budget, shown below when filled in. You write only the description, the free text helpers read before they respond.
-Good request descriptions: the task in the first line, the details a helper needs to decide (size, how many, what is included, anything special like pets, stairs, tools, or languages), and one friendly line on how to respond. Do not repeat the place, date, or budget as a list; mention them only when it helps the sentence. Do not invent details they did not give.`,
+  request: `They are writing a **help request**: they need someone nearby to do a task. The form already has its own fields for the category, selected tasks (chips), follow-up answers, place, when, and budget, shown below when filled in. Treat those as already chosen. If "What they need" or follow-up answers are present, do not ask which service they want — write the description from those choices. You write only the description, the free text helpers read before they respond.
+Good request descriptions: the task in the first line (use the selected chips), the details a helper needs to decide (size, how many, what is included, anything special like pets, stairs, tools, or languages), and one friendly line on how to respond. Do not repeat the place, date, or budget as a list; mention them only when it helps the sentence. Do not invent details they did not give.`,
   offer: `They are writing a **service offer**: they can help people nearby. The form already has its own fields for the service, area, and rate, shown below when filled in. You write only the description, the free text people read before they message.
 Good offer descriptions: what they do in the first line, their experience or what makes them reliable (only what they told you), what is included, when they are usually free, and one friendly line inviting people to message. Do not invent experience, certificates, prices, or reviews.`,
 };
@@ -101,7 +101,7 @@ function describeDraft(type: PostWriterType, draft: PostWriterDraft): string {
     if (draft.helpersNeeded) lines.push(`Helpers needed: ${draft.helpersNeeded}`);
   }
   if (draft.location?.trim()) lines.push(`Place: ${draft.location.trim().slice(0, 200)}`);
-  for (const [label, value] of Object.entries(draft.details ?? {}).slice(0, 12)) {
+  for (const [label, value] of Object.entries(draft.details ?? {}).slice(0, 24)) {
     if (value?.trim()) lines.push(`${label.slice(0, 40)}: ${value.trim().slice(0, 200)}`);
   }
   return lines.length > 0 ? lines.join("\n") : "The form is still empty.";

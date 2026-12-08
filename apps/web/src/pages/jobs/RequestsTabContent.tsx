@@ -712,7 +712,7 @@ export default function RequestsTabContent({
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => navigate("/client/create")}
+                        onClick={() => navigate("/client/create?postType=request_help")}
                       >
                         Post a Request
                       </Button>

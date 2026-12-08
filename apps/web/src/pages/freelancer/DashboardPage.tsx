@@ -193,7 +193,6 @@ export default function FreelancerDashboardPage() {
         role={profile?.role ?? "freelancer"}
         userId={user?.id}
         accountCreatedAt={user?.created_at}
-        autoOpen
       />
       <div className="app-desktop-shell pt-8 space-y-6">
         <PageHeader
@@ -721,7 +720,7 @@ export default function FreelancerDashboardPage() {
                     variant="outline"
                     size="sm"
                     className="mt-4 border-black/10 dark:border-white/10 text-slate-600 dark:text-slate-400 hover:bg-white/5"
-                    onClick={() => navigate("/client/create")}
+                    onClick={() => navigate("/client/create?postType=request_help")}
                   >
                     Post a Request
                   </Button>

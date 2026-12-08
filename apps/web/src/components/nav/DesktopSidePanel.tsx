@@ -21,10 +21,8 @@ import {
   MessageSquare,
   Rss,
   MessageCircle,
-  Send,
   User,
   UserRound,
-  LogOut,
   Shield,
   CheckCircle2,
   BarChart3,
@@ -86,7 +84,7 @@ export function isDesktopSidePanelExcludedRoute(pathname: string): boolean {
 
 export function DesktopSidePanel() {
   const { t } = useTranslation();
-  const { user, profile, signOut } = useAuth();
+  const { user, profile } = useAuth();
   const { unreadMessages } = useUnreadCounts();
   const { collapsed, adminMenuOpen, setAdminMenuOpen } = useDesktopSidePanel();
   const { pathname, search } = useLocation();
@@ -534,41 +532,6 @@ export function DesktopSidePanel() {
           ) : null}
         </div>
 
-        <div className="flex w-full shrink-0 flex-col items-center gap-1 border-t border-border/10 p-2">
-          <button
-            type="button"
-            onClick={() => navigate("/community/feed?compose=1")}
-            className="flex w-full flex-col items-center gap-1 rounded-xl bg-orange-600 px-1 py-2 text-white transition-colors hover:bg-orange-700 active:scale-[0.98]"
-            aria-label={t("nav.sharePost")}
-          >
-            <Send className="h-5 w-5 shrink-0" strokeWidth={2.4} aria-hidden />
-            <span className="w-full text-center text-[10px] font-semibold leading-[1.15] tracking-tight">
-              {t("nav.sharePost")}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={async () => {
-              await signOut();
-            }}
-            className="flex h-10 w-10 items-center justify-center rounded-xl text-red-500 transition-colors hover:bg-red-500/10 active:scale-[0.98]"
-            aria-label={t("common.logOut")}
-            title={t("common.logOut")}
-          >
-            <LogOut className="h-5 w-5" strokeWidth={2.15} />
-          </button>
-          <Link
-            to={homeHref}
-            className="flex w-full flex-col items-center gap-1 px-0.5 py-1.5 text-zinc-500 transition-colors hover:text-zinc-800 hover:opacity-90 dark:text-zinc-400 dark:hover:text-zinc-100"
-            aria-label={t("common.home")}
-            title={t("common.home")}
-          >
-            <Home className="h-5 w-5 shrink-0" strokeWidth={2.15} />
-            <span className="w-full text-center text-[10px] font-semibold leading-[1.15] tracking-tight">
-              {t("common.home")}
-            </span>
-          </Link>
-        </div>
       </aside>
     );
   }
@@ -913,53 +876,20 @@ export function DesktopSidePanel() {
           </div>
         </div>
       </div>
+      {isAdminPage && !memberNav ? (
       <div className="flex shrink-0 flex-col gap-1 border-t border-border/10 p-3">
-        {memberNav ? null : (
-        <button
-          type="button"
-          onClick={() => navigate("/community/feed?compose=1")}
-          className="mx-auto flex w-fit max-w-full items-center justify-center gap-1.5 rounded-full bg-orange-600 px-3 py-2.5 text-[13px] font-extrabold tracking-tight text-white transition-colors hover:bg-orange-700 active:scale-[0.98]"
-        >
-          <Send className="h-4 w-4" strokeWidth={2.6} aria-hidden />
-          {t("nav.sharePost")}
-        </button>
-        )}
-        {isAdminPage && !memberNav ? (
-          <Link
-            to={homeHref}
-            className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
-            aria-label={t("common.back")}
-          >
-            <ArrowLeft className="h-6 w-6 shrink-0 text-zinc-400 rtl-flip-icon" strokeWidth={2.15} />
-            <span className="truncate text-[13px] font-semibold leading-none tracking-tight">
-              {t("common.back")}
-            </span>
-          </Link>
-        ) : null}
-        <div className="flex items-center gap-1">
-        <button
-          type="button"
-          onClick={async () => {
-            await signOut();
-          }}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-red-500 transition-colors hover:bg-red-500/10 active:scale-[0.98]"
-          aria-label={t("common.logOut")}
-          title={t("common.logOut")}
-        >
-          <LogOut className="h-5 w-5" strokeWidth={2.15} />
-        </button>
-        {adminDrawer ? null : (
         <Link
           to={homeHref}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-zinc-500 transition-colors hover:bg-black/[0.04] hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-zinc-100"
-          aria-label={t("common.home")}
-          title={t("common.home")}
+          className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
+          aria-label={t("common.back")}
         >
-          <Home className="h-5 w-5" strokeWidth={2.15} />
+          <ArrowLeft className="h-6 w-6 shrink-0 text-zinc-400 rtl-flip-icon" strokeWidth={2.15} />
+          <span className="truncate text-[13px] font-semibold leading-none tracking-tight">
+            {t("common.back")}
+          </span>
         </Link>
-        )}
-        </div>
       </div>
+      ) : null}
     </aside>
     </>
   );

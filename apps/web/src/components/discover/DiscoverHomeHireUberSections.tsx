@@ -61,7 +61,7 @@ export function DiscoverHomeHireUberSections({
             return (
               <Link
                 key={cat.id}
-                to={`${createRequestPath}?service=${encodeURIComponent(cat.id)}`}
+                to={`${createRequestPath}${createRequestPath.includes("?") ? "&" : "?"}service=${encodeURIComponent(cat.id)}`}
                 onClick={() =>
                   trackEvent("discover_hire_category_tile", {
                     category: cat.id,

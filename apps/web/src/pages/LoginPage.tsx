@@ -10,7 +10,7 @@ import {
   LandingSiteHeader,
 } from "@/components/LandingSiteHeader";
 import { AppBootSplashLogo } from "@/components/AppBootSplash";
-import { Loader2 } from "lucide-react";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { GoogleIcon } from "@/components/BrandIcons";
 import {
   commitPendingProfile,
@@ -30,10 +30,11 @@ export default function LoginPage({ oauthCallback = false }: { oauthCallback?: b
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [confirmAge, setConfirmAge] = useState(false);
-  const [acceptLegal, setAcceptLegal] = useState(false);
+  const [agreeTerms, setAgreeTerms] = useState(false);
   const [pendingProfileResolved, setPendingProfileResolved] = useState(false);
   const [pendingProfileCommitted, setPendingProfileCommitted] = useState(false);
   const {
@@ -158,8 +159,12 @@ export default function LoginPage({ oauthCallback = false }: { oauthCallback?: b
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
-    if (isSignUp && (!confirmAge || !acceptLegal)) {
+    if (isSignUp && !agreeTerms) {
       setError(t("legalAcceptance.required"));
+      return;
+    }
+    if (isSignUp && password !== confirmPassword) {
+      setError(t("onboarding.errors.passwordMismatch", { defaultValue: "Passwords don't match" }));
       return;
     }
     setLoading(true);
@@ -208,7 +213,7 @@ export default function LoginPage({ oauthCallback = false }: { oauthCallback?: b
 
   async function handleGoogleLogin() {
     setError("");
-    if (isSignUp && (!confirmAge || !acceptLegal)) {
+    if (isSignUp && !agreeTerms) {
       setError(t("legalAcceptance.required"));
       return;
     }
@@ -359,55 +364,73 @@ export default function LoginPage({ oauthCallback = false }: { oauthCallback?: b
                 />
               </div>
 
-              {isSignUp ? (
-                <div className="space-y-3 rounded-xl border border-slate-200 p-3 text-sm dark:border-white/10">
-                  <label className="flex cursor-pointer items-start gap-2.5">
-                    <input
-                      type="checkbox"
-                      className="mt-0.5 h-4 w-4 accent-orange-600"
-                      checked={confirmAge}
-                      onChange={(event) => setConfirmAge(event.target.checked)}
-                    />
-                    <span>{t("legalAcceptance.age")}</span>
-                  </label>
-                  <label className="flex cursor-pointer items-start gap-2.5">
-                    <input
-                      type="checkbox"
-                      className="mt-0.5 h-4 w-4 accent-orange-600"
-                      checked={acceptLegal}
-                      onChange={(event) => setAcceptLegal(event.target.checked)}
-                    />
-                    <span>
-                      {t("legalAcceptance.agreeBefore")}{" "}
-                      <Link to="/terms" target="_blank" className="font-bold text-primary underline">
-                        {t("legalHub.documents.terms")}
-                      </Link>{" "}
-                      {t("legalAcceptance.and")}{" "}
-                      <Link to="/privacy" target="_blank" className="font-bold text-primary underline">
-                        {t("legalHub.documents.privacy")}
-                      </Link>
-                      .
-                    </span>
-                  </label>
-                </div>
-              ) : null}
-
               <div className="space-y-1.5">
                 <Label htmlFor="password" className="font-semibold text-slate-700 dark:text-slate-300">
                   Password
                 </Label>
-                <Input
-                  id="password"
-                  type="password"
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  minLength={6}
-                  className="h-12 rounded-xl border-slate-200 shadow-sm focus-visible:ring-offset-0 focus-visible:ring-primary/50 text-base dark:border-white/10 dark:bg-zinc-900/50"
-                  disabled={loading}
-                />
+                <div className="relative">
+                  <Input
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    placeholder="••••••••"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    minLength={6}
+                    className="h-12 rounded-xl border-slate-200 pe-12 shadow-sm focus-visible:ring-offset-0 focus-visible:ring-primary/50 text-base dark:border-white/10 dark:bg-zinc-900/50"
+                    disabled={loading}
+                  />
+                  <button
+                    type="button"
+                    className="absolute end-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                    aria-label={showPassword ? t("onboarding.hidePassword") : t("onboarding.showPassword")}
+                    onClick={() => setShowPassword((prev) => !prev)}
+                  >
+                    {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                  </button>
+                </div>
               </div>
+
+              {isSignUp ? (
+                <div className="space-y-1.5">
+                  <Label htmlFor="confirmPassword" className="font-semibold text-slate-700 dark:text-slate-300">
+                    {t("onboarding.confirmPassword", { defaultValue: "Confirm password" })}
+                  </Label>
+                  <Input
+                    id="confirmPassword"
+                    type={showPassword ? "text" : "password"}
+                    placeholder="••••••••"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    required
+                    minLength={6}
+                    className="h-12 rounded-xl border-slate-200 shadow-sm focus-visible:ring-offset-0 focus-visible:ring-primary/50 text-base dark:border-white/10 dark:bg-zinc-900/50"
+                    disabled={loading}
+                  />
+                </div>
+              ) : null}
+
+              {isSignUp ? (
+                <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 h-4 w-4 accent-orange-600"
+                    checked={agreeTerms}
+                    onChange={(event) => setAgreeTerms(event.target.checked)}
+                  />
+                  <span>
+                    {t("legalAcceptance.oneCheckbox", { defaultValue: "I am 18+ and agree to the" })}{" "}
+                    <Link to="/terms" target="_blank" className="font-bold text-primary underline">
+                      {t("legalHub.documents.terms")}
+                    </Link>{" "}
+                    {t("legalAcceptance.and")}{" "}
+                    <Link to="/privacy" target="_blank" className="font-bold text-primary underline">
+                      {t("legalHub.documents.privacy")}
+                    </Link>
+                    .
+                  </span>
+                </label>
+              ) : null}
 
               <div className="pt-2">
                 <Button

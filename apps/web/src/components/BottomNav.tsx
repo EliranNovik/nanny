@@ -78,6 +78,10 @@ import { isFreelancerInActive24hLiveWindow } from "@/lib/freelancerLiveWindow";
 import { GlobalFeedMobileTebnuMenu } from "@/components/community/GlobalFeedMobileTebnuMenu";
 import { DiscoverHomeModeSegmentedControl } from "@/components/discover/DiscoverHomeModeSegmentedControl";
 import {
+  CREATE_GUIDE_ATTR,
+  CreateActionButton,
+} from "@/components/nav/CreateActionButton";
+import {
   readDiscoverHomeIntent,
   subscribeDiscoverHomeIntent,
   writeDiscoverHomeIntent,
@@ -419,6 +423,7 @@ export function BottomNav() {
   const hideMobileBottomNav =
     !showBottomTabs ||
     Boolean(profile?.is_admin) ||
+    pathnameNorm === "/client/create" ||
     (isDiscoverHome &&
       (discoverHomeOverlayOpen ||
         mobileSearchOpen)) ||
@@ -634,7 +639,7 @@ export function BottomNav() {
               type="button"
               className="flex w-full items-center gap-3 py-3.5 text-left text-base font-medium text-foreground transition-colors hover:bg-muted/40 active:bg-muted/55 md:py-3 md:text-sm"
               onClick={() => {
-                navigate("/client/create");
+                navigate("/client/create?postType=request_help");
                 setDesktopAppMenuOpen(false);
               }}
             >
@@ -874,6 +879,20 @@ export function BottomNav() {
 
   const renderPlusMenuItems = () => (
     <div className={plusMenuItemsClassName}>
+      <button
+        type="button"
+        role="menuitem"
+        className={plusMenuItemClassName}
+        onClick={() => {
+          setPlusMenuOpen(false);
+          navigate("/community/feed?compose=1");
+        }}
+      >
+        <span className={plusMenuIconWrapClassName}>
+          <PenSquare className={plusMenuIconClassName} strokeWidth={2.25} aria-hidden />
+        </span>
+        <span>{t("nav.sharePost")}</span>
+      </button>
       {profile?.role === "client" && (
         <button
           type="button"
@@ -897,7 +916,7 @@ export function BottomNav() {
           className={plusMenuItemClassName}
           onClick={() => {
             setPlusMenuOpen(false);
-            navigate("/client/create");
+            navigate("/client/create?postType=request_help");
           }}
         >
           <span className={plusMenuIconWrapClassName}>
@@ -937,45 +956,20 @@ export function BottomNav() {
           </span>
         </button>
       )}
-      <button
-        type="button"
-        role="menuitem"
-        className={plusMenuItemClassName}
-        onClick={() => {
-          setPlusMenuOpen(false);
-          navigate("/community/feed?compose=1");
-        }}
-      >
-        <span className={plusMenuIconWrapClassName}>
-          <PenSquare className={plusMenuIconClassName} strokeWidth={2.25} aria-hidden />
-        </span>
-        <span>{t("nav.sharePost")}</span>
-      </button>
     </div>
   );
 
   const DesktopCreateButton = (
-    <div ref={desktopCreateRef} className="relative hidden shrink-0 md:block">
-      <button
-        type="button"
+    <div
+      ref={desktopCreateRef}
+      className="relative hidden shrink-0 md:block"
+      data-guide={CREATE_GUIDE_ATTR}
+    >
+      <CreateActionButton
+        label={t("common.create")}
+        expanded={plusMenuOpen}
         onClick={() => setPlusMenuOpen((v) => !v)}
-        className={cn(
-          "inline-flex items-center gap-2 rounded-full py-1 pl-3.5 pr-1",
-          "text-sm font-bold text-zinc-800",
-          "bg-zinc-200 hover:bg-zinc-300",
-          "dark:bg-zinc-800/80 dark:text-zinc-100 dark:hover:bg-zinc-700/80",
-          "transition-colors active:scale-[0.98]",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/70",
-        )}
-        aria-expanded={plusMenuOpen}
-        aria-haspopup="menu"
-        aria-label={t("common.create")}
-      >
-        <span>{t("common.create")}</span>
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-zinc-700 shadow-sm dark:bg-zinc-600 dark:text-zinc-100 dark:shadow-none">
-          <Plus className="h-4 w-4" strokeWidth={2.8} aria-hidden />
-        </span>
-      </button>
+      />
       {plusMenuOpen ? (
         <div
           role="menu"
@@ -1105,12 +1099,48 @@ export function BottomNav() {
                     role="menuitem"
                     onClick={() => {
                       setBrandMenuOpen(false);
+                      navigate(headerBackHomeFallback);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-zinc-900 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-zinc-800"
+                  >
+                    <Home className="h-4 w-4 text-zinc-500" />
+                    {t("common.backToHome", { defaultValue: "Back to home" })}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setBrandMenuOpen(false);
                       navigate(profile?.id ? `/profile/${profile.id}` : headerBackHomeFallback);
                     }}
                     className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-zinc-900 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-zinc-800"
                   >
                     <User className="h-4 w-4 text-zinc-500" />
                     Public profile
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setBrandMenuOpen(false);
+                      navigate("/my-requests");
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-zinc-900 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-zinc-800"
+                  >
+                    <ClipboardList className="h-4 w-4 text-zinc-500" />
+                    {t("discover.myRequests")}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setBrandMenuOpen(false);
+                      navigate("/my-offers");
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-zinc-900 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-zinc-800"
+                  >
+                    <HelpingHand className="h-4 w-4 text-zinc-500" />
+                    {t("discover.myOffers", { defaultValue: "My offers" })}
                   </button>
                   <button
                     type="button"
@@ -1170,6 +1200,18 @@ export function BottomNav() {
                   >
                     <Bot className="h-4 w-4" />
                     AI chat
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={async () => {
+                      setBrandMenuOpen(false);
+                      await signOut();
+                    }}
+                    className="mt-1 flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    {t("common.logOut")}
                   </button>
                 </div>
               ) : null}
@@ -1447,7 +1489,7 @@ export function BottomNav() {
             }}
           >
             <Home className="w-4 h-4" />
-            Home
+            {t("common.backToHome", { defaultValue: "Back to home" })}
           </Button>
           <Button
             variant="ghost"
@@ -1462,6 +1504,28 @@ export function BottomNav() {
           </Button>
           <Button
             variant="ghost"
+            className="justify-start gap-2 w-full"
+            onClick={() => {
+              navigate("/my-requests");
+              setProfileMenuOpen(false);
+            }}
+          >
+            <ClipboardList className="w-4 h-4" />
+            {t("discover.myRequests")}
+          </Button>
+          <Button
+            variant="ghost"
+            className="justify-start gap-2 w-full"
+            onClick={() => {
+              navigate("/my-offers");
+              setProfileMenuOpen(false);
+            }}
+          >
+            <HelpingHand className="w-4 h-4" />
+            {t("discover.myOffers", { defaultValue: "My offers" })}
+          </Button>
+          <Button
+            variant="ghost"
             className="justify-start gap-2 w-full text-destructive hover:text-destructive hover:bg-destructive/10"
             onClick={async () => {
               console.log("[BottomNav] Mobile Log out clicked");
@@ -1470,7 +1534,7 @@ export function BottomNav() {
             }}
           >
             <LogOut className="w-4 h-4" />
-            Log out
+            {t("common.logOut")}
           </Button>
         </div>
       </DialogContent>
@@ -1778,6 +1842,7 @@ export function BottomNav() {
               <button
                 ref={plusButtonRef}
                 type="button"
+                data-guide={CREATE_GUIDE_ATTR}
                 onClick={(e) => {
                   e.stopPropagation();
                   setPlusMenuOpen((v) => !v);

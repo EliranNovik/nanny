@@ -481,7 +481,7 @@ export default function DashboardPage() {
       onClick: () => {
         recordFirstMeaningfulAction("dashboard_primary", { kind: "create" });
         trackCtaClick("dashboard_primary_post", "dashboard", profile?.role);
-        navigate("/client/create");
+        navigate("/client/create?postType=request_help");
       },
     };
   }, [incomingKpiCount, myRequests.length, navigate, profile?.role]);
@@ -557,7 +557,6 @@ export default function DashboardPage() {
         role={profile?.role ?? "client"}
         userId={user?.id}
         accountCreatedAt={user?.created_at}
-        autoOpen
       />
       <div className="app-desktop-shell pt-8 space-y-6">
         <PageHeader
@@ -1117,7 +1116,7 @@ export default function DashboardPage() {
                       variant="outline"
                       size="sm"
                       className="mt-4 border-black/10 dark:border-white/10 text-slate-600 dark:text-slate-400 hover:bg-white/5"
-                      onClick={() => navigate("/client/create")}
+                      onClick={() => navigate("/client/create?postType=request_help")}
                     >
                       Create Request
                     </Button>
@@ -1206,7 +1205,7 @@ export default function DashboardPage() {
               <p className="text-slate-600 dark:text-slate-400 mb-4">
                 Post a request to get matched with a helper.
               </p>
-              <Button onClick={() => navigate("/client/create")}>
+              <Button onClick={() => navigate("/client/create?postType=request_help")}>
                 Create Request
               </Button>
             </CardContent>

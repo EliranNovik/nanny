@@ -47,11 +47,15 @@ export function AiFeaturesPopup() {
     };
   }, [user?.id]);
 
+  const recentlyJoined =
+    !!user?.created_at &&
+    Date.now() - new Date(user.created_at).getTime() < 7 * 24 * 60 * 60 * 1000;
   const eligible =
     !!user?.id &&
     !!profile?.role &&
     welcomeSettled &&
     profileHasCurrentLegalAcceptance(profile) &&
+    !recentlyJoined &&
     !snoozed &&
     !HIDDEN_ON.some((p) => pathname.startsWith(p));
 

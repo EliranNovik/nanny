@@ -21,17 +21,20 @@ export function hasPendingLegalAcceptance(): boolean {
   }
 }
 
+export function legalAcceptanceWriteFields(at = new Date().toISOString()) {
+  return {
+    legal_terms_version: LEGAL_VERSION,
+    legal_terms_accepted_at: at,
+    privacy_version: LEGAL_VERSION,
+    privacy_accepted_at: at,
+    age_18_confirmed_at: at,
+  };
+}
+
 export async function recordLegalAcceptance(userId: string): Promise<boolean> {
-  const now = new Date().toISOString();
   const { error } = await supabase
     .from("profiles")
-    .update({
-      legal_terms_version: LEGAL_VERSION,
-      legal_terms_accepted_at: now,
-      privacy_version: LEGAL_VERSION,
-      privacy_accepted_at: now,
-      age_18_confirmed_at: now,
-    })
+    .update(legalAcceptanceWriteFields())
     .eq("id", userId);
   if (error) {
     console.error("[legalAcceptance] update failed", error.message);

@@ -109,7 +109,7 @@ export function RoleOnboardingGuide({
     navigate(path);
   };
 
-  const requestPostPath = "/community/feed?compose=1&postType=request_help";
+  const requestPostPath = "/client/create?postType=request_help";
   const offerPostPath = "/community/feed?compose=1&postType=offer_service";
 
   return (

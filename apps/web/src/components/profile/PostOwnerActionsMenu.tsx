@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Flag, Loader2, Pencil, Trash2 } from "lucide-react";
+import { Bookmark, Flag, Loader2, Pencil, Share2, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type Props = {
   onEdit?: () => void;
   onDelete?: () => void;
+  onShare?: () => void;
+  onSave?: () => void;
+  saved?: boolean;
+  saving?: boolean;
   onReport?: () => void;
   deleting?: boolean;
   className?: string;
@@ -44,6 +48,10 @@ export function PostOverflowMenuIcon({ className }: { className?: string }) {
 export function PostOverflowMenu({
   onEdit,
   onDelete,
+  onShare,
+  onSave,
+  saved = false,
+  saving = false,
   onReport,
   deleting = false,
   className,
@@ -53,7 +61,7 @@ export function PostOverflowMenu({
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
-  const hasActions = Boolean(onEdit || onDelete || onReport);
+  const hasActions = Boolean(onEdit || onShare || onSave || onDelete || onReport);
 
   useEffect(() => {
     if (!open) return;
@@ -125,6 +133,47 @@ export function PostOverflowMenu({
             >
               <Pencil className="h-4 w-4 text-orange-500" aria-hidden />
               {t("feed.report.edit", { defaultValue: "Edit post" })}
+            </button>
+          ) : null}
+          {onShare ? (
+            <button
+              type="button"
+              role="menuitem"
+              className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm font-semibold text-foreground transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900"
+              onClick={() => {
+                setOpen(false);
+                onShare();
+              }}
+            >
+              <Share2 className="h-4 w-4 text-orange-500" aria-hidden />
+              {t("feed.global.share", { defaultValue: "Share" })}
+            </button>
+          ) : null}
+          {onSave ? (
+            <button
+              type="button"
+              role="menuitem"
+              disabled={saving}
+              className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm font-semibold text-foreground transition-colors hover:bg-zinc-50 disabled:opacity-50 dark:hover:bg-zinc-900"
+              onClick={() => {
+                setOpen(false);
+                onSave();
+              }}
+            >
+              {saving ? (
+                <Loader2 className="h-4 w-4 animate-spin text-orange-500" aria-hidden />
+              ) : (
+                <Bookmark
+                  className={cn(
+                    "h-4 w-4 text-orange-500",
+                    saved && "fill-amber-500 text-amber-600",
+                  )}
+                  aria-hidden
+                />
+              )}
+              {saved
+                ? t("common.saved", { defaultValue: "Saved" })
+                : t("feed.global.savePost", { defaultValue: "Save post" })}
             </button>
           ) : null}
           {onDelete ? (

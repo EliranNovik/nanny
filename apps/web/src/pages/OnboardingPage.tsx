@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
 import { BRAND_LOGO_SRC } from "@/lib/brandLogo";
 import { FloatingLabelInput } from "@/components/ui/FloatingLabelInput";
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight, Check, Eye, EyeOff } from "lucide-react";
 import {
   isRtlLocale,
   normalizeAppLocale,
@@ -31,8 +31,17 @@ import {
 import { needsKycVerification, roleHomePath } from "@/lib/kyc";
 import { apiPost } from "@/lib/api";
 import { LandingSignupAppPreview } from "@/components/landing/LandingSignupAppPreview";
+import { createRequestHref } from "@/lib/createJobRequestSubmit";
+import {
+  AI_FEATURES_POPUP_ID,
+  closeAnnouncement,
+  closeCommunityWelcome,
+} from "@/lib/featureAnnouncements";
+import { saveOnboardingNeed } from "@/lib/onboardingNeed";
+import { isOtherRequestSubcategory } from "@/lib/requestHelpSuggestionCatalog";
 
 type Role = "client" | "freelancer";
+type FlowStep = "account" | "role" | "categories" | "details" | "need";
 
 const ONBOARDING_CATEGORY_OPTIONS = [
   ...SERVICE_CATEGORIES.filter((cat) => cat.id !== "other_help").map((cat) => ({
@@ -72,30 +81,40 @@ export default function OnboardingPage({
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState<FlowStep>("account");
   const appLocale = normalizeAppLocale(i18n.language ?? "en");
   /** Default: family / hire flow. Use `?role=freelancer` for helpers. */
-  const [role, setRole] = useState<Role>("client");
+  const roleParam = searchParams.get("role");
+  const roleLocked = roleParam === "client" || roleParam === "freelancer";
+  const [role, setRole] = useState<Role>(roleParam === "freelancer" ? "freelancer" : "client");
   const [fullName, setFullName] = useState("");
   const [citySelection, setCitySelection] = useState<CityPlaceSelection | null>(
     null,
   );
+  const [cityDraft, setCityDraft] = useState("");
   const cityConfirmed = citySelection !== null;
+  const hasCity = cityConfirmed || cityDraft.trim().length >= 2;
   const [categories, setCategories] = useState<string[]>([]);
   const [otherHelpSubs, setOtherHelpSubs] = useState<string[]>([]);
+  const [needCategory, setNeedCategory] = useState<string | null>(null);
+  const [needNote, setNeedNote] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [checkingProfile, setCheckingProfile] = useState(false);
   const [profileChecked, setProfileChecked] = useState(false);
   const [completingSignup, setCompletingSignup] = useState(false);
+  const [setupPhase, setSetupPhase] = useState(0);
   const checkInitiatedRef = useRef(false);
   const creatingProfileRef = useRef(false);
   const fullNameRef = useRef<HTMLInputElement>(null);
   const cityInputRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
+  const confirmPasswordRef = useRef<HTMLInputElement>(null);
 
   function focusRegisterField(el: HTMLInputElement | null) {
     if (!el) return;
@@ -105,18 +124,37 @@ export default function OnboardingPage({
     });
   }
 
-  function goToRegisterStep(next: number) {
-    const details = role === "freelancer" ? 4 : 3;
+  function goToRegisterStep(next: FlowStep) {
     flushSync(() => {
       setStep(next);
     });
-    if (next === 1) {
+    if (next === "account") {
       focusRegisterField(emailRef.current);
       return;
     }
-    if (next === details) {
+    if (next === "details") {
       focusRegisterField(fullNameRef.current);
     }
+  }
+
+  function flowSteps(): FlowStep[] {
+    const helper = role === "freelancer";
+    if (roleLocked) {
+      return helper ? ["account", "categories", "details"] : ["account", "details", "need"];
+    }
+    return helper
+      ? ["account", "role", "categories", "details"]
+      : ["account", "role", "details", "need"];
+  }
+
+  function stepAfterAccount(): FlowStep {
+    return flowSteps()[1] ?? "details";
+  }
+
+  function stepBefore(current: FlowStep): FlowStep {
+    const steps = flowSteps();
+    const index = steps.indexOf(current);
+    return steps[Math.max(0, index - 1)] ?? "account";
   }
 
   // Optional: `?role=freelancer` for helper signup (links from marketing)
@@ -129,11 +167,10 @@ export default function OnboardingPage({
 
   useEffect(() => {
     if (authLoading || completingSignup || checkingProfile) return;
-    const details = role === "freelancer" ? 4 : 3;
     const target =
-      step === 1
+      step === "account"
         ? emailRef.current
-        : step === details
+        : step === "details"
           ? fullNameRef.current
           : null;
     if (!target) return;
@@ -150,7 +187,7 @@ export default function OnboardingPage({
       focusRegisterField(target);
     }, 80);
     return () => window.clearTimeout(id);
-  }, [authLoading, completingSignup, checkingProfile, step, role]);
+  }, [authLoading, completingSignup, checkingProfile, step]);
 
   useEffect(() => {
     if (!user) {
@@ -225,6 +262,8 @@ export default function OnboardingPage({
               lat: pending.location_lat ?? null,
               lng: pending.location_lng ?? null,
             });
+          } else if (pending.city) {
+            setCityDraft(pending.city);
           }
           if (pending.email) setEmail(pending.email);
 
@@ -295,12 +334,26 @@ export default function OnboardingPage({
   ]);
 
   useEffect(() => {
-    if (!user || profile || authLoading || checkingProfile || step !== 1) return;
-    setStep(2);
-  }, [user, profile, authLoading, checkingProfile, step]);
+    if (!user || profile || authLoading || checkingProfile || step !== "account") return;
+    setStep(stepAfterAccount());
+  }, [user, profile, authLoading, checkingProfile, step, roleLocked, role]);
 
   const hasPendingSignup =
     Boolean(user && !profile && readPendingProfile()) && !error;
+
+  useEffect(() => {
+    if (!(authLoading || completingSignup || checkingProfile || hasPendingSignup)) {
+      setSetupPhase(0);
+      return;
+    }
+    setSetupPhase(0);
+    const a = window.setTimeout(() => setSetupPhase(1), 600);
+    const b = window.setTimeout(() => setSetupPhase(2), 1400);
+    return () => {
+      window.clearTimeout(a);
+      window.clearTimeout(b);
+    };
+  }, [authLoading, completingSignup, checkingProfile, hasPendingSignup]);
 
   // Show loading while checking authentication or finishing post-email signup
   if (
@@ -315,11 +368,21 @@ export default function OnboardingPage({
         <main className="flex flex-1 items-center justify-center">
           <div className="flex flex-col items-center gap-3">
             <AppBootSplashLogo />
-            {completingSignup || checkingProfile ? (
+            <div className="flex w-40 flex-col items-center gap-2">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full rounded-full bg-primary transition-all duration-500"
+                  style={{ width: `${Math.min(100, (setupPhase + 1) * 34)}%` }}
+                />
+              </div>
               <p className="text-sm text-muted-foreground">
-                {t("onboarding.settingUp")}
+                {setupPhase === 0
+                  ? t("onboarding.settingUpConnecting", { defaultValue: "Connecting…" })
+                  : setupPhase === 1
+                    ? t("onboarding.settingUpSaving", { defaultValue: "Saving your profile…" })
+                    : t("onboarding.settingUpReady", { defaultValue: "Almost ready…" })}
               </p>
-            ) : null}
+            </div>
           </div>
         </main>
       </div>
@@ -362,19 +425,36 @@ export default function OnboardingPage({
   });
 
   function pendingCityFields() {
-    if (!citySelection?.placeId) return null;
+    if (!hasCity) return null;
     return {
-      city: citySelection.label.trim(),
-      city_place_id: citySelection.placeId,
-      location_lat: citySelection.lat,
-      location_lng: citySelection.lng,
+      city: (citySelection?.label || cityDraft).trim(),
+      city_place_id: citySelection?.placeId || null,
+      location_lat: citySelection?.lat ?? null,
+      location_lng: citySelection?.lng ?? null,
     };
   }
 
   async function handleNameCitySubmit() {
-    if (!fullName.trim() || !citySelection?.placeId) {
+    if (!fullName.trim() || !hasCity) {
       setError(t("onboarding.errors.nameCityRequired"));
       return;
+    }
+    setError("");
+    if (role === "client") {
+      goToRegisterStep("need");
+      return;
+    }
+    await createProfile();
+  }
+
+  async function handleNeedContinue(skip = false) {
+    if (!skip && (needCategory || needNote.trim())) {
+      saveOnboardingNeed({
+        category: needCategory,
+        note: needNote.trim() || null,
+      });
+    } else if (skip) {
+      saveOnboardingNeed({});
     }
     setError("");
     await createProfile();
@@ -396,15 +476,18 @@ export default function OnboardingPage({
       return;
     }
     setError("");
-    goToRegisterStep(4);
+    goToRegisterStep("details");
   }
 
   async function handleGoogleSignUp() {
     setLoading(true);
     setError("");
+    const redirect = roleLocked
+      ? `${window.location.origin}/onboarding?role=${role}`
+      : `${window.location.origin}/onboarding`;
     const { error: oAuthError } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: `${window.location.origin}/onboarding` },
+      options: { redirectTo: redirect },
     });
     if (oAuthError) {
       setError(oAuthError.message || "Failed to connect to Google.");
@@ -421,8 +504,12 @@ export default function OnboardingPage({
       setError(t("onboarding.errors.passwordShort"));
       return;
     }
+    if (password !== confirmPassword) {
+      setError(t("onboarding.errors.passwordMismatch", { defaultValue: "Passwords don't match" }));
+      return;
+    }
     if (user) {
-      goToRegisterStep(2);
+      goToRegisterStep(stepAfterAccount());
       return;
     }
 
@@ -460,7 +547,7 @@ export default function OnboardingPage({
     }
 
     setLoading(false);
-    goToRegisterStep(2);
+    goToRegisterStep(stepAfterAccount());
   }
 
   async function createProfile() {
@@ -651,21 +738,53 @@ export default function OnboardingPage({
     setCompletingSignup(false);
     creatingProfileRef.current = false;
 
+    closeCommunityWelcome(currentUser.id);
+    closeAnnouncement(currentUser.id, AI_FEATURES_POPUP_ID);
+
     applyProfile(profileData[0]);
-    const createdTarget = needsKycVerification(profileData[0])
-      ? "/onboarding/verify"
-      : roleHomePath(profileData[0].role);
+    const createdTarget = destinationAfterProfile(profileData[0]);
     navigate(createdTarget, { replace: true });
     void refreshProfile();
+  }
+
+  function destinationAfterProfile(created: { role?: string | null }) {
+    if (needsKycVerification(created as { kyc_status?: string | null })) {
+      return "/onboarding/verify";
+    }
+    if (created.role === "client") {
+      if (needCategory) {
+        return createRequestHref(
+          isOtherRequestSubcategory(needCategory)
+            ? { category: "other_help", sub: needCategory }
+            : { category: needCategory },
+        );
+      }
+      if (needNote.trim()) {
+        saveOnboardingNeed({ note: needNote.trim() });
+        return createRequestHref();
+      }
+    }
+    return roleHomePath(created.role || role);
   }
 
   console.log("[OnboardingPage] Rendering onboarding form");
 
   const isHelper = role === "freelancer";
   const isRtl = isRtlLocale(appLocale);
-  const totalSteps = isHelper ? 4 : 3;
-  const detailsStep = isHelper ? 4 : 3;
-  const progressStep = step;
+  const steps = flowSteps();
+  const totalSteps = steps.length;
+  const progressStep = Math.max(1, steps.indexOf(step) + 1);
+  const stepLabels = steps.map((item) =>
+    item === "account"
+      ? t("onboarding.stepAccount")
+      : item === "role"
+        ? t("onboarding.stepRole")
+        : item === "categories"
+          ? t("onboarding.stepCategories")
+          : item === "need"
+            ? t("onboarding.stepNeed", { defaultValue: "Request" })
+            : t("onboarding.stepDetails"),
+  );
   const primaryBtnClass = isHelper
     ? "rounded-full bg-emerald-600 text-white hover:bg-emerald-700"
     : "rounded-full";
@@ -720,7 +839,7 @@ export default function OnboardingPage({
       {/* RIGHT COLUMN - Auth Form */}
       <div className={cn("relative flex min-h-0 min-w-0 flex-col overflow-hidden", embedded ? "w-full flex-none self-start" : "h-full flex-1")}>
         {embedded ? null : <OnboardingTopBar />}
-        {embedded && step === 1 ? null : (
+        {embedded && step === "account" ? null : (
         <div className={cn("shrink-0 px-6 pb-3 md:px-10 lg:px-12", embedded ? "bg-[#FAF6EF] px-5 pt-28 dark:bg-[#09090b]" : "bg-white pt-4 dark:bg-background")}>
           <div className="mx-auto w-full max-w-[460px]">
             <div className="flex items-center">
@@ -754,22 +873,9 @@ export default function OnboardingPage({
               ))}
             </div>
             <div className="mt-1.5 flex justify-between">
-              {(
-                isHelper
-                  ? [
-                      t("onboarding.stepAccount"),
-                      t("onboarding.stepRole"),
-                      t("onboarding.stepCategories"),
-                      t("onboarding.stepDetails"),
-                    ]
-                  : [
-                      t("onboarding.stepAccount"),
-                      t("onboarding.stepRole"),
-                      t("onboarding.stepDetails"),
-                    ]
-              ).map((label, index) => (
+              {stepLabels.map((label, index) => (
                 <span
-                  key={label}
+                  key={`${label}-${index}`}
                   className={cn(
                     "text-[11px] font-medium",
                     progressStep >= index + 1 ? accentTextClass : "text-muted-foreground",
@@ -783,51 +889,60 @@ export default function OnboardingPage({
         </div>
         )}
 
-        <main className={cn("min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain", embedded ? (hideAppPreview || flush ? "bg-transparent px-0 pb-0 pt-0" : "bg-[#FAF6EF] px-5 pb-6 dark:bg-[#09090b]") : "px-6 pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] md:px-10 md:pt-6", embedded && !hideAppPreview && !flush && step === 1 && "pt-[5.25rem]")}>
+        <main className={cn("min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain", embedded ? (hideAppPreview || flush ? "bg-transparent px-0 pb-0 pt-0" : "bg-[#FAF6EF] px-5 pb-6 dark:bg-[#09090b]") : "px-6 pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] md:px-10 md:pt-6", embedded && !hideAppPreview && !flush && step === "account" && "pt-[5.25rem]")}>
           <div
             className={cn(
               "mx-auto w-full animate-fade-in",
-              step === 3 && isHelper
+              step === "categories"
                 ? "max-w-[680px]"
-                : step === 2
+                : step === "role" || step === "need"
                   ? "max-w-[540px]"
                   : "max-w-[460px]",
               embedded &&
-                step === 1 &&
+                step === "account" &&
                 !flush &&
                 "rounded-[1.6rem] border border-zinc-200/80 bg-white/90 p-5 shadow-[0_24px_48px_-24px_rgba(24,24,27,0.16)] backdrop-blur-xl dark:border-zinc-800/80 dark:bg-zinc-900/90",
             )}
           >
-          {flush && step === 1 ? null : (
-          <div className={cn("text-center", step === 1 ? (embedded ? "mb-4" : "mb-6") : "mb-8 md:mb-10")}>
+          {flush && step === "account" ? null : (
+          <div className={cn("text-center", step === "account" ? (embedded ? "mb-4" : "mb-6") : "mb-8 md:mb-10")}>
             <h1
               className={cn(
                 "tracking-tight text-foreground",
-                embedded && step === 1
+                embedded && step === "account"
                   ? "text-[1.35rem] font-extrabold text-zinc-950 dark:text-zinc-50"
                   : "text-2xl font-semibold",
               )}
             >
-              {step === 1
+              {step === "account"
                 ? t("onboarding.titleAccount")
-                : step === 2
+                : step === "role"
                   ? t("onboarding.whatFirstTitle", {
                       defaultValue: "What would you like to do first?",
                     })
-                  : step === 3 && isHelper
+                  : step === "categories"
                     ? t("onboarding.titleCategories")
-                    : t("onboarding.titleNameCity")}
+                    : step === "need"
+                      ? t("onboarding.titleNeed", { defaultValue: "What do you need help with?" })
+                      : t("onboarding.titleNameCity")}
             </h1>
-            {step === 3 && isHelper ? (
+            {step === "categories" ? (
               <p className="mt-2 text-sm text-muted-foreground">
                 {t("onboarding.subtitleCategories")}
+              </p>
+            ) : null}
+            {step === "need" ? (
+              <p className="mt-2 text-sm text-muted-foreground">
+                {t("onboarding.subtitleNeed", {
+                  defaultValue: "Pick a category so we can start your request. You can skip this.",
+                })}
               </p>
             ) : null}
           </div>
           )}
 
           {/* Role selector */}
-          {step === 2 && (
+          {step === "role" && (
             <div className="mb-6">
               <div className="mx-auto flex max-w-[540px] flex-col gap-4 sm:gap-5">
                 <button
@@ -835,7 +950,7 @@ export default function OnboardingPage({
                   onClick={() => {
                     setRole("client");
                     setError("");
-                    setStep(3);
+                    goToRegisterStep("details");
                   }}
                   className="group relative flex min-h-[124px] w-full items-stretch gap-5 overflow-hidden rounded-3xl border border-zinc-200/90 bg-white p-0 pe-5 text-start shadow-[0_4px_16px_rgba(15,23,42,0.06)] transition-all duration-200 hover:-translate-y-0.5 hover:border-orange-400/80 hover:shadow-[0_16px_38px_-12px_rgba(249,115,22,0.3)] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/60 dark:border-zinc-800 dark:bg-zinc-900/90 dark:hover:border-orange-500/50 sm:min-h-[144px] sm:gap-6 sm:pe-6"
                 >
@@ -866,7 +981,7 @@ export default function OnboardingPage({
                   onClick={() => {
                     setRole("freelancer");
                     setError("");
-                    setStep(3);
+                    goToRegisterStep("categories");
                   }}
                   className="group relative flex min-h-[124px] w-full items-stretch gap-5 overflow-hidden rounded-3xl border border-zinc-200/90 bg-white p-0 pe-5 text-start shadow-[0_4px_16px_rgba(15,23,42,0.06)] transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-400/80 hover:shadow-[0_16px_38px_-12px_rgba(16,185,129,0.3)] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 dark:border-zinc-800 dark:bg-zinc-900/90 dark:hover:border-emerald-500/50 sm:min-h-[144px] sm:gap-6 sm:pe-6"
                 >
@@ -907,7 +1022,7 @@ export default function OnboardingPage({
               </div>
             )}
 
-            {step === detailsStep && (
+            {step === "details" && (
               <div className="space-y-4">
                 <FloatingLabelInput
                   id={`${idPrefix}fullName`}
@@ -944,23 +1059,106 @@ export default function OnboardingPage({
                 <CreateJobCityAutocomplete
                   size="compact"
                   label={t("onboarding.city")}
-                  confirmedCity={citySelection?.label ?? ""}
+                  confirmedCity={citySelection?.label ?? cityDraft}
                   isConfirmed={cityConfirmed}
-                  onPickCity={setCitySelection}
+                  onPickCity={(selection) => {
+                    setCitySelection(selection);
+                    setCityDraft(selection.label || "");
+                  }}
                   onInvalidateSelection={() => setCitySelection(null)}
+                  onInputChange={setCityDraft}
                   inputRef={cityInputRef}
                   enterKeyHint="next"
                   onInputKeyDown={(e) => {
                     if (e.key !== "Enter") return;
-                    if (!fullName.trim() || !cityConfirmed) return;
+                    if (!fullName.trim() || !hasCity) return;
                     e.preventDefault();
                     void handleNameCitySubmit();
                   }}
                 />
+                <p className="text-xs font-medium text-muted-foreground">
+                  {t("onboarding.cityHint", {
+                    defaultValue: "Pick a city from the list, or type yours.",
+                  })}
+                </p>
               </div>
             )}
 
-            {step === 3 && isHelper && (
+            {step === "need" && (
+              <div className="space-y-5">
+                <div className="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 sm:gap-x-5 sm:gap-y-6">
+                  {ONBOARDING_CATEGORY_OPTIONS.map((item) => {
+                    const selected = needCategory === item.id;
+                    const label = item.isSub
+                      ? t(`otherHelpSubcategories.${item.id}`, { defaultValue: item.label })
+                      : t(`feed.categories.${item.id}`, { defaultValue: item.label });
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setNeedCategory((prev) => (prev === item.id ? null : item.id));
+                          setError("");
+                        }}
+                        aria-pressed={selected}
+                        className="group flex flex-col items-center gap-2.5 bg-transparent p-1 text-center focus-visible:outline-none"
+                      >
+                        <span
+                          className={cn(
+                            "relative h-20 w-20 shrink-0 rounded-full transition-all duration-200 sm:h-[88px] sm:w-[88px]",
+                            selected
+                              ? "scale-[1.04] shadow-lg shadow-orange-500/25"
+                              : "shadow-sm group-hover:scale-[1.03] group-hover:shadow-md",
+                          )}
+                        >
+                          <img
+                            src={categoryIllustrationSrc(item.id)}
+                            alt=""
+                            className="h-full w-full rounded-full object-cover"
+                          />
+                          {selected ? (
+                            <span className="absolute -end-0.5 -top-0.5 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-orange-500 text-white shadow-md">
+                              <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+                            </span>
+                          ) : null}
+                        </span>
+                        <span
+                          className={cn(
+                            "max-w-[120px] text-[12.5px] leading-tight transition-colors sm:text-[13px]",
+                            selected
+                              ? "font-bold text-orange-700 dark:text-orange-400"
+                              : "font-semibold text-zinc-700 dark:text-zinc-300",
+                          )}
+                        >
+                          {label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <FloatingLabelInput
+                  id={`${idPrefix}needNote`}
+                  label={t("onboarding.needNote", { defaultValue: "Describe it in one line (optional)" })}
+                  value={needNote}
+                  onChange={(e) => setNeedNote(e.target.value)}
+                  enterKeyHint="go"
+                  onKeyDown={(e) => {
+                    if (e.key !== "Enter") return;
+                    e.preventDefault();
+                    void handleNeedContinue();
+                  }}
+                />
+                <button
+                  type="button"
+                  className="w-full text-center text-sm font-semibold text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                  onClick={() => void handleNeedContinue(true)}
+                >
+                  {t("onboarding.skipNeed", { defaultValue: "Skip for now" })}
+                </button>
+              </div>
+            )}
+
+            {step === "categories" && (
               <div className="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 sm:gap-x-5 sm:gap-y-6">
                 {ONBOARDING_CATEGORY_OPTIONS.map((item) => {
                   const selected = item.isSub
@@ -1031,7 +1229,7 @@ export default function OnboardingPage({
               </div>
             )}
 
-            {step === 1 && (
+            {step === "account" && (
               <div className={cn(embedded ? "space-y-3" : "space-y-4")}>
                 <Button
                   type="button"
@@ -1081,28 +1279,64 @@ export default function OnboardingPage({
                   }}
                 />
 
-                <FloatingLabelInput
-                  id={`${idPrefix}password`}
-                  ref={passwordRef}
-                  label={t("onboarding.password")}
-                  type="password"
-                  name="new-password"
-                  autoComplete="new-password"
-                  enterKeyHint="go"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  disabled={loading}
-                  onKeyDown={(e) => {
-                    if (e.key !== "Enter") return;
-                    e.preventDefault();
-                    void handleRegister();
-                  }}
-                />
+                <div className="relative">
+                  <FloatingLabelInput
+                    id={`${idPrefix}password`}
+                    ref={passwordRef}
+                    label={t("onboarding.password")}
+                    type={showPassword ? "text" : "password"}
+                    name="new-password"
+                    autoComplete="new-password"
+                    enterKeyHint="next"
+                    className="pe-12"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    disabled={loading}
+                    onKeyDown={(e) => {
+                      if (e.key !== "Enter") return;
+                      e.preventDefault();
+                      focusRegisterField(confirmPasswordRef.current);
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    aria-label={
+                      showPassword
+                        ? t("onboarding.hidePassword", { defaultValue: "Hide password" })
+                        : t("onboarding.showPassword", { defaultValue: "Show password" })
+                    }
+                    onClick={() => setShowPassword((prev) => !prev)}
+                  >
+                    {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                  </button>
+                </div>
+
+                <div className="relative">
+                  <FloatingLabelInput
+                    id={`${idPrefix}confirmPassword`}
+                    ref={confirmPasswordRef}
+                    label={t("onboarding.confirmPassword", { defaultValue: "Confirm password" })}
+                    type={showPassword ? "text" : "password"}
+                    name="confirm-password"
+                    autoComplete="new-password"
+                    enterKeyHint="go"
+                    className="pe-12"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    disabled={loading}
+                    onKeyDown={(e) => {
+                      if (e.key !== "Enter") return;
+                      e.preventDefault();
+                      void handleRegister();
+                    }}
+                  />
+                </div>
 
                 {embedded ? (
                   <Button
                     onClick={() => void handleRegister()}
-                    disabled={loading || !email.trim() || !password.trim()}
+                    disabled={loading || !email.trim() || !password.trim() || !confirmPassword.trim()}
                     className="mt-1 h-11 w-full rounded-full bg-gradient-to-r from-[#F97316] to-[#EA580C] font-semibold text-white shadow-[0_14px_28px_-12px_rgba(249,115,22,0.8)] transition hover:brightness-105 active:scale-[0.99] disabled:opacity-55"
                   >
                     {loading ? t("onboarding.creatingAccount") : t("onboarding.createAccount")}
@@ -1116,7 +1350,7 @@ export default function OnboardingPage({
         </div>
         </main>
 
-        {embedded && step === 1 ? (
+        {embedded && step === "account" ? (
           !hideAppPreview ? (
             <LandingSignupAppPreview className="mx-auto mt-4 w-full max-w-[460px] px-5 pb-4" />
           ) : null
@@ -1129,7 +1363,7 @@ export default function OnboardingPage({
           )}
         >
           <div className="mx-auto flex w-full max-w-[460px] gap-3">
-            {step === 1 ? (
+            {step === "account" ? (
               <>
                 {embedded ? null : (
                 <Button
@@ -1143,29 +1377,29 @@ export default function OnboardingPage({
                 )}
                 <Button
                   onClick={() => void handleRegister()}
-                  disabled={loading || !email.trim() || !password.trim()}
+                  disabled={loading || !email.trim() || !password.trim() || !confirmPassword.trim()}
                   className={cn("flex-1", primaryBtnClass)}
                 >
                   {loading ? t("onboarding.creatingAccount") : t("onboarding.createAccount")}
                   <ArrowRight className="ml-2 w-4 h-4" />
                 </Button>
               </>
-            ) : step === 2 ? (
+            ) : step === "role" ? (
               <Button
                 variant="outline"
                 type="button"
-                onClick={() => goToRegisterStep(1)}
+                onClick={() => goToRegisterStep("account")}
                 disabled={loading}
                 className={cn("w-full", backBtnClass)}
               >
                 {t("onboarding.back")}
               </Button>
-            ) : step === 3 && isHelper ? (
+            ) : step === "categories" ? (
               <>
                 <Button
                   variant="outline"
                   type="button"
-                  onClick={() => goToRegisterStep(2)}
+                  onClick={() => goToRegisterStep(stepBefore("categories"))}
                   disabled={loading}
                   className={cn("flex-1", backBtnClass)}
                 >
@@ -1180,12 +1414,32 @@ export default function OnboardingPage({
                   <ArrowRight className="ml-2 w-4 h-4" />
                 </Button>
               </>
+            ) : step === "need" ? (
+              <>
+                <Button
+                  variant="outline"
+                  type="button"
+                  onClick={() => goToRegisterStep("details")}
+                  disabled={loading}
+                  className={cn("flex-1", backBtnClass)}
+                >
+                  {t("onboarding.back")}
+                </Button>
+                <Button
+                  onClick={() => void handleNeedContinue()}
+                  disabled={loading}
+                  className={cn("flex-1", primaryBtnClass)}
+                >
+                  {t("onboarding.getStarted", { defaultValue: "Get started" })}
+                  <ArrowRight className="ml-2 w-4 h-4" />
+                </Button>
+              </>
             ) : (
               <>
                 <Button
                   variant="outline"
                   type="button"
-                  onClick={() => goToRegisterStep(isHelper ? 3 : 2)}
+                  onClick={() => goToRegisterStep(stepBefore("details"))}
                   disabled={loading}
                   className={cn("flex-1", backBtnClass)}
                 >
@@ -1193,7 +1447,7 @@ export default function OnboardingPage({
                 </Button>
                 <Button
                   onClick={() => void handleNameCitySubmit()}
-                  disabled={loading || !fullName.trim() || !cityConfirmed}
+                  disabled={loading || !fullName.trim() || !hasCity}
                   className={cn("flex-1", primaryBtnClass)}
                 >
                   {t("onboarding.getStarted", { defaultValue: "Get started" })}

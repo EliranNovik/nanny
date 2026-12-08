@@ -66,6 +66,7 @@ type Props = {
   /** Observed by the page to show sticky CTAs once the hero buttons scroll away. */
   ctaRef?: Ref<HTMLDivElement>;
   className?: string;
+  showSignupForm?: boolean;
 };
 
 function useHeroMediaReady() {
@@ -175,7 +176,7 @@ function StoryPersonCard({
   );
 }
 
-export function LandingCreamHero({ onFindHelp, onOfferHelp, ctaRef, className }: Props) {
+export function LandingCreamHero({ onFindHelp, onOfferHelp, ctaRef, className, showSignupForm = true }: Props) {
   const { t } = useTranslation();
   const mediaReady = useHeroMediaReady();
   const registerFormRef = useRef<HTMLDivElement>(null);
@@ -295,9 +296,11 @@ export function LandingCreamHero({ onFindHelp, onOfferHelp, ctaRef, className }:
                 registerFormRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })
               }
             />
-            <div ref={registerFormRef} className="w-full max-w-md">
-              <OnboardingPage embedded hideAppPreview />
-            </div>
+            {showSignupForm ? (
+              <div ref={registerFormRef} className="w-full max-w-md">
+                <OnboardingPage embedded hideAppPreview />
+              </div>
+            ) : null}
           </div>
 
           <div

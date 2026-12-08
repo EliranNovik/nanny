@@ -190,7 +190,7 @@ export default function MessagesPage() {
                 Start a job request to begin chatting with nannies.
               </p>
               <div className="flex flex-col gap-3">
-                <Button onClick={() => navigate("/client/create")}>
+                <Button onClick={() => navigate("/client/create?postType=request_help")}>
                   Find a Nanny
                 </Button>
                 <Button

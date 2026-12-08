@@ -13,6 +13,7 @@ import {
   CalendarDays,
   ChevronRight,
   Clock,
+  HeartHandshake,
   Plus,
   Radio,
   Search,
@@ -760,20 +761,33 @@ export function DiscoverHomeActionFirst({
     );
   }
 
-  /** Desktop hero: three round icon badges + captions (no modal). */
-  function renderHeroModeSwitch() {
+  function renderHeroModeSwitch({ featured = false }: { featured?: boolean } = {}) {
     const options = [
-      { id: "hire" as const, label: t("explore.getHelpQuestion").replace(/\?|\s\?/g, "").trim() },
-      { id: "work" as const, label: t("explore.helpOthersQuestion").replace(/\?|\s\?/g, "").trim() },
+      {
+        id: "hire" as const,
+        label: t("explore.getHelpQuestion").replace(/\?|\s\?/g, "").trim(),
+        Icon: HeartHandshake,
+      },
+      {
+        id: "work" as const,
+        label: t("explore.helpOthersQuestion").replace(/\?|\s\?/g, "").trim(),
+        Icon: UsersRound,
+      },
     ];
     return (
       <div
         role="tablist"
         aria-label="Mode"
-        className="pointer-events-auto inline-flex items-center gap-2"
+        className={cn(
+          "pointer-events-auto inline-flex items-center",
+          featured
+            ? "gap-1 rounded-full bg-black/40 p-1.5 shadow-[0_20px_50px_-18px_rgba(0,0,0,0.7)] ring-1 ring-white/35 backdrop-blur-xl"
+            : "gap-2",
+        )}
       >
         {options.map((option) => {
           const active = homeMode === option.id;
+          const Icon = option.Icon;
           return (
             <button
               key={option.id}
@@ -782,21 +796,42 @@ export function DiscoverHomeActionFirst({
               aria-selected={active}
               onClick={() => writeDiscoverHomeIntent(option.id)}
               className={cn(
-                "rounded-full px-3.5 py-1 text-[13px] transition-colors md:text-[13.5px]",
-                active
+                featured
                   ? cn(
-                      "bg-white font-semibold",
-                      option.id === "hire"
-                        ? "text-orange-700"
-                        : "text-emerald-800",
+                      "inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-[15px] font-bold tracking-tight transition-all md:px-7 md:py-3 md:text-[16px]",
+                      active
+                        ? cn(
+                            "bg-white shadow-[0_8px_24px_-10px_rgba(0,0,0,0.45)]",
+                            option.id === "hire" ? "text-orange-700" : "text-emerald-800",
+                          )
+                        : "text-white/90 hover:bg-white/15 hover:text-white",
                     )
-                  : "bg-white/15 font-medium text-white hover:bg-white/25",
+                  : cn(
+                      "rounded-full px-3.5 py-1 text-[13px] transition-colors md:text-[13.5px]",
+                      active
+                        ? cn(
+                            "bg-white font-semibold",
+                            option.id === "hire" ? "text-orange-700" : "text-emerald-800",
+                          )
+                        : "bg-white/15 font-medium text-white hover:bg-white/25",
+                    ),
               )}
             >
+              {featured ? <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={2.35} /> : null}
               {option.label}
             </button>
           );
         })}
+      </div>
+    );
+  }
+
+  function renderDesktopHeroModeSwitch() {
+    return (
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-[24] hidden h-full items-center justify-center md:flex">
+        <div className="pointer-events-auto -translate-y-2">
+          {renderHeroModeSwitch({ featured: true })}
+        </div>
       </div>
     );
   }
@@ -806,7 +841,7 @@ export function DiscoverHomeActionFirst({
     if (!isInActive24hGoLiveWindow) return null;
     const liveUntil = freelancerLiveCountdownTarget(freelancerLiveMeta);
     return (
-      <div className="pointer-events-none absolute end-[12.5rem] top-5 z-[21] hidden md:block">
+      <div className="pointer-events-none absolute end-24 top-[4.75rem] z-[21] hidden md:block">
         <div className="inline-flex items-center gap-2 rounded-md border border-white/20 bg-black/35 px-2.5 py-1.5 text-[11px] font-medium tracking-wide text-white backdrop-blur-sm">
           <span className="relative flex h-2 w-2 shrink-0" aria-hidden>
             <span className="absolute inset-0 animate-ping rounded-full bg-emerald-400/70 motion-reduce:animate-none" />
@@ -1245,6 +1280,7 @@ export function DiscoverHomeActionFirst({
                   className="absolute end-5 top-5 z-[26]"
                   logoClassName="h-12 w-12 md:h-14 md:w-14"
                 />
+                {renderDesktopHeroModeSwitch()}
 
                 <div className={heroStackClassName}>
                   <div
@@ -1255,7 +1291,6 @@ export function DiscoverHomeActionFirst({
                   >
                     <div className="min-w-0">
                       <div className={cn(heroTitleBlockClassName, "pr-0")}>
-                        <div className="mb-3">{renderHeroModeSwitch()}</div>
                         <h2 className={heroHeadlineClassName}>
                           A little help, nearby
                         </h2>
@@ -1296,6 +1331,7 @@ export function DiscoverHomeActionFirst({
                   className="absolute end-5 top-5 z-[26]"
                   logoClassName="h-12 w-12 md:h-14 md:w-14"
                 />
+                {renderDesktopHeroModeSwitch()}
 
                 <div className={heroStackClassName}>
                   <div
@@ -1306,7 +1342,6 @@ export function DiscoverHomeActionFirst({
                   >
                     <div className="min-w-0">
                       <div className={cn(heroTitleBlockClassName, "pr-0")}>
-                        <div className="mb-3">{renderHeroModeSwitch()}</div>
                         <h2 className={heroHeadlineClassName}>
                           Someone nearby needs your help
                         </h2>

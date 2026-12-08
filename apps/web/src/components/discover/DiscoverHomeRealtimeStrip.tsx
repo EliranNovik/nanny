@@ -2277,7 +2277,7 @@ export function DiscoverHomeRealtimeStrip({
             type="button"
             onClick={() => {
               trackEvent("discover_strip_quick_post_request", { mode: "hire" });
-              navigate("/client/create");
+              navigate("/client/create?postType=request_help");
             }}
             className={cn(
               quickActionBtnBase,

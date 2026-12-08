@@ -505,7 +505,7 @@ export function DiscoverHomeActivitySection({
                 className="h-11 rounded-xl bg-orange-500 px-6 font-semibold text-white shadow-md hover:bg-orange-600"
                 asChild
               >
-                <Link to="/client/create">Post a request</Link>
+                <Link to="/client/create?postType=request_help">Post a request</Link>
               </Button>
             ) : (
               <Button

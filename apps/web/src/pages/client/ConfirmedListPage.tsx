@@ -2842,7 +2842,7 @@ export function LegacyConfirmedListPage() {
             <p className="text-muted-foreground mb-4">
               Still waiting for helpers to confirm availability.
             </p>
-            <Button onClick={() => navigate("/client/create")}>
+            <Button onClick={() => navigate("/client/create?postType=request_help")}>
               Try Again
             </Button>
           </div>

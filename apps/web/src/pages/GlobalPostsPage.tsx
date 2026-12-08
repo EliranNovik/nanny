@@ -43,6 +43,7 @@ import type { ViewerLocation } from "@/lib/globalFeedPostUi";
 import { queryKeys } from "@/hooks/data/keys";
 import {
   ALL_HELP_CATEGORY_ID,
+  isServiceCategoryId,
   otherHelpSubcategoryLabel,
   type DiscoverHomeCategoryId,
 } from "@/lib/serviceCategories";
@@ -51,6 +52,7 @@ import {
   FavoritesPostsSidePanel,
 } from "@/components/discover/FavoritesPostsSidePanel";
 import { useTabletViewport } from "@/hooks/useIsTabletViewport";
+import { createRequestHref } from "@/lib/createJobRequestSubmit";
 
 type FeedMainContentProps = {
   user: User | null;
@@ -429,6 +431,7 @@ export default function GlobalPostsPage() {
   });
   const [composeOpen, setComposeOpen] = useState(false);
   const [composeInitialPostTypeId, setComposeInitialPostTypeId] = useState<string | null>(null);
+  const [composeInitialCategory, setComposeInitialCategory] = useState<string | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
   const guestSidebarOpen = true;
   const [feedSearchQuery, setFeedSearchQuery] = useState("");
@@ -633,14 +636,27 @@ export default function GlobalPostsPage() {
     if (searchParams.get("compose") !== "1" || !user) return;
     const next = new URLSearchParams(searchParams);
     const postType = next.get("postType");
+    const category = next.get("category");
+    const sub = next.get("sub");
     next.delete("compose");
     next.delete("postType");
+    next.delete("category");
+    next.delete("sub");
     setSearchParams(next, { replace: true });
-    setComposeInitialPostTypeId(
-      postType === "request_help" || postType === "offer_service" ? postType : null,
-    );
+    if (postType === "request_help") {
+      navigate(createRequestHref({ category, sub }));
+      return;
+    }
+    const composeCategory =
+      category === "other_help" && sub && otherHelpSubcategoryLabel(sub)
+        ? sub
+        : isServiceCategoryId(category)
+          ? category
+          : null;
+    setComposeInitialPostTypeId(postType === "offer_service" ? postType : null);
+    setComposeInitialCategory(composeCategory);
     setComposeOpen(true);
-  }, [searchParams, setSearchParams, user]);
+  }, [navigate, searchParams, setSearchParams, user]);
 
   const authorProfile: ProfileSnippet | null = user ? {
     id: user.id,
@@ -977,10 +993,12 @@ export default function GlobalPostsPage() {
           onClose={() => {
             setComposeOpen(false);
             setComposeInitialPostTypeId(null);
+            setComposeInitialCategory(null);
           }}
           onPosted={(postId) => {
             setComposeOpen(false);
             setComposeInitialPostTypeId(null);
+            setComposeInitialCategory(null);
             setPostTypeFilter("all");
             setCommentedFilterActive(false);
             setAcceptedFilterActive(false);
@@ -1001,6 +1019,7 @@ export default function GlobalPostsPage() {
           }}
           authorProfile={authorProfile}
           initialPostTypeId={composeInitialPostTypeId}
+          initialServiceCategory={composeInitialCategory}
         />
       )}
     </PageFrame>

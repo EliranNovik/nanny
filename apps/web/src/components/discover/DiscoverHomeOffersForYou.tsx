@@ -11,7 +11,10 @@ import { useToast } from "@/components/ui/toast";
 import { supabase } from "@/lib/supabase";
 import { queryKeys } from "@/hooks/data/keys";
 import { ListingImageSaveButton } from "@/components/discover/ListingImageSaveButton";
-import { fetchDiscoverOffersForYou } from "@/lib/fetchDiscoverOffersForYou";
+import {
+  fetchDiscoverOffersForYou,
+  offerMatchesCategoryFilter,
+} from "@/lib/fetchDiscoverOffersForYou";
 import { dateFnsLocaleFor } from "@/lib/dateFnsLocale";
 import { isolatedOfferPostPath } from "@/lib/profilePostShare";
 import { haversineDistanceKm } from "@/lib/geo";
@@ -20,7 +23,7 @@ import {
   listingCityPart,
   localizedListingTitle,
 } from "@/lib/localizedListingCopy";
-import { categoryIllustrationSrc, OTHER_HELP_SUBCATEGORY_UI } from "@/lib/discoverCategoryTileIcons";
+import { categoryIllustrationSrc } from "@/lib/discoverCategoryTileIcons";
 import type { DiscoverHomeCategoryFilter, DiscoverHomeListingSort, DiscoverHomeListingFilters } from "@/lib/discoverHomeCategoryFilter";
 import { matchesListingFilters, EMPTY_LISTING_FILTERS } from "@/lib/discoverHomeCategoryFilter";
 import { cn } from "@/lib/utils";
@@ -97,6 +100,8 @@ export function DiscoverHomeOffersForYou({
   hideHeading = false,
   variant = "default",
   showCarouselNav = true,
+  hideWhenEmpty = false,
+  fallbackToAllWhenEmpty = false,
   carouselRef: carouselRefProp,
 }: {
   className?: string;
@@ -112,6 +117,8 @@ export function DiscoverHomeOffersForYou({
   hideHeading?: boolean;
   variant?: "default" | "landing";
   showCarouselNav?: boolean;
+  hideWhenEmpty?: boolean;
+  fallbackToAllWhenEmpty?: boolean;
   carouselRef?: RefObject<HTMLDivElement>;
 }) {
   const { t, i18n } = useTranslation();
@@ -124,7 +131,7 @@ export function DiscoverHomeOffersForYou({
   const localCarouselRef = useRef<HTMLDivElement>(null);
   const carouselRef = carouselRefProp ?? localCarouselRef;
   const isAdmin = profile?.is_admin === true;
-  const offerLimit = isAdmin ? 200 : 10;
+  const offerLimit = isAdmin ? 200 : categoryFilter === "all" ? 10 : 80;
   const excludeUserId = isAdmin ? null : user?.id;
 
   const { data: savedOfferIds = new Set<string>() } = useQuery({
@@ -185,32 +192,42 @@ export function DiscoverHomeOffersForYou({
   };
 
   const { data: offers = [], isLoading } = useQuery({
-    queryKey: queryKeys.discoverOffersForYou(excludeUserId, offerLimit),
-    queryFn: () => fetchDiscoverOffersForYou(excludeUserId, offerLimit),
+    queryKey: queryKeys.discoverOffersForYou(
+      excludeUserId,
+      offerLimit,
+      categoryFilter,
+      otherSubFilter,
+    ),
+    queryFn: () =>
+      fetchDiscoverOffersForYou(
+        excludeUserId,
+        offerLimit,
+        categoryFilter,
+        otherSubFilter,
+      ),
     staleTime: 60_000,
   });
 
+  const needFallback = fallbackToAllWhenEmpty && !isLoading && offers.length === 0;
+  const { data: fallbackOffers = [], isLoading: fallbackLoading } = useQuery({
+    queryKey: queryKeys.discoverOffersForYou(excludeUserId, 20, "all", null),
+    queryFn: () => fetchDiscoverOffersForYou(excludeUserId, 20, "all", null),
+    staleTime: 60_000,
+    enabled: needFallback,
+  });
+
   const visibleOffers = useMemo(() => {
-    if (categoryFilter === "all") return offers;
-    if (categoryFilter === "other_help") {
-      return offers.filter((offer) => {
-        const id = (offer.categoryId ?? "").toLowerCase();
-        const custom = (offer.customCategory ?? "").toLowerCase();
-        if (otherSubFilter) {
-          return id === otherSubFilter || custom === otherSubFilter;
-        }
-        return (
-          id === "other_help" ||
-          Boolean(OTHER_HELP_SUBCATEGORY_UI[id] || OTHER_HELP_SUBCATEGORY_UI[custom])
-        );
-      });
-    }
-    return offers.filter(
-      (offer) =>
-        (offer.categoryId ?? "").toLowerCase() === categoryFilter ||
-        (offer.customCategory ?? "").toLowerCase() === categoryFilter,
+    const matched = offers.filter((offer) =>
+      offerMatchesCategoryFilter(
+        offer.categoryId,
+        offer.customCategory,
+        categoryFilter,
+        otherSubFilter,
+      ),
     );
-  }, [offers, categoryFilter, otherSubFilter]);
+    if (matched.length > 0 || !fallbackToAllWhenEmpty) return matched;
+    return fallbackOffers;
+  }, [offers, fallbackOffers, categoryFilter, otherSubFilter, fallbackToAllWhenEmpty]);
 
   const filteredOffers = useMemo(() => {
     const lat = viewerLocation?.lat;
@@ -291,7 +308,7 @@ export function DiscoverHomeOffersForYou({
     if (el) el.scrollBy({ left: direction * (el.clientWidth * 0.78), behavior: "smooth" });
   };
 
-  if (isLoading) {
+  if (isLoading || (needFallback && fallbackLoading)) {
     const skeletonCount = layout === "carousel" ? 4 : 5;
     return (
       <section className={cn("w-full", className)} aria-label={t("discover.offersForYou")}>
@@ -318,7 +335,10 @@ export function DiscoverHomeOffersForYou({
     );
   }
 
-  if (offers.length === 0) return null;
+  if (sortedOffers.length === 0) {
+    if (hideWhenEmpty) return null;
+    if (offers.length === 0 && fallbackOffers.length === 0) return null;
+  }
 
   const carouselArrowButtonClass = isLanding
     ? "flex h-11 w-11 items-center justify-center rounded-full bg-zinc-950 text-white shadow-[0_14px_32px_-16px_rgba(24,24,27,0.7)] transition hover:scale-105 hover:bg-orange-600 active:scale-95"

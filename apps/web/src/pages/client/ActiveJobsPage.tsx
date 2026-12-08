@@ -761,7 +761,7 @@ export default function ActiveJobsPage() {
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => navigate("/client/create")}
+                        onClick={() => navigate("/client/create?postType=request_help")}
                       >
                         Rebook
                       </Button>
@@ -784,7 +784,7 @@ export default function ActiveJobsPage() {
               <p className="text-muted-foreground mb-4">
                 Create a job request to get started.
               </p>
-              <Button onClick={() => navigate("/client/create")}>
+              <Button onClick={() => navigate("/client/create?postType=request_help")}>
                 Find a Nanny
               </Button>
             </CardContent>

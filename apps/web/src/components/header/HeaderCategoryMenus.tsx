@@ -41,7 +41,8 @@ const ACTIONS: Action[] = [
     icon: PenSquare,
     label: "Post a request",
     hint: "Ask for help",
-    to: (id, sub) => `/client/create?service=${encodeURIComponent(id)}${subQuery(sub)}`,
+    to: (id, sub) =>
+      `/client/create?postType=request_help&service=${encodeURIComponent(id)}${subQuery(sub)}`,
   },
   {
     key: "find_offers",

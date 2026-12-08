@@ -49,7 +49,7 @@ export function DiscoverHomeContent({ role }: { role: DiscoverRole }) {
   }, [homeMode, addToast]);
 
   const workPrimaryPath = "/availability/post-now";
-  const createRequestPath = "/client/create";
+  const createRequestPath = "/client/create?postType=request_help";
 
   return (
     <div

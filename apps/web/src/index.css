@@ -463,6 +463,10 @@
     padding-bottom: calc(var(--app-bottom-nav-stack) + 0.5rem);
   }
 
+  .app-main-scroll-pad:has([data-create-job-no-mobile-header]) {
+    padding-bottom: 0;
+  }
+
   /**
    * Fullscreen reels viewer (mobile): track visual viewport on iOS Safari;
    * slides fill the scroller (one screen each); solid black chrome at bottom.
@@ -1155,6 +1159,16 @@
       max-height: none;
       overflow: visible;
       display: block;
+    }
+
+    .app-main-card:has([data-confirmed-live-request-page]) {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .app-main-card [data-confirmed-live-request-page] {
+      flex: 1 1 auto;
+      min-height: calc(100dvh - var(--app-mobile-header-stack) - 1.5rem);
     }
   }
 

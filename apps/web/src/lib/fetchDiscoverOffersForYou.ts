@@ -2,6 +2,7 @@ import { parseGeneratedPostCopy } from "@/lib/generatedPostCopy";
 import { postServiceCategoryLabel } from "@/lib/serviceCategories";
 import { publicProfileMediaUrl } from "@/lib/publicProfileMedia";
 import { supabase } from "@/lib/supabase";
+import { OTHER_HELP_SUBCATEGORY_UI } from "@/lib/discoverCategoryTileIcons";
 
 export type DiscoverOfferForYou = {
   id: string;
@@ -81,10 +82,37 @@ function categoryFromMeta(
   return { id, custom };
 }
 
+export function offerMatchesCategoryFilter(
+  categoryId: string | null | undefined,
+  customCategory: string | null | undefined,
+  categoryFilter: string = "all",
+  otherSubFilter: string | null = null,
+): boolean {
+  if (!categoryFilter || categoryFilter === "all") return true;
+  const id = (categoryId ?? "").toLowerCase();
+  const custom = (customCategory ?? "").toLowerCase();
+  const filter = categoryFilter.toLowerCase();
+  const sub = (otherSubFilter ?? "").trim().toLowerCase();
+  if (filter === "other_help") {
+    if (sub) return id === sub || custom === sub;
+    return (
+      id === "other_help" ||
+      Boolean(OTHER_HELP_SUBCATEGORY_UI[id] || OTHER_HELP_SUBCATEGORY_UI[custom])
+    );
+  }
+  return id === filter || custom === filter;
+}
+
 export async function fetchDiscoverOffersForYou(
   excludeUserId?: string | null,
   limit = 10,
+  categoryFilter: string = "all",
+  otherSubFilter: string | null = null,
 ): Promise<DiscoverOfferForYou[]> {
+  const needsCategoryScan = categoryFilter !== "all";
+  const queryLimit = needsCategoryScan
+    ? Math.min(Math.max(limit * 6, 200), 500)
+    : Math.max(1, Math.min(limit + 4, 500));
   let query = supabase
     .from("profile_posts")
     .select(
@@ -92,7 +120,7 @@ export async function fetchDiscoverOffersForYou(
     )
     .eq("post_type_id", "offer_service")
     .order("created_at", { ascending: false })
-    .limit(Math.max(1, Math.min(limit + 4, 500)));
+    .limit(queryLimit);
 
   if (excludeUserId) {
     query = query.neq("author_id", excludeUserId);
@@ -130,6 +158,16 @@ export async function fetchDiscoverOffersForYou(
       row.post_metadata,
       row.custom_category,
     );
+    if (
+      !offerMatchesCategoryFilter(
+        categoryId,
+        custom,
+        categoryFilter,
+        otherSubFilter,
+      )
+    ) {
+      continue;
+    }
     const categoryLabel = postServiceCategoryLabel(categoryId, custom);
     const caption = (row.caption ?? "").trim() || null;
     // Prefer free text as the display title when the author wrote one.

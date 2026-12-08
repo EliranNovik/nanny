@@ -10,6 +10,7 @@
     "closeSearch": "Fermer la recherche",
     "openSearch": "Ouvrir la recherche",
     "back": "Retour",
+    "backToHome": "Retour à l'accueil",
     "showMore": "Voir plus",
     "more": "Plus",
     "showLess": "Voir moins",
@@ -108,8 +109,11 @@
     "helperRequestsBody": "Les demandes des personnes proches s'affichent ici."
   },
   "legalAcceptance": {
-    "title": "Consultez nos conditions mises à jour",
-    "description": "Avant de continuer, confirmez votre âge et acceptez les documents actuels.",
+    "title": "Accepter nos conditions",
+    "titleUpdated": "Consultez nos conditions mises à jour",
+    "description": "Confirmez que vous avez 18 ans ou plus et acceptez les Conditions et la Politique de confidentialité.",
+    "descriptionUpdated": "Nous avons mis à jour nos conditions. Confirmez votre âge et acceptez les documents actuels.",
+    "oneCheckbox": "J’ai 18 ans ou plus et j’accepte les",
     "age": "Je confirme avoir au moins 18 ans.",
     "agreeBefore": "J’ai lu et j’accepte les",
     "and": "et je reconnais la",
@@ -400,26 +404,16 @@
     "eyebrow": "Publier votre demande",
     "titles": {
       "default": "Publier votre demande",
-      "step1": "Type d'aide",
-      "step2": "Type de service",
-      "step3": "Lieu",
-      "step4": "Durée",
-      "step5": "Budget",
-      "step6": "Quand",
-      "step7": "Détails supplémentaires",
-      "step8": "Photos et vidéos",
-      "step9": "Détails du service"
+      "step1": "Catégorie",
+      "step2": "De quoi avez-vous besoin",
+      "step3": "Quand et budget",
+      "step4": "Vérification et lieu"
     },
     "tips": {
-      "1": "Choisissez la catégorie qui correspond le mieux à votre besoin — vous pouvez publier une autre demande à tout moment.",
-      "2": "Une fois est pour une seule visite ; le temps partiel et régulier conviennent à une aide continue ou répétée.",
-      "3": "Choisissez votre ville parmi les suggestions (ou via GPS). Le texte libre seul ne débloque pas l'étape suivante.",
-      "4": "Choisissez une durée adaptée à la visite ; les aidants l'utilisent pour décider s'ils peuvent s'engager.",
-      "5": "Ajoutez un budget si vous en avez un en tête — vous pouvez ignorer et continuer.",
-      "6": "Quand avez-vous besoin d'aide ? Choisissez Maintenant pour les demandes urgentes.",
-      "7": "Ajoutez tout détail utile — ou ignorez si tout est prêt.",
-      "8": "Les photos ou vidéos sont facultatives mais peuvent clarifier le travail.",
-      "9": "Des détails précis donnent des correspondances plus rapides et meilleures — ajoutez tout ce qui clarifie la tâche."
+      "1": "Choisissez une catégorie. Il n'y a pas de tuile Autre générique — sélectionnez un type d'aide précis.",
+      "2": "Choisissez des suggestions et répondez aux précisions, ou écrivez une description ou ajoutez une photo.",
+      "3": "Choisissez Maintenant ou Je suis flexible. Le budget est facultatif — un montant, un tarif, ou du bénévolat.",
+      "4": "Vérifiez le résumé, indiquez un lieu, puis publiez votre demande."
     },
     "serviceDescriptions": {
       "cleaning": "Entretien professionnel",
@@ -473,15 +467,22 @@
       "optionalHint": "Facultatif — laissez vide pour continuer sans budget.",
       "label": "Budget",
       "perHour": "par heure",
-      "fixed": "forfait"
+      "fixed": "forfait",
+      "volunteer": "Bénévolat",
+      "none": "Aucun budget"
     },
     "when": {
       "options": {
         "now": "Maintenant",
+        "not_sure": "Je suis flexible",
         "today": "Aujourd'hui",
         "tomorrow": "Demain",
         "this_week": "Cette semaine",
         "custom": "Personnalisé"
+      },
+      "hints": {
+        "now": "Besoin d'aide dès que possible",
+        "not_sure": "Quand un aidant est disponible"
       },
       "pickDate": "Choisir une date",
       "dialogTitle": "Quand avez-vous besoin d'aide ?"
@@ -493,6 +494,7 @@
     "media": {
       "hint": "Facultatif — ajoutez des photos ou vidéos pour montrer le travail.",
       "addButton": "Ajouter des photos ou vidéos",
+      "addPhotos": "Ajouter des photos",
       "removeAria": "Supprimer le média"
     },
     "pickup": {
@@ -507,9 +509,35 @@
     },
     "nav": {
       "back": "Retour",
-      "next": "Étape suivante",
+      "next": "Suivant",
       "skip": "Ignorer",
-      "submit": "Publier ma demande maintenant"
+      "submit": "Publier la demande",
+      "verifyNow": "Vérifier maintenant"
+    },
+    "need": {
+      "chipsHint": "De quelle aide avez-vous besoin ?",
+      "describeHint": "Vous pouvez ignorer les suggestions et écrire une description ou ajouter une photo."
+    },
+    "review": {
+      "task": "Tâche",
+      "when": "Quand",
+      "budget": "Budget",
+      "description": "Description",
+      "descriptionEmpty": "Ajoutez une description claire pour les aidants",
+      "taskFallback": "Demande d'aide"
+    },
+    "preview": {
+      "title": "Aperçu",
+      "hint": "Voici comment les aidants verront votre demande",
+      "justNow": "À l’instant"
+    },
+    "place": {
+      "profileCity": "Utiliser {{city}} du profil",
+      "useProfile": "Lieu du profil"
+    },
+    "errors": {
+      "signIn": "Connectez-vous pour publier une demande.",
+      "failed": "Échec de la création de la demande"
     },
     "liveNow": "{{count}} en direct",
     "toast": {
@@ -655,11 +683,24 @@
     "locationBody": "Définissez votre ville et votre zone de service dans les paramètres avant de passer en direct.",
     "errorTitle": "Impossible de passer en direct"
   },
+  "firstPostPrompt": {
+    "eyebrow": "Votre bouton principal",
+    "createIntroTitle": "Create, c’est par là qu’on commence sur Tebnu",
+    "clientTitle": "Publiez votre première demande",
+    "helperTitle": "Publiez votre première offre",
+    "clientBody": "Utilisez Create à tout moment pour publier une demande, partager une actualité ou lancer une action. Choisissez une catégorie et commencez.",
+    "helperBody": "Utilisez Create à tout moment pour publier une offre, partager une actualité ou lancer une action. Choisissez une catégorie et commencez.",
+    "pickRequest": "De quoi avez-vous besoin ?",
+    "pickOffer": "Comment pouvez-vous aider ?",
+    "getStarted": "Commencer",
+    "later": "Plus tard"
+  },
   "discover": {
     "whatAreYouHereFor": "Que cherchez-vous ?",
     "getHelpNow": "Obtenir de l'aide",
     "helpOthersNow": "Aider les autres",
     "myRequests": "Mes demandes",
+    "myOffers": "Mes offres",
     "myRequestsSubtitle": "Vos demandes d'aide ouvertes",
     "myHelpLive": "Mon aide en direct",
     "myHelpLiveSubtitle": "Sessions actives avec un assistant confirmé",

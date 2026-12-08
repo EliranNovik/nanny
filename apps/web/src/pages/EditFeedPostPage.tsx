@@ -39,9 +39,28 @@ import {
   DISCOVER_HOME_CATEGORIES,
   isServiceCategoryId,
   OTHER_HELP_SUBCATEGORIES,
+  otherHelpSubcategoryLabel,
+  serviceCategoryLabel,
 } from "@/lib/serviceCategories";
 import { linkedJobRequestIdFromPost } from "@/lib/createJobFromRequestHelpCompose";
 import { POST_FREE_TEXT_MAX_CHARS } from "@/lib/postFreeText";
+import { cn } from "@/lib/utils";
+import { computeJobStartAtFromWhen } from "@/lib/createJobWhen";
+import {
+  chipsForCategory,
+  isMainRequestServiceType,
+  isOtherRequestSubcategory,
+  OTHER_REQUEST_SUBCATEGORIES,
+  requiredFollowUpsForSlugs,
+  type FollowUpDef,
+} from "@/lib/requestHelpSuggestionCatalog";
+import {
+  chipLabel,
+  followUpOptionLabel,
+  followUpPrompt,
+  type FollowUpAnswers,
+} from "@/lib/createJobRequestSubmit";
+import { categoryIllustrationSrc } from "@/lib/discoverCategoryTileIcons";
 
 type EditKind = "post" | "request";
 
@@ -63,6 +82,18 @@ type LocationValue = {
 
 function emptyLocation(): LocationValue {
   return { address: "", lat: null, lng: null };
+}
+
+function parseStoredFollowUp(raw: unknown): FollowUpAnswers {
+  if (!raw || typeof raw !== "object") return {};
+  const out: FollowUpAnswers = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof value === "string") out[key] = value;
+    else if (Array.isArray(value)) {
+      out[key] = value.filter((item): item is string => typeof item === "string");
+    }
+  }
+  return out;
 }
 
 function revokeDraftUrls(items: MediaDraft[]) {
@@ -111,6 +142,9 @@ export default function EditFeedPostPage({ kind }: { kind: EditKind }) {
   const [tagResults, setTagResults] = useState<ProfileSnippet[]>([]);
   const [linkedJobId, setLinkedJobId] = useState<string | null>(null);
   const [baseMetadata, setBaseMetadata] = useState<Record<string, unknown>>({});
+  const [suggestionSlugs, setSuggestionSlugs] = useState<string[]>([]);
+  const [followUp, setFollowUp] = useState<FollowUpAnswers>({});
+  const [volunteering, setVolunteering] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const tagBoxRef = useRef<HTMLDivElement>(null);
@@ -237,6 +271,13 @@ export default function EditFeedPostPage({ kind }: { kind: EditKind }) {
             post_metadata: meta,
           }),
         );
+        setSuggestionSlugs(
+          Array.isArray(meta.suggestion_slugs)
+            ? meta.suggestion_slugs.filter((s): s is string => typeof s === "string")
+            : [],
+        );
+        setFollowUp(parseStoredFollowUp(meta.follow_up));
+        setVolunteering(meta.volunteering === true);
       } else if (kind === "request" && requestId) {
         const { data, error } = await supabase
           .from("job_requests")
@@ -260,20 +301,39 @@ export default function EditFeedPostPage({ kind }: { kind: EditKind }) {
         setBaseMetadata(details);
         setPostTypeId("request_help");
         setCaption((data.notes as string | null) ?? "");
-        setCategoryId((data.service_type as string | null) ?? "");
-        setCustomCategory(
-          typeof details.other_type === "string"
-            ? details.other_type
-            : typeof details.custom_category === "string"
-              ? details.custom_category
-              : "",
-        );
-        setTimeframe((data.when_timeframe as string | null) ?? "this_week");
+        const rawType = (data.service_type as string | null) ?? "";
+        if (isOtherRequestSubcategory(rawType)) {
+          setCategoryId("other_help");
+          setCustomCategory(rawType);
+        } else {
+          setCategoryId(rawType);
+          setCustomCategory(
+            typeof details.other_type === "string"
+              ? details.other_type
+              : typeof details.custom_category === "string"
+                ? details.custom_category
+                : "",
+          );
+        }
+        setTimeframe((data.when_timeframe as string | null) === "now" ? "now" : "not_sure");
         const budget = data.budget_min ?? data.budget_max;
         setBudgetAmount(budget != null ? String(budget) : "");
+        const volunteer =
+          details.volunteering === true || data.budget_rate_type === "volunteer";
+        setVolunteering(volunteer);
         setBudgetRateType(
-          data.budget_rate_type === "per_hour" ? "per_hour" : "fixed",
+          volunteer
+            ? "fixed"
+            : data.budget_rate_type === "per_hour"
+              ? "per_hour"
+              : "fixed",
         );
+        setSuggestionSlugs(
+          Array.isArray(details.suggestion_slugs)
+            ? details.suggestion_slugs.filter((s): s is string => typeof s === "string")
+            : [],
+        );
+        setFollowUp(parseStoredFollowUp(details.follow_up));
         const hasPickup =
           typeof details.from_address === "string" &&
           Boolean(String(details.from_address).trim());
@@ -350,6 +410,59 @@ export default function EditFeedPostPage({ kind }: { kind: EditKind }) {
     () => DISCOVER_HOME_CATEGORIES.filter((c) => isServiceCategoryId(c.id)),
     [],
   );
+  const requestServiceType = isMainRequestServiceType(categoryId)
+    ? categoryId
+    : "other_help";
+  const requestCatalogChips = useMemo(
+    () => chipsForCategory(requestServiceType, customCategory),
+    [requestServiceType, customCategory],
+  );
+  const requestFollowUps = useMemo(
+    () =>
+      requiredFollowUpsForSlugs(
+        requestServiceType,
+        customCategory,
+        suggestionSlugs,
+      ),
+    [requestServiceType, customCategory, suggestionSlugs],
+  );
+
+  function selectRequestCategory(nextId: string) {
+    setCategoryId(nextId);
+    setIsPickup(nextId === "pickup_delivery");
+    if (nextId !== "other_help") setCustomCategory("");
+    const chips = chipsForCategory(
+      nextId === "other_help" ? "other_help" : nextId,
+      nextId === "other_help" ? customCategory : null,
+    );
+    const allowed = new Set(chips.map((c) => c.slug));
+    setSuggestionSlugs((prev) => prev.filter((slug) => allowed.has(slug)));
+  }
+
+  function toggleRequestChip(slug: string) {
+    setSuggestionSlugs((prev) => {
+      const selected = prev.includes(slug);
+      const next = selected ? prev.filter((s) => s !== slug) : [...prev, slug];
+      const required = requiredFollowUpsForSlugs(
+        requestServiceType,
+        customCategory,
+        next,
+      );
+      const keep = new Set(required.map((item) => item.key));
+      setFollowUp((current) => {
+        const out: FollowUpAnswers = {};
+        for (const [key, value] of Object.entries(current)) {
+          if (keep.has(key)) out[key] = value;
+        }
+        return out;
+      });
+      return next;
+    });
+  }
+
+  function setFollowUpValue(key: string, value: string | string[]) {
+    setFollowUp((prev) => ({ ...prev, [key]: value }));
+  }
 
   function addFiles(files: FileList | null) {
     if (!files?.length) return;
@@ -576,13 +689,32 @@ export default function EditFeedPostPage({ kind }: { kind: EditKind }) {
             ? item.storage_path
             : publicProfileMediaPublicUrl(item.storage_path),
         );
+        const resolvedServiceType = isMainRequestServiceType(categoryId)
+          ? categoryId
+          : "other_help";
+        const resolvedOtherType =
+          resolvedServiceType === "other_help"
+            ? customCategory.trim() || null
+            : null;
+        const followUpOut: Record<string, string> = {};
+        for (const [key, value] of Object.entries(followUp)) {
+          if (typeof value === "string" && value.trim()) followUpOut[key] = value.trim();
+          else if (Array.isArray(value) && value.some((item) => item.trim())) {
+            followUpOut[key] = value.filter((item) => item.trim()).join(",");
+          }
+        }
         const serviceDetails: Record<string, unknown> = {
           ...baseMetadata,
           images: imageUrls,
-          ...(customCategory.trim()
-            ? { other_type: customCategory.trim() }
-            : {}),
         };
+        if (resolvedOtherType) serviceDetails.other_type = resolvedOtherType;
+        else delete serviceDetails.other_type;
+        if (suggestionSlugs.length > 0) serviceDetails.suggestion_slugs = suggestionSlugs;
+        else delete serviceDetails.suggestion_slugs;
+        if (Object.keys(followUpOut).length > 0) serviceDetails.follow_up = followUpOut;
+        else delete serviceDetails.follow_up;
+        if (volunteering) serviceDetails.volunteering = true;
+        else delete serviceDetails.volunteering;
         if (isPickup) {
           serviceDetails.from_address = pickupFrom.address;
           serviceDetails.from_lat = pickupFrom.lat;
@@ -598,22 +730,25 @@ export default function EditFeedPostPage({ kind }: { kind: EditKind }) {
           delete serviceDetails.to_lat;
           delete serviceDetails.to_lng;
         }
-        const budgetVal = budgetAmount ? Number(budgetAmount) : null;
+        const whenTimeframe = timeframe === "now" ? "now" : "not_sure";
+        const budgetDigits = budgetAmount.replace(/\D/g, "");
+        const budgetVal = budgetDigits ? Number(budgetDigits) : null;
         const { error } = await supabase
           .from("job_requests")
           .update({
             notes: caption.trim() || null,
-            service_type: categoryId || null,
+            service_type: resolvedServiceType,
             service_details: serviceDetails,
             location_city: isPickup
               ? pickupFrom.address
               : location.address.trim() || null,
             location_lat: isPickup ? pickupFrom.lat : location.lat,
             location_lng: isPickup ? pickupFrom.lng : location.lng,
-            when_timeframe: timeframe,
-            budget_min: budgetVal,
-            budget_max: budgetVal,
-            budget_rate_type: budgetRateType,
+            when_timeframe: whenTimeframe,
+            start_at: computeJobStartAtFromWhen(whenTimeframe, null),
+            budget_min: volunteering ? null : budgetVal,
+            budget_max: volunteering ? null : budgetVal,
+            budget_rate_type: volunteering ? "volunteer" : budgetRateType,
           })
           .eq("id", requestId)
           .eq("client_id", user.id);
@@ -827,8 +962,7 @@ export default function EditFeedPostPage({ kind }: { kind: EditKind }) {
                     </h2>
                   </div>
                   <div className="space-y-4 p-5">
-                    {(postTypeId === "offer_service" ||
-                      postTypeId === "request_help") && (
+                    {postTypeId === "offer_service" ? (
                       <>
                         <div className="space-y-1.5">
                           <label className="text-xs font-bold uppercase tracking-wide text-zinc-500">
@@ -863,52 +997,220 @@ export default function EditFeedPostPage({ kind }: { kind: EditKind }) {
                           />
                         ) : null}
                       </>
-                    )}
+                    ) : null}
 
                     {postTypeId === "request_help" ? (
-                      <div className="grid grid-cols-2 gap-3">
-                        <div className="space-y-1.5">
+                      <div className="space-y-5">
+                        <div className="space-y-2">
+                          <label className="text-xs font-bold uppercase tracking-wide text-zinc-500">
+                            Category
+                          </label>
+                          <div className="flex flex-wrap gap-2">
+                            {categoryOptions.map((c) => {
+                              const selected = categoryId === c.id;
+                              return (
+                                <button
+                                  key={c.id}
+                                  type="button"
+                                  onClick={() => selectRequestCategory(c.id)}
+                                  className={cn(
+                                    "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-semibold transition",
+                                    selected
+                                      ? "border-transparent bg-emerald-600 text-white"
+                                      : "border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100",
+                                  )}
+                                >
+                                  <img
+                                    src={categoryIllustrationSrc(c.id)}
+                                    alt=""
+                                    className="h-7 w-7 rounded-full object-cover"
+                                  />
+                                  {c.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                        {categoryId === "other_help" ? (
+                          <div className="space-y-1.5">
+                            <label className="text-xs font-bold uppercase tracking-wide text-zinc-500">
+                              Subcategory
+                            </label>
+                            <select
+                              value={customCategory}
+                              onChange={(e) => {
+                                setCustomCategory(e.target.value);
+                                setSuggestionSlugs([]);
+                                setFollowUp({});
+                              }}
+                              className="h-12 w-full rounded-xl border border-input bg-muted/30 px-3 text-sm font-semibold"
+                            >
+                              <option value="">Select subcategory</option>
+                              {OTHER_REQUEST_SUBCATEGORIES.map((id) => (
+                                <option key={id} value={id}>
+                                  {otherHelpSubcategoryLabel(id) || serviceCategoryLabel(id)}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        ) : null}
+                        {requestCatalogChips.length > 0 ? (
+                          <div className="space-y-2">
+                            <label className="text-xs font-bold uppercase tracking-wide text-zinc-500">
+                              What do you need
+                            </label>
+                            <div className="flex flex-wrap gap-2">
+                              {requestCatalogChips.map((chip) => {
+                                const selected = suggestionSlugs.includes(chip.slug);
+                                return (
+                                  <button
+                                    key={chip.slug}
+                                    type="button"
+                                    onClick={() => toggleRequestChip(chip.slug)}
+                                    className={cn(
+                                      "rounded-full border px-3.5 py-2 text-sm font-semibold transition",
+                                      selected
+                                        ? "border-transparent bg-emerald-600 text-white"
+                                        : "border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100",
+                                    )}
+                                  >
+                                    {chipLabel(chip.slug)}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ) : null}
+                        {requestFollowUps.map((item: FollowUpDef) => {
+                          const current = followUp[item.key];
+                          if (item.options?.length) {
+                            const selected = Array.isArray(current)
+                              ? current
+                              : typeof current === "string" && current
+                                ? current.split(",").map((part) => part.trim()).filter(Boolean)
+                                : [];
+                            return (
+                              <div key={item.key} className="space-y-2">
+                                <label className="text-xs font-bold uppercase tracking-wide text-zinc-500">
+                                  {followUpPrompt(item.key)}
+                                </label>
+                                <div className="flex flex-wrap gap-2">
+                                  {item.options.map((option) => {
+                                    const on = selected.includes(option);
+                                    return (
+                                      <button
+                                        key={option}
+                                        type="button"
+                                        onClick={() => {
+                                          if (item.multi) {
+                                            const next = on
+                                              ? selected.filter((value) => value !== option)
+                                              : [...selected, option];
+                                            setFollowUpValue(item.key, next);
+                                          } else {
+                                            setFollowUpValue(item.key, on ? "" : option);
+                                          }
+                                        }}
+                                        className={cn(
+                                          "rounded-full border px-3 py-1.5 text-sm font-semibold transition",
+                                          on
+                                            ? "border-transparent bg-emerald-600 text-white"
+                                            : "border-zinc-200 bg-white hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900",
+                                        )}
+                                      >
+                                        {followUpOptionLabel(option)}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            );
+                          }
+                          return (
+                            <div key={item.key} className="space-y-1.5">
+                              <label className="text-xs font-bold uppercase tracking-wide text-zinc-500">
+                                {followUpPrompt(item.key)}
+                              </label>
+                              <input
+                                type="text"
+                                value={typeof current === "string" ? current : ""}
+                                onChange={(e) => setFollowUpValue(item.key, e.target.value)}
+                                className="h-12 w-full rounded-xl border border-input bg-muted/30 px-4 text-sm font-semibold"
+                              />
+                            </div>
+                          );
+                        })}
+                        <div className="space-y-2">
                           <label className="text-xs font-bold uppercase tracking-wide text-zinc-500">
                             When
                           </label>
-                          <select
-                            value={timeframe}
-                            onChange={(e) => setTimeframe(e.target.value)}
-                            className="h-12 w-full rounded-xl border border-input bg-muted/30 px-3 text-sm font-semibold"
-                          >
-                            <option value="now">Now</option>
-                            <option value="today">Today</option>
-                            <option value="tomorrow">Tomorrow</option>
-                            <option value="this_week">This week</option>
-                          </select>
+                          <div className="grid grid-cols-2 gap-2">
+                            {(
+                              [
+                                { id: "now", label: "Now", art: "/when-icons/now.jpg" },
+                                { id: "not_sure", label: "I'm flexible", art: "/when-icons/not_sure.jpg" },
+                              ] as const
+                            ).map((opt) => {
+                              const selected = timeframe === opt.id;
+                              return (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  onClick={() => setTimeframe(opt.id)}
+                                  className={cn(
+                                    "flex items-center gap-2.5 rounded-2xl border-2 bg-white p-2.5 text-left dark:bg-zinc-900",
+                                    selected
+                                      ? opt.id === "now"
+                                        ? "border-orange-400 bg-orange-50 dark:border-orange-400/70 dark:bg-orange-500/10"
+                                        : "border-emerald-500 bg-emerald-50 dark:border-emerald-400/70 dark:bg-emerald-500/10"
+                                      : "border-zinc-200 dark:border-zinc-700",
+                                  )}
+                                >
+                                  <img src={opt.art} alt="" className="h-12 w-12 rounded-xl object-cover" />
+                                  <span className="text-sm font-extrabold">{opt.label}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
                         </div>
-                        <div className="space-y-1.5">
+                        <div className="space-y-2">
                           <label className="text-xs font-bold uppercase tracking-wide text-zinc-500">
                             Budget
                           </label>
-                          <div className="flex gap-2">
+                          <label className="inline-flex items-center gap-2 text-sm font-semibold">
                             <input
-                              type="number"
-                              value={budgetAmount}
-                              onChange={(e) => setBudgetAmount(e.target.value)}
-                              placeholder="₪"
-                              className="h-12 min-w-0 flex-1 rounded-xl border border-input bg-muted/30 px-3 text-sm font-semibold"
+                              type="checkbox"
+                              checked={volunteering}
+                              onChange={(e) => setVolunteering(e.target.checked)}
                             />
-                            <select
-                              value={budgetRateType}
-                              onChange={(e) =>
-                                setBudgetRateType(
-                                  e.target.value === "per_hour"
-                                    ? "per_hour"
-                                    : "fixed",
-                                )
-                              }
-                              className="h-12 rounded-xl border border-input bg-muted/30 px-2 text-xs font-bold"
-                            >
-                              <option value="fixed">Fixed</option>
-                              <option value="per_hour">/hr</option>
-                            </select>
-                          </div>
+                            Volunteer / no budget
+                          </label>
+                          {volunteering ? null : (
+                            <div className="flex gap-2">
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                value={budgetAmount}
+                                onChange={(e) =>
+                                  setBudgetAmount(e.target.value.replace(/\D/g, ""))
+                                }
+                                placeholder="₪"
+                                className="h-12 min-w-0 flex-1 rounded-xl border border-input bg-muted/30 px-3 text-sm font-semibold"
+                              />
+                              <select
+                                value={budgetRateType}
+                                onChange={(e) =>
+                                  setBudgetRateType(
+                                    e.target.value === "per_hour" ? "per_hour" : "fixed",
+                                  )
+                                }
+                                className="h-12 rounded-xl border border-input bg-muted/30 px-2 text-xs font-bold"
+                              >
+                                <option value="fixed">Fixed</option>
+                                <option value="per_hour">/hr</option>
+                              </select>
+                            </div>
+                          )}
                         </div>
                       </div>
                     ) : null}

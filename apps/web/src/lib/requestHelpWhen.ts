@@ -24,11 +24,13 @@ export function isRequestHelpWhenUrgent(
   return timeframe === "now";
 }
 
-/** Visible window after post creation (hours). */
+/** “Now” and “I’m flexible” stay listed — they do not auto-expire. */
+const REQUEST_HELP_WHEN_NEVER_EXPIRES = new Set<string>(["now", "not_sure"]);
+
+/** Visible window after post creation (hours). Not applied to now / not_sure. */
 export const REQUEST_HELP_WHEN_EXPIRY_HOURS: Partial<
   Record<RequestHelpTimeframe, number>
 > = {
-  now: 24,
   today: 24,
   tomorrow: 48,
 };
@@ -36,7 +38,7 @@ export const REQUEST_HELP_WHEN_EXPIRY_HOURS: Partial<
 export function requestHelpWhenHasExpiryWindow(
   timeframe: string | null | undefined,
 ): timeframe is RequestHelpTimeframe {
-  if (!timeframe) return false;
+  if (!timeframe || REQUEST_HELP_WHEN_NEVER_EXPIRES.has(timeframe)) return false;
   return timeframe in REQUEST_HELP_WHEN_EXPIRY_HOURS;
 }
 
@@ -58,6 +60,7 @@ export function isRequestHelpWhenExpired(
   createdAt: string | Date,
   now: Date = new Date(),
 ): boolean {
+  if (!timeframe || REQUEST_HELP_WHEN_NEVER_EXPIRES.has(timeframe)) return false;
   const expiresAt = requestHelpWhenExpiresAt(timeframe, createdAt);
   if (!expiresAt) return false;
   return now.getTime() > expiresAt.getTime();

@@ -34,6 +34,7 @@ import {
 } from "@/lib/dismissedOpenHelpRequests";
 import { supabase } from "@/lib/supabase";
 import { queryKeys } from "@/hooks/data/keys";
+import { fetchClientOpenJobRequestsForFeed } from "@/lib/fetchAcceptedJobRequestsForFeed";
 import {
   useDiscoverOpenHelpRequests,
   type DiscoverOpenHelpRequestRow,
@@ -127,30 +128,33 @@ function RequestCardSkeleton() {
   );
 }
 
-function NearbyRequestRow({
+export function DiscoverNearbyRequestCard({
   row,
   onOpen,
-  accepted,
-  accepting,
+  accepted = false,
+  accepting = false,
   onAccept,
   onIgnore,
   onReport,
-  saved,
-  saveBusy,
+  saved = false,
+  saveBusy = false,
   onToggleSave,
   carouselCard = false,
+  preview = false,
 }: {
   row: DiscoverOpenHelpRequestRow;
-  onOpen: () => void;
-  accepted: boolean;
-  accepting: boolean;
-  onAccept: () => void;
-  onIgnore: () => void;
-  onReport: () => void;
-  saved: boolean;
-  saveBusy: boolean;
-  onToggleSave: () => void;
+  onOpen?: () => void;
+  accepted?: boolean;
+  accepting?: boolean;
+  onAccept?: () => void;
+  onIgnore?: () => void;
+  onReport?: () => void;
+  saved?: boolean;
+  saveBusy?: boolean;
+  onToggleSave?: () => void;
   carouselCard?: boolean;
+  /** Create-request live preview: same box as home, more of the description visible. */
+  preview?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -204,12 +208,14 @@ function NearbyRequestRow({
     freeText || openHelpRequestTitle(row, t).replace(/\s+/g, " ").trim();
   const whenLabel = formatOpenHelpRequestWhen(row);
   const author = row.client_display_name?.trim() || "Member";
-  const timeAgo = row.created_at
-    ? formatDistanceToNow(new Date(row.created_at), {
-        addSuffix: true,
-        locale: dateFnsLocaleFor(i18n.language),
-      })
-    : "";
+  const timeAgo = preview
+    ? t("createJob.preview.justNow", { defaultValue: "Just now" })
+    : row.created_at
+      ? formatDistanceToNow(new Date(row.created_at), {
+          addSuffix: true,
+          locale: dateFnsLocaleFor(i18n.language),
+        })
+      : "";
   const budget = formatOpenHelpRequestBudget(row);
   const budgetLabel = budget
     ? row.budget_rate_type === "per_hour"
@@ -221,28 +227,39 @@ function NearbyRequestRow({
       ? Number(row.client_average_rating)
       : null;
 
+  const isCarousel = carouselCard || preview;
+
   return (
     <div
-      role="button"
-      tabIndex={0}
-      onClick={onOpen}
-      onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          onOpen();
-        }
-      }}
+      role={preview ? undefined : "button"}
+      tabIndex={preview ? undefined : 0}
+      onClick={preview ? undefined : onOpen}
+      onKeyDown={
+        preview
+          ? undefined
+          : (event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onOpen?.();
+              }
+            }
+      }
       className={cn(
-        "group relative flex w-full cursor-pointer items-stretch overflow-visible rounded-[20px] bg-white p-0 text-left shadow-[0_5px_20px_rgba(15,23,42,0.08)] outline-none transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_26px_rgba(15,23,42,0.12)] focus-visible:ring-2 focus-visible:ring-emerald-500/70 focus-visible:ring-offset-2 dark:bg-[#1d1f21] dark:shadow-none",
-        carouselCard
+        "group relative flex w-full items-stretch overflow-visible rounded-[20px] bg-white p-0 text-left shadow-[0_5px_20px_rgba(15,23,42,0.08)] outline-none dark:bg-[#1d1f21] dark:shadow-none",
+        preview
           ? "h-auto flex-col gap-0 pe-0"
-          : "h-[10rem] gap-2.5 pe-2 md:h-auto md:flex-col md:gap-0 md:pe-0",
+          : cn(
+              "cursor-pointer transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_26px_rgba(15,23,42,0.12)] focus-visible:ring-2 focus-visible:ring-emerald-500/70 focus-visible:ring-offset-2",
+              isCarousel
+                ? "h-auto flex-col gap-0 pe-0"
+                : "h-[10rem] gap-2.5 pe-2 md:h-auto md:flex-col md:gap-0 md:pe-0",
+            ),
       )}
     >
       <div
         className={cn(
           "relative shrink-0 overflow-hidden bg-zinc-200 dark:bg-zinc-800",
-          carouselCard
+          isCarousel
             ? "aspect-[4/3] w-full rounded-t-[20px]"
             : "w-[9.25rem] self-stretch rounded-s-[20px] md:aspect-[4/3] md:w-full md:self-auto md:rounded-b-none md:rounded-t-[20px]",
         )}
@@ -257,12 +274,14 @@ function NearbyRequestRow({
             onError={() => setImageIndex((i) => i + 1)}
           />
         ) : null}
-        <ListingImageSaveButton
-          saved={saved}
-          busy={saveBusy}
-          label={saved ? "Remove from saved" : "Save request"}
-          onToggle={onToggleSave}
-        />
+        {preview ? null : (
+          <ListingImageSaveButton
+            saved={saved}
+            busy={saveBusy}
+            label={saved ? "Remove from saved" : "Save request"}
+            onToggle={onToggleSave ?? (() => undefined)}
+          />
+        )}
         {whenLabel || budgetLabel ? (
           <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 z-[2] hidden items-center justify-end gap-1.5 md:flex">
             {whenLabel ? (
@@ -281,7 +300,7 @@ function NearbyRequestRow({
       <div
         className={cn(
           "flex min-w-0 flex-col",
-          carouselCard
+          isCarousel
             ? "w-full justify-start px-3.5 pb-3.5 pt-2.5"
             : "w-0 flex-1 basis-0 justify-center py-3 md:w-auto md:justify-start md:px-4 md:py-0 md:pt-2.5",
         )}
@@ -314,7 +333,14 @@ function NearbyRequestRow({
             </span>
           ) : null}
         </span>
-        <p className="mt-0.5 line-clamp-2 w-full break-normal text-[15px] font-bold leading-snug text-zinc-900 [overflow-wrap:normal] [word-break:normal] dark:text-white md:text-[16px]">
+        <p
+          className={cn(
+            "mt-0.5 w-full break-normal leading-snug text-zinc-900 dark:text-white",
+            preview
+              ? "line-clamp-2 text-[15px] font-normal [overflow-wrap:anywhere] md:text-[16px]"
+              : "line-clamp-2 text-[15px] font-bold [overflow-wrap:normal] [word-break:normal] md:text-[16px]",
+          )}
+        >
           {title}
         </p>
         <p className="mt-1 truncate text-[12px] font-semibold text-zinc-600 dark:text-zinc-400 md:mt-1.5 md:w-fit md:max-w-full md:rounded-full md:bg-zinc-100 md:px-2.5 md:py-1 md:text-[12px] md:font-semibold md:text-zinc-700 dark:md:bg-zinc-800 dark:md:text-zinc-300">
@@ -326,6 +352,13 @@ function NearbyRequestRow({
           </p>
         ) : null}
       </div>
+      {preview ? (
+        timeAgo ? (
+          <p className="px-3.5 pb-3.5 text-[11px] font-normal text-zinc-900 dark:text-white">
+            {timeAgo}
+          </p>
+        ) : null
+      ) : (
       <div
         ref={menuRef}
         className="relative flex shrink-0 items-end self-end pb-2.5 pe-0.5 md:mx-4 md:mb-3.5 md:mt-2 md:items-center md:justify-between md:gap-2 md:self-stretch md:p-0"
@@ -364,7 +397,7 @@ function NearbyRequestRow({
               disabled={accepted || accepting}
               onClick={() => {
                 setMenuOpen(false);
-                onAccept();
+                onAccept?.();
               }}
               className={cn(
                 "flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold transition",
@@ -380,7 +413,7 @@ function NearbyRequestRow({
               type="button"
               onClick={() => {
                 setMenuOpen(false);
-                onIgnore();
+                onIgnore?.();
               }}
               className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
             >
@@ -391,7 +424,7 @@ function NearbyRequestRow({
               type="button"
               onClick={() => {
                 setMenuOpen(false);
-                onReport();
+                onReport?.();
               }}
               className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/15"
             >
@@ -401,6 +434,7 @@ function NearbyRequestRow({
           </div>
         ) : null}
       </div>
+      )}
     </div>
   );
 }
@@ -498,20 +532,33 @@ export function DiscoverHomePostedHelpRequests({
     () => loadDismissedOpenHelpRequestIds(user?.id),
   );
 
-  const { data: openRequests = [], isLoading: loading } = useDiscoverOpenHelpRequests(
+  const { data: openRequests = [], isLoading: loadingDiscover } = useDiscoverOpenHelpRequests(
     enabled,
     isAdmin ? null : user?.id,
     isAdmin ? 200 : undefined,
   );
+  const { data: ownOpenRequests = [], isLoading: loadingOwn } = useQuery({
+    queryKey: [...queryKeys.jobs, "ownOpenDiscover", user?.id ?? "anon"],
+    enabled: Boolean(enabled && user?.id),
+    staleTime: 30 * 1000,
+    queryFn: () => fetchClientOpenJobRequestsForFeed(user!.id),
+  });
+  const loading = loadingDiscover || (Boolean(user?.id) && loadingOwn);
+  const mergedOpenRequests = useMemo(() => {
+    const byId = new Map<string, DiscoverOpenHelpRequestRow>();
+    for (const row of openRequests) byId.set(row.id, row);
+    for (const row of ownOpenRequests) byId.set(row.id, row);
+    return [...byId.values()];
+  }, [openRequests, ownOpenRequests]);
 
   const undismissedRequests = useMemo(
     () =>
-      openRequests.filter(
+      mergedOpenRequests.filter(
         (row) =>
           !dismissedJobIds.has(row.id) &&
           !isOpenHelpRequestWhenExpired(row.when_timeframe, row.created_at),
       ),
-    [openRequests, dismissedJobIds],
+    [mergedOpenRequests, dismissedJobIds],
   );
   const filteredRequests = useMemo(
     () =>
@@ -882,7 +929,7 @@ export function DiscoverHomePostedHelpRequests({
             }
           >
             {(layout === "carousel" ? sortedRequests : visibleRows).map((row) => (
-              <NearbyRequestRow
+              <DiscoverNearbyRequestCard
                 key={row.id}
                 row={row}
                 onOpen={() => handleOpenRequest(row.id)}

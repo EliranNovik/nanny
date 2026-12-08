@@ -119,8 +119,10 @@ export function GuestAuthPromptProvider({ children }: { children: ReactNode }) {
 
   const goRegister = useCallback(() => {
     setOpen(false);
-    navigate("/onboarding");
-  }, [navigate]);
+    const role =
+      variant === "create" ? "client" : variant === "engage" ? "freelancer" : null;
+    navigate(role ? `/onboarding?role=${role}` : "/onboarding");
+  }, [navigate, variant]);
 
   const goSignIn = useCallback(() => {
     setOpen(false);
