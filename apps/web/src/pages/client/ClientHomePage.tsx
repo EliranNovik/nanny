@@ -4,10 +4,10 @@ import { DiscoverHomeContent } from "@/components/discover/DiscoverHomeContent";
 import { HomePageSkeleton } from "@/components/loading/PageSkeletons";
 
 export default function ClientHomePage() {
-  const { profile, loading } = useAuth();
+  const { profile, loading, profileResolved } = useAuth();
   const location = useLocation();
 
-  if (loading && !profile) {
+  if ((loading || !profileResolved) && !profile) {
     return (
       <div className="min-h-screen bg-white dark:bg-background">
         <HomePageSkeleton />

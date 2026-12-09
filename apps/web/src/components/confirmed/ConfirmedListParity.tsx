@@ -50,6 +50,7 @@ import { useToast } from "@/components/ui/toast";
 import { DiscoverHomeOffersForYou } from "@/components/discover/DiscoverHomeOffersForYou";
 import { ShareLinkModal, type ShareLinkModalData } from "@/components/ShareLinkModal";
 import { buildJobRequestSharePayload, isolatedOpenRequestPath } from "@/lib/jobRequestShare";
+import { readLiveRequestCache, writeLiveRequestCache } from "@/lib/liveRequestCache";
 import {
   copyTextToClipboard,
   isTouchMobileShareEnvironment,
@@ -273,10 +274,20 @@ function StaticMapHero({
             ))
           : null}
       <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_bottom,rgba(15,23,42,.16),transparent_28%,transparent_100%)]" />
-      <div className="absolute left-3 top-3 z-30 inline-flex h-7 items-center gap-1.5 rounded-full bg-zinc-950/70 px-2.5 font-mono text-[11px] font-semibold tabular-nums text-white backdrop-blur-sm">
+      <div
+        className="absolute left-3 top-3 z-30 inline-flex h-7 items-center gap-1.5 rounded-full bg-zinc-950/70 px-2.5 font-mono text-[11px] font-semibold tabular-nums text-white backdrop-blur-sm"
+        title={t("confirmedLive.timerHint", {
+          defaultValue: "Time since you posted. Helpers usually reply within a few minutes.",
+        })}
+      >
         <Clock3 className="h-3.5 w-3.5" /> {elapsed(job?.created_at)}
       </div>
-      <div className="absolute right-3 top-3 z-30 inline-flex h-7 items-center gap-1.5 rounded-full bg-emerald-600 px-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-white">
+      <div
+        className="absolute right-3 top-3 z-30 inline-flex h-7 items-center gap-1.5 rounded-full bg-emerald-600 px-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-white"
+        title={t("confirmedLive.liveHint", {
+          defaultValue: "Nearby helpers can see this request now",
+        })}
+      >
         <span className="relative flex h-1.5 w-1.5">
           <span className="absolute inset-0 animate-ping rounded-full bg-white/80" />
           <span className="relative h-1.5 w-1.5 rounded-full bg-white" />
@@ -348,7 +359,7 @@ function WaitingForHelpers({
   const { t } = useTranslation();
   const headline = t("confirmedLive.statusNotify", {
     category,
-    defaultValue: `Notifying nearby ${category} helpers — and others too…`,
+    defaultValue: `Notifying nearby ${category} helpers`,
   });
 
   return (
@@ -363,7 +374,15 @@ function WaitingForHelpers({
         </div>
         <h2 className="mt-1.5 text-[15px] font-semibold leading-snug tracking-tight text-zinc-900 dark:text-zinc-50">
           {headline}
+          <span className="ms-0.5 inline-flex w-[1.15em] overflow-hidden align-bottom" aria-hidden>
+            <span className="animate-[pulse_1.2s_ease-in-out_infinite]">…</span>
+          </span>
         </h2>
+        <p className="mt-1 text-[12px] font-medium leading-snug text-zinc-500 dark:text-zinc-400">
+          {t("confirmedLive.statusWait", {
+            defaultValue: "Helpers usually reply within a few minutes. We’ll list them here as they confirm.",
+          })}
+        </p>
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-[12px] font-medium text-zinc-600 dark:text-zinc-300">
         <span className="inline-flex items-center gap-1.5">
@@ -580,15 +599,22 @@ export default function ConfirmedListParity() {
   const { user, profile: viewerProfile } = useAuth();
   const [sharing, setSharing] = useState(false);
   const [shareModal, setShareModal] = useState<ShareLinkModalData | null>(null);
-  const seededJob = (location.state as { job?: any } | null)?.job ?? null;
+  const resolvedJobId = jobId;
+  const cachedLive = readLiveRequestCache(resolvedJobId);
+  const seededJob =
+    (location.state as { job?: any } | null)?.job ?? cachedLive?.job ?? null;
   const [job, setJob] = useState<any>(seededJob);
   const jobRef = useRef(job);
   jobRef.current = job;
-  const [freelancers, setFreelancers] = useState<Freelancer[]>([]);
+  const [freelancers, setFreelancers] = useState<Freelancer[]>(
+    () => (cachedLive?.freelancers as Freelancer[] | undefined) ?? [],
+  );
   const [gallery, setGallery] = useState<Record<string, ProfileMedia[]>>({});
   const [replyStats, setReplyStats] = useState<Record<string, { avg_seconds: number; sample_count: number }>>({});
   const [loading, setLoading] = useState(!seededJob);
-  const [helpersLoading, setHelpersLoading] = useState(true);
+  const [helpersLoading, setHelpersLoading] = useState(
+    () => !seededJob && !(cachedLive?.freelancers as Freelancer[] | undefined)?.length,
+  );
   const [selected, setSelected] = useState<Freelancer | null>(null);
   const [profile, setProfile] = useState<ProfileDetails>(EMPTY_PROFILE);
   const [profileLoading, setProfileLoading] = useState(false);
@@ -601,6 +627,7 @@ export default function ConfirmedListParity() {
       const data = await apiGet<{ freelancers: Freelancer[]; job: any }>(`/api/jobs/${jobId}/confirmed`);
       setJob((current: any) => mergeJobPreserveMedia(current, data.job));
       setFreelancers(data.freelancers || []);
+      writeLiveRequestCache(jobId, data.job ?? jobRef.current, data.freelancers || []);
       const ids = (data.freelancers || []).map((item) => item.id);
       if (ids.length) {
         const [mediaResult, statsResult] = await Promise.all([
@@ -730,9 +757,7 @@ export default function ConfirmedListParity() {
             variant: "success",
           });
         }
-      }
-
-      if (user?.id) {
+      } else if (user?.id) {
         const { error: shareError } = await supabase.from("job_request_shares").insert({
           job_id: jobId,
           user_id: user.id,
@@ -785,7 +810,9 @@ export default function ConfirmedListParity() {
     [job?.service_details, job?.service_type],
   );
 
-  if (loading) return <PageSkeleton onBack={() => navigate(-1)} />;
+  if (loading && !job) {
+    return <PageSkeleton onBack={() => navigate(-1)} />;
+  }
 
   return (
     <main
@@ -849,6 +876,7 @@ export default function ConfirmedListParity() {
           showSortButton={false}
           hideWhenEmpty
           fallbackToAllWhenEmpty
+          listingSort="nearest"
           categoryFilter={offersCategoryFilter}
           otherSubFilter={offersOtherSubFilter}
           viewerLocation={offersViewerLocation}
@@ -872,6 +900,13 @@ export default function ConfirmedListParity() {
         text={shareModal?.text ?? ""}
         autoCopied={shareModal?.autoCopied ?? false}
         preview={shareModal?.preview}
+        onShared={() => {
+          if (!user?.id || !jobId) return;
+          void supabase.from("job_request_shares").insert({
+            job_id: jobId,
+            user_id: user.id,
+          });
+        }}
       />
     </main>
   );

@@ -428,7 +428,7 @@
     "titles": {
       "default": "Post your request",
       "step1": "Category",
-      "step2": "What they need",
+      "step2": "What do you need help with?",
       "step3": "When and budget",
       "step4": "Review and place"
     },
@@ -625,7 +625,14 @@
       "community": "Describe what you want to talk about..."
     },
     "requestHelp": { "categoryLabel": "What do you need help with?" },
-    "offerService": { "categoryLabel": "What service are you offering?" },
+    "offerService": {
+      "categoryLabel": "What service are you offering?",
+      "chooseCategory": "Choose a category",
+      "tapToChange": "Tap to change",
+      "panelTitle": "What can you help with?",
+      "popular": "Popular",
+      "moreHelp": "More help"
+    },
     "event": {
       "nameLabel": "Event Name",
       "namePlaceholder": "E.g. Community Gathering, Picnic, Meetup",
@@ -722,7 +729,10 @@
   "confirmedLive": {
     "live": "Live",
     "requestLive": "Your request is live",
-    "statusNotify": "Notifying nearby {{category}} helpers — and others too…",
+    "statusNotify": "Notifying nearby {{category}} helpers",
+    "statusWait": "Helpers usually reply within a few minutes. We’ll list them here as they confirm.",
+    "timerHint": "Time since you posted. Helpers usually reply within a few minutes.",
+    "liveHint": "Nearby helpers can see this request now",
     "statusVisible": "Helpers {{place}} and further away can see your request",
     "statusSoon": "We’ll show them here as soon as someone confirms",
     "nearCity": "near {{city}}",
@@ -787,7 +797,8 @@
   "nav": {
     "findHelpers": "Find helpers",
     "findRequests": "Find requests",
-    "startRequest": "Start request",
+    "startRequest": "Start a request",
+    "startOffer": "Start an offer",
     "goLive": "Go live",
     "sharePost": "Share a post",
     "savedProfiles": "Saved profiles",

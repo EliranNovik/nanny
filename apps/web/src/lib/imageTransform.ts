@@ -125,6 +125,10 @@ export const avatarUrl = {
   /** 128px+ — profile hero, large card header (using 800px for hero quality) */
   lg: (url: string | null | undefined) =>
     storageImageUrl(url, { width: 800, quality: 88, resize: "contain" }),
+
+  /** Public profile ring — square crop, sized for a ~180px circle at 2x. */
+  profile: (url: string | null | undefined) =>
+    storageImageUrl(url, { width: 400, height: 400, quality: 80, resize: "cover" }),
 };
 
 /**

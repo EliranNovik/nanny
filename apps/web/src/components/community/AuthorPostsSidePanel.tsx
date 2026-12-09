@@ -13,6 +13,8 @@ import {
 import { canonicalJobServiceType } from "@/lib/serviceCategories";
 import { jobRequestImageUrls } from "@/lib/openHelpRequestFeedPost";
 import { publicProfileMediaPublicUrl } from "@/lib/publicProfileMedia";
+import { linkedJobRequestIdFromPost } from "@/lib/createJobFromRequestHelpCompose";
+import { isolatedOpenRequestPath } from "@/lib/jobRequestShare";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 
@@ -25,6 +27,7 @@ type PanelItem = {
   mediaType: "image" | "video" | null;
   thumbUrl: string | null;
   isCategoryImage: boolean;
+  linkedJobRequestId?: string | null;
 };
 
 function firstName(name: string) {
@@ -189,6 +192,12 @@ export function AuthorPostsSidePanel({
           row.post_metadata && typeof row.post_metadata === "object"
             ? (row.post_metadata as Record<string, unknown>)
             : null;
+        const linkedJobRequestId = linkedJobRequestIdFromPost({
+          source: "post",
+          id: String(row.id),
+          post_type_id: postTypeId,
+          post_metadata: meta,
+        });
         const customCategory =
           typeof row.custom_category === "string" ? row.custom_category : null;
         const categoryId = categoryIdFromPostMeta(postTypeId, meta, customCategory);
@@ -200,8 +209,9 @@ export function AuthorPostsSidePanel({
         );
         return {
           id: String(row.id),
-          source: "post",
+          source: "post" as const,
           postTypeId,
+          linkedJobRequestId,
           title:
             String(row.caption || "").trim() ||
             copy?.title?.trim() ||
@@ -220,8 +230,9 @@ export function AuthorPostsSidePanel({
           const thumb = requestThumb(row);
           return {
             id: row.id,
-            source: "job_request",
+            source: "job_request" as const,
             postTypeId: "request_help",
+            linkedJobRequestId: row.id,
             title:
               String(row.notes || "").trim() ||
               t("feed.postType.request_help", { defaultValue: "Request" }),
@@ -232,13 +243,25 @@ export function AuthorPostsSidePanel({
           };
         });
 
-      return [...profileItems, ...requestItems]
-        .filter(
-          (item, index, all) =>
+      const merged = [...profileItems, ...requestItems];
+      const jobRequestIds = new Set(
+        merged.filter((item) => item.source === "job_request").map((item) => item.id),
+      );
+      return merged
+        .filter((item, index, all) => {
+          if (
+            item.source === "post" &&
+            item.linkedJobRequestId &&
+            jobRequestIds.has(item.linkedJobRequestId)
+          ) {
+            return false;
+          }
+          return (
             all.findIndex(
               (candidate) => candidate.id === item.id && candidate.source === item.source,
-            ) === index,
-        )
+            ) === index
+          );
+        })
         .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
     },
   });
@@ -286,7 +309,7 @@ export function AuthorPostsSidePanel({
                   onClick={() =>
                     navigate(
                       item.source === "job_request"
-                        ? `/open-requests/${item.id}`
+                        ? isolatedOpenRequestPath(item.id)
                         : `/offers/${item.id}`,
                     )
                   }

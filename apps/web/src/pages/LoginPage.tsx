@@ -43,6 +43,7 @@ export default function LoginPage({ oauthCallback = false }: { oauthCallback?: b
     user,
     profile,
     loading: authLoading,
+    profileResolved,
     refreshProfile,
   } = useAuth();
   const navigate = useNavigate();
@@ -108,7 +109,7 @@ export default function LoginPage({ oauthCallback = false }: { oauthCallback?: b
       pendingProfileResolved,
     });
 
-    if (!authLoading && user && (profile || pendingProfileResolved)) {
+    if (!authLoading && user && profileResolved && (profile || pendingProfileResolved)) {
       console.log("[LoginPage] Ready to redirect", { profile });
       if (pendingProfileCommitted) {
         const afterSignup = needsKycVerification(profile)
@@ -150,6 +151,7 @@ export default function LoginPage({ oauthCallback = false }: { oauthCallback?: b
     user,
     profile,
     authLoading,
+    profileResolved,
     pendingProfileResolved,
     pendingProfileCommitted,
     navigate,
@@ -248,6 +250,7 @@ export default function LoginPage({ oauthCallback = false }: { oauthCallback?: b
   // Show loading if auth is loading, or finishing post-email signup
   if (
     authLoading ||
+    (user && !profileResolved) ||
     (user && !profile && !pendingProfileResolved && readPendingProfile())
   ) {
     console.log("[LoginPage] Showing loading spinner", {

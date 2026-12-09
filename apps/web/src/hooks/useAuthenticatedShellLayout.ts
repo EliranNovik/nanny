@@ -30,9 +30,12 @@ export function useAuthenticatedShellLayout({
     pathname === "/client/helpers" ||
     pathname.startsWith("/client/helpers/");
   const isIsolatedPostDetail =
-    pathname.startsWith("/offers/") || pathname.startsWith("/open-requests/");
+    pathname.startsWith("/offers/") ||
+    pathname.startsWith("/open-requests/") ||
+    /^\/requests\/[^/]+\/?$/.test(pathname);
   const isLiveRequest =
     /^\/client\/jobs\/[^/]+\/(live|confirmed)\/?$/.test(pathname) ||
+    /^\/requests\/[^/]+\/live\/?$/.test(pathname) ||
     /^\/freelancer\/availability\/[^/]+\/live\/?$/.test(pathname);
   const isMessageThread =
     pathname.startsWith("/messages/") ||

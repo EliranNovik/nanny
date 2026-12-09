@@ -21,7 +21,7 @@ import { useToast } from "@/components/ui/toast";
 import { useGuestAuthPrompt } from "@/context/GuestAuthPromptContext";
 import { useTabletViewport } from "@/hooks/useIsTabletViewport";
 import { parseProfilePostShareId } from "@/lib/profilePostShare";
-import { parseJobRequestShareId } from "@/lib/jobRequestShare";
+import { liveRequestPath, parseJobRequestShareId } from "@/lib/jobRequestShare";
 import { editOpenRequestPath, editProfilePostPath } from "@/lib/editPostPaths";
 import type { ViewerLocation } from "@/lib/globalFeedPostUi";
 import { getProfilePostMediaItems } from "@/lib/profilePostMedia";
@@ -251,7 +251,12 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
                   <button
                     type="button"
                     onClick={() =>
-                      navigate(`/client/jobs/${encodeURIComponent(ownRequestId)}/live`)
+                      navigate(liveRequestPath(ownRequestId), {
+                        state:
+                          focusedPost.source === "job_request"
+                            ? { job: focusedPost.row }
+                            : undefined,
+                      })
                     }
                     className="inline-flex h-11 items-center gap-2 rounded-full bg-zinc-100 px-5 text-sm font-extrabold text-zinc-700 shadow-sm transition hover:bg-zinc-200/80 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
                   >
@@ -322,12 +327,14 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
                 <DiscoverHomePostedHelpRequests
                   viewerLocation={viewerLocation}
                   layout="carousel"
+                  listingSort="nearest"
                 />
               ) : (
                 <DiscoverHomeOffersForYou
                   viewerLocation={viewerLocation}
                   showSortButton={false}
                   layout="carousel"
+                  listingSort="nearest"
                 />
               )}
             </div>

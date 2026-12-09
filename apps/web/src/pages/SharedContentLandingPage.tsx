@@ -166,8 +166,11 @@ function SharedContentLandingPage({ kind }: { kind: SharedKind }) {
 
       <div className="mx-auto w-full max-w-2xl px-4 pb-10 pt-[4.25rem] md:px-6 md:pt-8">
         {loading ? (
-          <div className="py-16 text-center text-sm text-muted-foreground">
-            {t("common.loading", { defaultValue: "Loading…" })}
+          <div className="space-y-4 py-6" role="status" aria-busy="true" aria-label={t("common.loading", { defaultValue: "Loading" })}>
+            <div className="aspect-[16/10] w-full animate-pulse rounded-3xl bg-zinc-200 dark:bg-zinc-800" />
+            <div className="h-7 w-2/3 animate-pulse rounded-full bg-zinc-200 dark:bg-zinc-800" />
+            <div className="h-4 w-full animate-pulse rounded-full bg-zinc-100 dark:bg-zinc-800/80" />
+            <div className="h-4 w-4/5 animate-pulse rounded-full bg-zinc-100 dark:bg-zinc-800/80" />
           </div>
         ) : notFound || !cleanId ? (
           <div className="rounded-3xl border border-border/60 bg-muted/20 p-8 text-center">

@@ -95,20 +95,23 @@ export async function fetchJobRequestForFeedById(
   jobId: string,
   viewerUserId: string | null,
 ): Promise<JobRequestFeedPost | null> {
-  const { data, error } = await supabase.rpc("get_discover_open_help_request_by_id", {
-    p_id: jobId,
-  });
-
-  let row = !error && data?.length
-    ? (data[0] as DiscoverOpenHelpRequestRow)
-    : null;
-  // RPC hides admin authors and some newly-created option rows; read the table.
+  // Table first — the discover RPC can take several seconds and misses newly posted rows.
+  let row = await fetchOpenJobRequestById(jobId);
   if (!row) {
+    await new Promise((resolve) => setTimeout(resolve, 280));
     row = await fetchOpenJobRequestById(jobId);
   }
   if (!row) {
-    console.error("[fetchJobRequestForFeedById]", error?.message ?? "not found");
-    return null;
+    const { data, error } = await supabase.rpc("get_discover_open_help_request_by_id", {
+      p_id: jobId,
+    });
+    row = !error && data?.length
+      ? (data[0] as DiscoverOpenHelpRequestRow)
+      : null;
+    if (!row) {
+      console.error("[fetchJobRequestForFeedById]", error?.message ?? "not found");
+      return null;
+    }
   }
   const author =
     row.client_id

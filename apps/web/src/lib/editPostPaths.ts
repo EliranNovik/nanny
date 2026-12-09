@@ -5,5 +5,5 @@ export function editProfilePostPath(postId: string): string {
 
 /** In-app full-page editor for an open help request (job_requests). */
 export function editOpenRequestPath(jobId: string): string {
-  return `/open-requests/${encodeURIComponent(jobId)}/edit`;
+  return `/requests/${encodeURIComponent(jobId)}/edit`;
 }

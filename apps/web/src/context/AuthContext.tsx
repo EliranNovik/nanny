@@ -49,6 +49,8 @@ interface AuthContextType {
   session: Session | null;
   profile: Profile | null;
   loading: boolean;
+  /** True once we know whether the current session has a profile (or there is no user). */
+  profileResolved: boolean;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
   signUp: (email: string, password: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
@@ -57,13 +59,26 @@ interface AuthContextType {
   applyProfile: (profile: Profile) => void;
 }
 
-const AuthContext = createContext<AuthContextType | null>(null);
+const AUTH_CONTEXT_KEY = "__tebnuAuthContext";
+
+function createAuthContext() {
+  return createContext<AuthContextType | null>(null);
+}
+
+/** Keep a single context identity across Vite Fast Refresh so useAuth does not throw. */
+const AuthContext =
+  (typeof globalThis !== "undefined" &&
+    ((globalThis as typeof globalThis & {
+      [AUTH_CONTEXT_KEY]?: React.Context<AuthContextType | null>;
+    })[AUTH_CONTEXT_KEY] ??= createAuthContext())) ||
+  createAuthContext();
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [profileResolved, setProfileResolved] = useState(false);
   const fetchingProfileRef = React.useRef<string | null>(null);
   const profileUserIdRef = React.useRef<string | null>(null);
   const profileDataRef = React.useRef<Profile | null>(null);
@@ -115,6 +130,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       profile !== null
     ) {
       console.log("[AuthContext] Profile already loaded for user", userId);
+      setProfileResolved(true);
       return;
     }
 
@@ -125,6 +141,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       );
       return;
     }
+
+    let lookupFinished = false;
 
     // Try to load from localStorage first as fallback
     const cachedProfileKey = `profile_${userId}`;
@@ -187,6 +205,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               fetchingProfileRef.current = null;
             }
           })();
+          lookupFinished = true;
+          setProfileResolved(true);
           return; // Return early, served from cache
         } else {
           // Cache is either too old or missing fields.
@@ -207,6 +227,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     fetchingProfileRef.current = userId;
+    lookupFinished = true;
     console.log("[AuthContext] fetchProfile called", { userId });
 
     const startTime = Date.now();
@@ -682,6 +703,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     } finally {
       fetchingProfileRef.current = null;
+      if (lookupFinished) {
+        setProfileResolved(true);
+      }
     }
   }
 
@@ -695,6 +719,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     fetchingProfileRef.current = null;
     setProfileWithRef(next);
     profileUserIdRef.current = next.id;
+    setProfileResolved(true);
     try {
       localStorage.setItem(
         `profile_${next.id}`,
@@ -760,6 +785,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             "[AuthContext] If profile fetch is still pending, user can proceed to onboarding",
           );
           setLoading(false);
+          setProfileResolved(true);
           // If profile is still null after timeout, that's okay - user can go to onboarding
         }
       }, 8000);
@@ -789,6 +815,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           console.error("[AuthContext] Error getting session:", error);
           if (mounted) {
             if (timeoutId) clearTimeout(timeoutId);
+            setProfileResolved(true);
             setLoading(false);
           }
           return;
@@ -817,6 +844,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                   );
                   setProfileWithRef(parsed.data);
                   profileUserIdRef.current = session.user.id;
+                  setProfileResolved(true);
                   lastProfileFetchTime = Date.now();
                   // Still try to fetch fresh data in background, but don't block
                   fetchProfile(session.user.id).catch((err) => {
@@ -844,10 +872,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             console.log("[AuthContext] No user in session");
             setProfileWithRef(null);
             profileUserIdRef.current = null;
+            setProfileResolved(true);
           }
         } catch (err) {
           console.error("[AuthContext] Error in initializeAuth:", err);
           setProfileWithRef(null);
+          setProfileResolved(true);
         } finally {
           if (mounted) {
             if (timeoutId) clearTimeout(timeoutId);
@@ -861,6 +891,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         console.error("[AuthContext] Failed to get session:", err);
         if (mounted) {
           if (timeoutId) clearTimeout(timeoutId);
+          setProfileResolved(true);
           setLoading(false);
         }
       }
@@ -1014,6 +1045,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (needsProfileFetch && !shouldSkipFetch && !shouldSkipDueToVisibility) {
         setLoading(true);
+        setProfileResolved(false);
       }
 
       setSession(session);
@@ -1072,6 +1104,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           console.log("[AuthContext] No user in new session, clearing profile");
           setProfileWithRef(null);
           profileUserIdRef.current = null;
+          setProfileResolved(true);
         }
       } catch (err) {
         console.error("[AuthContext] Error in onAuthStateChange handler:", err);
@@ -1144,6 +1177,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(null);
     setProfileWithRef(null);
     profileUserIdRef.current = null;
+    setProfileResolved(true);
     
     // Clear all profile cache from localStorage
     try {
@@ -1168,6 +1202,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         session,
         profile,
         loading,
+        profileResolved,
         signIn,
         signUp,
         signOut,

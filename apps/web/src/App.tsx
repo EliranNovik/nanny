@@ -8,7 +8,6 @@ import {
   useParams,
   useLocation,
 } from "react-router-dom";
-import { useAuth as _useAuth } from "@/context/AuthContext";
 import { AppSafeAreaSync } from "@/components/AppSafeAreaSync";
 import { DocumentScrollOverflowGate } from "@/components/DocumentScrollOverflowGate";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
@@ -175,9 +174,9 @@ function ProtectedAdminRoute({ children }: { children: React.ReactNode }) {
 
 // Redirect based on role
 function RoleRedirect() {
-  const { profile, loading } = useAuth();
+  const { profile, loading, user, profileResolved } = useAuth();
 
-  if (loading) {
+  if (loading || (user && !profileResolved)) {
     return <AppBootSplash />;
   }
 
@@ -203,13 +202,42 @@ function RoleRedirect() {
  */
 function RedirectJobConfirmedToLive() {
   const { jobId } = useParams<{ jobId: string }>();
-  return <Navigate to={`/client/jobs/${jobId}/live`} replace />;
+  return <Navigate to={`/requests/${encodeURIComponent(jobId ?? "")}/live`} replace />;
+}
+
+function RedirectClientJobLiveToRequest() {
+  const { jobId } = useParams<{ jobId: string }>();
+  const location = useLocation();
+  return (
+    <Navigate
+      to={`/requests/${encodeURIComponent(jobId ?? "")}/live`}
+      replace
+      state={location.state}
+    />
+  );
+}
+
+function RedirectOpenRequestToCanonical() {
+  const { id } = useParams<{ id: string }>();
+  const location = useLocation();
+  return (
+    <Navigate
+      to={`/requests/${encodeURIComponent(id ?? "")}${location.search}${location.hash}`}
+      replace
+      state={location.state}
+    />
+  );
+}
+
+function RedirectOpenRequestEditToCanonical() {
+  const { id } = useParams<{ id: string }>();
+  return <Navigate to={`/requests/${encodeURIComponent(id ?? "")}/edit`} replace />;
 }
 
 /** Mobile push deep link `/jobs/<id>/open` (new_request / new_match). */
 function RedirectJobOpenToRequest() {
   const { jobId } = useParams<{ jobId: string }>();
-  return <Navigate to={`/open-requests/${encodeURIComponent(jobId ?? "")}`} replace />;
+  return <Navigate to={`/requests/${encodeURIComponent(jobId ?? "")}`} replace />;
 }
 
 function RootRoute() {
@@ -241,7 +269,7 @@ const KEEP_ALIVE_ROUTES = [
 
 function KeepAlivePages() {
   const { pathname } = useLocation();
-  const { user } = _useAuth();
+  const { user } = useAuth();
 
   if (!user) return null;
 
@@ -332,6 +360,7 @@ function PageLayoutWithHeader() {
     isPostDetailPath ||
     isHomePath ||
     /^\/client\/jobs\/[^/]+\/(live|confirmed)\/?$/.test(pathname) ||
+    /^\/requests\/[^/]+\/live\/?$/.test(pathname) ||
     /^\/freelancer\/availability\/[^/]+\/live\/?$/.test(pathname) ||
     pathname === "/client/create" ||
     pathname.startsWith("/client/create/") ||
@@ -472,7 +501,7 @@ function AppRoutes() {
         <Route path="/public/posts" element={<PublicCommunityPostsPage />} />
         <Route path="/community/feed" element={<GlobalPostsPage />} />
         <Route path="/offers/:id" element={<IsolatedFeedPostPage kind="offer" />} />
-        <Route path="/open-requests/:id" element={<IsolatedFeedPostPage kind="request" />} />
+        <Route path="/open-requests/:id" element={<RedirectOpenRequestToCanonical />} />
         <Route
           path="/posts/:id/edit"
           element={
@@ -483,9 +512,21 @@ function AppRoutes() {
         />
         <Route
           path="/open-requests/:id/edit"
+          element={<RedirectOpenRequestEditToCanonical />}
+        />
+        <Route
+          path="/requests/:id/edit"
           element={
             <ProtectedRoute>
               <EditFeedPostPage kind="request" />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/requests/:jobId/live"
+          element={
+            <ProtectedRoute>
+              <ConfirmedListPage />
             </ProtectedRoute>
           }
         />
@@ -630,7 +671,7 @@ function AppRoutes() {
           path="/client/jobs/:jobId/live"
           element={
             <ProtectedRoute>
-              <ConfirmedListPage />
+              <RedirectClientJobLiveToRequest />
             </ProtectedRoute>
           }
         />

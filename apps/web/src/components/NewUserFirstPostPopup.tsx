@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ArrowRight, Check, X } from "lucide-react";
@@ -22,6 +23,7 @@ import {
   isCommunitySpotlightSessionActive,
   NEW_USER_FIRST_POST_ID,
 } from "@/lib/featureAnnouncements";
+import { fetchUserHasPostedListings } from "@/lib/userHasPostedListings";
 
 const SHOW_DELAY_MS = 180;
 const NEW_USER_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
@@ -39,9 +41,9 @@ const HIDDEN_ON = [
 ];
 
 function isRecentlyJoined(createdAt?: string | null) {
-  if (!createdAt) return true;
+  if (!createdAt) return false;
   const createdMs = new Date(createdAt).getTime();
-  if (!Number.isFinite(createdMs)) return true;
+  if (!Number.isFinite(createdMs)) return false;
   return Date.now() - createdMs < NEW_USER_WINDOW_MS;
 }
 
@@ -77,6 +79,18 @@ export function NewUserFirstPostPopup() {
   const isHelper = profile?.role === "freelancer";
   const composingOffer = search.includes("compose=1");
   const createLabel = t("common.create");
+  const { data: hasListings, isFetched: listingsFetched } = useQuery({
+    queryKey: ["user-has-posted-listings", user?.id],
+    enabled: Boolean(user?.id),
+    staleTime: 60_000,
+    queryFn: () => fetchUserHasPostedListings(user!.id),
+  });
+
+  useEffect(() => {
+    if (!user?.id || !hasListings) return;
+    closeAnnouncement(user.id, NEW_USER_FIRST_POST_ID);
+    setOpen(false);
+  }, [hasListings, user?.id]);
 
   useEffect(() => {
     const sync = () => {
@@ -96,6 +110,8 @@ export function NewUserFirstPostPopup() {
     (profile?.role === "client" || profile?.role === "freelancer") &&
     profileHasCurrentLegalAcceptance(profile) &&
     isRecentlyJoined(user.created_at) &&
+    listingsFetched &&
+    !hasListings &&
     spotlightSettled &&
     !snoozed &&
     !composingOffer &&

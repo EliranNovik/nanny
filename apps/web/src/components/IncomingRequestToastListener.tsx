@@ -1,24 +1,28 @@
-import { useCallback, useEffect, useRef, useState, type ElementType } from "react";
-import {
-  Baby,
-  Check,
-  CookingPot,
-  Sparkles,
-  Truck,
-  Wrench,
-} from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Check, Loader2, MapPin, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { DiscoverRequestHeroPlaceholder } from "@/components/discover/DiscoverRequestHeroWaves";
 import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/context/AuthContext";
 import { apiPost } from "@/lib/api";
 import { isJobOpenForDiscoverListing } from "@/lib/discoverOpenJobStatuses";
-import { avatarUrl } from "@/lib/imageTransform";
+import {
+  categoryIllustrationSrc,
+  helpCategoryIdFromServiceDetails,
+} from "@/lib/discoverCategoryTileIcons";
+import { avatarUrl, mediaUrl } from "@/lib/imageTransform";
 import { queryKeys } from "@/hooks/data/keys";
 import type { DiscoverOpenHelpRequestRow } from "@/hooks/data/useDiscoverOpenHelpRequests";
 import { useIsReceivingRequests } from "@/hooks/useIsReceivingRequests";
 import { useRealtimeSubscription } from "@/hooks/useRealtimeSubscription";
+import { jobRequestImageUrls } from "@/lib/openHelpRequestFeedPost";
 import {
+  openHelpRequestDescription,
+  openHelpRequestTitle,
+} from "@/lib/openHelpRequestDisplay";
+import {
+  canonicalJobServiceType,
   isServiceCategoryId,
   serviceCategoryLabel,
 } from "@/lib/serviceCategories";
@@ -38,14 +42,10 @@ type IncomingRequestToast = {
   categoryLabel: string;
   categoryId: string | null;
   about: string;
-};
-
-const CATEGORY_ICONS: Record<string, ElementType> = {
-  cleaning: Sparkles,
-  cooking: CookingPot,
-  pickup_delivery: Truck,
-  nanny: Baby,
-  other_help: Wrench,
+  title: string;
+  city: string | null;
+  photoUrl: string | null;
+  serviceDetails: Record<string, unknown> | null;
 };
 
 function declinedStorageKey(userId: string) {
@@ -72,9 +72,13 @@ function rememberDeclinedJob(userId: string, jobId: string) {
   );
 }
 
-function categoryIcon(serviceType: string | null | undefined) {
-  const Icon = CATEGORY_ICONS[(serviceType ?? "").toLowerCase()] ?? Sparkles;
-  return Icon;
+function serviceDetailsRecord(
+  raw: unknown,
+): Record<string, unknown> | null {
+  if (raw != null && typeof raw === "object" && !Array.isArray(raw)) {
+    return raw as Record<string, unknown>;
+  }
+  return null;
 }
 
 function buildAboutLine(job: {
@@ -113,104 +117,137 @@ function IncomingRequestToastCard({
   onIgnore: () => void;
   busy: boolean;
 }) {
-  const Icon = categoryIcon(toast.categoryId);
+  const categorySrc = categoryIllustrationSrc(
+    canonicalJobServiceType(toast.categoryId, toast.serviceDetails),
+    helpCategoryIdFromServiceDetails(toast.serviceDetails),
+  );
+  const preview = toast.about?.trim() && toast.about.trim() !== toast.title.trim()
+    ? toast.about
+    : toast.title;
 
   return (
     <div
       role="alert"
       className={cn(
-        "pointer-events-auto relative w-full max-w-[22rem] overflow-hidden rounded-2xl",
-        "border border-white/20 bg-gradient-to-br from-zinc-900 via-zinc-900 to-zinc-800",
-        "text-white shadow-2xl shadow-black/40 ring-1 ring-white/10",
-        "animate-in slide-in-from-right-4 fade-in duration-300",
-        "dark:from-zinc-950 dark:via-zinc-900 dark:to-zinc-950",
+        "pointer-events-auto relative w-full max-w-[22rem] overflow-hidden rounded-[1.35rem]",
+        "bg-white text-zinc-900 shadow-[0_18px_40px_-18px_rgba(15,23,42,0.45)]",
+        "ring-1 ring-black/[0.06] dark:bg-[#1c1c1e] dark:text-white dark:ring-white/10",
+        "animate-in fade-in slide-in-from-top-2 duration-300",
       )}
     >
-      <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-br from-emerald-500/25 via-sky-500/10 to-transparent"
-        aria-hidden
-      />
-      <div className="relative p-4 pb-3">
-        <div className="flex gap-3">
-          <div className="relative shrink-0">
-            <Avatar className="h-12 w-12 border-2 border-white/15 shadow-lg">
-              <AvatarImage
-                src={
-                  toast.clientPhoto
-                    ? avatarUrl.sm(toast.clientPhoto)
-                    : undefined
-                }
-                alt=""
-                className="object-cover"
-              />
-              <AvatarFallback className="bg-zinc-700 text-sm font-bold text-white">
-                {toast.clientName.charAt(0).toUpperCase()}
-              </AvatarFallback>
-            </Avatar>
-            <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-zinc-800 ring-2 ring-zinc-900">
-              <Icon className="h-3.5 w-3.5 text-emerald-300" strokeWidth={2.25} />
-            </span>
-          </div>
-          <div className="min-w-0 flex-1 pt-0.5">
-            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-300/90">
-              New request
-            </p>
-            <p className="mt-0.5 truncate text-[15px] font-bold leading-tight">
+      <div className="relative h-[8.5rem] overflow-hidden bg-orange-50 dark:bg-orange-950/40">
+        {toast.photoUrl ? (
+          <img
+            src={mediaUrl.card(toast.photoUrl)}
+            alt=""
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <>
+            <DiscoverRequestHeroPlaceholder
+              serviceType={toast.categoryId}
+              serviceDetails={toast.serviceDetails}
+              className="absolute inset-0"
+            />
+            <img
+              src={categorySrc}
+              alt=""
+              className="absolute inset-0 m-auto h-[6.25rem] w-[6.25rem] object-contain drop-shadow-md"
+            />
+          </>
+        )}
+        <div
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-white via-white/70 to-transparent dark:from-[#1c1c1e] dark:via-[#1c1c1e]/80"
+          aria-hidden
+        />
+        <button
+          type="button"
+          onClick={onIgnore}
+          disabled={busy}
+          className="absolute end-2.5 top-2.5 z-[1] flex h-8 w-8 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm transition hover:bg-black/50 disabled:opacity-50"
+          aria-label="Ignore"
+        >
+          <X className="h-4 w-4" strokeWidth={2.5} />
+        </button>
+        <span className="absolute start-2.5 top-2.5 rounded-full bg-orange-600 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-white shadow-sm">
+          New request
+        </span>
+      </div>
+
+      <div className="relative px-4 pb-4 pt-0">
+        <div className="flex items-end gap-3">
+          <Avatar className="-mt-7 h-12 w-12 ring-2 ring-white dark:ring-[#1c1c1e]">
+            <AvatarImage
+              src={
+                toast.clientPhoto
+                  ? avatarUrl.sm(toast.clientPhoto)
+                  : undefined
+              }
+              alt=""
+              className="object-cover"
+            />
+            <AvatarFallback className="bg-orange-100 text-sm font-bold text-orange-700 dark:bg-orange-950 dark:text-orange-200">
+              {toast.clientName.charAt(0).toUpperCase()}
+            </AvatarFallback>
+          </Avatar>
+          <div className="min-w-0 flex-1 pb-0.5">
+            <p className="truncate text-[15px] font-bold leading-tight">
               {toast.clientName}
             </p>
-            <p className="mt-1 inline-flex max-w-full items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-white/90">
-              <Icon className="h-3 w-3 shrink-0 opacity-80" aria-hidden />
+            <p className="mt-0.5 flex min-w-0 items-center gap-1 text-[12px] font-semibold text-orange-600 dark:text-orange-400">
               <span className="truncate">{toast.categoryLabel}</span>
-            </p>
-            <p className="mt-2 line-clamp-2 text-[12px] leading-snug text-zinc-300">
-              {toast.about}
+              {toast.city ? (
+                <>
+                  <span className="text-zinc-300 dark:text-zinc-600" aria-hidden>
+                    ·
+                  </span>
+                  <MapPin className="h-3 w-3 shrink-0" strokeWidth={2.5} />
+                  <span className="truncate font-medium text-zinc-500 dark:text-zinc-400">
+                    {toast.city}
+                  </span>
+                </>
+              ) : null}
             </p>
           </div>
         </div>
-        <div className="mt-3 flex gap-2">
+
+        <p className="mt-3 line-clamp-2 text-[13px] leading-snug text-zinc-600 dark:text-zinc-300">
+          {preview}
+        </p>
+
+        <div className="mt-3.5 flex gap-2">
           <button
             type="button"
             onClick={onDecline}
             disabled={busy}
             className={cn(
-              "flex-1 rounded-xl border border-white/15 bg-white/5 px-2 py-2.5 text-center",
-              "text-[13px] font-bold text-white/90 transition",
-              "hover:bg-white/10 active:scale-[0.98] disabled:opacity-50",
+              "flex-1 rounded-full bg-zinc-100 px-3 py-2.5 text-center",
+              "text-[13px] font-bold text-zinc-700 transition",
+              "hover:bg-zinc-200 active:scale-[0.98] disabled:opacity-50",
+              "dark:bg-white/10 dark:text-zinc-100 dark:hover:bg-white/15",
             )}
           >
             Decline
           </button>
           <button
             type="button"
-            onClick={onIgnore}
-            disabled={busy}
-            className={cn(
-              "flex-1 rounded-xl border border-white/15 bg-white/5 px-2 py-2.5 text-center",
-              "text-[13px] font-bold text-white/90 transition",
-              "hover:bg-white/10 active:scale-[0.98] disabled:opacity-50",
-            )}
-          >
-            Ignore
-          </button>
-          <button
-            type="button"
             onClick={onAccept}
             disabled={busy}
             className={cn(
-              "flex flex-[1.2] items-center justify-center gap-1 rounded-xl px-2 py-2.5",
-              "bg-gradient-to-r from-emerald-500 to-emerald-600 text-[13px] font-bold text-white shadow-lg shadow-emerald-900/40",
-              "transition hover:from-emerald-400 hover:to-emerald-500 active:scale-[0.98] disabled:opacity-50",
+              "flex flex-[1.35] items-center justify-center gap-1.5 rounded-full px-3 py-2.5",
+              "bg-orange-600 text-[13px] font-bold text-white shadow-sm shadow-orange-600/25",
+              "transition hover:bg-orange-500 active:scale-[0.98] disabled:opacity-50",
             )}
           >
-            <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />
+            {busy ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+            ) : (
+              <Check className="h-4 w-4" strokeWidth={3} aria-hidden />
+            )}
             Accept
           </button>
         </div>
       </div>
-      <div
-        className="h-1 w-full bg-gradient-to-r from-emerald-400/80 to-sky-400/80"
-        aria-hidden
-      />
     </div>
   );
 }
@@ -241,6 +278,8 @@ export function IncomingRequestToastListener() {
     ) => {
       if (toastVisible.current) return;
       const serviceType = (row.service_type ?? "").trim() || null;
+      const serviceDetails = serviceDetailsRecord(row.service_details);
+      const photos = jobRequestImageUrls(serviceDetails);
       toastVisible.current = true;
       setToast({
         id: `${row.id}-${Date.now()}`,
@@ -251,7 +290,11 @@ export function IncomingRequestToastListener() {
         clientPhoto: row.client_photo_url ?? null,
         categoryLabel: categoryLabelFor(serviceType),
         categoryId: serviceType,
-        about: buildAboutLine(row),
+        title: openHelpRequestTitle(row),
+        about: openHelpRequestDescription(row) || buildAboutLine(row),
+        city: (row.location_city ?? "").trim() || null,
+        photoUrl: photos[0] ?? null,
+        serviceDetails,
       });
     },
     [],
@@ -372,6 +415,9 @@ export function IncomingRequestToastListener() {
         care_type: null,
         care_frequency: job.care_frequency ?? null,
         notes: job.notes,
+        service_details: serviceDetailsRecord(job.service_details),
+        budget_min: job.budget_min ?? null,
+        budget_max: job.budget_max ?? null,
         client_id: job.client_id,
         client_display_name: clientProfile?.full_name ?? null,
         client_photo_url: clientProfile?.photo_url ?? null,
@@ -462,16 +508,19 @@ export function IncomingRequestToastListener() {
 
   return (
     <div
-      className="pointer-events-none fixed top-4 right-4 z-[110] flex w-[calc(100%-2rem)] max-w-[22rem] flex-col gap-2 sm:right-5"
+      className="pointer-events-none fixed inset-x-0 z-[55] flex justify-center px-3 md:justify-end md:px-5"
+      style={{ top: "calc(var(--app-mobile-header-stack) + 0.5rem)" }}
       aria-live="polite"
     >
-      <IncomingRequestToastCard
-        toast={toast}
-        onAccept={() => void handleAccept()}
-        onDecline={() => void handleDecline()}
-        onIgnore={() => dismiss()}
-        busy={busy}
-      />
+      <div className="w-full max-w-[22rem]">
+        <IncomingRequestToastCard
+          toast={toast}
+          onAccept={() => void handleAccept()}
+          onDecline={() => void handleDecline()}
+          onIgnore={() => dismiss()}
+          busy={busy}
+        />
+      </div>
     </div>
   );
 }

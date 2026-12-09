@@ -43,7 +43,7 @@ import {
   publicProfileMediaPublicUrl,
   publicProfileMediaUrl,
 } from "@/lib/publicProfileMedia";
-import { mediaUrl } from "@/lib/imageTransform";
+import { avatarUrl, mediaUrl } from "@/lib/imageTransform";
 import { compressImageFile } from "@/lib/compressImageFile";
 import { FullscreenMapModal } from "@/components/FullscreenMapModal";
 import { WhatsAppIcon, TelegramIcon } from "@/components/BrandIcons";
@@ -1700,6 +1700,19 @@ export default function PublicProfilePage() {
     return "/dashboard";
   }, [currentProfile?.role]);
 
+  useEffect(() => {
+    const src = profile?.photo_url ? avatarUrl.profile(profile.photo_url) : "";
+    if (!src) return;
+    const link = document.createElement("link");
+    link.rel = "preload";
+    link.as = "image";
+    link.href = src;
+    document.head.appendChild(link);
+    return () => {
+      link.remove();
+    };
+  }, [profile?.photo_url]);
+
   const viewerLocation = useMemo<ViewerLocation | null>(() => {
     if (!currentProfile) return null;
     return {
@@ -2094,24 +2107,6 @@ export default function PublicProfilePage() {
                     </p>
                   ) : null}
                   </div>
-                  <div className="mt-4 md:-ms-[204px] md:w-[calc(100%+204px)]">
-                    <ProfileBioHeader
-                      profile={profile}
-                      isOwnProfile={isOwnProfile}
-                      editingBio={editingBio}
-                      setEditingBio={setEditingBio}
-                      bioDraft={bioDraft}
-                      setBioDraft={setBioDraft}
-                      savingBio={savingBio}
-                      onSave={(next) => void saveBio(next)}
-                      variant="desktop"
-                      profileEditPath={isOwnProfile ? ownProfileEditPath : null}
-                    />
-                    <div className="mt-3 max-w-2xl">
-                      <AvailabilityCard value={publicAvailability} />
-                    </div>
-                    {helperBadgesRow}
-                  </div>
                 </div>
 
                 {/* Action buttons */}
@@ -2217,6 +2212,25 @@ export default function PublicProfilePage() {
                 </div>
               </div>
             </div>
+          </div>
+
+          <div className="mt-5">
+            <ProfileBioHeader
+              profile={profile}
+              isOwnProfile={isOwnProfile}
+              editingBio={editingBio}
+              setEditingBio={setEditingBio}
+              bioDraft={bioDraft}
+              setBioDraft={setBioDraft}
+              savingBio={savingBio}
+              onSave={(next) => void saveBio(next)}
+              variant="desktop"
+              profileEditPath={isOwnProfile ? ownProfileEditPath : null}
+            />
+            <div className="mt-3 max-w-2xl">
+              <AvailabilityCard value={publicAvailability} />
+            </div>
+            {helperBadgesRow}
           </div>
 
           {profileCategoryBadges ? (

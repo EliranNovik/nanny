@@ -163,7 +163,6 @@ export async function fetchOpenJobRequestById(
     .from("job_requests")
     .select(OPEN_JOB_SELECT)
     .eq("id", jobId)
-    .is("community_post_id", null)
     .maybeSingle();
   if (error || !job) return null;
   const row = job as JobRequestDbRow;

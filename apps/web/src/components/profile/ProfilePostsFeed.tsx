@@ -58,6 +58,10 @@ import {
   type AiPostType,
 } from "@/components/compose/AiPostWriterDialog";
 import { DescribeHelpFromPhotoButton } from "@/components/compose/DescribeHelpFromPhotoButton";
+import {
+  OfferCategorySidePanel,
+  offerCategoryDisplay,
+} from "@/components/compose/OfferCategorySidePanel";
 import { cn, noFieldSpinnerClass } from "@/lib/utils";
 import {
   mobileSheetSafePaddingBottom,
@@ -92,6 +96,7 @@ import {
   publicProfileMediaPublicUrl,
 } from "@/lib/publicProfileMedia";
 import { mediaUrl as optimizedMediaUrl } from "@/lib/imageTransform";
+import { FeedPostImage } from "@/components/profile/FeedPostImage";
 import { compressImageFile } from "@/lib/compressImageFile";
 import {
   scrollToProfilePostWhenReady,
@@ -126,6 +131,7 @@ import {
 import {
   HIRE_CATEGORY_TILE_UI,
   OTHER_HELP_SUBCATEGORY_UI,
+  categoryBadgeBoxClass,
   categoryIllustrationSrc,
 } from "@/lib/discoverCategoryTileIcons";
 import { useRealtimeSubscription } from "@/hooks/useRealtimeSubscription";
@@ -1639,6 +1645,7 @@ export function ComposeModal({
   const [budgetRateType, setBudgetRateType] = useState<"per_hour" | "fixed">("per_hour");
 
   const [offerServiceCategory, setOfferServiceCategory] = useState("");
+  const [offerCategoryPanelOpen, setOfferCategoryPanelOpen] = useState(false);
   const [offerRate, setOfferRate] = useState("");
   const [offerRateType, setOfferRateType] = useState<"per_hour" | "fixed">("per_hour");
 
@@ -1656,6 +1663,19 @@ export function ComposeModal({
   const [communityTitle, setCommunityTitle] = useState("");
   const [customCategory, setCustomCategory] = useState("");
   const [customCategoryText, setCustomCategoryText] = useState("");
+  const offerCategoryPanel = (
+    <OfferCategorySidePanel
+      open={offerCategoryPanelOpen}
+      onClose={() => setOfferCategoryPanelOpen(false)}
+      selectedMain={offerServiceCategory}
+      selectedCustom={customCategory}
+      onSelect={({ offerServiceCategory: next, customCategory: nextCustom }) => {
+        setOfferServiceCategory(next);
+        setCustomCategory(nextCustom);
+        if (nextCustom !== OTHER_CATEGORY_CUSTOM_VALUE) setCustomCategoryText("");
+      }}
+    />
+  );
   const captionRef = useRef<HTMLTextAreaElement | null>(null);
   const [aiWriterOpen, setAiWriterOpen] = useState(false);
   const aiPostType: AiPostType | null =
@@ -1759,6 +1779,7 @@ export function ComposeModal({
     setBudgetAmount("");
     setBudgetRateType("per_hour");
     setOfferServiceCategory("");
+    setOfferCategoryPanelOpen(false);
     setOfferRate("");
     setOfferRateType("per_hour");
     setEventName("");
@@ -2922,34 +2943,93 @@ export function ComposeModal({
                 {/* 2. Offer Service Specific Fields */}
                 {selectedPostTypeId === "offer_service" && (
                   <>
-                    {/* What service are you offering? */}
-                    <div className="space-y-1.5">
-                      <label className="text-[13px] font-bold text-foreground">{t("composePost.offerService.categoryLabel")}</label>
-                      <div className="relative">
-                        <select
-                          value={offerServiceCategory}
-                          onChange={(e) => {
-                            const next = e.target.value;
-                            setOfferServiceCategory(next);
-                            if (next !== "other_help") {
-                              setCustomCategory("");
-                              setCustomCategoryText("");
-                            }
-                          }}
-                          className="w-full h-12 rounded-xl border border-input bg-muted/40 px-3.5 text-sm outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20 appearance-none font-medium text-foreground dark:bg-zinc-800/60"
-                          disabled={submitting}
-                        >
-                          <option value="" disabled className="text-muted-foreground">{t("composePost.categoryPlaceholder")}</option>
-                          {SERVICE_CATEGORIES.map((cat) => (
-                            <option key={cat.id} value={cat.id}>
-                              {t(`feed.categories.${cat.id}`)}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-
-                    {offerServiceCategory === "other_help" ? otherHelpCategoryField : null}
+                    {(() => {
+                      const picked = offerCategoryDisplay(
+                        offerServiceCategory,
+                        customCategory,
+                        customCategoryText,
+                        t,
+                      );
+                      return (
+                        <div className="space-y-2.5">
+                          <label className="text-[13px] font-bold text-foreground">
+                            {t("composePost.offerService.categoryLabel")}
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => setOfferCategoryPanelOpen(true)}
+                            disabled={submitting}
+                            className={cn(
+                              "flex w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-start transition-all",
+                              "border-zinc-200/90 bg-muted/30 hover:border-emerald-400/60 hover:bg-emerald-50/40",
+                              "dark:border-zinc-700 dark:bg-zinc-800/50 dark:hover:border-emerald-500/40 dark:hover:bg-emerald-950/20",
+                              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/30",
+                              "disabled:opacity-50",
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                "flex h-12 w-12 shrink-0 items-center justify-center rounded-full shadow-sm",
+                                picked.id
+                                  ? categoryBadgeBoxClass(picked.id, false)
+                                  : "bg-zinc-200/80 text-zinc-600 dark:bg-zinc-700 dark:text-zinc-200",
+                              )}
+                            >
+                              {picked.id ? (
+                                <img
+                                  src={categoryIllustrationSrc(picked.id)}
+                                  alt=""
+                                  className="h-[68%] w-[68%] object-contain"
+                                  draggable={false}
+                                />
+                              ) : (
+                                <LayoutGrid className="h-5 w-5" strokeWidth={2.1} />
+                              )}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span
+                                className={cn(
+                                  "block truncate text-[15px] font-semibold leading-tight",
+                                  picked.label ? "text-foreground" : "text-muted-foreground",
+                                )}
+                              >
+                                {picked.label ?? t("composePost.offerService.chooseCategory")}
+                              </span>
+                              {picked.label ? (
+                                <span className="mt-0.5 block text-[11px] font-medium text-muted-foreground">
+                                  {t("composePost.offerService.tapToChange")}
+                                </span>
+                              ) : null}
+                            </span>
+                            <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground rtl:rotate-180" />
+                          </button>
+                          {offerServiceCategory === "other_help" &&
+                          customCategory === OTHER_CATEGORY_CUSTOM_VALUE ? (
+                            <div className="space-y-1.5">
+                              <label className="text-[13px] font-bold text-foreground">
+                                {t("otherHelpSubcategories.customLabel")}
+                              </label>
+                              <input
+                                type="text"
+                                value={customCategoryText}
+                                onChange={(e) =>
+                                  setCustomCategoryText(
+                                    e.target.value.slice(0, CUSTOM_POST_CATEGORY_MAX_LEN),
+                                  )
+                                }
+                                maxLength={CUSTOM_POST_CATEGORY_MAX_LEN}
+                                placeholder={t("otherHelpSubcategories.customPlaceholder")}
+                                className="h-12 w-full rounded-xl border border-input bg-muted/40 px-3.5 text-sm font-medium text-foreground outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20 dark:bg-zinc-800/60"
+                                disabled={submitting}
+                              />
+                              <div className="text-right text-[10px] font-bold text-muted-foreground">
+                                {customCategoryText.length}/{CUSTOM_POST_CATEGORY_MAX_LEN}
+                              </div>
+                            </div>
+                          ) : null}
+                        </div>
+                      );
+                    })()}
 
                     {offerServiceCategory === "pickup_delivery" ? (
                       <DualLocationPicker
@@ -3346,7 +3426,7 @@ export function ComposeModal({
           maxHeight="min(92dvh, 860px)"
           ariaLabel={t("composePost.createPost")}
         >
-          <div className="flex min-h-0 flex-col bg-background text-foreground dark:bg-[#121212]">
+          <div className="relative flex min-h-0 flex-col overflow-hidden bg-background text-foreground dark:bg-[#121212]">
             <div className="flex shrink-0 items-center justify-between px-3 py-3">
               <div className="w-9 shrink-0" aria-hidden />
               <h2
@@ -3405,6 +3485,7 @@ export function ComposeModal({
                 e.target.value = "";
               }}
             />
+            {offerCategoryPanel}
           </div>
         </MobileSnapBottomSheet>
       ) : null}
@@ -3497,6 +3578,7 @@ export function ComposeModal({
             e.target.value = "";
           }}
         />
+        {offerCategoryPanel}
       </DialogContent>
     </Dialog>
       ) : null}
@@ -3504,6 +3586,32 @@ export function ComposeModal({
   );
 }
 
+
+const FEED_PAGE_SIZE = 6;
+
+function FeedLoadMoreSentinel({
+  disabled,
+  onVisible,
+}: {
+  disabled: boolean;
+  onVisible: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (disabled) return;
+    const el = ref.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) onVisible();
+      },
+      { root: null, rootMargin: "1100px 0px", threshold: 0 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [disabled, onVisible]);
+  return <div ref={ref} className="h-px w-full" aria-hidden />;
+}
 
 function FeedPostCardSkeleton({
   globalFeedLayout = false,
@@ -3791,6 +3899,7 @@ function PostMediaCarousel({
   onActiveIndexChange,
   onOpenReels,
   videoUnmuted = false,
+  eagerFirst = false,
 }: {
   items: ProfilePostMediaItem[];
   portraitMediaObjectClass: string;
@@ -3800,6 +3909,7 @@ function PostMediaCarousel({
   onActiveIndexChange?: (index: number) => void;
   onOpenReels: () => void;
   videoUnmuted?: boolean;
+  eagerFirst?: boolean;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -3945,7 +4055,7 @@ function PostMediaCarousel({
               {isSlidePortrait ? (
                 item.media_type === "image" ? (
                   <img
-                    src={url}
+                    src={optimizedMediaUrl.thumb(rawUrl) || url}
                     alt=""
                     aria-hidden
                     className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-2xl dark:opacity-45"
@@ -3971,12 +4081,11 @@ function PostMediaCarousel({
                   className="relative z-[1] flex min-h-full w-full items-center justify-center overflow-hidden focus-visible:outline-none"
                   aria-label={`View image ${index + 1} of ${items.length}`}
                 >
-                  <img
+                  <FeedPostImage
                     src={url}
-                    alt=""
-                    className={mediaObjectClass(index)}
-                    loading="lazy"
-                    decoding="async"
+                    placeholderSrc={optimizedMediaUrl.thumb(rawUrl)}
+                    className={cn(mediaObjectClass(index), "h-full w-full object-contain")}
+                    eager={eagerFirst && index === 0}
                     onLoad={(e) => {
                       const el = e.currentTarget;
                       const w = el.naturalWidth || 0;
@@ -4199,6 +4308,7 @@ type PostCardProps = {
   guestDesktopLightLayout?: boolean;
   viewerLocation?: ViewerLocation | null;
   isolateFocusedPost?: boolean;
+  priority?: boolean;
 };
 
 function FeedPostItem(props: PostCardProps) {
@@ -4234,6 +4344,7 @@ function PostCard({
   guestDesktopLightLayout: _guestDesktopLightLayout = false,
   viewerLocation = null,
   isolateFocusedPost = false,
+  priority = false,
 }: PostCardProps) {
   const { t, i18n } = useTranslation();
   const { pathname } = useLocation();
@@ -4241,6 +4352,7 @@ function PostCard({
     isolateFocusedPost ||
     pathname.startsWith("/offers/") ||
     pathname.startsWith("/open-requests/") ||
+    pathname.startsWith("/requests/") ||
     pathname.startsWith("/posts/");
   const { addToast } = useToast();
   const { openGuestAuthPrompt } = useGuestAuthPrompt();
@@ -4391,11 +4503,18 @@ function PostCard({
     [post, t],
   );
   const postTypeId = feedPostTypeId(post);
+  const rawMediaUrl = post.storage_path
+    ? publicProfileMediaPublicUrl(post.storage_path)
+    : null;
   const uploadedMediaUrl =
-    post.media_type && post.storage_path
+    post.media_type && rawMediaUrl
       ? post.media_type === "image"
-        ? optimizedMediaUrl.hero(publicProfileMediaPublicUrl(post.storage_path))
-        : publicProfileMediaPublicUrl(post.storage_path)
+        ? optimizedMediaUrl.hero(rawMediaUrl)
+        : rawMediaUrl
+      : null;
+  const mediaPlaceholderUrl =
+    post.media_type === "image" && rawMediaUrl
+      ? optimizedMediaUrl.thumb(rawMediaUrl)
       : null;
   const fallbackCategoryMediaUrl =
     isolateFocusedPost &&
@@ -4432,7 +4551,7 @@ function PostCard({
   // and body are already sitting under it instead of jumping down later.
   const frameRatio =
     mediaAspectRatio ??
-    (isolateFocusedPost && hasMedia
+    (hasMedia
       ? effectiveMediaType === "video"
         ? 16 / 9
         : 4 / 3
@@ -5167,10 +5286,14 @@ function PostCard({
           variant: "success",
         });
       }
+      return;
     }
 
-    if (!currentUserId) return;
+    await recordPostShare();
+  }
 
+  async function recordPostShare() {
+    if (!currentUserId) return;
     if (post.source === "job_request") {
       const { error } = await supabase.from("job_request_shares").insert({
         job_id: post.id,
@@ -5183,7 +5306,7 @@ function PostCard({
       void refreshPostShareStats(post.id, "job_request");
       return;
     }
-
+    if (post.source !== "post") return;
     const { error } = await supabase.from("profile_post_shares").insert({
       post_id: post.id,
       user_id: currentUserId,
@@ -5700,7 +5823,7 @@ function PostCard({
   function renderEngagementRow(overlayOnMedia = false) {
     const pinEngagementToMobileBottom = false;
     const engagementUnderMedia =
-      isGlobalFeed && (hasMedia || isolateFocusedPost) && !pinEngagementToMobileBottom;
+      isGlobalFeed && !pinEngagementToMobileBottom;
     const btnPad = overlayOnMedia
       ? "py-1.5"
       : isGlobalFeed
@@ -5775,12 +5898,8 @@ function PostCard({
                 engagementUnderMedia
                   ? isolateFocusedPost
                     ? "mt-1.5 pb-0 pt-0"
-                    : !hasMedia
-                      ? "mt-1 pb-1 pt-4"
-                      : "mt-0 pb-1 pt-0.5"
-                  : !hasMedia && !isolateFocusedPost
-                    ? "mt-0.5 pb-2 pt-1"
-                    : "mt-1 pb-3.5 pt-2",
+                    : "mt-0 pb-1 pt-0.5"
+                  : "mt-1 pb-3.5 pt-2",
                 globalFeedMobileEngagementRowClassForMedia(hasMedia),
               )
             : cn("mt-1.5 bg-transparent", cardMarginX, isProfile ? "pb-3 pt-0" : "pb-3.5 pt-0"),
@@ -6253,14 +6372,11 @@ function PostCard({
         "transition-all duration-300 border-0",
         isProfile && "md:col-span-full",
         isGlobalFeed
-          ? cn(
-              "rounded-2xl",
-              globalFeedMobileCardClassForMedia(hasMedia),
-              globalFeedCardSurfaceForMedia(hasMedia),
-              !hasMedia &&
-                !isolateFocusedPost &&
-                "bg-zinc-50 shadow-none ring-0 max-md:bg-zinc-50 max-md:shadow-none max-md:ring-0 md:bg-zinc-50 md:shadow-none md:ring-0 dark:bg-zinc-800/80 dark:shadow-none dark:ring-0 dark:max-md:bg-[#2c2c2e] md:dark:bg-zinc-900",
-            )
+            ? cn(
+                "rounded-2xl",
+                globalFeedMobileCardClassForMedia(hasMedia),
+                globalFeedCardSurfaceForMedia(hasMedia),
+              )
           : isDiscover || isPlainCard
           ? "bg-transparent shadow-none ring-0 outline-none rounded-none dark:bg-transparent"
           : "bg-white shadow-none dark:bg-zinc-950/20 md:rounded-2xl md:shadow-md",
@@ -6528,6 +6644,8 @@ function PostCard({
           >
             {postMediaItems.slice(0, 4).map((item, idx) => {
               const url = publicProfileMediaPublicUrl(item.storage_path);
+              const imageUrl =
+                item.media_type === "image" ? optimizedMediaUrl.hero(url) : url;
               const isHeroThree = postMediaItems.length === 3 && idx === 0;
               const extraCount = idx === 3 ? postMediaItems.length - 4 : 0;
               return (
@@ -6554,10 +6672,10 @@ function PostCard({
                       className="h-full w-full object-cover transition-transform duration-300 group-hover/tile:scale-[1.03]"
                     />
                   ) : (
-                    <img
-                      src={url}
-                      alt=""
-                      loading={idx === 0 ? "eager" : "lazy"}
+                    <FeedPostImage
+                      src={imageUrl}
+                      placeholderSrc={optimizedMediaUrl.thumb(url)}
+                      eager={idx === 0}
                       className="h-full w-full object-cover transition-transform duration-300 group-hover/tile:scale-[1.03]"
                     />
                   )}
@@ -6590,6 +6708,7 @@ function PostCard({
             portraitMediaObjectClass={portraitMediaObjectClass}
             landscapeMediaObjectClass={landscapeMediaObjectClass}
             videoUnmuted={videoUnmutedByUser}
+            eagerFirst={priority || isolateFocusedPost}
             onFirstSlideAspectRatio={(ratio, orientation) => {
               setMediaAspectRatio(ratio);
               setMediaOrientation(orientation);
@@ -6756,7 +6875,7 @@ function PostCard({
         >
           {fallbackCategoryMediaUrl || !mediaAspectRatio || !isLandscape ? (
             <img
-              src={mediaUrl}
+              src={mediaPlaceholderUrl || mediaUrl}
               alt=""
               aria-hidden
               className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-2xl dark:opacity-45"
@@ -6785,13 +6904,11 @@ function PostCard({
             )}
             aria-label={isGlobalFeed ? "View post" : "View image full screen"}
           >
-            <img
+            <FeedPostImage
               src={mediaUrl}
-              alt=""
+              placeholderSrc={mediaPlaceholderUrl}
               className={cn(singleMediaFillClass, isolateFocusedPost && "rounded-2xl")}
-              loading={isolateFocusedPost ? "eager" : "lazy"}
-              fetchPriority={isolateFocusedPost ? "high" : "auto"}
-              decoding="async"
+              eager={priority || isolateFocusedPost}
               onLoad={(e) => {
                 const el = e.currentTarget;
                 const w = el.naturalWidth || 0;
@@ -7942,6 +8059,7 @@ function PostCard({
         text={shareModalData?.text ?? ""}
         autoCopied={shareModalData?.autoCopied ?? false}
         preview={shareModalData?.preview}
+        onShared={() => void recordPostShare()}
       />
 
       {saveNoticeOpen ? (
@@ -8179,6 +8297,46 @@ export function ProfilePostsFeed({
   const queryClient = useQueryClient();
 
   const advancedFilters = feedAdvancedFilters;
+  const pagedFeed =
+    globalFeedLayout && !isolateFocusedPost && limit == null;
+  const [visibleCount, setVisibleCount] = useState(FEED_PAGE_SIZE);
+  const [fetchCount, setFetchCount] = useState(FEED_PAGE_SIZE * 2);
+  const loadMoreLockRef = useRef(false);
+
+  const feedPagingResetKey = [
+    userId,
+    user?.id,
+    filterTaggedUserId,
+    filterAuthorId,
+    authorNameFilter,
+    searchFilter,
+    sortOrder,
+    filterLikedByUserId,
+    filterPostTypeId,
+    effectivePostTypeFilter?.join(",") ?? "",
+    includeAvailabilityPosts,
+    filterCommentedOwnPosts,
+    filterAcceptedRequests,
+    advancedFilters?.when,
+    advancedFilters?.myPostsOnly,
+    advancedFilters?.budgetMin,
+    advancedFilters?.budgetMax,
+    advancedFilters?.favoriteProfilesOnly,
+    filterCategoryId,
+    filterOtherSubcategoryId,
+    rankingSort,
+    hideOwnJobRequests,
+    i18n.language,
+  ].join("|");
+
+  useEffect(() => {
+    if (!pagedFeed) return;
+    setVisibleCount(FEED_PAGE_SIZE);
+    setFetchCount(FEED_PAGE_SIZE * 2);
+    loadMoreLockRef.current = false;
+  }, [pagedFeed, feedPagingResetKey]);
+
+  const pageLimit = pagedFeed ? fetchCount : limit;
 
   // Stable query key — used to invalidate/update the cache in realtime handlers.
   const qk = useMemo(() => queryKeys.profilePostsFeed({
@@ -8201,7 +8359,7 @@ export function ProfilePostsFeed({
     feedFavoriteProfilesOnly: advancedFilters?.favoriteProfilesOnly ?? false,
     filterCategoryId: filterCategoryId ?? null,
     filterOtherSubcategoryId: filterOtherSubcategoryId ?? null,
-    limit,
+    limit: pageLimit,
     viewerLocale: i18n.language,
   }), [
     userId,
@@ -8223,7 +8381,7 @@ export function ProfilePostsFeed({
     advancedFilters?.favoriteProfilesOnly,
     filterCategoryId,
     filterOtherSubcategoryId,
-    limit,
+    pageLimit,
     i18n.language,
   ]);
 
@@ -8243,7 +8401,7 @@ export function ProfilePostsFeed({
     includeAvailability: includeAvailabilityPosts,
     filterCommentedOwnPosts,
     feedAdvancedFilters: advancedFilters,
-    limit,
+    limit: pageLimit,
   });
 
   // Likes + comments: patch cache in place (no full refetch).
@@ -8502,8 +8660,8 @@ export function ProfilePostsFeed({
         effectivePostTypeFilter.includes("request_help");
       const hasPostTypeFilter = Boolean(effectivePostTypeFilter?.length);
 
-      const limitPosts = limit ?? (userId ? 50 : 100);
-      const limitAvail = limit ?? (userId ? 20 : 50);
+      const limitPosts = pageLimit ?? (userId ? 50 : 100);
+      const limitAvail = pageLimit ?? (userId ? 20 : 50);
       const skipAvailability =
         Boolean(filterLikedByUserId) ||
         Boolean(filterCommentedOwnPosts) ||
@@ -8965,8 +9123,8 @@ export function ProfilePostsFeed({
         });
       }
 
-      if (limit != null) {
-        merged = merged.slice(0, limit);
+      if (pageLimit != null) {
+        merged = merged.slice(0, pageLimit);
       }
 
       return merged;
@@ -8991,18 +9149,31 @@ export function ProfilePostsFeed({
     advancedFilters,
     filterCategoryId,
     filterOtherSubcategoryId,
-    limit,
+    pageLimit,
     hideOwnJobRequests,
     normalizedFocusRequestId,
     i18n.language,
   ]);
 
-  const { data: posts = [], isPending: feedPending } = useQuery({
+  const {
+    data: posts = [],
+    isPending: feedPending,
+    isFetching: feedFetching,
+  } = useQuery({
     queryKey: qk,
     staleTime: 0,
     gcTime: 10 * 60 * 1000,
     queryFn: fetchPosts,
     enabled: !isolateFocusedPost,
+    placeholderData: pagedFeed
+      ? (previousData, previousQuery) => {
+          if (previousData == null || !previousQuery) return undefined;
+          const prevKey = previousQuery.queryKey;
+          if (!Array.isArray(prevKey) || prevKey.length !== qk.length) return undefined;
+          const sameFilters = qk.slice(0, -1).every((part, i) => Object.is(part, prevKey[i]));
+          return sameFilters ? previousData : undefined;
+        }
+      : undefined,
   });
 
   const focusedPostQueryKey = useMemo(
@@ -9188,10 +9359,53 @@ export function ProfilePostsFeed({
     effectivePostTypeFilter,
   ]);
 
+  const renderedPosts = pagedFeed
+    ? displayPosts.slice(0, visibleCount)
+    : displayPosts;
+  const fetchedAll = displayPosts.length < fetchCount;
+  const canLoadMore =
+    pagedFeed &&
+    displayPosts.length > 0 &&
+    (visibleCount < displayPosts.length || !fetchedAll);
+
+  const loadMore = useCallback(() => {
+    if (!pagedFeed || loadMoreLockRef.current) return;
+    loadMoreLockRef.current = true;
+    setVisibleCount((shown) => {
+      const nextShown = shown + FEED_PAGE_SIZE;
+      if (!fetchedAll) {
+        setFetchCount((fetched) => Math.max(fetched, nextShown + FEED_PAGE_SIZE));
+      }
+      return nextShown;
+    });
+  }, [pagedFeed, fetchedAll]);
+
+  useEffect(() => {
+    if (feedFetching) return;
+    loadMoreLockRef.current = false;
+  }, [feedFetching, visibleCount, fetchCount]);
+
   useEffect(() => {
     if (!isolateFocusedPost || !onFocusedPostResolved) return;
     onFocusedPostResolved(displayPosts[0] ?? null);
   }, [displayPosts, isolateFocusedPost, onFocusedPostResolved]);
+
+  useEffect(() => {
+    const first = displayPosts[0];
+    if (!first?.storage_path || first.media_type !== "image") return;
+    const href = optimizedMediaUrl.hero(
+      publicProfileMediaPublicUrl(first.storage_path),
+    );
+    if (!href) return;
+    const link = document.createElement("link");
+    link.rel = "preload";
+    link.as = "image";
+    link.href = href;
+    document.head.appendChild(link);
+    return () => {
+      link.remove();
+    };
+  }, [displayPosts]);
 
   const focusedPostFetching = focusedPostPending;
   const focusedRequestFetching = focusedRequestPending;
@@ -9463,7 +9677,7 @@ export function ProfilePostsFeed({
   );
 
   if (isPending) {
-    const skeletonCount = isolateFocusedPost ? 1 : globalFeedLayout ? 3 : 2;
+    const skeletonCount = isolateFocusedPost ? 1 : globalFeedLayout ? FEED_PAGE_SIZE : 2;
     return (
       <div
         className={cn(
@@ -9567,7 +9781,7 @@ export function ProfilePostsFeed({
                   "md:ms-0 md:me-auto md:max-w-[42rem] lg:max-w-[46rem] xl:max-w-[50rem] 2xl:max-w-[54rem]",
               )}
             >
-            {displayPosts.map((post) => (
+            {renderedPosts.map((post, index) => (
               <FeedPostItem
                 key={post.id}
                 post={post}
@@ -9588,8 +9802,20 @@ export function ProfilePostsFeed({
                 guestDesktopLightLayout={guestDesktopLightLayout}
                 viewerLocation={viewerLocation}
                 isolateFocusedPost={isolateFocusedPost}
+                priority={index < 2}
               />
             ))}
+            {pagedFeed ? (
+              <>
+                <FeedLoadMoreSentinel
+                  disabled={!canLoadMore || (feedFetching && visibleCount >= displayPosts.length)}
+                  onVisible={loadMore}
+                />
+                {feedFetching && visibleCount >= FEED_PAGE_SIZE ? (
+                  <FeedPostCardSkeleton globalFeedLayout={globalFeedLayout} />
+                ) : null}
+              </>
+            ) : null}
             </div>
           </div>
           {!externalFavoritesSidePanel ? (
@@ -9601,7 +9827,8 @@ export function ProfilePostsFeed({
           ) : null}
         </div>
       ) : (
-        displayPosts.map((post) => {
+        <>
+        {renderedPosts.map((post, index) => {
           const isDiscover = appearance === "discover";
           const isProfilePost = post.source === "post";
           const isJobRequestPost = post.source === "job_request";
@@ -9636,6 +9863,7 @@ export function ProfilePostsFeed({
                 globalFeedLayout={globalFeedLayout}
                 viewerLocation={viewerLocation}
                 isolateFocusedPost={isolateFocusedPost}
+                priority={index < 2}
               />
             );
           }
@@ -9669,6 +9897,7 @@ export function ProfilePostsFeed({
                   globalFeedLayout={globalFeedLayout}
                   viewerLocation={viewerLocation}
                   isolateFocusedPost={isolateFocusedPost}
+                  priority={index < 2}
                 />
               </div>
 
@@ -9696,7 +9925,19 @@ export function ProfilePostsFeed({
               )}
             </div>
           );
-        })
+        })}
+        {pagedFeed ? (
+          <>
+            <FeedLoadMoreSentinel
+              disabled={!canLoadMore || (feedFetching && visibleCount >= displayPosts.length)}
+              onVisible={loadMore}
+            />
+            {feedFetching && visibleCount >= FEED_PAGE_SIZE ? (
+              <FeedPostCardSkeleton globalFeedLayout={globalFeedLayout} />
+            ) : null}
+          </>
+        ) : null}
+        </>
       )}
 
       {reelsOpenPostId !== null ? (

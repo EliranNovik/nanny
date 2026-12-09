@@ -151,7 +151,7 @@ export async function fetchDiscoverOffersForYou(
   const needsCategoryScan = categoryFilter !== "all";
   const queryLimit = needsCategoryScan
     ? Math.min(Math.max(limit * 6, 200), 500)
-    : Math.max(1, Math.min(limit + 4, 500));
+    : Math.max(1, Math.min(Math.max(limit * 5, 100), 500));
   let query = supabase
     .from("profile_posts")
     .select(

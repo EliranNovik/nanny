@@ -43,6 +43,7 @@ import { HomeListingSortButton } from "@/components/discover/HomeListingSortButt
 
 const HOME_LISTING_GRID_CLASS =
   "grid grid-cols-1 gap-5 md:grid-cols-3 md:gap-x-5 md:gap-y-6 xl:grid-cols-4 min-[1440px]:grid-cols-5";
+const NEARBY_OFFER_KM = 45;
 
 function HomeListingCardSkeleton({
   tone,
@@ -225,13 +226,33 @@ function DiscoverNearbyOfferCard({
             : "w-[9.25rem] self-stretch md:aspect-[4/3] md:w-full md:self-auto",
         )}
       >
-        <img
-          src={listingImageUrl}
-          alt=""
-          className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-500 md:group-hover:scale-[1.04]"
-          loading="lazy"
-          decoding="async"
-        />
+        {postMediaUrl ? (
+          <>
+            <img
+              src={listingImageUrl}
+              alt=""
+              aria-hidden
+              className="absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-md"
+              loading="lazy"
+              decoding="async"
+            />
+            <img
+              src={listingImageUrl}
+              alt=""
+              className="relative z-[1] h-full w-full object-contain object-center"
+              loading="lazy"
+              decoding="async"
+            />
+          </>
+        ) : (
+          <img
+            src={listingImageUrl}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-500 md:group-hover:scale-[1.04]"
+            loading="lazy"
+            decoding="async"
+          />
+        )}
         <ListingImageSaveButton
           saved={saved}
           busy={saveBusy}
@@ -394,7 +415,7 @@ export function DiscoverHomeOffersForYou({
   const localCarouselRef = useRef<HTMLDivElement>(null);
   const carouselRef = carouselRefProp ?? localCarouselRef;
   const isAdmin = profile?.is_admin === true;
-  const offerLimit = isAdmin ? 200 : categoryFilter === "all" ? 10 : 80;
+  const offerLimit = isAdmin ? 200 : categoryFilter === "all" ? 24 : 80;
   const excludeUserId = isAdmin ? null : user?.id;
 
   const { data: savedOfferIds = new Set<string>() } = useQuery({
@@ -474,10 +495,44 @@ export function DiscoverHomeOffersForYou({
     staleTime: 60_000,
   });
 
-  const needFallback = fallbackToAllWhenEmpty && !isLoading && offers.length === 0;
+  const offerDistanceKm = (offer: DiscoverOfferForYou) => {
+    const lat = viewerLocation?.lat;
+    const lng = viewerLocation?.lng;
+    if (
+      offer.locationLat == null ||
+      offer.locationLng == null ||
+      typeof lat !== "number" ||
+      typeof lng !== "number" ||
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng)
+    ) {
+      return null;
+    }
+    return haversineDistanceKm(lat, lng, offer.locationLat, offer.locationLng);
+  };
+
+  const nearbyMatchedCount = offers.filter((offer) => {
+    if (
+      !offerMatchesCategoryFilter(
+        offer.categoryId,
+        offer.customCategory,
+        categoryFilter,
+        otherSubFilter,
+      )
+    ) {
+      return false;
+    }
+    const km = offerDistanceKm(offer);
+    return km != null && km <= NEARBY_OFFER_KM;
+  }).length;
+
+  const needFallback =
+    fallbackToAllWhenEmpty &&
+    !isLoading &&
+    (offers.length === 0 || nearbyMatchedCount < 2);
   const { data: fallbackOffers = [], isLoading: fallbackLoading } = useQuery({
-    queryKey: queryKeys.discoverOffersForYou(excludeUserId, 20, "all", null, viewerLocale),
-    queryFn: () => fetchDiscoverOffersForYou(excludeUserId, 20, "all", null, viewerLocale),
+    queryKey: queryKeys.discoverOffersForYou(excludeUserId, 24, "all", null, viewerLocale),
+    queryFn: () => fetchDiscoverOffersForYou(excludeUserId, 24, "all", null, viewerLocale),
     staleTime: 60_000,
     enabled: needFallback,
   });
@@ -491,9 +546,19 @@ export function DiscoverHomeOffersForYou({
         otherSubFilter,
       ),
     );
-    if (matched.length > 0 || !fallbackToAllWhenEmpty) return matched;
-    return fallbackOffers;
-  }, [offers, fallbackOffers, categoryFilter, otherSubFilter, fallbackToAllWhenEmpty]);
+    if (!fallbackToAllWhenEmpty) return matched;
+    if (nearbyMatchedCount >= 2) return matched;
+    const seen = new Set(matched.map((offer) => offer.id));
+    const extras = fallbackOffers.filter((offer) => !seen.has(offer.id));
+    return [...matched, ...extras];
+  }, [
+    offers,
+    fallbackOffers,
+    categoryFilter,
+    otherSubFilter,
+    fallbackToAllWhenEmpty,
+    nearbyMatchedCount,
+  ]);
 
   const filteredOffers = useMemo(() => {
     const lat = viewerLocation?.lat;

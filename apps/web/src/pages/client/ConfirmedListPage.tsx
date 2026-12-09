@@ -1090,11 +1090,7 @@ function LiveRequestHero({
 
   const headlineMobile = acceptedLead
     ? "Connected"
-    : freelancersLoading && freelancers.length === 0
-      ? "Searching…"
-      : freelancers.length === 0
-        ? "Searching…"
-        : "Connecting…";
+    : "Finding nearby helpers";
 
   const insights = acceptedLead
     ? []

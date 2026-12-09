@@ -36,6 +36,9 @@ import { cn } from "@/lib/utils";
 import { categoryIllustrationSrc } from "@/lib/discoverCategoryTileIcons";
 import { useLiveJobCounts } from "@/hooks/data/useLiveJobCounts";
 import { queryKeys } from "@/hooks/data/keys";
+import { liveRequestPath } from "@/lib/jobRequestShare";
+import { writeLiveRequestCache } from "@/lib/liveRequestCache";
+import { fetchJobRequestForFeedById } from "@/lib/fetchJobRequestForFeed";
 import { getLocationDataFromGps } from "@/lib/location";
 import { roleAccountVerifyPath } from "@/lib/kyc";
 import {
@@ -55,6 +58,7 @@ import {
   chipLabel,
   followUpOptionLabel,
   followUpPrompt,
+  formatFollowUpValue,
   submitCreateJobRequest,
   taskSummaryFromDraft,
   type FollowUpAnswers,
@@ -285,7 +289,7 @@ export default function CreateJobPage() {
   const [composeMedia, setComposeMedia] = useState<CreateJobMediaDraft[]>([]);
   const [aiWriterOpen, setAiWriterOpen] = useState(false);
   const [verifyEmailOpen, setVerifyEmailOpen] = useState(false);
-  const [editingReview, setEditingReview] = useState<"task" | "when" | "budget" | null>(null);
+  const [editingReview, setEditingReview] = useState<string | null>(null);
   const mediaInputRef = useRef<HTMLInputElement>(null);
   const descriptionTextareaRef = useRef<HTMLTextAreaElement>(null);
   const previewCreatedAtRef = useRef(new Date().toISOString());
@@ -739,26 +743,30 @@ export default function CreateJobPage() {
         queryClient.invalidateQueries({ queryKey: queryKeys.community }),
         queryClient.invalidateQueries({ queryKey: ["liveJobCounts"] }),
       ]);
-      navigate(`/client/jobs/${result.jobId}/live`, {
+      const seededJob = {
+        id: result.jobId,
+        client_id: user.id,
+        status: "notifying",
+        service_type: seededPayload.service_type,
+        service_details: seededPayload.service_details,
+        location_city: seededPayload.location_city,
+        location_lat: seededPayload.location_lat ?? jobData.location_lat ?? null,
+        location_lng: seededPayload.location_lng ?? jobData.location_lng ?? null,
+        notes: typeof seededPayload.notes === "string" ? seededPayload.notes : jobData.additional_notes.trim() || null,
+        when_timeframe: seededPayload.when_timeframe,
+        budget_min: seededPayload.budget_min ?? null,
+        budget_max: seededPayload.budget_max ?? null,
+        budget_rate_type: seededPayload.budget_rate_type ?? jobData.budget_rate_type,
+        created_at: new Date().toISOString(),
+      };
+      writeLiveRequestCache(result.jobId, seededJob, []);
+      void fetchJobRequestForFeedById(result.jobId, user.id).then((post) => {
+        if (!post) return;
+        queryClient.setQueryData(queryKeys.jobRequestById(result.jobId, user.id), post);
+      });
+      navigate(liveRequestPath(result.jobId), {
         replace: true,
-        state: {
-          job: {
-            id: result.jobId,
-            client_id: user.id,
-            status: "notifying",
-            service_type: seededPayload.service_type,
-            service_details: seededPayload.service_details,
-            location_city: seededPayload.location_city,
-            location_lat: seededPayload.location_lat ?? jobData.location_lat ?? null,
-            location_lng: seededPayload.location_lng ?? jobData.location_lng ?? null,
-            notes: typeof seededPayload.notes === "string" ? seededPayload.notes : jobData.additional_notes.trim() || null,
-            when_timeframe: seededPayload.when_timeframe,
-            budget_min: seededPayload.budget_min ?? null,
-            budget_max: seededPayload.budget_max ?? null,
-            budget_rate_type: seededPayload.budget_rate_type ?? jobData.budget_rate_type,
-            created_at: new Date().toISOString(),
-          },
-        },
+        state: { job: seededJob },
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : t("createJob.errors.failed");
@@ -1474,6 +1482,30 @@ export default function CreateJobPage() {
 
                 {[
                   { id: "task" as const, label: t("createJob.review.task"), value: taskSummary },
+                  ...requiredFollowUps.flatMap((followUp) => {
+                    if (followUp.kind === "addresses") {
+                      const from = jobData.service_details.from_address?.trim() || "";
+                      const to = jobData.service_details.to_address?.trim() || "";
+                      const value = [from, to].filter(Boolean).join(" → ");
+                      if (!value) return [];
+                      return [
+                        {
+                          id: `follow-${followUp.key}` as const,
+                          label: followUpPrompt(followUp.key),
+                          value,
+                        },
+                      ];
+                    }
+                    const raw = jobData.follow_up[followUp.key];
+                    if (!followUpValueFilled(raw) || raw == null) return [];
+                    return [
+                      {
+                        id: `follow-${followUp.key}` as const,
+                        label: followUpPrompt(followUp.key),
+                        value: formatFollowUpValue(raw),
+                      },
+                    ];
+                  }),
                   { id: "when" as const, label: t("createJob.review.when"), value: whenSummary },
                   { id: "budget" as const, label: t("createJob.review.budget"), value: budgetSummary },
                 ].map((row) => (
@@ -1489,7 +1521,9 @@ export default function CreateJobPage() {
                       <button
                         type="button"
                         className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
-                        onClick={() => setEditingReview((cur) => (cur === row.id ? null : row.id))}
+                        onClick={() =>
+                          setEditingReview((cur) => (cur === row.id ? null : row.id))
+                        }
                         aria-label={t("createJob.savedLocation.change")}
                       >
                         <Pencil className="h-4 w-4" />
@@ -1497,7 +1531,7 @@ export default function CreateJobPage() {
                     </div>
                     {editingReview === row.id ? (
                       <div className="mt-4">
-                        {row.id === "task"
+                        {row.id === "task" || row.id.startsWith("follow-")
                           ? renderNeedFields({ hideMedia: true, hideDescription: true })
                           : renderWhenBudget(true)}
                       </div>

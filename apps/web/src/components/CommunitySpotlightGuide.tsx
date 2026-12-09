@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/context/AuthContext";
@@ -10,6 +11,16 @@ import {
   setCommunitySpotlightSessionActive,
 } from "@/lib/featureAnnouncements";
 import { profileHasCurrentLegalAcceptance } from "@/lib/legalAcceptance";
+import { fetchUserHasPostedListings } from "@/lib/userHasPostedListings";
+
+const NEW_USER_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
+
+function isRecentlyJoined(createdAt?: string | null) {
+  if (!createdAt) return false;
+  const createdMs = new Date(createdAt).getTime();
+  if (!Number.isFinite(createdMs)) return false;
+  return Date.now() - createdMs < NEW_USER_WINDOW_MS;
+}
 
 const HIDDEN_ON = [
   "/onboarding",
@@ -54,12 +65,34 @@ export function CommunitySpotlightGuide() {
     return () => window.removeEventListener(COMMUNITY_WELCOME_CLOSED_EVENT, bump);
   }, []);
 
+  const { data: hasListings, isFetched: listingsFetched } = useQuery({
+    queryKey: ["user-has-posted-listings", user?.id],
+    enabled: Boolean(user?.id),
+    staleTime: 60_000,
+    queryFn: () => fetchUserHasPostedListings(user!.id),
+  });
+
+  useEffect(() => {
+    if (!user?.id || !hasListings) return;
+    closeCommunitySpotlight(user.id);
+    setCommunitySpotlightSessionActive(false);
+    setStep(null);
+  }, [hasListings, user?.id]);
+
   const isFreelancer = profile?.role === "freelancer";
   const isClient = profile?.role === "client";
   const hidden = HIDDEN_ON.some((path) => pathname.startsWith(path));
   const pending = !!user?.id && isCommunitySpotlightPending(user.id);
   const legalOk = !!profile && profileHasCurrentLegalAcceptance(profile);
-  const ready = (isClient || isFreelancer) && pending && legalOk && !hidden && revision >= 0;
+  const ready =
+    (isClient || isFreelancer) &&
+    pending &&
+    legalOk &&
+    !hidden &&
+    listingsFetched &&
+    !hasListings &&
+    isRecentlyJoined(user?.created_at) &&
+    revision >= 0;
   const home = isFreelancer ? "/freelancer/home" : "/client/home";
 
   const steps = useMemo<GuideStep[]>(

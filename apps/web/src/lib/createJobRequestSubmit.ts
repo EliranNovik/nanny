@@ -192,7 +192,7 @@ function optionLabel(id: string): string {
   return REQUEST_HELP_OPTION_LABELS[id] ?? id.replace(/_/g, " ");
 }
 
-function formatFollowUpValue(value: string | string[]): string {
+export function formatFollowUpValue(value: string | string[]): string {
   const parts = Array.isArray(value) ? value : [value];
   return parts
     .map((part) => optionLabel(part.trim()))

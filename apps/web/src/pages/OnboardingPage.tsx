@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { flushSync } from "react-dom";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
@@ -13,7 +13,7 @@ import {
   normalizeAppLocale,
 } from "@/i18n";
 import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
-import { AppBootSplashLogo } from "@/components/AppBootSplash";
+import { AppBootSplash, AppBootSplashLogo } from "@/components/AppBootSplash";
 import { CreateJobCityAutocomplete } from "@/components/CreateJobCityAutocomplete";
 import { cn } from "@/lib/utils";
 import { GoogleIcon } from "@/components/BrandIcons";
@@ -89,7 +89,7 @@ export default function OnboardingPage({
   /** Prefix input ids when more than one onboarding form is on the page. */
   idPrefix?: string;
 }) {
-  const { user, profile, loading: authLoading, refreshProfile, applyProfile } = useAuth();
+  const { user, profile, loading: authLoading, profileResolved, refreshProfile, applyProfile } = useAuth();
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -246,6 +246,7 @@ export default function OnboardingPage({
         }
 
         if (existingProfile) {
+          applyProfile(existingProfile);
           setProfileChecked(true);
           setCheckingProfile(false);
           clearPendingProfile();
@@ -347,12 +348,29 @@ export default function OnboardingPage({
   ]);
 
   useEffect(() => {
-    if (!user || profile || authLoading || checkingProfile || step !== "account") return;
+    if (
+      !user ||
+      profile ||
+      authLoading ||
+      checkingProfile ||
+      !profileChecked ||
+      step !== "account"
+    ) {
+      return;
+    }
     setStep(stepAfterAccount());
-  }, [user, profile, authLoading, checkingProfile, step, roleLocked, role]);
+  }, [user, profile, authLoading, checkingProfile, profileChecked, step, roleLocked, role]);
 
   const hasPendingSignup =
     Boolean(user && !profile && readPendingProfile()) && !error;
+  const oauthReturnPending =
+    typeof window !== "undefined" &&
+    (window.location.hash.includes("access_token=") ||
+      new URLSearchParams(window.location.search).has("code"));
+  const waitingForExistingAccount =
+    Boolean(user && !profile && (!profileResolved || !profileChecked || checkingProfile)) &&
+    !hasPendingSignup &&
+    !completingSignup;
 
   useEffect(() => {
     if (!(authLoading || completingSignup || checkingProfile || hasPendingSignup)) {
@@ -368,13 +386,40 @@ export default function OnboardingPage({
     };
   }, [authLoading, completingSignup, checkingProfile, hasPendingSignup]);
 
-  // Show loading while checking authentication or finishing post-email signup
+  if (profile && !embedded) {
+    const target = needsKycVerification(profile)
+      ? "/onboarding/verify"
+      : roleHomePath(profile.role);
+    return <Navigate to={target} replace />;
+  }
+
+  // Keep the boot splash up for existing-account sign-in so the onboarding
+  // form never paints before we know this user already has a profile.
   if (
     authLoading ||
-    completingSignup ||
-    checkingProfile ||
-    hasPendingSignup
+    waitingForExistingAccount ||
+    (oauthReturnPending && (!user || !profileResolved))
   ) {
+    return embedded ? (
+      <div className="flex min-h-full items-center justify-center bg-[#FAF6EF] dark:bg-[#09090b]">
+        <AppBootSplashLogo />
+      </div>
+    ) : (
+      <AppBootSplash />
+    );
+  }
+
+  // Show loading while finishing post-email signup
+  if (completingSignup || checkingProfile || hasPendingSignup) {
+    if (setupPhase === 0) {
+      return embedded ? (
+        <div className="flex min-h-full items-center justify-center bg-[#FAF6EF] dark:bg-[#09090b]">
+          <AppBootSplashLogo />
+        </div>
+      ) : (
+        <AppBootSplash />
+      );
+    }
     return (
       <div className={cn("flex flex-col", embedded ? "min-h-full bg-[#FAF6EF] dark:bg-[#09090b]" : "min-h-screen bg-slate-50/50 bg-white dark:bg-background")}>
         {embedded ? null : <OnboardingTopBar />}
@@ -389,11 +434,9 @@ export default function OnboardingPage({
                 />
               </div>
               <p className="text-sm text-muted-foreground">
-                {setupPhase === 0
-                  ? t("onboarding.settingUpConnecting", { defaultValue: "Connecting…" })
-                  : setupPhase === 1
-                    ? t("onboarding.settingUpSaving", { defaultValue: "Saving your profile…" })
-                    : t("onboarding.settingUpReady", { defaultValue: "Almost ready…" })}
+                {setupPhase === 1
+                  ? t("onboarding.settingUpSaving", { defaultValue: "Saving your profile…" })
+                  : t("onboarding.settingUpReady", { defaultValue: "Almost ready…" })}
               </p>
             </div>
           </div>

@@ -35,6 +35,8 @@ type ShareLinkModalProps = {
   text: string;
   autoCopied?: boolean;
   preview?: ShareLinkPreview | null;
+  /** Fires on an explicit copy or outbound share, not on auto-copy when the dialog opens. */
+  onShared?: () => void;
 };
 
 export function ShareLinkModal({
@@ -45,6 +47,7 @@ export function ShareLinkModal({
   text,
   autoCopied = false,
   preview = null,
+  onShared,
 }: ShareLinkModalProps) {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(autoCopied);
@@ -77,13 +80,17 @@ export function ShareLinkModal({
     const ok = await copyTextToClipboard(url);
     if (ok) {
       setCopied(true);
+      onShared?.();
     }
   }
 
   async function handleNativeShare() {
     if (!canNativeShare) return;
     const native = await shareViaNativeSheet({ title, text, url });
-    if (native === "shared") onOpenChange(false);
+    if (native === "shared") {
+      onShared?.();
+      onOpenChange(false);
+    }
   }
 
   const socialTargets = [
@@ -241,6 +248,7 @@ export function ShareLinkModal({
                     href={item.href}
                     target={item.key === "email" ? undefined : "_blank"}
                     rel={item.key === "email" ? undefined : "noopener noreferrer"}
+                    onClick={() => onShared?.()}
                     className="flex flex-col items-center gap-2 rounded-2xl py-1 text-zinc-700 transition hover:opacity-80 active:scale-[0.96] dark:text-zinc-200"
                   >
                     <span

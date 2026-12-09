@@ -86,11 +86,18 @@ function serviceDetailRows(
   // Prefer curated suggestion / follow-up chips from the mobile request flow.
   const suggestionChips = requestHelpSuggestionChips(serviceType, details);
   if (suggestionChips.length > 0) {
+    const grouped = new Map<IsolatedFeedDetailKind, string[]>();
     for (const chip of suggestionChips) {
+      const kind = kindForServiceKey(chip.key);
+      const list = grouped.get(kind) ?? [];
+      list.push(chip.label);
+      grouped.set(kind, list);
+    }
+    for (const [kind, labels] of grouped) {
       rows.push({
-        key: `sd-${chip.key}`,
-        kind: kindForServiceKey(chip.key),
-        value: chip.label,
+        key: `sd-${kind}`,
+        kind,
+        value: labels.join(", "),
       });
     }
     return rows;

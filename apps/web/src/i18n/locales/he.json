@@ -412,7 +412,7 @@
     "titles": {
       "default": "פרסמו בקשה",
       "step1": "קטגוריה",
-      "step2": "במה צריך עזרה",
+      "step2": "במה אתם צריכים עזרה?",
       "step3": "מתי ותקציב",
       "step4": "סקירה ומקום"
     },
@@ -609,7 +609,14 @@
       "community": "תארו על מה אתם רוצים לדבר..."
     },
     "requestHelp": { "categoryLabel": "במה אתם צריכים עזרה?" },
-    "offerService": { "categoryLabel": "איזה שירות אתם מציעים?" },
+    "offerService": {
+      "categoryLabel": "איזה שירות אתם מציעים?",
+      "chooseCategory": "בחרו קטגוריה",
+      "tapToChange": "הקישו לשינוי",
+      "panelTitle": "במה אתם יכולים לעזור?",
+      "popular": "פופולרי",
+      "moreHelp": "עזרה נוספת"
+    },
     "event": {
       "nameLabel": "שם האירוע",
       "namePlaceholder": "לדוגמה: מפגש קהילתי, פיקניק, מיטאפ",
@@ -706,7 +713,10 @@
   "confirmedLive": {
     "live": "חי",
     "requestLive": "הבקשה שלכם באוויר",
-    "statusNotify": "שולחים התראה לעוזרים קרובים ב{{category}} — וגם לאחרים…",
+    "statusNotify": "שולחים התראה לעוזרים קרובים ב{{category}}",
+    "statusWait": "עוזרים בדרך כלל עונים תוך כמה דקות. נציג אותם כאן ברגע שהם מאשרים.",
+    "timerHint": "הזמן שעבר מאז הפרסום. עוזרים בדרך כלל עונים תוך כמה דקות.",
+    "liveHint": "עוזרים קרובים יכולים לראות את הבקשה עכשיו",
     "statusVisible": "עוזרים {{place}} וגם רחוק יותר יכולים לראות את הבקשה",
     "statusSoon": "נציג אותם כאן ברגע שמישהו יאשר",
     "nearCity": "ליד {{city}}",
@@ -772,6 +782,7 @@
     "findHelpers": "מצא עוזרים",
     "findRequests": "מצא בקשות",
     "startRequest": "התחל בקשה",
+    "startOffer": "התחל הצעה",
     "goLive": "עלה לשידור חי",
     "sharePost": "שתף פוסט",
     "savedProfiles": "פרופילים שמורים",

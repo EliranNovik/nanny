@@ -327,8 +327,8 @@ export const globalFeedCardSurfaceClass =
 
 /**
  * Card surface by media presence:
- * - Light desktop: flat white (no shadow); mobile text-only keep a soft shadow
- * - Dark: media posts sit flush on the grey page (no box); text-only keep a boxed surface
+ * - Light: white card; mobile text-only keep a soft shadow so the body still reads
+ * - Dark: flush on the page (no grey box) so like/comment/share match media posts
  */
 export function globalFeedCardSurfaceForMedia(hasMedia: boolean): string {
   if (hasMedia) {
@@ -337,7 +337,7 @@ export function globalFeedCardSurfaceForMedia(hasMedia: boolean): string {
   return cn(
     "bg-white shadow-none md:shadow-none md:ring-0",
     "max-md:shadow-[0_8px_28px_-12px_rgba(15,23,42,0.18)] max-md:ring-1 max-md:ring-black/[0.04]",
-    "dark:bg-zinc-800/80 dark:shadow-none dark:ring-0 md:dark:bg-zinc-900",
+    "dark:bg-transparent dark:shadow-none dark:ring-0",
   );
 }
 
@@ -828,7 +828,7 @@ export function globalFeedMobileCardClassForMedia(hasMedia: boolean): string {
   return cn(
     "max-md:mb-4 max-md:w-full max-md:overflow-hidden max-md:rounded-2xl",
     "max-md:bg-white max-md:shadow-[0_8px_24px_-10px_rgba(15,23,42,0.16)] max-md:ring-1 max-md:ring-black/[0.04]",
-    "dark:max-md:bg-[#2c2c2e] dark:max-md:shadow-none dark:max-md:ring-0",
+    "dark:max-md:bg-transparent dark:max-md:shadow-none dark:max-md:ring-0",
   );
 }
 
@@ -869,11 +869,8 @@ export function globalFeedMobilePostTypeBadgeClass(typeId: string): string {
 export const globalFeedMobileEngagementRowClass =
   "max-md:rounded-none max-md:bg-white dark:max-md:bg-[#2c2c2e]";
 
-export function globalFeedMobileEngagementRowClassForMedia(hasMedia: boolean): string {
-  if (hasMedia) {
-    return "max-md:rounded-none max-md:bg-white dark:max-md:bg-transparent";
-  }
-  return globalFeedMobileEngagementRowClass;
+export function globalFeedMobileEngagementRowClassForMedia(_hasMedia: boolean): string {
+  return "max-md:rounded-none max-md:bg-white dark:max-md:bg-transparent";
 }
 
 /** Mobile comments bottom sheet shell. */

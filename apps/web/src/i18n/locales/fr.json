@@ -412,7 +412,7 @@
     "titles": {
       "default": "Publier votre demande",
       "step1": "Catégorie",
-      "step2": "De quoi avez-vous besoin",
+      "step2": "De quelle aide avez-vous besoin ?",
       "step3": "Quand et budget",
       "step4": "Vérification et lieu"
     },
@@ -609,7 +609,14 @@
       "community": "Décrivez ce dont vous voulez parler..."
     },
     "requestHelp": { "categoryLabel": "De quoi avez-vous besoin ?" },
-    "offerService": { "categoryLabel": "Quel service proposez-vous ?" },
+    "offerService": {
+      "categoryLabel": "Quel service proposez-vous ?",
+      "chooseCategory": "Choisir une catégorie",
+      "tapToChange": "Appuyer pour changer",
+      "panelTitle": "En quoi pouvez-vous aider ?",
+      "popular": "Populaires",
+      "moreHelp": "Plus d'aide"
+    },
     "event": {
       "nameLabel": "Nom de l'événement",
       "namePlaceholder": "Ex. Rassemblement, Pique-nique, Rencontre",
@@ -706,7 +713,10 @@
   "confirmedLive": {
     "live": "En direct",
     "requestLive": "Votre demande est en ligne",
-    "statusNotify": "Notification des aides {{category}} à proximité — et d’autres aussi…",
+    "statusNotify": "Notification des aides {{category}} à proximité",
+    "statusWait": "Les aides répondent généralement en quelques minutes. Elles apparaîtront ici dès qu’elles confirment.",
+    "timerHint": "Temps écoulé depuis la publication. Les aides répondent généralement en quelques minutes.",
+    "liveHint": "Les aides à proximité voient cette demande maintenant",
     "statusVisible": "Les aides {{place}} et plus loin voient votre demande",
     "statusSoon": "Ils apparaîtront ici dès qu’une personne confirme",
     "nearCity": "près de {{city}}",
@@ -772,6 +782,7 @@
     "findHelpers": "Trouver des assistants",
     "findRequests": "Trouver des demandes",
     "startRequest": "Créer une demande",
+    "startOffer": "Proposer une offre",
     "goLive": "Passer en direct",
     "sharePost": "Partager un post",
     "savedProfiles": "Profils enregistrés",

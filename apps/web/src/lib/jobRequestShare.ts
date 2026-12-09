@@ -23,16 +23,23 @@ export type JobRequestSharePayload = {
   text: string;
 };
 
-/** Canonical public share path for an open help request. */
-export function globalJobRequestSharePath(jobId: string): string {
-  const cleanId = parseProfilePostShareId(jobId) ?? jobId.trim();
-  return `/requests/${encodeURIComponent(cleanId)}`;
+function cleanJobRequestId(jobId: string): string {
+  return parseProfilePostShareId(jobId) ?? jobId.trim();
 }
 
-/** In-app isolated open-request page. */
+/** Canonical public share path for an open help request. */
+export function globalJobRequestSharePath(jobId: string): string {
+  return `/requests/${encodeURIComponent(cleanJobRequestId(jobId))}`;
+}
+
+/** In-app isolated open-request page (same canonical path as the public share URL). */
 export function isolatedOpenRequestPath(jobId: string): string {
-  const cleanId = parseProfilePostShareId(jobId) ?? jobId.trim();
-  return `/open-requests/${encodeURIComponent(cleanId)}`;
+  return globalJobRequestSharePath(jobId);
+}
+
+/** In-app live radar page for the request owner. */
+export function liveRequestPath(jobId: string): string {
+  return `/requests/${encodeURIComponent(cleanJobRequestId(jobId))}/live`;
 }
 
 /** In-app path to open a help request focused in the global feed. */

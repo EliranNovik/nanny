@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Banknote,
   ChevronDown,
@@ -78,6 +78,14 @@ export function AnimatedProfileRing({
   const gradientId = useId().replace(/:/g, "");
   const dark = useDarkMode();
   const [frame, setFrame] = useState({ progress: 0, ripple: 0, rotation: -90 });
+  const photoSrc = photoUrl ? avatarUrl.profile(photoUrl) : "";
+  const imgRef = useRef<HTMLImageElement>(null);
+  const [photoLoaded, setPhotoLoaded] = useState(false);
+
+  useLayoutEffect(() => {
+    const el = imgRef.current;
+    setPhotoLoaded(Boolean(el && el.complete && el.naturalWidth > 0));
+  }, [photoSrc]);
 
   useEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -186,13 +194,27 @@ export function AnimatedProfileRing({
         }}
       >
         {photoUrl ? (
-          <img
-            src={(size > 140 ? avatarUrl.lg : avatarUrl.md)(photoUrl)}
-            alt={name}
-            className="h-full w-full object-cover"
-            decoding="async"
-            fetchPriority="high"
-          />
+          <>
+            {!photoLoaded ? (
+              <span
+                className="absolute inset-0 animate-pulse bg-zinc-200 dark:bg-zinc-700"
+                aria-hidden
+              />
+            ) : null}
+            <img
+              ref={imgRef}
+              src={photoSrc}
+              alt=""
+              className={cn(
+                "h-full w-full object-cover transition-opacity duration-200",
+                photoLoaded ? "opacity-100" : "opacity-0",
+              )}
+              decoding="async"
+              loading="eager"
+              fetchPriority="high"
+              onLoad={() => setPhotoLoaded(true)}
+            />
+          </>
         ) : (
           <span className="flex h-full items-center justify-center text-3xl font-black text-white">
             {name.charAt(0).toUpperCase()}

@@ -29,6 +29,7 @@ import {
   Bell,
   Bot,
   ChevronDown,
+  ChevronRight,
   LogOut,
   Pencil,
   Search,
@@ -103,6 +104,16 @@ import { useDesktopSidePanel } from "@/context/DesktopSidePanelContext";
 import { isDesktopSidePanelExcludedRoute } from "@/components/nav/DesktopSidePanel";
 import { AdminHeaderMenuButton } from "@/components/nav/AdminHeaderMenuButton";
 import { useAuthenticatedShellLayout } from "@/hooks/useAuthenticatedShellLayout";
+import { useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "@/hooks/data/keys";
+import {
+  ComposeModal,
+  type ProfileSnippet,
+} from "@/components/profile/ProfilePostsFeed";
+import {
+  GLOBAL_POSTS_PATH,
+  globalProfilePostFeedPath,
+} from "@/lib/profilePostShare";
 
 /** Tab icons: outline when inactive, filled when active. */
 function bottomNavTabGlyphClass(isActive: boolean) {
@@ -188,25 +199,26 @@ const plusMenuPanelClassName = cn(
   "md:bottom-[68px] md:w-[17rem]",
 );
 
-const plusMenuItemsClassName = "relative z-[2] flex flex-col gap-1 p-2 md:gap-0.5 md:p-1.5";
+const plusMenuItemsClassName = "relative z-[2] flex flex-col gap-1.5 p-2 md:gap-1 md:p-1.5";
 
 const plusMenuItemClassName = cn(
-  "flex w-full items-center gap-4 rounded-2xl px-4 py-4 text-left",
-  "text-[17px] font-bold leading-snug tracking-tight text-zinc-800",
+  "flex w-full items-center gap-3 rounded-full px-3.5 py-2.5 text-left",
+  "text-[15px] font-bold leading-none tracking-tight text-zinc-800",
   "transition-[background,transform,color] duration-150",
   "hover:bg-zinc-900/[0.05] active:scale-[0.985] active:bg-zinc-900/[0.08]",
   "dark:text-zinc-100 dark:hover:bg-white/[0.07] dark:active:bg-white/[0.1]",
-  "md:gap-3 md:rounded-xl md:px-3.5 md:py-2.5 md:text-[14px] md:font-medium",
+  "md:gap-2.5 md:px-3 md:py-2 md:text-[13px] md:font-medium",
 );
 
 const plusMenuIconWrapClassName = cn(
-  "flex h-12 w-12 shrink-0 items-center justify-center rounded-full",
+  "flex h-10 w-10 shrink-0 items-center justify-center rounded-full",
   "bg-zinc-900/[0.06] shadow-[inset_0_1px_0_hsl(0_0%_100%_/0.35)]",
   "dark:bg-white/[0.1] dark:shadow-[inset_0_1px_0_hsl(0_0%_100%_/0.08)]",
   "md:h-9 md:w-9",
 );
 
-const plusMenuIconClassName = "h-6 w-6 text-zinc-600 dark:text-zinc-300 md:h-[1.125rem] md:w-[1.125rem]";
+const plusMenuIconClassName = "h-5 w-5 text-zinc-600 dark:text-zinc-300 md:h-[1.125rem] md:w-[1.125rem]";
+const plusMenuChevronClassName = "ms-auto h-4 w-4 shrink-0 rtl-flip-icon opacity-70 md:h-3.5 md:w-3.5";
 
 export function BottomNav() {
   const { profile, loading, user, signOut } = useAuth();
@@ -226,6 +238,9 @@ export function BottomNav() {
   const [appMenuHelpOthersOpen, setAppMenuHelpOthersOpen] = useState(false);
   const [appMenuNeedHelpOpen, setAppMenuNeedHelpOpen] = useState(false);
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
+  const [composeOpen, setComposeOpen] = useState(false);
+  const [composeInitialPostTypeId, setComposeInitialPostTypeId] = useState<string | null>(null);
+  const queryClient = useQueryClient();
   const [desktopSearchOpen, setDesktopSearchOpen] = useState(false);
   const [adminAccountMenuOpen, setAdminAccountMenuOpen] = useState(false);
   const [brandMenuOpen, setBrandMenuOpen] = useState(false);
@@ -377,11 +392,68 @@ export function BottomNav() {
     navigate(headerBackHomeFallback);
   };
 
-  const handleCommunityFeedCompose = () => {
-    const params = new URLSearchParams(location.search);
-    params.set("compose", "1");
-    navigate({ pathname: location.pathname, search: params.toString() });
+  const composeAuthorProfile: ProfileSnippet | null = user
+    ? {
+        id: user.id,
+        full_name: profile?.full_name ?? null,
+        photo_url: profile?.photo_url ?? null,
+      }
+    : null;
+
+  const openSharePostCompose = () => {
+    setPlusMenuOpen(false);
+    if (!user) return;
+    guardKycAction("share_post", () => {
+      setComposeInitialPostTypeId(null);
+      setComposeOpen(true);
+    });
   };
+
+  const openStartOfferCompose = () => {
+    setPlusMenuOpen(false);
+    if (!user) return;
+    guardKycAction("share_post", () => {
+      setComposeInitialPostTypeId("offer_service");
+      setComposeOpen(true);
+    });
+  };
+
+  const handleCommunityFeedCompose = () => {
+    openSharePostCompose();
+  };
+
+  const handleSharePostPosted = (postId?: string) => {
+    setComposeOpen(false);
+    setComposeInitialPostTypeId(null);
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.community,
+      refetchType: "active",
+    });
+    const onFeed = location.pathname === GLOBAL_POSTS_PATH;
+    if (onFeed) {
+      if (!postId) return;
+      const next = new URLSearchParams(location.search);
+      next.delete("compose");
+      next.set("post", postId);
+      navigate({ pathname: GLOBAL_POSTS_PATH, search: next.toString() }, { replace: true });
+      return;
+    }
+    navigate(postId ? globalProfilePostFeedPath(postId) : GLOBAL_POSTS_PATH);
+  };
+
+  const SharePostComposeModal = composeAuthorProfile ? (
+    <ComposeModal
+      key={composeInitialPostTypeId ?? "community"}
+      open={composeOpen}
+      onClose={() => {
+        setComposeOpen(false);
+        setComposeInitialPostTypeId(null);
+      }}
+      onPosted={handleSharePostPosted}
+      authorProfile={composeAuthorProfile}
+      initialPostTypeId={composeInitialPostTypeId}
+    />
+  ) : null;
 
   useEffect(() => {
     if (previousPathnameRef.current !== location.pathname) {
@@ -430,6 +502,7 @@ export function BottomNav() {
         mobileSearchOpen)) ||
     (isCommunityFeedPage && communityFeedOverlayOpen) ||
     /^\/open-requests\/[^/]+$/.test(pathnameNorm) ||
+    /^\/requests\/[^/]+$/.test(pathnameNorm) ||
     /^\/offers\/[^/]+$/.test(pathnameNorm) ||
     (!isMdUp &&
       (/^\/messages\/[^/]+$/.test(pathnameNorm) ||
@@ -883,16 +956,61 @@ export function BottomNav() {
       <button
         type="button"
         role="menuitem"
-        className={plusMenuItemClassName}
+        className={cn(
+          plusMenuItemClassName,
+          "bg-orange-100 text-orange-800 shadow-none",
+          "hover:bg-orange-200/80 hover:text-orange-900 active:bg-orange-200",
+          "dark:bg-orange-500/15 dark:text-orange-200 dark:hover:bg-orange-500/25 dark:hover:text-orange-100",
+        )}
         onClick={() => {
           setPlusMenuOpen(false);
-          navigate("/community/feed?compose=1");
+          navigate("/client/create?postType=request_help");
         }}
+      >
+        <span
+          className={cn(
+            plusMenuIconWrapClassName,
+            "bg-orange-500/15 shadow-none dark:bg-orange-400/20",
+          )}
+        >
+          <Zap className="h-5 w-5 text-orange-600 dark:text-orange-300 md:h-[1.125rem] md:w-[1.125rem]" strokeWidth={2.5} aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">{t("nav.startRequest")}</span>
+        <ChevronRight className={cn(plusMenuChevronClassName, "text-orange-500 dark:text-orange-300")} strokeWidth={2.4} aria-hidden />
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        className={cn(
+          plusMenuItemClassName,
+          "bg-emerald-100 text-emerald-800 shadow-none",
+          "hover:bg-emerald-200/80 hover:text-emerald-900 active:bg-emerald-200",
+          "dark:bg-emerald-500/15 dark:text-emerald-200 dark:hover:bg-emerald-500/25 dark:hover:text-emerald-100",
+        )}
+        onClick={openStartOfferCompose}
+      >
+        <span
+          className={cn(
+            plusMenuIconWrapClassName,
+            "bg-emerald-500/15 shadow-none dark:bg-emerald-400/20",
+          )}
+        >
+          <HeartHandshake className="h-5 w-5 text-emerald-600 dark:text-emerald-300 md:h-[1.125rem] md:w-[1.125rem]" strokeWidth={2.25} aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">{t("nav.startOffer", { defaultValue: "Start an offer" })}</span>
+        <ChevronRight className={cn(plusMenuChevronClassName, "text-emerald-600 dark:text-emerald-300")} strokeWidth={2.4} aria-hidden />
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        className={plusMenuItemClassName}
+        onClick={openSharePostCompose}
       >
         <span className={plusMenuIconWrapClassName}>
           <PenSquare className={plusMenuIconClassName} strokeWidth={2.25} aria-hidden />
         </span>
-        <span>{t("nav.sharePost")}</span>
+        <span className="min-w-0 flex-1">{t("nav.sharePost")}</span>
+        <ChevronRight className={plusMenuChevronClassName} strokeWidth={2.4} aria-hidden />
       </button>
       {profile?.role === "client" && (
         <button
@@ -907,23 +1025,8 @@ export function BottomNav() {
           <span className={plusMenuIconWrapClassName}>
             <UsersRound className={plusMenuIconClassName} strokeWidth={2.25} aria-hidden />
           </span>
-          <span>{t("nav.findHelpers")}</span>
-        </button>
-      )}
-      {profile?.role === "client" && (
-        <button
-          type="button"
-          role="menuitem"
-          className={plusMenuItemClassName}
-          onClick={() => {
-            setPlusMenuOpen(false);
-            navigate("/client/create?postType=request_help");
-          }}
-        >
-          <span className={plusMenuIconWrapClassName}>
-            <Zap className={plusMenuIconClassName} strokeWidth={2.5} aria-hidden />
-          </span>
-          <span>{t("nav.startRequest")}</span>
+          <span className="min-w-0 flex-1">{t("nav.findHelpers")}</span>
+          <ChevronRight className={plusMenuChevronClassName} strokeWidth={2.4} aria-hidden />
         </button>
       )}
       {profile?.role === "freelancer" && (
@@ -947,14 +1050,14 @@ export function BottomNav() {
           <span className={plusMenuIconWrapClassName}>
             <UsersRound className={plusMenuIconClassName} strokeWidth={2.25} aria-hidden />
           </span>
-          <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
-            <span>{t("nav.goLive")}</span>
-            {isLiveNow && freelancerLiveUntil ? (
-              <span className="shrink-0 rounded-full bg-emerald-500/14 px-2.5 py-1 text-[11px] font-bold tabular-nums text-emerald-700 dark:bg-emerald-400/16 dark:text-emerald-300">
-                <LiveTimer countdownTo={freelancerLiveUntil} />
-              </span>
-            ) : null}
-          </span>
+          <span className="min-w-0 flex-1">{t("nav.goLive")}</span>
+          {isLiveNow && freelancerLiveUntil ? (
+            <span className="shrink-0 rounded-full bg-emerald-500/14 px-2.5 py-1 text-[11px] font-bold tabular-nums text-emerald-700 dark:bg-emerald-400/16 dark:text-emerald-300">
+              <LiveTimer countdownTo={freelancerLiveUntil} />
+            </span>
+          ) : (
+            <ChevronRight className={plusMenuChevronClassName} strokeWidth={2.4} aria-hidden />
+          )}
         </button>
       )}
     </div>
@@ -1921,6 +2024,7 @@ export function BottomNav() {
           open={notificationsOpen}
           onOpenChange={setNotificationsOpen}
         />
+        {SharePostComposeModal}
       </>
     );
   }
@@ -1966,6 +2070,7 @@ export function BottomNav() {
           open={notificationsOpen}
           onOpenChange={setNotificationsOpen}
         />
+        {SharePostComposeModal}
       </>
     );
   }
