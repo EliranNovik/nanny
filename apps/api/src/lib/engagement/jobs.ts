@@ -124,7 +124,8 @@ async function loadSendableTemplate(typeId: string): Promise<{
     .order("version", { ascending: false })
     .limit(1)
     .maybeSingle();
-  const subject = data?.subject?.trim();
+  if (!data) return null;
+  const subject = data.subject?.trim();
   if (!subject) return null;
   const html =
     data.html_body?.trim() ||
