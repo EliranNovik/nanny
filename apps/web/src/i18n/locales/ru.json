@@ -27,7 +27,13 @@
     "detectingLocation": "Определяем…",
     "addLocation": "Добавить место",
     "close": "Закрыть",
-    "loading": "Загрузка…"
+    "loading": "Загрузка…",
+    "publicProfile": "Публичный профиль",
+    "settings": "Настройки",
+    "aiChat": "ИИ-чат",
+    "darkTheme": "Тёмная тема",
+    "lightMode": "Светлая тема",
+    "newActivity": "Новая активность"
   },
   "language": {
     "label": "Язык",
@@ -618,6 +624,8 @@
       "moreHelp": "Другая помощь",
       "chipsHint": "Чем вы можете помочь?",
       "availabilityLabel": "Когда вы свободны?",
+      "pickupFromCity": "Город получения",
+      "pickupToCity": "Город доставки",
       "photoNudge": "Настоящее фото помогает людям вам доверять",
       "days": {
         "sun": "Вс",
@@ -689,9 +697,44 @@
       "sharePost": "Поделиться",
       "findHelpers": "Найти помощников",
       "postRequest": "Создать запрос",
+      "postOffer": "Создать предложение",
       "myRequests": "Мои запросы",
       "pending": "Ожидание",
       "liveHelp": "Помощь сейчас"
+    },
+    "searchPlaceholder": "Поиск предложений, событий или людей…",
+    "search": {
+      "searching": "Ищем в сообществе…",
+      "noResults": "Нет результатов по запросу «{{query}}»",
+      "noResultsHint": "Попробуйте другое написание или выберите быстрый переход",
+      "idleTitle": "Попробуйте найти…",
+      "idleHint": "Предложения, события, посты и люди",
+      "findHelpers": "Найти помощников",
+      "findHelpersHint": "Люди рядом, которые могут помочь",
+      "postRequest": "Создать запрос",
+      "postRequestHint": "Попросить о помощи",
+      "browseOffers": "Смотреть предложения",
+      "browseOffersHint": "Что предлагают помощники",
+      "groupOffers": "Предложения",
+      "groupEvents": "События",
+      "groupPosts": "Посты",
+      "groupPeople": "Люди",
+      "groupPages": "Страницы",
+      "groupRecent": "Недавние"
+    },
+    "headerMenu": {
+      "ariaLabel": "Категории",
+      "pickType": "Выберите тип",
+      "findHelpers": "Найти помощников",
+      "findHelpersHint": "Люди рядом, которые могут помочь",
+      "postRequest": "Создать запрос",
+      "postRequestHint": "Попросить о помощи",
+      "findOffers": "Найти предложения",
+      "findOffersHint": "Помощники, предлагающие это",
+      "findRequests": "Найти запросы",
+      "findRequestsHint": "Люди, которым это нужно",
+      "postOffer": "Предложить помощь",
+      "postOfferHint": "Расскажите, чем можете помочь"
     },
     "filters": {
       "all": "Все",
@@ -711,12 +754,12 @@
     },
     "heroHire": {
       "badge": "Быстро и просто",
-      "title": "Найдите кого-то за минуты.",
+      "title": "Немного помощи рядом",
       "sub": "Опубликуйте, что вам нужно, и найдите помощников рядом — быстро."
     },
     "heroWork": {
       "badge": "Публикации рядом",
-      "title": "Запросы сообщества",
+      "title": "Кому-то рядом нужна ваша помощь",
       "sub": "Выходите в эфир и получайте запросы в вашем районе мгновенно."
     }
   },
@@ -790,6 +833,7 @@
     "openRequestsSubtitle": "Новые задания за последние 24 часа",
     "ourCommunityLive": "Наше сообщество в эфире",
     "offersForYou": "Предложения для вас",
+    "requestsNearYou": "Запросы рядом с вами",
     "offerLocationFromYou": "{{location}} • {{km}} км от вас",
     "noLiveHelpYet": "Пока нет активной помощи",
     "noLiveHelpYetSub": "Когда помощник будет подтверждён, запрос появится здесь.",
@@ -849,6 +893,7 @@
     "defaultUser": "Пользователь",
     "budget": {
       "perHour": "в час",
+      "perTreatment": "за процедуру",
       "fixedPrice": "фиксированная цена"
     },
     "postType": {
@@ -1038,6 +1083,11 @@
       "member": "Участник",
       "verified": "Подтверждён"
     }
+  },
+  "postDetailPanel": {
+    "moreBy": "Ещё от {{name}}",
+    "empty": "Пока нет постов",
+    "viewing": "Просмотр"
   },
   "profile": {
     "addAsFavorite": "Добавить в избранное",

@@ -33,6 +33,7 @@ export async function fetchGlobalFeedRecentPosters(
       supabase
         .from("profile_posts")
         .select("author_id, created_at")
+        .in("post_type_id", ["offer_service", "request_help"])
         .order("created_at", { ascending: false })
         .limit(AUTHOR_POOL_SIZE),
       supabase
@@ -117,7 +118,11 @@ export async function fetchGlobalFeedRecentPosters(
     ]),
   );
 
-  return pickedIds
-    .map((id) => profileMap.get(id))
-    .filter(Boolean) as GlobalFeedRecentPoster[];
+  const posters: GlobalFeedRecentPoster[] = [];
+  for (const id of pickedIds) {
+    const poster = profileMap.get(id);
+    if (!poster?.photo_url?.trim() || !poster.full_name?.trim()) continue;
+    posters.push(poster);
+  }
+  return posters;
 }

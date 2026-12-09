@@ -683,10 +683,12 @@ export function DiscoverHomeActionFirst({
             "transition-colors hover:bg-zinc-50 active:scale-[0.98]",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70",
           )}
-          aria-label="Post offer"
+          aria-label={t("discoverHome.actions.postOffer")}
         >
           <Plus className="h-5 w-5" strokeWidth={2} aria-hidden />
-          <span className="ms-2 text-sm font-semibold">Post offer</span>
+          <span className="ms-2 text-sm font-semibold">
+            {t("discoverHome.actions.postOffer")}
+          </span>
         </button>
       </div>
     );
@@ -858,7 +860,7 @@ export function DiscoverHomeActionFirst({
           className={cn(buttonBase, secondary)}
         >
           <Plus className="h-5 w-5 shrink-0" strokeWidth={2.25} />
-          Post offer
+          {t("discoverHome.actions.postOffer")}
         </button>
       </div>
     );
@@ -991,8 +993,8 @@ export function DiscoverHomeActionFirst({
                 )}
               >
                 {isHire
-                  ? "A little help, nearby"
-                  : "Someone nearby needs your help"}
+                  ? t("discoverHome.heroHire.title")
+                  : t("discoverHome.heroWork.title")}
               </h1>
             </div>
             {isHire
@@ -1005,7 +1007,7 @@ export function DiscoverHomeActionFirst({
             <UserSearch
               size="lg"
               guideId="search"
-              placeholder="Search offers, events, or people…"
+              placeholder={t("discoverHome.searchPlaceholder")}
               className="mx-0 w-full max-w-none"
               inputClassName="h-12 border border-black/[0.04] bg-zinc-100 text-[15px] shadow-none focus:bg-zinc-100 dark:border-white/10 dark:bg-zinc-900 dark:focus:bg-zinc-900"
             />
@@ -1113,7 +1115,7 @@ export function DiscoverHomeActionFirst({
                     <div className="min-w-0">
                       <div className={cn(heroTitleBlockClassName, "pr-0")}>
                         <h2 className={heroHeadlineClassName}>
-                          A little help, nearby
+                          {t("discoverHome.heroHire.title")}
                         </h2>
                         <p className={heroSubClassName}>
                           {t("discoverHome.heroHire.sub")}
@@ -1164,7 +1166,7 @@ export function DiscoverHomeActionFirst({
                     <div className="min-w-0">
                       <div className={cn(heroTitleBlockClassName, "pr-0")}>
                         <h2 className={heroHeadlineClassName}>
-                          Someone nearby needs your help
+                          {t("discoverHome.heroWork.title")}
                         </h2>
                         <p className={heroSubClassName}>
                           {t("discoverHome.heroWork.sub")}
@@ -1196,7 +1198,7 @@ export function DiscoverHomeActionFirst({
                 <UserSearch
                   size="lg"
                   guideId="search"
-                  placeholder="Search offers, events, or people…"
+                  placeholder={t("discoverHome.searchPlaceholder")}
                   className="relative z-[30] mx-0 w-full max-w-none"
                   endSlot={
                     <HomeListingSortButton

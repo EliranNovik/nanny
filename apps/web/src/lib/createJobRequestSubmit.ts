@@ -15,6 +15,7 @@ import {
   buildPostTextInputFromProfile,
   generatePostText,
 } from "@/utils/postTextTemplates";
+import { originalLanguageForUserText } from "@/lib/detectTextLocale";
 
 export { CREATE_JOB_FORM_STORAGE_KEY } from "@/lib/createJobFormDraft";
 export const CREATE_REQUEST_PATH = "/client/create?postType=request_help";
@@ -569,11 +570,7 @@ async function insertLinkedRequestHelpProfilePost(params: {
       params.draft.additional_notes,
     ),
   );
-  const captionToSave =
-    params.draft.additional_notes.trim() ||
-    generatedCopy.short_text ||
-    generatedCopy.feed_preview ||
-    null;
+  const captionToSave = params.draft.additional_notes.trim() || null;
   const { data: inserted, error } = await supabase
     .from("profile_posts")
     .insert({
@@ -586,7 +583,7 @@ async function insertLinkedRequestHelpProfilePost(params: {
       post_metadata: metadata,
       custom_category: null,
       ai_generated_copy: generatedCopy,
-      original_language: "en",
+      original_language: originalLanguageForUserText(captionToSave, "en"),
     })
     .select("id")
     .maybeSingle();

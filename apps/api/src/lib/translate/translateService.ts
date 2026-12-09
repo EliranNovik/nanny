@@ -9,7 +9,7 @@ import {
   isTranslateConfigured,
   translateTextsWithGoogle,
 } from "./googleTranslateClient";
-import { localesMatch, normalizeAppLocale, type AppLocale } from "./localeMap";
+import { normalizeAppLocale, type AppLocale } from "./localeMap";
 
 export type TranslateContentResult = {
   fields: Partial<Record<TranslateField, string>>;
@@ -73,12 +73,18 @@ export async function translateContent(
       translatedFields[field] = cached[field]!.translated_text;
     }
 
+    const alreadyInTargetLanguage = fieldOrder.every((field) => {
+      const sourceText = sourceFields[field]!.trim();
+      const translatedText = cached[field]!.translated_text.trim();
+      return translatedText === sourceText;
+    });
+
     return {
       fields: translatedFields,
       sourceLocale,
       targetLocale,
       cached: true,
-      alreadyInTargetLanguage: localesMatch(sourceLocale, targetLocale),
+      alreadyInTargetLanguage,
     };
   }
 

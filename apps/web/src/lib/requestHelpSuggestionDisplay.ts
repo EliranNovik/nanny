@@ -252,6 +252,18 @@ export function requestHelpSuggestionTitle(
   serviceType: string | null | undefined,
   serviceDetails: Record<string, unknown> | null | undefined,
 ): string | null {
+  const answers = readFollowUpAnswers(serviceDetails);
+  const specific = answers.moreSpecifically;
+  if (Array.isArray(specific)) {
+    const labels = specific
+      .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+      .map((item) => optionLabel(item))
+      .filter(Boolean);
+    if (labels.length > 0) return labels.join(" · ");
+  } else if (typeof specific === "string" && specific.trim()) {
+    const label = optionLabel(specific);
+    if (label) return label;
+  }
   const slugs = readSuggestionSlugs(serviceDetails);
   const chips = requestHelpSuggestionChips(serviceType, serviceDetails);
   const taskChips = chips.filter((chip) => slugs.includes(chip.key));

@@ -27,7 +27,13 @@
     "detectingLocation": "Détection…",
     "addLocation": "Ajouter un lieu",
     "close": "Fermer",
-    "loading": "Chargement…"
+    "loading": "Chargement…",
+    "publicProfile": "Profil public",
+    "settings": "Réglages",
+    "aiChat": "Chat IA",
+    "darkTheme": "Thème sombre",
+    "lightMode": "Mode clair",
+    "newActivity": "Nouvelle activité"
   },
   "language": {
     "label": "Langue",
@@ -618,6 +624,8 @@
       "moreHelp": "Plus d'aide",
       "chipsHint": "En quoi pouvez-vous aider ?",
       "availabilityLabel": "Quand êtes-vous disponible ?",
+      "pickupFromCity": "Ville de ramassage",
+      "pickupToCity": "Ville de livraison",
       "photoNudge": "Une vraie photo aide les gens à vous faire confiance",
       "days": {
         "sun": "Dim",
@@ -689,9 +697,44 @@
       "sharePost": "Partager",
       "findHelpers": "Trouver de l'aide",
       "postRequest": "Publier une demande",
+      "postOffer": "Publier une offre",
       "myRequests": "Mes demandes",
       "pending": "En attente",
       "liveHelp": "Aide en direct"
+    },
+    "searchPlaceholder": "Rechercher des offres, événements ou personnes…",
+    "search": {
+      "searching": "Recherche dans la communauté…",
+      "noResults": "Aucun résultat pour « {{query}} »",
+      "noResultsHint": "Essayez une autre orthographe, ou un raccourci",
+      "idleTitle": "Essayez de rechercher…",
+      "idleHint": "Offres, événements, publications et personnes",
+      "findHelpers": "Trouver de l'aide",
+      "findHelpersHint": "Des personnes à proximité qui peuvent aider",
+      "postRequest": "Publier une demande",
+      "postRequestHint": "Demander de l'aide pour une tâche",
+      "browseOffers": "Parcourir les offres",
+      "browseOffersHint": "Voir ce que proposent les aides",
+      "groupOffers": "Offres",
+      "groupEvents": "Événements",
+      "groupPosts": "Publications",
+      "groupPeople": "Personnes",
+      "groupPages": "Pages",
+      "groupRecent": "Récent"
+    },
+    "headerMenu": {
+      "ariaLabel": "Catégories",
+      "pickType": "Choisir un type",
+      "findHelpers": "Trouver de l'aide",
+      "findHelpersHint": "Des personnes à proximité qui peuvent aider",
+      "postRequest": "Publier une demande",
+      "postRequestHint": "Demander de l'aide",
+      "findOffers": "Trouver des offres",
+      "findOffersHint": "Aides proposant ceci",
+      "findRequests": "Trouver des demandes",
+      "findRequestsHint": "Personnes qui en ont besoin",
+      "postOffer": "Proposer de l'aide",
+      "postOfferHint": "Partagez ce que vous pouvez faire"
     },
     "filters": {
       "all": "Tout",
@@ -711,12 +754,12 @@
     },
     "heroHire": {
       "badge": "Simple et rapide",
-      "title": "Trouvez quelqu'un en quelques minutes.",
+      "title": "Un peu d'aide, tout près",
       "sub": "Publiez ce dont vous avez besoin et soyez mis en relation avec des aides à proximité — rapidement."
     },
     "heroWork": {
       "badge": "Publications près de vous",
-      "title": "Demandes de la communauté",
+      "title": "Quelqu'un près de vous a besoin d'aide",
       "sub": "Passez en direct et recevez des demandes instantanément dans votre région."
     }
   },
@@ -790,6 +833,7 @@
     "openRequestsSubtitle": "Nouvelles missions publiées dans les dernières 24 h",
     "ourCommunityLive": "Notre communauté en direct",
     "offersForYou": "Offres pour vous",
+    "requestsNearYou": "Demandes près de vous",
     "offerLocationFromYou": "{{location}} • {{km}} km de vous",
     "noLiveHelpYet": "Pas encore d'aide en direct",
     "noLiveHelpYetSub": "Quand un assistant sera confirmé, la demande apparaîtra ici.",
@@ -849,6 +893,7 @@
     "defaultUser": "Utilisateur",
     "budget": {
       "perHour": "par heure",
+      "perTreatment": "par soin",
       "fixedPrice": "prix fixe"
     },
     "postType": {
@@ -1038,6 +1083,11 @@
       "member": "Membre",
       "verified": "Vérifié"
     }
+  },
+  "postDetailPanel": {
+    "moreBy": "Plus de {{name}}",
+    "empty": "Pas encore de publications",
+    "viewing": "En cours"
   },
   "profile": {
     "addAsFavorite": "Ajouter aux favoris",

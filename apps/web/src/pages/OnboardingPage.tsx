@@ -123,6 +123,7 @@ export default function OnboardingPage({
   const [setupPhase, setSetupPhase] = useState(0);
   const checkInitiatedRef = useRef(false);
   const creatingProfileRef = useRef(false);
+  const justSignedUpRef = useRef(false);
   const fullNameRef = useRef<HTMLInputElement>(null);
   const cityInputRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
@@ -153,10 +154,10 @@ export default function OnboardingPage({
   function flowSteps(): FlowStep[] {
     const helper = role === "freelancer";
     if (roleLocked) {
-      return helper ? ["account", "categories", "details"] : ["account", "details", "need"];
+      return helper ? ["account", "details", "categories"] : ["account", "details", "need"];
     }
     return helper
-      ? ["account", "role", "categories", "details"]
+      ? ["account", "role", "details", "categories"]
       : ["account", "role", "details", "need"];
   }
 
@@ -370,7 +371,9 @@ export default function OnboardingPage({
   const waitingForExistingAccount =
     Boolean(user && !profile && (!profileResolved || !profileChecked || checkingProfile)) &&
     !hasPendingSignup &&
-    !completingSignup;
+    !completingSignup &&
+    !justSignedUpRef.current &&
+    step === "account";
 
   useEffect(() => {
     if (!(authLoading || completingSignup || checkingProfile || hasPendingSignup)) {
@@ -410,7 +413,7 @@ export default function OnboardingPage({
   }
 
   // Show loading while finishing post-email signup
-  if (completingSignup || checkingProfile || hasPendingSignup) {
+  if (completingSignup || hasPendingSignup || (checkingProfile && !justSignedUpRef.current && step === "account")) {
     if (setupPhase === 0) {
       return embedded ? (
         <div className="flex min-h-full items-center justify-center bg-[#FAF6EF] dark:bg-[#09090b]">
@@ -633,6 +636,7 @@ export default function OnboardingPage({
     }
 
     markPendingLegalAcceptance();
+    justSignedUpRef.current = true;
     setLoading(false);
     goToRegisterStep(stepAfterAccount());
   }

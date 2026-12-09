@@ -51,6 +51,14 @@ export function detectLikelyAppLocale(
   return null;
 }
 
+/** Language to store on a post: detected from user text, else the UI language. */
+export function originalLanguageForUserText(
+  text: string | null | undefined,
+  uiLocale: string,
+): AppLocale {
+  return detectLikelyAppLocale(text) ?? normalizeAppLocale(uiLocale);
+}
+
 /** True when all provided text samples appear to be in the user's app language. */
 export function isTextLikelyInAppLocale(
   texts: Array<string | null | undefined>,

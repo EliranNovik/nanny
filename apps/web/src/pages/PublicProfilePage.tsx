@@ -36,6 +36,8 @@ import { isFreelancerLiveWindowActive } from "@/lib/freelancerLiveWindow";
 import { applyPageSeo } from "@/lib/seo";
 import { useTranslation } from "react-i18next";
 import { feedLocationDisplayLabel } from "@/lib/globalFeedPostUi";
+import { listingCityPart } from "@/lib/localizedListingCopy";
+import { personInitials } from "@/lib/personInitials";
 import type { TFunction } from "i18next";
 
 import {
@@ -146,20 +148,8 @@ function formatProfileLocationLabel(
   t: TFunction,
   city: string | null | undefined,
 ): string | null {
-  const localized = feedLocationDisplayLabel(t, city);
-  if (!localized) return null;
-
-  const parts = localized
-    .split(",")
-    .map((part) => part.trim())
-    .filter(Boolean);
-  const cityPart = parts[0];
-  if (!cityPart) return null;
-
-  const countryPart =
-    parts.length > 1 ? parts[parts.length - 1] : t("feed.location.countryIsrael");
-
-  return `${cityPart.toUpperCase()}, ${countryPart.toUpperCase()}`;
+  const localized = feedLocationDisplayLabel(t, listingCityPart(city));
+  return localized.trim() || null;
 }
 
 type ProfilePostedHelpRequest = {
@@ -356,7 +346,7 @@ function ProfilePhotosGrid({
           type="button"
           disabled={uploadingMedia}
           onClick={onAdd}
-          aria-label="Add photo"
+          aria-label="Add photos"
           className="flex aspect-square w-full items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 text-slate-400 transition hover:border-orange-300 hover:bg-orange-50 hover:text-orange-500 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900/70 dark:text-slate-500 dark:hover:border-orange-800 dark:hover:bg-orange-950/40 dark:hover:text-orange-400"
         >
           {uploadingMedia ? (
@@ -1610,29 +1600,38 @@ export default function PublicProfilePage() {
     };
   }, [userId, currentUser?.id]);
 
-  async function handleProfileMediaUpload(file: File, type: "image" | "video") {
+  async function handleProfileMediaUpload(files: File[], type: "image" | "video") {
     if (!userId || !currentUser || userId !== currentUser.id) return;
+    const list = files.filter((file) =>
+      type === "image" ? file.type.startsWith("image/") : file.type.startsWith("video/"),
+    );
+    if (list.length === 0) return;
     setUploadingMedia(true);
     try {
-      const uploadFile =
-        type === "image" ? await compressImageFile(file) : file;
-      const ext = uploadFile.name.split(".").pop();
-      const path = `${userId}/${Date.now()}.${ext}`;
-      const { error: upErr } = await supabase.storage
-        .from(PUBLIC_PROFILE_MEDIA_BUCKET)
-        .upload(path, uploadFile, {
-          contentType: uploadFile.type || undefined,
-        });
-      if (upErr) throw upErr;
+      const startOrder = mediaItems.length;
+      const uploaded = await Promise.all(
+        list.map(async (file, index) => {
+          const uploadFile = type === "image" ? await compressImageFile(file) : file;
+          const ext = uploadFile.name.split(".").pop() || (type === "image" ? "jpg" : "mp4");
+          const path = `${userId}/${Date.now()}-${index}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+          const { error: upErr } = await supabase.storage
+            .from(PUBLIC_PROFILE_MEDIA_BUCKET)
+            .upload(path, uploadFile, {
+              contentType: uploadFile.type || undefined,
+            });
+          if (upErr) throw upErr;
+          return path;
+        }),
+      );
 
-      const { error: insErr } = await supabase
-        .from("public_profile_media")
-        .insert({
+      const { error: insErr } = await supabase.from("public_profile_media").insert(
+        uploaded.map((path, index) => ({
           user_id: userId,
           media_type: type,
           storage_path: path,
-          sort_order: mediaItems.length,
-        });
+          sort_order: startOrder + index,
+        })),
+      );
       if (insErr) throw insErr;
 
       const { data: refreshed } = await supabase
@@ -1641,7 +1640,15 @@ export default function PublicProfilePage() {
         .eq("user_id", userId)
         .order("sort_order", { ascending: true });
       if (refreshed) setMediaItems(refreshed);
-      addToast({ title: "Media added", variant: "success" });
+      const noun =
+        type === "image"
+          ? list.length === 1
+            ? "Photo added"
+            : `${list.length} photos added`
+          : list.length === 1
+            ? "Video added"
+            : `${list.length} videos added`;
+      addToast({ title: noun, variant: "success" });
     } catch (e: unknown) {
       console.error(e);
       addToast({ title: "Upload failed", variant: "error" });
@@ -1752,11 +1759,7 @@ export default function PublicProfilePage() {
     publicProfileMediaPublicUrl(row.storage_path),
   );
 
-  const photoInitials = (profile?.full_name || "??")
-    .split(" ")
-    .map((n) => n[0])
-    .join("")
-    .slice(0, 2);
+  const photoInitials = personInitials(profile?.full_name, "??");
 
   const profileLocationLabel = formatProfileLocationLabel(t, profile?.city);
 
@@ -2239,16 +2242,18 @@ export default function PublicProfilePage() {
 
           {/* Inline quick-stats — Hidden on mobile as they are moved to About tab */}
           <div className="hidden md:flex items-center gap-8 pb-3 border-b border-border/30">
-            {showHelperBadges || helpedOthersCount > 0 ? (
+            {helpedOthersCount > 0 ? (
             <div className="flex items-baseline gap-1.5">
               <span className="text-xl font-black text-slate-900 dark:text-white">{helpedOthersCount}</span>
               <span className="text-sm font-medium text-muted-foreground">helped others</span>
             </div>
             ) : null}
+            {gotHelpedCount > 0 ? (
             <div className="flex items-baseline gap-1.5">
               <span className="text-xl font-black text-slate-900 dark:text-white">{gotHelpedCount}</span>
               <span className="text-sm font-medium text-muted-foreground">got helped</span>
             </div>
+            ) : null}
             {reviews.length > 0 && (
               <div className="flex items-baseline gap-1.5">
                 <span className="text-xl font-black text-slate-900 dark:text-white">{reviews.length}</span>
@@ -2283,12 +2288,12 @@ export default function PublicProfilePage() {
                 className="ml-auto hidden md:inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-50 dark:border-zinc-600 dark:bg-zinc-900 dark:text-slate-200"
               >
                 {uploadingMedia ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
-                Add {profileMediaTab === "images" ? "photo" : "video"}
+                Add {profileMediaTab === "images" ? "photos" : "video"}
               </button>
             )}
           </div>
 
-          {isOwnProfile && currentUser ? (
+          {isOwnProfile && currentUser && profileMediaTab === "posts" ? (
             <OwnProfileRecentPostersCarousel
               viewerUserId={currentUser.id}
               className="mt-1 border-x-0 border-t-0 px-0"
@@ -2298,8 +2303,30 @@ export default function PublicProfilePage() {
       </div>
 
       {/* Shared hidden file inputs */}
-      <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void handleProfileMediaUpload(f, "image"); e.target.value = ""; }} />
-      <input ref={videoInputRef} type="file" accept="video/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void handleProfileMediaUpload(f, "video"); e.target.value = ""; }} />
+      <input
+        ref={imageInputRef}
+        type="file"
+        accept="image/*"
+        multiple
+        className="hidden"
+        onChange={(e) => {
+          const files = e.target.files ? [...e.target.files] : [];
+          if (files.length) void handleProfileMediaUpload(files, "image");
+          e.target.value = "";
+        }}
+      />
+      <input
+        ref={videoInputRef}
+        type="file"
+        accept="video/*"
+        multiple
+        className="hidden"
+        onChange={(e) => {
+          const files = e.target.files ? [...e.target.files] : [];
+          if (files.length) void handleProfileMediaUpload(files, "video");
+          e.target.value = "";
+        }}
+      />
 
       {/* ══════════════════════════════════════════════════════════
           MOBILE CONTENT FLOW
@@ -2557,7 +2584,7 @@ export default function PublicProfilePage() {
             </div>
           </div>
 
-          {isOwnProfile && currentUser ? (
+          {isOwnProfile && currentUser && profileMediaTab === "posts" ? (
             <OwnProfileRecentPostersCarousel viewerUserId={currentUser.id} />
           ) : null}
 
@@ -2646,7 +2673,7 @@ export default function PublicProfilePage() {
             </section>
 
             <section className="flex flex-wrap items-baseline gap-x-8 gap-y-2 px-0.5">
-              {showHelperBadges || helpedOthersCount > 0 ? (
+              {helpedOthersCount > 0 ? (
               <div className="flex items-baseline gap-1.5">
                 <span className="text-2xl font-black tabular-nums text-slate-900 dark:text-white">
                   {helpedOthersCount}
@@ -2656,6 +2683,7 @@ export default function PublicProfilePage() {
                 </span>
               </div>
               ) : null}
+              {gotHelpedCount > 0 ? (
               <div className="flex items-baseline gap-1.5">
                 <span className="text-2xl font-black tabular-nums text-slate-900 dark:text-white">
                   {gotHelpedCount}
@@ -2664,6 +2692,7 @@ export default function PublicProfilePage() {
                   got helped
                 </span>
               </div>
+              ) : null}
             </section>
 
             {/* History sections moved here */}

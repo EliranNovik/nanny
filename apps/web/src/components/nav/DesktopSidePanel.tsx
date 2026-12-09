@@ -407,7 +407,7 @@ export function DesktopSidePanel() {
               const label = t(it.labelKey);
               return (
                 <Link
-                  key={it.href}
+                  key={it.id}
                   to={it.href}
                   className={cn(
                     "group relative flex w-full flex-col items-center gap-1 rounded-xl px-0.5 py-1.5 transition-colors",
@@ -464,7 +464,7 @@ export function DesktopSidePanel() {
                 const Icon = it.icon;
                 return (
                   <Link
-                    key={it.href}
+                    key={it.id}
                     to={it.href}
                     className={cn(
                       "group relative flex w-full flex-col items-center gap-1 rounded-xl px-0.5 py-1.5 transition-colors",
@@ -650,7 +650,7 @@ export function DesktopSidePanel() {
               const label = t(it.labelKey);
               return (
                 <Link
-                  key={it.href}
+                  key={it.id}
                   to={it.href}
                   className={cn(
                     "group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 transition-colors",
@@ -711,7 +711,7 @@ export function DesktopSidePanel() {
                   const Icon = it.icon;
                   return (
                     <Link
-                      key={it.href}
+                      key={it.id}
                       to={it.href}
                       className={cn(
                         "group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 transition-colors",

@@ -18,6 +18,7 @@ import {
   offerRatePlaceholder,
   type OfferAvailability,
   type OfferAvailabilityWhen,
+  type OfferRateType,
 } from "@/lib/offerAvailability";
 
 type LocationValue = {
@@ -101,8 +102,8 @@ function OfferComposeFieldsInner({
   onPickupToChange: (next: LocationValue) => void;
   rate: string;
   onRateChange: (next: string) => void;
-  rateType: "per_hour" | "fixed";
-  onRateTypeChange: (next: "per_hour" | "fixed") => void;
+  rateType: OfferRateType;
+  onRateTypeChange: (next: OfferRateType) => void;
   submitting?: boolean;
   showLocationAndRate?: boolean;
 }) {
@@ -170,6 +171,7 @@ function OfferComposeFieldsInner({
       ) : null}
 
       {followUps.map((item) => {
+        if (item.kind === "addresses") return null;
         const current = followUp[item.key];
         const selected = Array.isArray(current) ? current : current ? [current] : [];
         return (
@@ -235,14 +237,25 @@ function OfferComposeFieldsInner({
 
       {showLocationAndRate && catalogKey === "pickup_delivery" ? (
         <DualLocationPicker
-          fromLabel={t("createJob.pickup.fromLabel")}
-          toLabel={t("createJob.pickup.toLabel")}
-          fromPlaceholder={t("createJob.pickup.fromPlaceholder")}
-          toPlaceholder={t("createJob.pickup.toPlaceholder")}
+          fromLabel={t("composePost.offerService.pickupFromCity", {
+            defaultValue: "Pick up from city",
+          })}
+          toLabel={t("composePost.offerService.pickupToCity", {
+            defaultValue: "Deliver to city",
+          })}
+          fromPlaceholder={t("composePost.searchCity", {
+            defaultValue: "Search for a city",
+          })}
+          toPlaceholder={t("composePost.searchCity", {
+            defaultValue: "Search for a city",
+          })}
           fromValue={pickupFrom}
           toValue={pickupTo}
           onFromChange={onPickupFromChange}
           onToChange={onPickupToChange}
+          requireSelection={false}
+          citiesOnly
+          hideSharedMap
         />
       ) : showLocationAndRate ? (
         <LocationPicker
@@ -260,40 +273,43 @@ function OfferComposeFieldsInner({
       ) : null}
 
       {showLocationAndRate ? (
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <label className="text-[13px] font-bold text-foreground">
           {t("composePost.rateOptional")}
         </label>
-        <div className="flex gap-2">
-          <div className="relative flex-1">
-            <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-muted-foreground">
-              ₪
-            </span>
-            <input
-              type="number"
-              placeholder={offerRatePlaceholder(catalogKey)}
-              value={rate}
-              onChange={(e) => onRateChange(e.target.value)}
-              className={cn(
-                "h-12 w-full rounded-xl border border-input bg-muted/40 pl-8 pr-4 text-sm font-medium text-foreground outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20 dark:bg-zinc-800/60",
-                noFieldSpinnerClass,
-              )}
-              disabled={submitting}
-            />
-          </div>
-          <div className="relative w-36">
-            <select
-              value={rateType}
-              onChange={(e) =>
-                onRateTypeChange(e.target.value === "fixed" ? "fixed" : "per_hour")
-              }
-              className="h-12 w-full appearance-none rounded-xl border border-input bg-muted/40 px-3.5 text-sm font-medium text-foreground outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20 dark:bg-zinc-800/60"
+        <div className="relative">
+          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-muted-foreground">
+            ₪
+          </span>
+          <input
+            type="number"
+            placeholder={offerRatePlaceholder(catalogKey)}
+            value={rate}
+            onChange={(e) => onRateChange(e.target.value)}
+            className={cn(
+              "h-12 w-full rounded-xl border border-input bg-muted/40 pl-8 pr-4 text-sm font-medium text-foreground outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20 dark:bg-zinc-800/60",
+              noFieldSpinnerClass,
+            )}
+            disabled={submitting}
+          />
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {(
+            [
+              { id: "per_hour" as const, label: t("feed.budget.perHour") },
+              { id: "per_treatment" as const, label: t("feed.budget.perTreatment", { defaultValue: "per treatment" }) },
+              { id: "fixed" as const, label: t("feed.budget.fixedPrice") },
+            ] as const
+          ).map((option) => (
+            <OfferChipButton
+              key={option.id}
+              selected={rateType === option.id}
+              onClick={() => onRateTypeChange(option.id)}
               disabled={submitting}
             >
-              <option value="per_hour">{t("feed.budget.perHour")}</option>
-              <option value="fixed">{t("feed.budget.fixedPrice")}</option>
-            </select>
-          </div>
+              {option.label}
+            </OfferChipButton>
+          ))}
         </div>
       </div>
       ) : null}

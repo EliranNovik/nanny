@@ -223,9 +223,9 @@ export async function fetchDiscoverOffersForYou(
       row.media_type === "image" && Boolean(row.storage_path?.trim());
     const imageUrl = hasImage
       ? publicProfileMediaUrl(row.storage_path!, {
-          width: 480,
-          quality: 72,
-          resize: "cover",
+          width: 900,
+          quality: 82,
+          resize: "contain",
         })
       : null;
     const meta = row.post_metadata;

@@ -1,7 +1,19 @@
 import { useState, useEffect, useRef, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
-import { Search, X, Loader2, Sparkles } from "lucide-react";
+import {
+  ChevronRight,
+  HeartHandshake,
+  Loader2,
+  PenSquare,
+  Search,
+  SearchX,
+  Users,
+  X,
+} from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+import { writeDiscoverHomeIntent } from "@/lib/discoverHomeIntent";
 import { useSmartSearch, type SmartResult } from "@/hooks/useSmartSearch";
 import { SearchResultItem } from "./SearchResultItem";
 
@@ -35,6 +47,8 @@ export function UserSearch({
   guideId,
 }: UserSearchProps) {
   const isLarge = size === "lg";
+  const { t } = useTranslation();
+  const { profile } = useAuth();
   const [query, setQuery] = useState("");
   const [isOpen, setIsOpen] = useState(false);
   const navigate = useNavigate();
@@ -89,6 +103,52 @@ export function UserSearch({
 
   const showPanel = isOpen; // Show even when empty for "Recents"
   const hasQuery = query.trim().length > 0;
+
+  const goShortcut = (to: string, intent?: "hire" | "work") => {
+    if (intent) writeDiscoverHomeIntent(intent);
+    navigate(to);
+    setIsOpen(false);
+    setQuery("");
+    onResultSelect?.();
+  };
+
+  const homePath =
+    profile?.role === "freelancer" ? "/freelancer/home" : "/client/home";
+  const emptyActions = [
+    {
+      key: "helpers",
+      icon: Users,
+      label: t("discoverHome.search.findHelpers"),
+      hint: t("discoverHome.search.findHelpersHint"),
+      onClick: () => goShortcut("/client/helpers"),
+    },
+    {
+      key: "request",
+      icon: PenSquare,
+      label: t("discoverHome.search.postRequest"),
+      hint: t("discoverHome.search.postRequestHint"),
+      onClick: () => goShortcut("/client/create?postType=request_help"),
+    },
+    {
+      key: "offers",
+      icon: HeartHandshake,
+      label: t("discoverHome.search.browseOffers"),
+      hint: t("discoverHome.search.browseOffersHint"),
+      onClick: () => goShortcut(`${homePath}?home=hire`, "hire"),
+    },
+  ];
+
+  const groupLabel = (name: string) => {
+    const map: Record<string, string> = {
+      Offers: t("discoverHome.search.groupOffers"),
+      Events: t("discoverHome.search.groupEvents"),
+      Posts: t("discoverHome.search.groupPosts"),
+      People: t("discoverHome.search.groupPeople"),
+      Pages: t("discoverHome.search.groupPages"),
+      Recent: t("discoverHome.search.groupRecent"),
+    };
+    return map[name] ?? name;
+  };
 
   return (
     <div
@@ -166,17 +226,18 @@ export function UserSearch({
         >
           <div className="p-2.5">
             {loading && results.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-12 gap-3">
-                <Loader2 className="w-8 h-8 text-orange-500 animate-spin" />
-                <p className="text-xs font-medium text-slate-400 animate-pulse">Searching the community...</p>
+              <div className="flex flex-col items-center justify-center gap-3 py-12">
+                <Loader2 className="h-8 w-8 animate-spin text-orange-500" />
+                <p className="animate-pulse text-xs font-medium text-slate-400">
+                  {t("discoverHome.search.searching")}
+                </p>
               </div>
             ) : results.length > 0 ? (
               <div className="space-y-4">
-                {/* Visual grouping of results */}
                 {(() => {
                   const groups: Record<string, SmartResult[]> = {};
                   const groupOrder = ["Offers", "Events", "Posts", "People", "Pages", "Recent"];
-                  results.forEach(r => {
+                  results.forEach((r) => {
                     const groupName =
                       r.kind === "recent" ? "Recent" :
                       r.kind === "person" ? "People" :
@@ -193,9 +254,9 @@ export function UserSearch({
                     return (
                     <div key={groupName} className="space-y-1">
                       <h3 className="px-2 pb-0.5 pt-1.5 text-xs font-semibold tracking-wide text-zinc-500 md:px-3 md:pb-1 md:pt-2 md:text-sm">
-                        {groupName}
+                        {groupLabel(groupName)}
                       </h3>
-                      {groupItems.map(item => (
+                      {groupItems.map((item) => (
                         <SearchResultItem
                           key={item.id}
                           result={item}
@@ -210,16 +271,49 @@ export function UserSearch({
                 })()}
               </div>
             ) : (
-              <div className="py-10 px-6 text-center">
-                <div className="mx-auto w-12 h-12 bg-slate-50 dark:bg-white/5 rounded-2xl flex items-center justify-center mb-4">
-                  <Sparkles className="w-6 h-6 text-slate-300" />
+              <div className="px-2.5 pb-3 pt-5 sm:px-3">
+                <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-[1.15rem] bg-gradient-to-br from-orange-50 via-amber-50 to-rose-50 shadow-[inset_0_0_0_1px_rgba(251,146,60,0.18)] dark:from-orange-500/15 dark:via-amber-500/10 dark:to-rose-500/10 dark:shadow-[inset_0_0_0_1px_rgba(251,146,60,0.22)]">
+                  <SearchX className="h-6 w-6 text-orange-500 dark:text-orange-400" strokeWidth={2} />
                 </div>
-                <p className="text-sm text-slate-500 font-semibold mb-1">
-                  {hasQuery ? `No results for "${query}"` : "Try searching for..."}
+                <p className="px-2 text-center text-[15px] font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
+                  {hasQuery
+                    ? t("discoverHome.search.noResults", { query: query.trim() })
+                    : t("discoverHome.search.idleTitle")}
                 </p>
-                <p className="text-xs text-slate-400 max-w-[200px] mx-auto leading-relaxed">
-                  {hasQuery ? "Try a name, an offer, or an event" : "Search offers, events, posts, and people"}
+                <p className="mx-auto mt-1 max-w-[16.5rem] px-2 text-center text-[12.5px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+                  {hasQuery
+                    ? t("discoverHome.search.noResultsHint")
+                    : t("discoverHome.search.idleHint")}
                 </p>
+                <div className="mt-4 space-y-1.5">
+                  {emptyActions.map((action) => {
+                    const Icon = action.icon;
+                    return (
+                      <button
+                        key={action.key}
+                        type="button"
+                        onClick={action.onClick}
+                        className="group flex w-full items-center gap-3 rounded-2xl border border-zinc-100 bg-zinc-50/90 px-2.5 py-2.5 text-left transition-all hover:border-orange-200/80 hover:bg-orange-50/90 hover:shadow-sm dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-orange-500/30 dark:hover:bg-orange-500/10"
+                      >
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white shadow-sm ring-1 ring-zinc-100 dark:bg-zinc-900 dark:ring-white/10">
+                          <Icon
+                            className="h-5 w-5 text-orange-500 transition-transform duration-200 group-hover:-rotate-6 group-hover:scale-110 dark:text-orange-400"
+                            strokeWidth={2.1}
+                          />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[13.5px] font-semibold leading-tight text-zinc-900 dark:text-zinc-50">
+                            {action.label}
+                          </span>
+                          <span className="mt-0.5 block truncate text-[11.5px] text-zinc-500 dark:text-zinc-400">
+                            {action.hint}
+                          </span>
+                        </span>
+                        <ChevronRight className="h-4 w-4 shrink-0 text-zinc-300 transition-transform group-hover:translate-x-0.5 group-hover:text-orange-400 rtl-flip-icon dark:text-zinc-600" />
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </div>

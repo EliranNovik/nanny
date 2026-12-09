@@ -1,8 +1,13 @@
 export type AddressSuggestion = {
   id: string;
   label: string;
+  mainText?: string;
+  secondaryText?: string;
   placePrediction?: google.maps.places.PlacePrediction;
   legacyPlaceId?: string;
+  lat?: number;
+  lng?: number;
+  source?: "search" | "recent";
 };
 
 export type ResolvedAddress = {
@@ -67,10 +72,18 @@ export async function fetchAddressSuggestions(
         if (!prediction) return [];
         const label = prediction.text?.toString?.() ?? "";
         if (!label) return [];
+        const named = prediction as {
+          mainText?: { toString(): string };
+          secondaryText?: { toString(): string };
+        };
+        const mainText = named.mainText?.toString?.() || undefined;
+        const secondaryText = named.secondaryText?.toString?.() || undefined;
         return [
           {
             id: prediction.placeId ?? `suggestion-${index}`,
             label,
+            mainText,
+            secondaryText,
             placePrediction: prediction,
           },
         ];
@@ -99,6 +112,8 @@ export async function fetchAddressSuggestions(
           predictions.map((prediction) => ({
             id: prediction.place_id,
             label: prediction.description,
+            mainText: prediction.structured_formatting?.main_text,
+            secondaryText: prediction.structured_formatting?.secondary_text,
             legacyPlaceId: prediction.place_id,
           })),
         );
@@ -164,6 +179,18 @@ async function resolveLegacyPlaceId(placeId: string): Promise<ResolvedAddress | 
 export async function resolveAddressSuggestion(
   suggestion: AddressSuggestion,
 ): Promise<ResolvedAddress | null> {
+  if (
+    typeof suggestion.lat === "number" &&
+    Number.isFinite(suggestion.lat) &&
+    typeof suggestion.lng === "number" &&
+    Number.isFinite(suggestion.lng)
+  ) {
+    return {
+      address: suggestion.label,
+      lat: suggestion.lat,
+      lng: suggestion.lng,
+    };
+  }
   if (suggestion.placePrediction) {
     return resolveNewPlacePrediction(suggestion.placePrediction);
   }

@@ -1,25 +1,21 @@
-import { useState, useCallback } from "react";
-import {
-  GoogleMap,
-  useJsApiLoader,
-  Marker,
-  Autocomplete,
-  Polyline,
-} from "@react-google-maps/api";
+import { useCallback, useState } from "react";
+import { GoogleMap, useJsApiLoader, Marker, Polyline } from "@react-google-maps/api";
 import {
   GOOGLE_MAP_EMBED_OPTIONS,
   GOOGLE_MAPS_LIBRARIES,
   GOOGLE_MAPS_SCRIPT_ID,
+  ISRAEL_LAT_LNG_BOUNDS,
+  isLatLngInIsrael,
 } from "@/lib/googleMapsLoader";
-import { Input } from "./ui/input";
+import { LocationPicker } from "@/components/LocationPicker";
+import { listingCityPart } from "@/lib/localizedListingCopy";
 import { Loader2 } from "lucide-react";
 
 const mapContainerStyle = {
   width: "100%",
-  height: "400px",
+  height: "280px",
 };
 
-// Default center (Tel Aviv, Israel)
 const defaultCenter = {
   lat: 32.0853,
   lng: 34.7818,
@@ -40,6 +36,9 @@ interface DualLocationPickerProps {
   onToChange: (value: LocationValue) => void;
   fromPlaceholder?: string;
   toPlaceholder?: string;
+  requireSelection?: boolean;
+  citiesOnly?: boolean;
+  hideSharedMap?: boolean;
 }
 
 export function DualLocationPicker({
@@ -51,12 +50,11 @@ export function DualLocationPicker({
   onToChange,
   fromPlaceholder,
   toPlaceholder,
+  requireSelection = true,
+  citiesOnly = false,
+  hideSharedMap = false,
 }: DualLocationPickerProps) {
   const [activeInput, setActiveInput] = useState<"from" | "to">("from");
-  const [fromAutocomplete, setFromAutocomplete] =
-    useState<google.maps.places.Autocomplete | null>(null);
-  const [toAutocomplete, setToAutocomplete] =
-    useState<google.maps.places.Autocomplete | null>(null);
 
   const { isLoaded, loadError } = useJsApiLoader({
     googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "",
@@ -64,7 +62,6 @@ export function DualLocationPicker({
     libraries: GOOGLE_MAPS_LIBRARIES,
   });
 
-  // Calculate center based on available locations
   const getMapCenter = () => {
     if (fromValue.lat && fromValue.lng && toValue.lat && toValue.lng) {
       return {
@@ -81,112 +78,33 @@ export function DualLocationPicker({
 
   const handleMapClick = useCallback(
     (e: google.maps.MapMouseEvent) => {
-      if (e.latLng) {
-        const lat = e.latLng.lat();
-        const lng = e.latLng.lng();
+      if (!e.latLng) return;
+      const lat = e.latLng.lat();
+      const lng = e.latLng.lng();
+      if (!isLatLngInIsrael(lat, lng)) return;
 
-        // Reverse geocode to get address
-        const geocoder = new google.maps.Geocoder();
-        geocoder.geocode({ location: { lat, lng } }, (results, status) => {
+      const geocoder = new google.maps.Geocoder();
+      geocoder.geocode(
+        { location: { lat, lng }, componentRestrictions: { country: "IL" } },
+        (results, status) => {
+          const rawAddress =
+            status === "OK" && results?.[0]
+              ? results[0].formatted_address
+              : `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
           const locationData = {
-            address:
-              status === "OK" && results && results[0]
-                ? results[0].formatted_address
-                : `${lat.toFixed(6)}, ${lng.toFixed(6)}`,
+            address: citiesOnly
+              ? listingCityPart(rawAddress) || rawAddress
+              : rawAddress,
             lat,
             lng,
           };
-
-          // Set location based on which input is active
-          if (activeInput === "from") {
-            onFromChange(locationData);
-          } else {
-            onToChange(locationData);
-          }
-        });
-      }
+          if (activeInput === "from") onFromChange(locationData);
+          else onToChange(locationData);
+        },
+      );
     },
-    [activeInput, onFromChange, onToChange],
+    [activeInput, citiesOnly, onFromChange, onToChange],
   );
-
-  const onFromLoad = useCallback(
-    (autocompleteInstance: google.maps.places.Autocomplete) => {
-      setFromAutocomplete(autocompleteInstance);
-    },
-    [],
-  );
-
-  const onToLoad = useCallback(
-    (autocompleteInstance: google.maps.places.Autocomplete) => {
-      setToAutocomplete(autocompleteInstance);
-    },
-    [],
-  );
-
-  const onFromPlaceChanged = useCallback(() => {
-    if (fromAutocomplete) {
-      const place = fromAutocomplete.getPlace();
-      if (place.geometry?.location) {
-        onFromChange({
-          address: place.formatted_address || place.name || "",
-          lat: place.geometry.location.lat(),
-          lng: place.geometry.location.lng(),
-        });
-      }
-    }
-  }, [fromAutocomplete, onFromChange]);
-
-  const onToPlaceChanged = useCallback(() => {
-    if (toAutocomplete) {
-      const place = toAutocomplete.getPlace();
-      if (place.geometry?.location) {
-        onToChange({
-          address: place.formatted_address || place.name || "",
-          lat: place.geometry.location.lat(),
-          lng: place.geometry.location.lng(),
-        });
-      }
-    }
-  }, [toAutocomplete, onToChange]);
-
-  if (loadError) {
-    return (
-      <div className="space-y-3">
-        <div className="space-y-2">
-          <label className="text-sm font-medium">{fromLabel}</label>
-          <Input
-            placeholder={fromPlaceholder || "Enter pickup address"}
-            value={fromValue.address}
-            onChange={(e) =>
-              onFromChange({ ...fromValue, address: e.target.value })
-            }
-          />
-        </div>
-        <div className="space-y-2">
-          <label className="text-sm font-medium">{toLabel}</label>
-          <Input
-            placeholder={toPlaceholder || "Enter delivery address"}
-            value={toValue.address}
-            onChange={(e) =>
-              onToChange({ ...toValue, address: e.target.value })
-            }
-          />
-        </div>
-        <p className="text-xs text-destructive">Error loading Google Maps</p>
-      </div>
-    );
-  }
-
-  if (!isLoaded) {
-    return (
-      <div className="space-y-3">
-        <div className="flex items-center gap-2 p-3 border rounded-lg">
-          <Loader2 className="w-4 h-4 animate-spin" />
-          <span className="text-sm text-muted-foreground">Loading map...</span>
-        </div>
-      </div>
-    );
-  }
 
   const pathCoordinates =
     fromValue.lat && fromValue.lng && toValue.lat && toValue.lng
@@ -196,57 +114,71 @@ export function DualLocationPicker({
         ]
       : [];
 
+  const fieldClass =
+    "h-12 rounded-xl border-input bg-muted/40 text-sm font-medium dark:bg-zinc-800/60";
+
   return (
     <div className="space-y-4">
-      {/* From Address Input */}
-      <div className="space-y-2">
-        <label className="text-sm font-medium">{fromLabel}</label>
-        <Autocomplete onLoad={onFromLoad} onPlaceChanged={onFromPlaceChanged}>
-          <Input
-            placeholder={fromPlaceholder || "Enter pickup address"}
-            value={fromValue.address}
-            onChange={(e) =>
-              onFromChange({ ...fromValue, address: e.target.value })
-            }
-            onFocus={() => setActiveInput("from")}
-            className={activeInput === "from" ? "ring-2 ring-primary" : ""}
-          />
-        </Autocomplete>
+      <div onFocusCapture={() => setActiveInput("from")}>
+        <LocationPicker
+          label={fromLabel}
+          labelClassName="text-[13px] font-bold text-foreground"
+          inputClassName={fieldClass}
+          placeholder={
+            fromPlaceholder ||
+            (citiesOnly ? "Search for a city" : "Search a pickup address in Israel")
+          }
+          value={fromValue}
+          onChange={onFromChange}
+          requireSelection={requireSelection}
+          citiesOnly={citiesOnly}
+          hideMap
+        />
       </div>
 
-      {/* To Address Input */}
-      <div className="space-y-2">
-        <label className="text-sm font-medium">{toLabel}</label>
-        <Autocomplete onLoad={onToLoad} onPlaceChanged={onToPlaceChanged}>
-          <Input
-            placeholder={toPlaceholder || "Enter delivery address"}
-            value={toValue.address}
-            onChange={(e) =>
-              onToChange({ ...toValue, address: e.target.value })
-            }
-            onFocus={() => setActiveInput("to")}
-            className={activeInput === "to" ? "ring-2 ring-primary" : ""}
-          />
-        </Autocomplete>
+      <div onFocusCapture={() => setActiveInput("to")}>
+        <LocationPicker
+          label={toLabel}
+          labelClassName="text-[13px] font-bold text-foreground"
+          inputClassName={fieldClass}
+          placeholder={
+            toPlaceholder ||
+            (citiesOnly ? "Search for a city" : "Search a delivery address in Israel")
+          }
+          value={toValue}
+          onChange={onToChange}
+          requireSelection={requireSelection}
+          citiesOnly={citiesOnly}
+          hideMap
+        />
       </div>
 
-      {/* Google Map - Always Visible */}
-      <div className="relative">
-        <div className="rounded-lg overflow-hidden border-2 border-border">
+      {hideSharedMap ? null : loadError ? (
+        <p className="text-xs text-destructive">Error loading Google Maps</p>
+      ) : !isLoaded ? (
+        <div className="flex items-center gap-2 rounded-lg border p-3">
+          <Loader2 className="h-4 w-4 animate-spin" />
+          <span className="text-sm text-muted-foreground">Loading map…</span>
+        </div>
+      ) : (
+        <div className="overflow-hidden rounded-xl border border-border">
           <GoogleMap
             mapContainerStyle={mapContainerStyle}
             center={getMapCenter()}
-            zoom={fromValue.lat && toValue.lat ? 12 : 13}
+            zoom={fromValue.lat && toValue.lat ? 12 : 11}
             onClick={handleMapClick}
             options={{
               ...GOOGLE_MAP_EMBED_OPTIONS,
+              restriction: {
+                latLngBounds: ISRAEL_LAT_LNG_BOUNDS,
+                strictBounds: false,
+              },
               streetViewControl: false,
               mapTypeControl: false,
               fullscreenControl: false,
             }}
           >
-            {/* From Marker (Green with large A) */}
-            {fromValue.lat && fromValue.lng && (
+            {fromValue.lat && fromValue.lng ? (
               <Marker
                 position={{ lat: fromValue.lat, lng: fromValue.lng }}
                 icon={{
@@ -261,10 +193,8 @@ export function DualLocationPicker({
                   anchor: new google.maps.Point(20, 56),
                 }}
               />
-            )}
-
-            {/* To Marker (Red with large B) */}
-            {toValue.lat && toValue.lng && (
+            ) : null}
+            {toValue.lat && toValue.lng ? (
               <Marker
                 position={{ lat: toValue.lat, lng: toValue.lng }}
                 icon={{
@@ -279,9 +209,8 @@ export function DualLocationPicker({
                   anchor: new google.maps.Point(20, 56),
                 }}
               />
-            )}
-            {/* Route Line */}
-            {pathCoordinates.length === 2 && (
+            ) : null}
+            {pathCoordinates.length === 2 ? (
               <Polyline
                 path={pathCoordinates}
                 options={{
@@ -290,26 +219,17 @@ export function DualLocationPicker({
                   strokeWeight: 3,
                 }}
               />
-            )}
+            ) : null}
           </GoogleMap>
-        </div>
-        <div className="mt-2 p-3 bg-muted rounded-lg">
-          <p className="text-xs text-muted-foreground">
-            💡 <strong>Tip:</strong> Click on the{" "}
-            <span
-              className={
-                activeInput === "from"
-                  ? "text-green-600 font-semibold"
-                  : "text-red-600 font-semibold"
-              }
-            >
+          <p className="bg-muted px-3 py-2 text-xs text-muted-foreground">
+            Tap{" "}
+            <span className={activeInput === "from" ? "font-semibold text-emerald-600" : "font-semibold text-rose-600"}>
               {activeInput === "from" ? "pickup (A)" : "delivery (B)"}
-            </span>{" "}
-            input field above, then click on the map to set that location. Or
-            search for an address using autocomplete.
+            </span>
+            , then pick from the list or tap the map. Places are limited to Israel.
           </p>
         </div>
-      </div>
+      )}
     </div>
   );
 }

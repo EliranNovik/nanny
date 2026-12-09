@@ -35,6 +35,8 @@ export function useGooglePlacesPacModalSupport(active = true): void {
     if (!active) return;
 
     const keepFocus = (event: Event) => {
+      // Only Google's PAC list. preventDefault on our custom menu
+      // swallows mousedown/click so the pick never lands in the input.
       if (isGooglePlacesPacTarget(event.target)) {
         event.preventDefault();
       }

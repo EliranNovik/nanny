@@ -23,6 +23,8 @@ import {
   openHelpRequestDescription,
   openHelpRequestTitle,
 } from "@/lib/openHelpRequestDisplay";
+import { listingUserNotes } from "@/lib/localizedListingCopy";
+import { parseGeneratedPostCopy } from "@/lib/generatedPostCopy";
 import {
   canonicalJobServiceType,
   isServiceCategoryId,
@@ -58,6 +60,7 @@ type IncomingRequestToast = {
   budgetMin: number | null;
   budgetMax: number | null;
   budgetRateType: string | null;
+  userNotes: string | null;
 };
 
 function declinedStorageKey(userId: string) {
@@ -158,13 +161,13 @@ function IncomingRequestToastCard({
   const translation = useContentTranslation({
     contentKind: "job_request",
     contentId: toast.jobId,
-    title: toast.title,
-    body: toast.about,
-    enabled: Boolean(toast.jobId && (toast.title.trim() || toast.about.trim())),
-    autoTranslate: true,
+    title: null,
+    body: toast.userNotes,
+    enabled: Boolean(toast.jobId && toast.userNotes),
+    autoTranslate: Boolean(toast.userNotes),
   });
-  const title = (translation.displayTitle ?? toast.title).trim();
-  const about = (translation.displayBody ?? toast.about).trim();
+  const title = toast.title.trim();
+  const about = (translation.displayBody ?? toast.userNotes ?? toast.about).trim();
   const preview =
     about && about.toLocaleLowerCase() !== title.toLocaleLowerCase() ? about : title;
   const previewLayout = bidirectionalTextProps(preview);
@@ -367,6 +370,14 @@ export function IncomingRequestToastListener() {
       const serviceType = (row.service_type ?? "").trim() || null;
       const serviceDetails = serviceDetailsRecord(row.service_details);
       const photos = jobRequestImageUrls(serviceDetails);
+      const generated = parseGeneratedPostCopy(row.ai_generated_copy);
+      const userNotes =
+        listingUserNotes(
+          null,
+          generated?.short_text,
+          generated?.title,
+          row.notes,
+        ) || null;
       toastVisible.current = true;
       setToast({
         id: `${row.id}-${Date.now()}`,
@@ -392,6 +403,7 @@ export function IncomingRequestToastListener() {
           serviceDetails,
           row.budget_rate_type,
         ),
+        userNotes,
       });
     },
     [t],

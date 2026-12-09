@@ -39,6 +39,8 @@ import { categoryIllustrationSrc } from "@/lib/discoverCategoryTileIcons";
 import type { DiscoverHomeCategoryFilter, DiscoverHomeListingSort, DiscoverHomeListingFilters } from "@/lib/discoverHomeCategoryFilter";
 import { matchesListingFilters, EMPTY_LISTING_FILTERS } from "@/lib/discoverHomeCategoryFilter";
 import { cn } from "@/lib/utils";
+import { decodeHtmlEntities } from "@/lib/htmlEntities";
+import { personInitials } from "@/lib/personInitials";
 import { HomeListingSortButton } from "@/components/discover/HomeListingSortButton";
 
 const HOME_LISTING_GRID_CLASS =
@@ -87,10 +89,15 @@ function HomeListingCardSkeleton({
 }
 
 function listingNameInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0].slice(0, 1).toUpperCase();
-  return `${parts[0][0] ?? ""}${parts[1][0] ?? ""}`.toUpperCase();
+  return personInitials(name);
+}
+
+const MAX_CARD_NOTES = 140;
+
+function cardNotes(text: string): string {
+  const decoded = decodeHtmlEntities(text).replace(/\s+/g, " ").trim();
+  if (decoded.length <= MAX_CARD_NOTES) return decoded;
+  return `${decoded.slice(0, MAX_CARD_NOTES).trim()}…`;
 }
 
 function trimUrl(value: string | null | undefined): string | null {
@@ -148,22 +155,22 @@ function DiscoverNearbyOfferCard({
     listingCityPart(offer.locationLabel),
   );
   const categoryLabel = feedCategoryLabel(t, offer.categoryId, offer.customCategory);
-  const listingTitle = (
+  const listingTitle = decodeHtmlEntities(
     localizedListingTitle(t, {
       kind: "offer",
       categoryLabel,
       location: localizedLocation,
-    }) || offer.title
+    }) || offer.title,
   )
     .replace(/\s+/g, " ")
     .trim();
-  const freeText = listingUserNotes(
-    offer.caption,
-    offer.generatedBody,
-    offer.generatedTitle,
-  )
-    .replace(/\s+/g, " ")
-    .trim();
+  const freeText = cardNotes(
+    listingUserNotes(
+      offer.caption,
+      offer.generatedBody,
+      offer.generatedTitle,
+    ),
+  );
   const translation = useContentTranslation({
     contentKind: "profile_post",
     contentId: offer.id,
@@ -173,9 +180,7 @@ function DiscoverNearbyOfferCard({
     autoTranslate: true,
     precomputed: precomputedFromProfilePostOverlay(offer.translation_overlay),
   });
-  const displayNotes = (translation.displayBody ?? freeText)
-    .replace(/\s+/g, " ")
-    .trim();
+  const displayNotes = cardNotes(translation.displayBody ?? freeText);
   const notesToShow =
     displayNotes &&
     displayNotes.toLocaleLowerCase() !== listingTitle.toLocaleLowerCase()
@@ -577,8 +582,20 @@ export function DiscoverHomeOffersForYou({
     };
     return [...filteredOffers].sort((a, b) => {
       if (preferredCategoryId) {
-        const aMatch = a.categoryId === preferredCategoryId ? 0 : 1;
-        const bMatch = b.categoryId === preferredCategoryId ? 0 : 1;
+        const aMatch = offerMatchesCategoryFilter(
+          a.categoryId,
+          a.customCategory,
+          preferredCategoryId,
+        )
+          ? 0
+          : 1;
+        const bMatch = offerMatchesCategoryFilter(
+          b.categoryId,
+          b.customCategory,
+          preferredCategoryId,
+        )
+          ? 0
+          : 1;
         if (aMatch !== bMatch) return aMatch - bMatch;
       }
       if (listingSort === "oldest") return postedAt(a) - postedAt(b);

@@ -210,7 +210,7 @@ export const FREELANCER_PAGE_SUGGESTIONS: SmartSearchSuggestion[] = [
     id: "profile-freelancer",
     kind: "page",
     title: "Profile & settings",
-    subtitle: "Edit your freelancer profile",
+    subtitle: "Edit your helper profile",
     to: "/freelancer/profile",
     keywords: ["profile", "account", "settings", "edit", "me"],
     icon: User,

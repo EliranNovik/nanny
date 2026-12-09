@@ -47,7 +47,15 @@ export function listingWhenLabel(
 export function listingCityPart(location?: string | null): string {
   const trimmed = location?.trim() ?? "";
   if (!trimmed) return "";
-  return trimmed.split(",")[0]?.trim() || trimmed;
+  const first = trimmed.split(",")[0]?.trim() || trimmed;
+  const city = first.replace(/\s*,?\s*Israel$/i, "").trim();
+  if (
+    /^tel[\s-]*aviv([\s-]+(yafo|jaffa|yaffo))?$/i.test(city) ||
+    /^תל[\s-]*אביב/.test(city)
+  ) {
+    return "Tel Aviv";
+  }
+  return city;
 }
 
 export function listingDurationLabel(
@@ -62,19 +70,38 @@ export function listingDurationLabel(
   return raw.replace(/(\d)_+(\d)/g, "$1-$2").replace(/_/g, " ");
 }
 
+function isGeneratedListingCopy(
+  text: string,
+  generatedShortText?: string | null,
+  generatedTitle?: string | null,
+): boolean {
+  const value = text.trim();
+  if (!value) return true;
+  const generatedBody = generatedShortText?.trim() ?? "";
+  const generatedName = generatedTitle?.trim() ?? "";
+  return (
+    Boolean(generatedBody && value === generatedBody) ||
+    Boolean(generatedName && value === generatedName)
+  );
+}
+
 export function listingUserNotes(
   caption?: string | null,
   generatedShortText?: string | null,
   generatedTitle?: string | null,
   jobNotes?: string | null,
 ): string {
-  const notes = jobNotes?.trim();
-  if (notes) return notes;
+  const notes = jobNotes?.trim() ?? "";
+  if (
+    notes &&
+    !isGeneratedListingCopy(notes, generatedShortText, generatedTitle)
+  ) {
+    return notes;
+  }
   const cap = caption?.trim() ?? "";
-  if (!cap) return "";
-  const generatedBody = generatedShortText?.trim() ?? "";
-  const generatedName = generatedTitle?.trim() ?? "";
-  if (cap === generatedBody || cap === generatedName) return "";
+  if (!cap || isGeneratedListingCopy(cap, generatedShortText, generatedTitle)) {
+    return "";
+  }
   return cap;
 }
 

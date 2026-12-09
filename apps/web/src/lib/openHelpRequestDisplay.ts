@@ -19,6 +19,7 @@ import {
   joinListingLeadAndNotes,
   listingCityPart,
   listingDurationLabel,
+  listingUserNotes,
   listingWhenLabel,
   localizedListingBody,
   localizedListingTitle,
@@ -237,7 +238,14 @@ export function openHelpRequestDescription(
   },
   t?: TFunction,
 ): string | null {
-  const notes = job.notes?.trim() || null;
+  const generated = parseGeneratedPostCopy(job.ai_generated_copy);
+  const notes =
+    listingUserNotes(
+      null,
+      generated?.short_text,
+      generated?.title,
+      job.notes,
+    ) || null;
   const serviceType = canonicalJobServiceType(job.service_type, job.service_details);
   if (t) {
     const customCategory =

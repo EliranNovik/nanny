@@ -1233,7 +1233,7 @@ export function BottomNav() {
                     className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-zinc-900 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-zinc-800"
                   >
                     <User className="h-4 w-4 text-zinc-500" />
-                    Public profile
+                    {t("common.publicProfile")}
                   </button>
                   <button
                     type="button"
@@ -1248,7 +1248,7 @@ export function BottomNav() {
                     <ClipboardList className="h-4 w-4 text-zinc-500" />
                     <span className="min-w-0 flex-1">{t("discover.myRequests")}</span>
                     {listingActivityDots.requests ? (
-                      <span className="h-2 w-2 shrink-0 rounded-full bg-red-600" aria-label="New activity" />
+                      <span className="h-2 w-2 shrink-0 rounded-full bg-red-600" aria-label={t("common.newActivity")} />
                     ) : null}
                   </button>
                   <button
@@ -1266,7 +1266,7 @@ export function BottomNav() {
                       {t("discover.myOffers", { defaultValue: "My offers" })}
                     </span>
                     {listingActivityDots.offers ? (
-                      <span className="h-2 w-2 shrink-0 rounded-full bg-red-600" aria-label="New activity" />
+                      <span className="h-2 w-2 shrink-0 rounded-full bg-red-600" aria-label={t("common.newActivity")} />
                     ) : null}
                   </button>
                   <button
@@ -1279,7 +1279,7 @@ export function BottomNav() {
                     className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-zinc-900 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-zinc-800"
                   >
                     <Settings className="h-4 w-4 text-zinc-500" />
-                    Settings
+                    {t("common.settings")}
                   </button>
                   <button
                     type="button"
@@ -1295,8 +1295,8 @@ export function BottomNav() {
                       )}
                       <span>
                         {theme === "dark"
-                          ? t("theme.lightMode", { defaultValue: "Light mode" })
-                          : t("theme.darkMode", { defaultValue: "Dark theme" })}
+                          ? t("common.lightMode")
+                          : t("common.darkTheme")}
                       </span>
                     </span>
                     <span
@@ -1326,7 +1326,7 @@ export function BottomNav() {
                     className="mt-1 flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-950 px-3 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
                   >
                     <Bot className="h-4 w-4" />
-                    AI chat
+                    {t("common.aiChat")}
                   </button>
                   <button
                     type="button"

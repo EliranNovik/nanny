@@ -8,6 +8,23 @@ export const GOOGLE_MAPS_SCRIPT_ID = "app-google-maps";
 
 export const GOOGLE_MAPS_LIBRARIES: Library[] = ["maps", "places"];
 
+/** Rough Israel bounding box used to keep map search and clicks in-country. */
+export const ISRAEL_LAT_LNG_BOUNDS = {
+  north: 33.35,
+  south: 29.45,
+  west: 34.22,
+  east: 35.92,
+} as const;
+
+export function isLatLngInIsrael(lat: number, lng: number): boolean {
+  return (
+    lat >= ISRAEL_LAT_LNG_BOUNDS.south &&
+    lat <= ISRAEL_LAT_LNG_BOUNDS.north &&
+    lng >= ISRAEL_LAT_LNG_BOUNDS.west &&
+    lng <= ISRAEL_LAT_LNG_BOUNDS.east
+  );
+}
+
 /** One-finger pan/zoom on embedded search maps (helpers + job match). */
 export const GOOGLE_MAP_EMBED_OPTIONS = {
   gestureHandling: "greedy",

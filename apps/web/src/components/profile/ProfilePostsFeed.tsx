@@ -41,7 +41,6 @@ import {
   Star,
   UsersRound,
   Pencil,
-  Share2,
 } from "lucide-react";
 import { WhatsAppIcon, TelegramIcon } from "@/components/BrandIcons";
 import { getTelegramLink, getWhatsAppLink } from "@/lib/socialContactLinks";
@@ -113,7 +112,7 @@ import {
 } from "@/lib/profilePostShare";
 import { ShareLinkModal, type ShareLinkModalData } from "@/components/ShareLinkModal";
 import { fetchProfilePostById, preloadedProfilePostImageRatio } from "@/lib/fetchProfilePostById";
-import { normalizeAppLocale } from "@/i18n";
+import { originalLanguageForUserText } from "@/lib/detectTextLocale";
 import {
   precomputedFromProfilePostOverlay,
   withProfilePostTranslationOverlays,
@@ -241,10 +240,13 @@ import { requestHelpSuggestionTitle } from "@/lib/requestHelpSuggestionDisplay";
 import type { FollowUpAnswers } from "@/lib/createJobRequestSubmit";
 import {
   EMPTY_OFFER_AVAILABILITY,
+  defaultOfferRateType,
   formatOfferAvailability,
   serializeOfferAvailability,
   type OfferAvailability,
+  type OfferRateType,
 } from "@/lib/offerAvailability";
+import { personInitials } from "@/lib/personInitials";
 import type { DiscoverOpenHelpRequestRow } from "@/hooks/data/useDiscoverOpenHelpRequests";
 import {
   requestPostAccentTextClass,
@@ -479,6 +481,9 @@ function feedWhenLabel(
 }
 
 function feedRateTypeLabel(t: TFunction, rateType?: string | null): string {
+  if (rateType === "per_treatment") {
+    return t("feed.budget.perTreatment", { defaultValue: "per treatment" });
+  }
   return rateType === "per_hour"
     ? t("feed.budget.perHour")
     : t("feed.budget.fixedPrice");
@@ -1659,7 +1664,7 @@ export function ComposeModal({
   const [offerServiceCategory, setOfferServiceCategory] = useState("");
   const [offerCategoryPanelOpen, setOfferCategoryPanelOpen] = useState(false);
   const [offerRate, setOfferRate] = useState("");
-  const [offerRateType, setOfferRateType] = useState<"per_hour" | "fixed">("per_hour");
+  const [offerRateType, setOfferRateType] = useState<OfferRateType>("per_hour");
   const [offerSuggestionSlugs, setOfferSuggestionSlugs] = useState<string[]>([]);
   const [offerFollowUp, setOfferFollowUp] = useState<FollowUpAnswers>({});
   const [offerAvailability, setOfferAvailability] = useState<OfferAvailability>(
@@ -1693,6 +1698,12 @@ export function ComposeModal({
         setOfferSuggestionSlugs([]);
         setOfferFollowUp({});
         setOfferAvailability(EMPTY_OFFER_AVAILABILITY);
+        setOfferRateType(
+          defaultOfferRateType(
+            next,
+            nextCustom !== OTHER_CATEGORY_CUSTOM_VALUE ? nextCustom : null,
+          ),
+        );
       }}
     />
   );
@@ -1902,8 +1913,8 @@ export function ComposeModal({
     const requestIsPickup = requestHelpCategory === "pickup_delivery";
     const offerIsPickup = offerServiceCategory === "pickup_delivery";
     if (
-      ((selectedPostTypeId === "request_help" && requestIsPickup) ||
-        (selectedPostTypeId === "offer_service" && offerIsPickup)) &&
+      selectedPostTypeId === "request_help" &&
+      requestIsPickup &&
       (pickupFrom.lat == null ||
         pickupFrom.lng == null ||
         !pickupFrom.address.trim() ||
@@ -2076,25 +2087,42 @@ export function ComposeModal({
           ...pickupMeta,
         };
       } else if (selectedPostTypeId === "offer_service") {
+        const hasPickupFrom = Boolean(pickupFrom.address.trim() && pickupFrom.lat != null);
+        const hasPickupTo = Boolean(pickupTo.address.trim() && pickupTo.lat != null);
         const pickupMeta = offerIsPickup
           ? {
-              from_address: pickupFrom.address,
-              from_lat: pickupFrom.lat,
-              from_lng: pickupFrom.lng,
-              to_address: pickupTo.address,
-              to_lat: pickupTo.lat,
-              to_lng: pickupTo.lng,
+              ...(hasPickupFrom
+                ? {
+                    from_address: pickupFrom.address,
+                    from_lat: pickupFrom.lat,
+                    from_lng: pickupFrom.lng,
+                  }
+                : {}),
+              ...(hasPickupTo
+                ? {
+                    to_address: pickupTo.address,
+                    to_lat: pickupTo.lat,
+                    to_lng: pickupTo.lng,
+                  }
+                : {}),
             }
           : {};
+        const offerLocation = offerIsPickup
+          ? hasPickupFrom
+            ? pickupFrom
+            : hasPickupTo
+              ? pickupTo
+              : postLocation
+          : postLocation;
         metadata = {
           ...metadata,
           service: offerServiceCategory,
           ...(offerServiceCategory && offerServiceCategory !== "other_help"
             ? { original_service_type: offerServiceCategory }
             : {}),
-          location: offerIsPickup ? pickupFrom.address : postLocation.address,
-          location_lat: offerIsPickup ? pickupFrom.lat : postLocation.lat,
-          location_lng: offerIsPickup ? pickupFrom.lng : postLocation.lng,
+          location: offerLocation.address,
+          location_lat: offerLocation.lat,
+          location_lng: offerLocation.lng,
           rate: offerRate ? Number(offerRate) : null,
           rate_type: offerRateType,
           ...(offerSuggestionSlugs.length > 0
@@ -2138,14 +2166,20 @@ export function ComposeModal({
         );
       }
 
+      const isListingCompose =
+        selectedPostTypeId === "request_help" ||
+        selectedPostTypeId === "offer_service";
       const captionToSave =
         caption.trim() ||
-        generatedCopy?.short_text ||
-        generatedCopy?.feed_preview ||
-        null;
+        (isListingCompose
+          ? null
+          : generatedCopy?.short_text || generatedCopy?.feed_preview || null);
       let insertedProfilePostId: string | null = null;
 
-      const originalLanguage = normalizeAppLocale(i18n.language);
+      const originalLanguage = originalLanguageForUserText(
+        captionToSave,
+        i18n.language,
+      );
 
       if (selectedPostTypeId === "request_help") {
         const { data: insertedPost, error: insertErr } = await supabase
@@ -2250,16 +2284,17 @@ export function ComposeModal({
         );
       }
 
+      const postedType = selectedPostTypeId;
+      reset();
+      onPosted(insertedProfilePostId ?? undefined, postedType ?? undefined);
+      onClose();
       addToast({
         title:
-          selectedPostTypeId === "offer_service"
+          postedType === "offer_service"
             ? t("composePost.toast.offerLive", { defaultValue: "Your offer is live" })
             : "Post shared!",
         variant: "success",
       });
-      reset();
-      onPosted(insertedProfilePostId ?? undefined, selectedPostTypeId ?? undefined);
-      onClose();
     } catch (e) {
       console.error("[ComposeModal] submit", e);
       const message = e instanceof Error ? e.message : "Try again.";
@@ -2541,7 +2576,7 @@ export function ComposeModal({
               ? communityTitle.trim()
               : selectedPostTypeId === "event"
                 ? eventName.trim()
-                : selectedPostTypeId === "offer_service"
+                : selectedPostTypeId === "offer_service" && offerServiceCategory
                   ? localizedListingTitle(t, {
                       kind: "offer",
                       categoryLabel:
@@ -2664,7 +2699,9 @@ export function ComposeModal({
                     postLocation.lng != null ? (
                       <div className="flex items-center gap-1.5 text-foreground font-bold">
                         <MapPin className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                        <span>{feedLocationDisplayLabel(t, postLocation.address)}</span>
+                        <span>
+                          {feedLocationDisplayLabel(t, listingCityPart(postLocation.address))}
+                        </span>
                       </div>
                     ) : null}
                     {formatOfferAvailability(offerAvailability) ? (
@@ -2673,16 +2710,16 @@ export function ComposeModal({
                         <span>{formatOfferAvailability(offerAvailability)}</span>
                       </div>
                     ) : null}
+                    {offerRate ? (
+                      <div className="flex items-center gap-1.5 font-black text-emerald-600 dark:text-emerald-400">
+                        <Coins className="h-3.5 w-3.5 shrink-0" />
+                        <span>₪{offerRate}</span>
+                        <span className="text-[10px] font-semibold text-muted-foreground">
+                          {feedRateTypeLabel(t, offerRateType)}
+                        </span>
+                      </div>
+                    ) : null}
                   </div>
-                  {offerRate ? (
-                    <div className="flex items-center gap-1.5 pt-1 border-t border-zinc-200/50 dark:border-zinc-800/50 text-xs font-black text-emerald-600 dark:text-emerald-400">
-                      <Coins className="h-3.5 w-3.5 shrink-0" />
-                      <span>₪{offerRate}</span>
-                      <span className="text-[10px] text-muted-foreground font-semibold">
-                        {feedRateTypeLabel(t, offerRateType)}
-                      </span>
-                    </div>
-                  ) : null}
                 </>
               )}
 
@@ -3125,7 +3162,13 @@ export function ComposeModal({
                         availability={offerAvailability}
                         onAvailabilityChange={setOfferAvailability}
                         location={postLocation}
-                        onLocationChange={setPostLocation}
+                        onLocationChange={(next) => {
+                          const heldRate = offerRate;
+                          const heldType = offerRateType;
+                          setPostLocation(next);
+                          if (heldRate) setOfferRate(heldRate);
+                          setOfferRateType(heldType);
+                        }}
                         pickupFrom={pickupFrom}
                         pickupTo={pickupTo}
                         onPickupFromChange={setPickupFrom}
@@ -3867,7 +3910,7 @@ function PostAuthorAvatar({
             variant === "card" && "text-sm",
           )}
         >
-          {authorName.charAt(0).toUpperCase()}
+          {personInitials(authorName)}
         </AvatarFallback>
       </Avatar>
     </AvatarWithLiveDot>
@@ -5400,6 +5443,7 @@ function PostCard({
     title: isGeneratedListing ? null : postTitle,
     body: effectiveCaption || null,
     enabled: post.source === "post" || post.source === "job_request",
+    autoTranslate: Boolean(isGeneratedListing && effectiveCaption.trim()),
     precomputed:
       post.source === "post" && (!isGeneratedListing || Boolean(effectiveCaption.trim()))
         ? precomputedFromProfilePostOverlay(post.translation_overlay)
@@ -5660,7 +5704,9 @@ function PostCard({
                   whenExpired && item.kind === "when" && "font-bold",
                 )}
               >
-                {item.value}
+                {item.kind === "notes"
+                  ? postTranslation.displayBody ?? item.value
+                  : item.value}
               </span>
             </div>
           ))}
@@ -6297,17 +6343,6 @@ function PostCard({
     isolateFocusedPost && isOwnOfferPost ? (
       <div className="flex w-full items-center gap-2">
         {globalFeedCtaButton}
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            void handleShare();
-          }}
-          className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-zinc-100 px-4 text-[14px] font-bold text-zinc-800 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 md:h-12"
-        >
-          <Share2 className="h-4 w-4 shrink-0" />
-          {t("offerPost.share", { defaultValue: "Share" })}
-        </button>
       </div>
     ) : null;
 
@@ -7604,7 +7639,11 @@ function PostCard({
                     <TranslateLinkButton
                       loading={postTranslation.loading}
                       label={postTranslation.controlLabel}
-                      onClick={() => void postTranslation.toggle()}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        event.preventDefault();
+                        void postTranslation.toggle();
+                      }}
                     />
                   </div>
                 ) : null}
@@ -7755,7 +7794,11 @@ function PostCard({
                       <TranslateLinkButton
                         loading={postTranslation.loading}
                         label={postTranslation.controlLabel}
-                        onClick={() => void postTranslation.toggle()}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          event.preventDefault();
+                          void postTranslation.toggle();
+                        }}
                       />
                     </div>
                   ) : null}

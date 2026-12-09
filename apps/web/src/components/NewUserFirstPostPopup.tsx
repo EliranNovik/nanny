@@ -56,12 +56,29 @@ function offerComposeHref(category?: string | null, sub?: string | null) {
 
 function findCreateButton(): HTMLElement | null {
   const nodes = [...document.querySelectorAll<HTMLElement>(`[data-guide="${CREATE_GUIDE_ATTR}"]`)];
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
   const sized = nodes.filter((el) => {
     const box = el.getBoundingClientRect();
     const style = window.getComputedStyle(el);
-    return box.width > 8 && box.height > 8 && style.display !== "none" && style.visibility !== "hidden";
+    return (
+      box.width > 8 &&
+      box.height > 8 &&
+      style.display !== "none" &&
+      style.visibility !== "hidden" &&
+      box.bottom > 0 &&
+      box.top < vh &&
+      box.right > 0 &&
+      box.left < vw
+    );
   });
-  return sized[0] ?? null;
+  const inBottomNav = sized.find(
+    (el) => el.closest(".bottom-nav-plus-anchor") || el.closest("nav"),
+  );
+  if (inBottomNav) return inBottomNav;
+  return [...sized].sort(
+    (a, b) => a.getBoundingClientRect().width - b.getBoundingClientRect().width,
+  )[0] ?? null;
 }
 
 export function NewUserFirstPostPopup() {

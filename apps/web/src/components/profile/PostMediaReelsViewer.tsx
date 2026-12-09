@@ -57,6 +57,7 @@ import { toggleJobRequestFavorite } from "@/lib/jobRequestFavorites";
 import { useContentTranslation } from "@/hooks/useContentTranslation";
 import { TranslateLinkButton } from "@/components/translate/TranslateTextControl";
 import { precomputedFromProfilePostOverlay } from "@/lib/profilePostTranslations";
+import { listingUserNotes } from "@/lib/localizedListingCopy";
 import type { ProfilePostTranslationOverlay } from "@/lib/profilePostTranslations";
 import {
   HIRE_CATEGORY_TILE_UI,
@@ -172,6 +173,7 @@ type ReelSlideData = {
   showActionButton: boolean;
   jobRequestId: string | null;
   translationOverlay?: ProfilePostTranslationOverlay | null;
+  userNotes: string | null;
 };
 
 function reelCaptionParts(caption: string): ReactNode {
@@ -547,6 +549,12 @@ export function PostMediaReelsViewer({
         jobRequestId,
         translationOverlay:
           p.source === "post" ? p.translation_overlay ?? null : null,
+        userNotes:
+          listingUserNotes(
+            p.caption,
+            generatedCopy?.short_text,
+            generatedCopy?.title,
+          ).trim() || null,
       };
     });
   }, [posts, t, i18n.language, user?.id]);
@@ -1263,7 +1271,16 @@ function ReelPostDetails({
   );
 }
 
+function reelSlideIsListing(slide: ReelSlideData): boolean {
+  return (
+    slide.postTypeId === "request_help" || slide.postTypeId === "offer_service"
+  );
+}
+
 function reelSlideBodyText(slide: ReelSlideData): string | null {
+  if (reelSlideIsListing(slide)) {
+    return slide.userNotes?.trim() || null;
+  }
   return (
     slide.description?.trim() ||
     slide.caption?.trim() ||
@@ -1313,10 +1330,12 @@ function ReelTextOnlyCenter({ slide }: { slide: ReelSlideData }) {
   const bodyText = reelSlideBodyText(slide);
   const showTitle = reelSlideShowTitle(slide, bodyText);
   const translation = useContentTranslation({
-    contentKind: "profile_post",
+    contentKind:
+      slide.postSource === "job_request" ? "job_request" : "profile_post",
     contentId: slide.postId,
-    title: slide.title,
+    title: reelSlideIsListing(slide) ? null : slide.title,
     body: bodyText,
+    autoTranslate: Boolean(reelSlideIsListing(slide) && bodyText),
     precomputed: precomputedFromProfilePostOverlay(slide.translationOverlay),
   });
   const displayTitle = translation.displayTitle ?? slide.title;
@@ -1403,15 +1422,19 @@ function ReelSlideBottomPanel({
 }) {
   const bodyText = slide.isTextOnly
     ? null
-    : slide.caption?.trim() || slide.description?.trim() || null;
+    : reelSlideIsListing(slide)
+      ? slide.userNotes
+      : slide.caption?.trim() || slide.description?.trim() || null;
   const showTitle =
     !slide.isTextOnly && reelSlideShowTitle(slide, bodyText);
   const translation = useContentTranslation({
-    contentKind: "profile_post",
+    contentKind:
+      slide.postSource === "job_request" ? "job_request" : "profile_post",
     contentId: slide.postId,
-    title: showTitle ? slide.title : null,
+    title: reelSlideIsListing(slide) || !showTitle ? null : slide.title,
     body: bodyText,
     enabled: !slide.isTextOnly,
+    autoTranslate: Boolean(reelSlideIsListing(slide) && bodyText),
     precomputed: precomputedFromProfilePostOverlay(slide.translationOverlay),
   });
   const displayTitle = translation.displayTitle ?? slide.title;

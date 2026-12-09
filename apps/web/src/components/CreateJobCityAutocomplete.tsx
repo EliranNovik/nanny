@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type HTMLAttributes,
@@ -24,8 +25,10 @@ import {
 import { getCurrentLocation } from "@/lib/location";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Check, Loader2, MapPin, Navigation } from "lucide-react";
+import { Check, Clock, Loader2, MapPin, Navigation } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useRecentJobAddresses } from "@/hooks/data/useRecentJobAddresses";
+import { usePortaledMenuScroll } from "@/lib/portaledMenuScroll";
 
 export type { CityPlaceSelection };
 
@@ -33,6 +36,9 @@ type CityPrediction = {
   placeId: string;
   label: string;
   secondary?: string;
+  lat?: number | null;
+  lng?: number | null;
+  source?: "search" | "recent";
 };
 
 export interface CreateJobCityAutocompleteProps {
@@ -132,7 +138,9 @@ export function CreateJobCityAutocomplete({
   const inputElRef = useRef<HTMLInputElement | null>(null);
   const fieldRowRef = useRef<HTMLDivElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
+  const listScrollRef = useRef<HTMLUListElement | null>(null);
   const [searching, setSearching] = useState(false);
+  const { data: recentAddresses = [] } = useRecentJobAddresses(true);
   const [menuBox, setMenuBox] = useState<{
     top: number;
     left: number;
@@ -196,7 +204,7 @@ export function CreateJobCityAutocomplete({
         requestIdRef.current += 1;
         setSearching(false);
         setPredictions([]);
-        setOpen(false);
+        setOpen(recentAddresses.length > 0 && trimmed.length === 0);
         return;
       }
 
@@ -236,7 +244,7 @@ export function CreateJobCityAutocomplete({
         );
       }, 140);
     },
-    [isLoaded],
+    [isLoaded, recentAddresses.length],
   );
 
   const handleInputChange = (value: string) => {
@@ -251,6 +259,20 @@ export function CreateJobCityAutocomplete({
     (prediction: CityPrediction) => {
       if (pickingRef.current) return;
       pickingRef.current = true;
+      if (
+        prediction.source === "recent" &&
+        typeof prediction.lat === "number" &&
+        typeof prediction.lng === "number"
+      ) {
+        applySelection({
+          label: prediction.label,
+          placeId: prediction.placeId,
+          lat: prediction.lat,
+          lng: prediction.lng,
+        });
+        pickingRef.current = false;
+        return;
+      }
       setResolving(true);
       const finish = (selection: CityPlaceSelection) => {
         applySelection(selection);
@@ -288,6 +310,43 @@ export function CreateJobCityAutocomplete({
     [applySelection],
   );
 
+  const recentPredictions = useMemo(() => {
+    const q = inputValue.trim().toLowerCase();
+    return recentAddresses
+      .filter((item) => !q || item.address.toLowerCase().includes(q))
+      .map((item): CityPrediction => ({
+        placeId: `recent:${item.address.toLowerCase()}`,
+        label: item.address,
+        secondary: "From a previous job",
+        lat: item.lat,
+        lng: item.lng,
+        source: "recent",
+      }));
+  }, [recentAddresses, inputValue]);
+
+  const searchPredictions = useMemo(() => {
+    const recentKeys = new Set(
+      recentPredictions.map((item) => item.label.toLowerCase().replace(/\s+/g, " ")),
+    );
+    return predictions.filter(
+      (item) => !recentKeys.has(item.label.toLowerCase().replace(/\s+/g, " ")),
+    );
+  }, [predictions, recentPredictions]);
+
+  const visiblePredictions = useMemo(
+    () => [...recentPredictions, ...searchPredictions],
+    [recentPredictions, searchPredictions],
+  );
+
+  usePortaledMenuScroll(listScrollRef, Boolean(open && menuBox));
+
+  useEffect(() => {
+    if (recentPredictions.length === 0) return;
+    if (document.activeElement === inputElRef.current) {
+      setOpen(true);
+    }
+  }, [recentPredictions.length]);
+
   const handleGpsClick = useCallback(async () => {
     if (onGpsClick) {
       onGpsClick();
@@ -307,22 +366,23 @@ export function CreateJobCityAutocomplete({
   }, [onGpsClick, applySelection]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (open && predictions.length > 0) {
+    if (open && visiblePredictions.length > 0) {
       if (event.key === "ArrowDown") {
         event.preventDefault();
-        setHighlight((index) => (index + 1) % predictions.length);
+        setHighlight((index) => (index + 1) % visiblePredictions.length);
         return;
       }
       if (event.key === "ArrowUp") {
         event.preventDefault();
         setHighlight(
-          (index) => (index - 1 + predictions.length) % predictions.length,
+          (index) =>
+            (index - 1 + visiblePredictions.length) % visiblePredictions.length,
         );
         return;
       }
       if (event.key === "Enter") {
         event.preventDefault();
-        pickPrediction(predictions[highlight] ?? predictions[0]);
+        pickPrediction(visiblePredictions[highlight] ?? visiblePredictions[0]);
         return;
       }
       if (event.key === "Escape") {
@@ -358,7 +418,7 @@ export function CreateJobCityAutocomplete({
       window.removeEventListener("resize", updateBox);
       window.removeEventListener("scroll", updateBox, true);
     };
-  }, [open, predictions.length, searching, inputValue]);
+  }, [open, visiblePredictions.length, searching, inputValue]);
 
   useEffect(() => {
     if (!open) return;
@@ -413,20 +473,26 @@ export function CreateJobCityAutocomplete({
           >
             <div className="flex items-center justify-between border-b border-zinc-100 px-3 py-2 dark:border-white/10">
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
-                Cities
+                {recentPredictions.length > 0 && searchPredictions.length === 0 && !inputValue.trim()
+                  ? "Previous"
+                  : "Cities"}
               </p>
               {searching ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin text-zinc-400" />
               ) : (
                 <p className="text-[11px] font-medium text-zinc-400">
-                  {predictions.length
-                    ? `${predictions.length} match${predictions.length === 1 ? "" : "es"}`
+                  {visiblePredictions.length
+                    ? `${visiblePredictions.length} match${visiblePredictions.length === 1 ? "" : "es"}`
                     : "No matches"}
                 </p>
               )}
             </div>
-            <ul className="max-h-64 overflow-auto p-1.5 [scrollbar-width:thin]">
-              {predictions.length === 0 && !searching ? (
+            <ul
+              ref={listScrollRef}
+              data-scroll-lock-scrollable
+              className="max-h-64 overflow-y-auto overscroll-contain p-1.5 [scrollbar-width:thin]"
+            >
+              {visiblePredictions.length === 0 && !searching ? (
                 <li className="px-3 py-8 text-center">
                   <MapPin className="mx-auto mb-2 h-5 w-5 text-zinc-300" />
                   <p className="text-sm font-semibold text-zinc-700 dark:text-zinc-200">
@@ -437,11 +503,26 @@ export function CreateJobCityAutocomplete({
                   </p>
                 </li>
               ) : (
-                predictions.map((prediction, index) => {
+                visiblePredictions.map((prediction, index) => {
                   const active = index === highlight;
+                  const isRecent = prediction.source === "recent";
+                  const showSearchHeader =
+                    !isRecent &&
+                    index === recentPredictions.length &&
+                    recentPredictions.length > 0;
                   const region = regionLabel(prediction.secondary);
+                  const Icon = isRecent ? Clock : MapPin;
                   return (
                     <li key={prediction.placeId} role="option" aria-selected={active}>
+                      {showSearchHeader ? (
+                        <p className="px-2.5 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+                          Cities
+                        </p>
+                      ) : index === 0 && recentPredictions.length > 0 && searchPredictions.length > 0 ? (
+                        <p className="px-2.5 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+                          Previous
+                        </p>
+                      ) : null}
                       <button
                         type="button"
                         className={cn(
@@ -452,6 +533,12 @@ export function CreateJobCityAutocomplete({
                         )}
                         onMouseEnter={() => setHighlight(index)}
                         onPointerDown={(event) => {
+                          if (event.pointerType !== "mouse") return;
+                          event.preventDefault();
+                          event.stopPropagation();
+                          pickPrediction(prediction);
+                        }}
+                        onClick={(event) => {
                           event.preventDefault();
                           event.stopPropagation();
                           pickPrediction(prediction);
@@ -465,7 +552,7 @@ export function CreateJobCityAutocomplete({
                               : "bg-zinc-100 text-zinc-500 dark:bg-white/10 dark:text-zinc-300",
                           )}
                         >
-                          <MapPin className="h-3.5 w-3.5" strokeWidth={2.25} />
+                          <Icon className="h-3.5 w-3.5" strokeWidth={2.25} />
                         </span>
                         <span className="min-w-0 flex-1">
                           <span
@@ -567,6 +654,7 @@ export function CreateJobCityAutocomplete({
             value={inputValue}
             onChange={(e) => handleInputChange(e.target.value)}
             onFocus={() => {
+              if (recentPredictions.length > 0) setOpen(true);
               if (!isConfirmed && inputValue.trim().length >= 2) {
                 fetchPredictions(inputValue);
               }

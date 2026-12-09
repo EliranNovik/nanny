@@ -147,5 +147,13 @@ export const queryKeys = {
       jobId ?? "",
       viewerUserId ?? "anon",
     ] as const,
+
+  recentJobAddresses: (userId?: string | null, citiesOnly = false) =>
+    [
+      ...queryKeys.jobs,
+      "recentAddresses",
+      userId ?? "anon",
+      citiesOnly ? "city" : "full",
+    ] as const,
 };
 

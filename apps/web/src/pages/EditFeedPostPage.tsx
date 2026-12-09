@@ -66,8 +66,10 @@ import { OfferComposeFields } from "@/components/compose/OfferComposeFields";
 import {
   EMPTY_OFFER_AVAILABILITY,
   parseOfferAvailability,
+  parseOfferRateType,
   serializeOfferAvailability,
   type OfferAvailability,
+  type OfferRateType,
 } from "@/lib/offerAvailability";
 
 type EditKind = "post" | "request";
@@ -137,7 +139,7 @@ export default function EditFeedPostPage({ kind }: { kind: EditKind }) {
   const [categoryId, setCategoryId] = useState<string>("");
   const [customCategory, setCustomCategory] = useState("");
   const [budgetAmount, setBudgetAmount] = useState("");
-  const [budgetRateType, setBudgetRateType] = useState<"per_hour" | "fixed">("fixed");
+  const [budgetRateType, setBudgetRateType] = useState<OfferRateType>("fixed");
   const [offerRate, setOfferRate] = useState("");
   const [timeframe, setTimeframe] = useState("this_week");
   const [location, setLocation] = useState<LocationValue>(emptyLocation());
@@ -215,9 +217,7 @@ export default function EditFeedPostPage({ kind }: { kind: EditKind }) {
         setBudgetAmount(
           typeof meta.budget === "number" ? String(meta.budget) : "",
         );
-        setBudgetRateType(
-          meta.rate_type === "per_hour" ? "per_hour" : "fixed",
-        );
+        setBudgetRateType(parseOfferRateType(meta.rate_type));
         setOfferRate(
           typeof meta.rate === "number" ? String(meta.rate) : "",
         );
@@ -1289,28 +1289,37 @@ export default function EditFeedPostPage({ kind }: { kind: EditKind }) {
                         <label className="text-xs font-bold uppercase tracking-wide text-zinc-500">
                           Rate
                         </label>
-                        <div className="flex gap-2">
+                        <div className="space-y-2">
                           <input
                             type="number"
                             value={offerRate}
                             onChange={(e) => setOfferRate(e.target.value)}
                             placeholder="₪"
-                            className="h-12 min-w-0 flex-1 rounded-xl border border-input bg-muted/30 px-3 text-sm font-semibold"
+                            className="h-12 min-w-0 w-full rounded-xl border border-input bg-muted/30 px-3 text-sm font-semibold"
                           />
-                          <select
-                            value={budgetRateType}
-                            onChange={(e) =>
-                              setBudgetRateType(
-                                e.target.value === "per_hour"
-                                  ? "per_hour"
-                                  : "fixed",
-                              )
-                            }
-                            className="h-12 rounded-xl border border-input bg-muted/30 px-2 text-xs font-bold"
-                          >
-                            <option value="fixed">Fixed</option>
-                            <option value="per_hour">/hr</option>
-                          </select>
+                          <div className="flex flex-wrap gap-2">
+                            {(
+                              [
+                                { id: "per_hour" as const, label: "per hour" },
+                                { id: "per_treatment" as const, label: "per treatment" },
+                                { id: "fixed" as const, label: "fixed price" },
+                              ] as const
+                            ).map((option) => (
+                              <button
+                                key={option.id}
+                                type="button"
+                                onClick={() => setBudgetRateType(option.id)}
+                                className={cn(
+                                  "rounded-full border px-3 py-1.5 text-xs font-bold",
+                                  budgetRateType === option.id
+                                    ? "border-transparent bg-emerald-600 text-white"
+                                    : "border-zinc-200 bg-white text-zinc-800 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100",
+                                )}
+                              >
+                                {option.label}
+                              </button>
+                            ))}
+                          </div>
                         </div>
                       </div>
                     ) : null}
@@ -1355,6 +1364,9 @@ export default function EditFeedPostPage({ kind }: { kind: EditKind }) {
                           <DualLocationPicker
                             fromLabel="From"
                             toLabel="To"
+                            citiesOnly={postTypeId === "offer_service"}
+                            requireSelection={postTypeId !== "offer_service"}
+                            hideSharedMap={postTypeId === "offer_service"}
                             fromValue={{
                               address: pickupFrom.address,
                               lat: pickupFrom.lat ?? undefined,

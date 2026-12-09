@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useRef } from "react";
+import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { GoogleMap, useJsApiLoader, Marker } from "@react-google-maps/api";
@@ -6,6 +6,8 @@ import {
   GOOGLE_MAP_EMBED_OPTIONS,
   GOOGLE_MAPS_LIBRARIES,
   GOOGLE_MAPS_SCRIPT_ID,
+  ISRAEL_LAT_LNG_BOUNDS,
+  isLatLngInIsrael,
 } from "@/lib/googleMapsLoader";
 import {
   createAddressAutocompleteSessionToken,
@@ -13,9 +15,12 @@ import {
   resolveAddressSuggestion,
   type AddressSuggestion,
 } from "@/lib/placesAddressAutocomplete";
+import { useRecentJobAddresses } from "@/hooks/data/useRecentJobAddresses";
+import { usePortaledMenuScroll } from "@/lib/portaledMenuScroll";
 import { Input } from "./ui/input";
 import { Button } from "./ui/button";
-import { Loader2, MapPin } from "lucide-react";
+import { Check, Clock, Loader2, MapPin } from "lucide-react";
+import { listingCityPart } from "@/lib/localizedListingCopy";
 
 const mapContainerStyle = {
   width: "100%",
@@ -42,6 +47,8 @@ interface LocationPickerProps {
   requireSelection?: boolean;
   /** Restrict suggestions to cities (skip POIs like parking lots). */
   citiesOnly?: boolean;
+  /** Hide the map pin toggle (parent can show a shared map). */
+  hideMap?: boolean;
   labelClassName?: string;
   inputClassName?: string;
 }
@@ -53,6 +60,7 @@ export function LocationPicker({
   placeholder,
   requireSelection = false,
   citiesOnly = false,
+  hideMap = false,
   labelClassName,
   inputClassName,
 }: LocationPickerProps) {
@@ -62,11 +70,13 @@ export function LocationPicker({
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
   const [resolvingSelection, setResolvingSelection] = useState(false);
+  const [highlight, setHighlight] = useState(0);
   const [dropdownStyle, setDropdownStyle] = useState<React.CSSProperties | null>(
     null,
   );
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listScrollRef = useRef<HTMLUListElement>(null);
   const sessionTokenRef = useRef<google.maps.places.AutocompleteSessionToken | null>(
     null,
   );
@@ -76,6 +86,8 @@ export function LocationPicker({
   const requestIdRef = useRef(0);
 
   onChangeRef.current = onChange;
+
+  const { data: recentAddresses = [] } = useRecentJobAddresses(citiesOnly);
 
   useEffect(() => {
     setDraftAddress(value.address);
@@ -134,8 +146,64 @@ export function LocationPicker({
     });
   }, []);
 
+  const queryText = (requireSelection ? draftAddress : value.address).trim();
+
+  const recentSuggestions = useMemo(() => {
+    const q = queryText.toLowerCase();
+    return recentAddresses
+      .filter((item) => !q || item.address.toLowerCase().includes(q))
+      .map((item): AddressSuggestion => {
+        const main = item.address.split(",")[0]?.trim() || item.address;
+        const rest = item.address
+          .split(",")
+          .slice(1)
+          .join(",")
+          .replace(/,\s*Israel$/i, "")
+          .trim();
+        return {
+          id: `recent:${item.address.toLowerCase()}`,
+          label: item.address,
+          mainText: main,
+          secondaryText: rest || "From a previous job",
+          lat: item.lat,
+          lng: item.lng,
+          source: "recent",
+        };
+      });
+  }, [recentAddresses, queryText]);
+
+  const searchSuggestions = useMemo(() => {
+    const recentKeys = new Set(
+      recentSuggestions.map((item) =>
+        item.label.toLowerCase().replace(/\s+/g, " "),
+      ),
+    );
+    return suggestions.filter((item) => {
+      const key = item.label.toLowerCase().replace(/\s+/g, " ");
+      return !recentKeys.has(key);
+    });
+  }, [suggestions, recentSuggestions]);
+
+  const combinedSuggestions = useMemo(
+    () => [...recentSuggestions, ...searchSuggestions],
+    [recentSuggestions, searchSuggestions],
+  );
+
   const showSuggestions =
-    suggestionsOpen && (loadingSuggestions || suggestions.length > 0);
+    suggestionsOpen &&
+    (loadingSuggestions || combinedSuggestions.length > 0);
+
+  usePortaledMenuScroll(
+    listScrollRef,
+    Boolean(showSuggestions && dropdownStyle),
+  );
+
+  useEffect(() => {
+    if (recentSuggestions.length === 0) return;
+    if (document.activeElement === inputRef.current) {
+      setSuggestionsOpen(true);
+    }
+  }, [recentSuggestions.length]);
 
   useEffect(() => {
     if (!showSuggestions) {
@@ -149,23 +217,26 @@ export function LocationPicker({
       window.removeEventListener("resize", updateDropdownPosition);
       window.removeEventListener("scroll", updateDropdownPosition, true);
     };
-  }, [showSuggestions, suggestions, loadingSuggestions, updateDropdownPosition]);
+  }, [showSuggestions, combinedSuggestions, loadingSuggestions, updateDropdownPosition]);
 
   const center =
     value.lat && value.lng ? { lat: value.lat, lng: value.lng } : defaultCenter;
 
   const applyResolvedAddress = useCallback(
     (resolved: { address: string; lat: number; lng: number }) => {
+      const address = citiesOnly
+        ? listingCityPart(resolved.address) || resolved.address
+        : resolved.address;
       suppressInvalidateRef.current = true;
-      setDraftAddress(resolved.address);
-      onChangeRef.current(resolved);
+      setDraftAddress(address);
+      onChangeRef.current({ ...resolved, address });
       setSuggestions([]);
       setSuggestionsOpen(false);
       queueMicrotask(() => {
         suppressInvalidateRef.current = false;
       });
     },
-    [],
+    [citiesOnly],
   );
 
   const handleMapClick = useCallback(
@@ -175,21 +246,25 @@ export function LocationPicker({
       const lng = e.latLng.lng();
 
       const geocoder = new google.maps.Geocoder();
-      geocoder.geocode({ location: { lat, lng } }, (results, status) => {
-        if (status === "OK" && results?.[0]) {
+      if (!isLatLngInIsrael(lat, lng)) return;
+      geocoder.geocode(
+        { location: { lat, lng }, componentRestrictions: { country: "IL" } },
+        (results, status) => {
+          if (status === "OK" && results?.[0]) {
+            applyResolvedAddress({
+              address: results[0].formatted_address,
+              lat,
+              lng,
+            });
+            return;
+          }
           applyResolvedAddress({
-            address: results[0].formatted_address,
+            address: `${lat.toFixed(6)}, ${lng.toFixed(6)}`,
             lat,
             lng,
           });
-          return;
-        }
-        applyResolvedAddress({
-          address: `${lat.toFixed(6)}, ${lng.toFixed(6)}`,
-          lat,
-          lng,
-        });
-      });
+        },
+      );
     },
     [applyResolvedAddress],
   );
@@ -215,7 +290,8 @@ export function LocationPicker({
           );
           if (requestId !== requestIdRef.current) return;
           setSuggestions(nextSuggestions);
-          setSuggestionsOpen(nextSuggestions.length > 0);
+          setHighlight(0);
+          setSuggestionsOpen(true);
         } finally {
           if (requestId === requestIdRef.current) {
             setLoadingSuggestions(false);
@@ -240,17 +316,31 @@ export function LocationPicker({
     queueSuggestionFetch(address);
   };
 
-  const handleSelectSuggestion = async (suggestion: AddressSuggestion) => {
-    setResolvingSelection(true);
+  const handleSelectSuggestion = (suggestion: AddressSuggestion) => {
+    const label =
+      suggestion.mainText?.trim() ||
+      suggestion.label.split(",")[0]?.trim() ||
+      suggestion.label;
+    suppressInvalidateRef.current = true;
+    setDraftAddress(label);
     setSuggestionsOpen(false);
-    try {
-      const resolved = await resolveAddressSuggestion(suggestion);
-      if (!resolved) return;
-      applyResolvedAddress(resolved);
-      sessionTokenRef.current = await createAddressAutocompleteSessionToken();
-    } finally {
-      setResolvingSelection(false);
-    }
+    setResolvingSelection(true);
+    void (async () => {
+      try {
+        const resolved = await resolveAddressSuggestion(suggestion);
+        if (resolved) {
+          applyResolvedAddress(resolved);
+        } else {
+          onChangeRef.current({ address: label, lat: undefined, lng: undefined });
+        }
+        sessionTokenRef.current = await createAddressAutocompleteSessionToken();
+      } finally {
+        setResolvingSelection(false);
+        queueMicrotask(() => {
+          suppressInvalidateRef.current = false;
+        });
+      }
+    })();
   };
 
   const inputValue = requireSelection ? draftAddress : value.address;
@@ -259,32 +349,129 @@ export function LocationPicker({
   const suggestionsMenu =
     showSuggestions && dropdownStyle
       ? createPortal(
-          <ul
+          <div
             role="listbox"
             data-location-picker-menu
             style={dropdownStyle}
-            className="max-h-60 overflow-y-auto rounded-xl border border-border bg-card p-2 shadow-xl pointer-events-auto"
+            className="pointer-events-auto overflow-hidden rounded-2xl border border-zinc-200/80 bg-white/95 shadow-[0_18px_50px_-24px_rgba(15,23,42,0.45),0_8px_20px_-12px_rgba(15,23,42,0.18)] ring-1 ring-black/[0.04] backdrop-blur-xl dark:border-white/10 dark:bg-zinc-900/95 dark:ring-white/[0.06]"
           >
-            {loadingSuggestions && suggestions.length === 0 ? (
-              <li className="flex items-center gap-2 px-3 py-2.5 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Searching places…
-              </li>
-            ) : null}
-            {suggestions.map((suggestion) => (
-              <li key={suggestion.id} role="option">
-                <button
-                  type="button"
-                  disabled={resolvingSelection}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => void handleSelectSuggestion(suggestion)}
-                  className="w-full rounded-lg px-3 py-2.5 text-left text-sm text-foreground transition-colors hover:bg-primary/10 focus-visible:bg-primary/10 focus-visible:outline-none disabled:opacity-50"
-                >
-                  {suggestion.label}
-                </button>
-              </li>
-            ))}
-          </ul>,
+            <div className="flex items-center justify-between border-b border-zinc-100 px-3 py-2 dark:border-white/10">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+                {recentSuggestions.length > 0 && searchSuggestions.length === 0 && !queryText
+                  ? "Previous"
+                  : citiesOnly
+                    ? "Cities"
+                    : "Places in Israel"}
+              </p>
+              {loadingSuggestions ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-zinc-400" />
+              ) : (
+                <p className="text-[11px] font-medium text-zinc-400">
+                  {combinedSuggestions.length
+                    ? `${combinedSuggestions.length} match${combinedSuggestions.length === 1 ? "" : "es"}`
+                    : "No matches"}
+                </p>
+              )}
+            </div>
+            <ul
+              ref={listScrollRef}
+              data-scroll-lock-scrollable
+              className="max-h-64 overflow-y-auto overscroll-contain p-1.5 [scrollbar-width:thin]"
+            >
+              {recentSuggestions.length > 0 && searchSuggestions.length > 0 ? (
+                <li className="px-2.5 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+                  Previous
+                </li>
+              ) : null}
+              {combinedSuggestions.map((suggestion, index) => {
+                const active = index === highlight;
+                const isRecent = suggestion.source === "recent";
+                const showSearchHeader =
+                  isRecent === false &&
+                  index === recentSuggestions.length &&
+                  recentSuggestions.length > 0;
+                const main =
+                  suggestion.mainText?.trim() ||
+                  suggestion.label.split(",")[0]?.trim() ||
+                  suggestion.label;
+                const secondary =
+                  suggestion.secondaryText?.replace(/,\s*Israel$/i, "").trim() ||
+                  suggestion.label
+                    .split(",")
+                    .slice(1)
+                    .join(",")
+                    .replace(/,\s*Israel$/i, "")
+                    .trim();
+                const Icon = isRecent ? Clock : MapPin;
+                return (
+                  <li key={suggestion.id} role="option" aria-selected={active}>
+                    {showSearchHeader ? (
+                      <p className="px-2.5 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+                        {citiesOnly ? "Cities" : "Places in Israel"}
+                      </p>
+                    ) : null}
+                    <button
+                      type="button"
+                      disabled={resolvingSelection}
+                      onMouseEnter={() => setHighlight(index)}
+                      onPointerDown={(event) => {
+                        if (event.pointerType !== "mouse") return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        handleSelectSuggestion(suggestion);
+                      }}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        handleSelectSuggestion(suggestion);
+                      }}
+                      className={cn(
+                        "flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors",
+                        active
+                          ? "bg-zinc-950 text-white dark:bg-white dark:text-zinc-950"
+                          : "text-zinc-800 hover:bg-zinc-50 dark:text-zinc-100 dark:hover:bg-white/5",
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "flex h-8 w-8 shrink-0 items-center justify-center rounded-full",
+                          active
+                            ? "bg-white/15 text-white dark:bg-zinc-950/10 dark:text-zinc-950"
+                            : "bg-zinc-100 text-zinc-500 dark:bg-white/10 dark:text-zinc-300",
+                        )}
+                      >
+                        <Icon className="h-3.5 w-3.5" strokeWidth={2.25} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium">{main}</span>
+                        {secondary ? (
+                          <span
+                            className={cn(
+                              "mt-0.5 block truncate text-[11px] leading-none",
+                              active
+                                ? "text-white/70 dark:text-zinc-600"
+                                : "text-zinc-400",
+                            )}
+                          >
+                            {secondary}
+                          </span>
+                        ) : null}
+                      </span>
+                      {active ? (
+                        <Check className="h-4 w-4 shrink-0 opacity-90" strokeWidth={2.5} />
+                      ) : null}
+                    </button>
+                  </li>
+                );
+              })}
+              {loadingSuggestions && searchSuggestions.length === 0 && queryText ? (
+                <li className="flex items-center gap-2 px-3 py-4 text-sm text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Searching places…
+                </li>
+              ) : null}
+            </ul>
+          </div>,
           document.body,
         )
       : null;
@@ -335,7 +522,7 @@ export function LocationPicker({
             onChange={(e) => handleAddressChange(e.target.value)}
             onFocus={() => {
               updateDropdownPosition();
-              if (suggestions.length > 0) setSuggestionsOpen(true);
+              if (combinedSuggestions.length > 0) setSuggestionsOpen(true);
             }}
             autoComplete="off"
             aria-autocomplete="list"
@@ -343,6 +530,7 @@ export function LocationPicker({
             className={cn("w-full", inputClassName)}
           />
         </div>
+        {hideMap ? null : (
         <Button
           type="button"
           variant="outline"
@@ -353,16 +541,19 @@ export function LocationPicker({
         >
           <MapPin className="h-4 w-4" />
         </Button>
+        )}
       </div>
       {requireSelection ? (
         <p className="text-xs text-muted-foreground">
           {hasSelection
             ? "Location saved. Search again or use the map to change it."
-            : "Pick a place from the suggestions or tap the map pin."}
+            : hideMap
+              ? "Pick a place from the suggestions."
+              : "Pick a place from the suggestions or tap the map pin."}
         </p>
       ) : null}
 
-      {showMap ? (
+      {!hideMap && showMap ? (
         <div className="relative">
           <div className="overflow-hidden rounded-lg border-2 border-border">
             <GoogleMap
@@ -372,6 +563,10 @@ export function LocationPicker({
               onClick={handleMapClick}
               options={{
                 ...GOOGLE_MAP_EMBED_OPTIONS,
+                restriction: {
+                  latLngBounds: ISRAEL_LAT_LNG_BOUNDS,
+                  strictBounds: false,
+                },
                 streetViewControl: false,
                 mapTypeControl: false,
                 fullscreenControl: false,

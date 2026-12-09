@@ -479,7 +479,7 @@ export function useFreelancerProfileForm() {
 
       addToast({
         title: "Profile saved",
-        description: "Your freelancer profile has been updated successfully",
+        description: "Your helper profile has been updated successfully",
         variant: "success",
       });
       return true;

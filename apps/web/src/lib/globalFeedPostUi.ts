@@ -647,6 +647,9 @@ export function feedRateTypeLabel(t: TFunction, rateType?: string | null): strin
   if (rateType === "volunteer") {
     return t("feed.budget.volunteer", { defaultValue: "Volunteer" });
   }
+  if (rateType === "per_treatment") {
+    return t("feed.budget.perTreatment", { defaultValue: "per treatment" });
+  }
   return rateType === "per_hour"
     ? t("feed.budget.perHour")
     : t("feed.budget.fixedPrice");

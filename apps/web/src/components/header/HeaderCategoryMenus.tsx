@@ -16,11 +16,9 @@ import { writeDiscoverHomeIntent } from "@/lib/discoverHomeIntent";
 type Mode = "hire" | "work";
 
 type Action = {
-  key: string;
+  key: "find_helpers" | "post_request" | "find_offers" | "find_requests" | "post_offer";
   modes: Mode[];
   icon: LucideIcon;
-  label: string;
-  hint: string;
   to: (id: ServiceCategoryId, sub: string | null) => string;
 };
 
@@ -31,16 +29,12 @@ const ACTIONS: Action[] = [
     key: "find_helpers",
     modes: ["hire"],
     icon: Search,
-    label: "Find helpers",
-    hint: "People nearby who can help",
     to: (id, sub) => `/client/helpers?category=${encodeURIComponent(id)}${subQuery(sub)}`,
   },
   {
     key: "post_request",
     modes: ["hire"],
     icon: PenSquare,
-    label: "Post a request",
-    hint: "Ask for help",
     to: (id, sub) =>
       `/client/create?postType=request_help&service=${encodeURIComponent(id)}${subQuery(sub)}`,
   },
@@ -48,27 +42,44 @@ const ACTIONS: Action[] = [
     key: "find_offers",
     modes: ["hire"],
     icon: HeartHandshake,
-    label: "Find offers",
-    hint: "Helpers offering this",
     to: () => "",
   },
   {
     key: "find_requests",
     modes: ["work"],
     icon: ClipboardList,
-    label: "Find requests",
-    hint: "People who need this",
     to: () => "",
   },
   {
     key: "post_offer",
     modes: ["work"],
     icon: Megaphone,
-    label: "Offer help",
-    hint: "Share what you can do",
     to: () => `${GLOBAL_POSTS_PATH}?compose=1&postType=offer_service`,
   },
 ];
+
+const ACTION_COPY: Record<Action["key"], { label: string; hint: string }> = {
+  find_helpers: {
+    label: "discoverHome.headerMenu.findHelpers",
+    hint: "discoverHome.headerMenu.findHelpersHint",
+  },
+  post_request: {
+    label: "discoverHome.headerMenu.postRequest",
+    hint: "discoverHome.headerMenu.postRequestHint",
+  },
+  find_offers: {
+    label: "discoverHome.headerMenu.findOffers",
+    hint: "discoverHome.headerMenu.findOffersHint",
+  },
+  find_requests: {
+    label: "discoverHome.headerMenu.findRequests",
+    hint: "discoverHome.headerMenu.findRequestsHint",
+  },
+  post_offer: {
+    label: "discoverHome.headerMenu.postOffer",
+    hint: "discoverHome.headerMenu.postOfferHint",
+  },
+};
 
 function discoverHomeCategoryPath(
   intent: Mode,
@@ -130,7 +141,11 @@ export function HeaderCategoryMenus({ mode, className }: { mode: Mode; className
   }, [openId]);
 
   return (
-    <nav ref={rootRef} aria-label="Categories" className={cn("items-center gap-0.5", className)}>
+    <nav
+      ref={rootRef}
+      aria-label={t("discoverHome.headerMenu.ariaLabel")}
+      className={cn("items-center gap-0.5", className)}
+    >
       {SERVICE_CATEGORIES.map((cat) => {
         const id = cat.id as ServiceCategoryId;
         const open = openId === id;
@@ -177,12 +192,14 @@ export function HeaderCategoryMenus({ mode, className }: { mode: Mode; className
                     loading="lazy"
                     decoding="async"
                   />
-                  <span className="text-[15px] font-bold text-foreground">{cat.label}</span>
+                  <span className="text-[15px] font-bold text-foreground">
+                    {t(`feed.categories.${id}`, { defaultValue: cat.label })}
+                  </span>
                 </div>
                 {id === "other_help" ? (
                   <div className="mb-1.5 border-b border-border/50 px-1.5 pb-2.5">
                     <p className="mb-1.5 px-1 text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
-                      Pick a type
+                      {t("discoverHome.headerMenu.pickType")}
                     </p>
                     <div className="grid max-h-[15rem] grid-cols-2 gap-1 overflow-y-auto">
                       {[{ id: null as string | null }, ...OTHER_HELP_SUBCATEGORIES].map((sub) => {
@@ -220,7 +237,9 @@ export function HeaderCategoryMenus({ mode, className }: { mode: Mode; className
                     </div>
                   </div>
                 ) : null}
-                {actions.map(({ key, icon: Icon, label: actionLabel, hint, to }) => (
+                {actions.map(({ key, icon: Icon, to }) => {
+                  const copy = ACTION_COPY[key];
+                  return (
                   <button
                     key={key}
                     type="button"
@@ -262,9 +281,11 @@ export function HeaderCategoryMenus({ mode, className }: { mode: Mode; className
                             : "group-hover:text-orange-700 dark:group-hover:text-orange-300",
                         )}
                       >
-                        {actionLabel}
+                        {t(copy.label)}
                       </span>
-                      <span className="block truncate text-[12px] text-muted-foreground">{hint}</span>
+                      <span className="block truncate text-[12px] text-muted-foreground">
+                        {t(copy.hint)}
+                      </span>
                     </span>
                     <ChevronRight
                       className={cn(
@@ -274,7 +295,8 @@ export function HeaderCategoryMenus({ mode, className }: { mode: Mode; className
                       strokeWidth={2.5}
                     />
                   </button>
-                ))}
+                  );
+                })}
               </div>
             ) : null}
           </div>

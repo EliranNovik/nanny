@@ -346,7 +346,7 @@ export function DiscoverNearbyRequestCard({
         {image && image !== categoryArt ? (
           <img
             key={image}
-            src={storageImageUrl(image, { width: 480, quality: 72, resize: "cover" })}
+            src={storageImageUrl(image, { width: 900, quality: 82, resize: "contain" })}
             alt=""
             className="absolute inset-0 z-[1] h-full w-full object-cover transition-transform duration-500 md:group-hover:scale-[1.04]"
             loading="lazy"
@@ -975,7 +975,7 @@ export function DiscoverHomePostedHelpRequests({
 
   if (loading) {
     return (
-      <section className={cn("w-full", className)} aria-label="Posted help requests">
+      <section className={cn("w-full", className)} aria-label={t("discover.requestsNearYou")}>
         <div className="mb-5 h-7 w-56 animate-pulse rounded bg-emerald-100 dark:bg-emerald-500/15" />
         <div className={HOME_LISTING_GRID_CLASS}>
           {Array.from({ length: 5 }, (_, i) => (
@@ -989,10 +989,10 @@ export function DiscoverHomePostedHelpRequests({
   if (undismissedRequests.length === 0) return null;
 
   return (
-    <section className={cn("w-full", className)} aria-label="Posted help requests">
+    <section className={cn("w-full", className)} aria-label={t("discover.requestsNearYou")}>
       <div data-guide="find-requests" data-guide-rank="primary" className="mb-5 flex items-center justify-between gap-3">
         <h2 className="min-w-0 text-[22px] font-black tracking-tight text-emerald-800 dark:text-emerald-400 sm:text-2xl">
-          Requests near you
+          {t("discover.requestsNearYou")}
         </h2>
         <div className="flex shrink-0 items-center gap-1.5">
           {layout !== "carousel" ? (

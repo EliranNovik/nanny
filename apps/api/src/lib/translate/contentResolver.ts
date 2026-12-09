@@ -14,15 +14,20 @@ export type ResolvedContent = {
   skipReason?: string;
 };
 
-function humanizeCategory(value: string | null | undefined): string | null {
-  if (!value?.trim()) return null;
-  return value
-    .trim()
-    .replace(/(\d)_(\d)/g, "$1-$2")
-    .replace(/_/g, " ")
-    .split(" ")
-    .map((p) => (p ? p[0]!.toUpperCase() + p.slice(1) : p))
-    .join(" ");
+function isGeneratedCopyText(
+  text: string,
+  copy: GeneratedCopy | null | undefined,
+): boolean {
+  const value = text.trim();
+  if (!value) return true;
+  const generatedBody = copy?.short_text?.trim() ?? "";
+  const generatedTitle = copy?.title?.trim() ?? "";
+  const generatedPreview = copy?.feed_preview?.trim() ?? "";
+  return (
+    Boolean(generatedBody && value === generatedBody) ||
+    Boolean(generatedTitle && value === generatedTitle) ||
+    Boolean(generatedPreview && value === generatedPreview)
+  );
 }
 
 function resolveProfilePostFields(row: {
@@ -34,26 +39,34 @@ function resolveProfilePostFields(row: {
   const copy = row.ai_generated_copy;
   const caption = row.caption?.trim() ?? "";
   const fields: Partial<Record<TranslateField, string>> = {};
+  const isListing =
+    row.post_type_id === "offer_service" || row.post_type_id === "request_help";
 
-  let title: string | null = copy?.title?.trim() || null;
-  if (!title && row.post_type_id === "event") {
+  if (row.post_type_id === "event") {
     const eventName = row.post_metadata?.event_name;
     if (typeof eventName === "string" && eventName.trim()) {
-      title = eventName.trim();
+      fields.title = eventName.trim();
+    }
+  } else if (row.post_type_id === "community") {
+    const metaTitle = row.post_metadata?.title;
+    if (typeof metaTitle === "string" && metaTitle.trim()) {
+      fields.title = metaTitle.trim();
     }
   }
 
-  const generatedBody = copy?.short_text?.trim() ?? "";
-  const bodySource =
-    caption.length >= generatedBody.length ? caption : generatedBody || caption;
-  let body = bodySource;
-  if (title && body.toLowerCase() === title.toLowerCase()) {
-    body = "";
+  if (isListing) {
+    if (caption && !isGeneratedCopyText(caption, copy)) {
+      fields.body = caption;
+    }
+    return fields;
   }
 
-  if (title) fields.title = title;
+  let body = caption;
+  if (fields.title && body.toLowerCase() === fields.title.toLowerCase()) {
+    body = "";
+  }
   if (body) fields.body = body;
-  else if (!title && caption) fields.body = caption;
+  else if (!fields.title && caption) fields.body = caption;
 
   return fields;
 }
@@ -64,30 +77,11 @@ function resolveJobRequestFields(row: {
   service_type: string | null;
   care_type: string | null;
 }): Partial<Record<TranslateField, string>> {
-  const copy = row.ai_generated_copy;
-  const fields: Partial<Record<TranslateField, string>> = {};
-
-  let title = copy?.title?.trim() || null;
-  if (!title) {
-    const category =
-      humanizeCategory(row.service_type) ?? humanizeCategory(row.care_type);
-    if (category) title = `${category} help needed`;
-  }
-
   const notes = row.notes?.trim() ?? "";
-  const generatedBody = copy?.short_text?.trim() ?? "";
-  const bodySource =
-    notes.length >= generatedBody.length ? notes : generatedBody || notes;
-  let body = bodySource;
-  if (title && body.toLowerCase() === title.toLowerCase()) {
-    body = "";
+  if (!notes || isGeneratedCopyText(notes, row.ai_generated_copy)) {
+    return {};
   }
-
-  if (title) fields.title = title;
-  if (body) fields.body = body;
-  else if (!title && notes) fields.body = notes;
-
-  return fields;
+  return { body: notes };
 }
 
 async function verifyChatAccess(

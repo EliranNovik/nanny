@@ -52,6 +52,22 @@ export function serializeOfferAvailability(
   };
 }
 
+export type OfferRateType = "per_hour" | "per_treatment" | "fixed";
+
+export function defaultOfferRateType(
+  categoryId: string | null | undefined,
+  otherType?: string | null,
+): OfferRateType {
+  const key = (otherType?.trim() || categoryId || "").toLowerCase();
+  if (key === "beauty_personal_care") return "per_treatment";
+  return "per_hour";
+}
+
+export function parseOfferRateType(raw: unknown): OfferRateType {
+  if (raw === "per_treatment" || raw === "fixed" || raw === "per_hour") return raw;
+  return "per_hour";
+}
+
 export function offerRatePlaceholder(categoryId: string | null | undefined): string {
   switch (categoryId) {
     case "nanny":
@@ -66,6 +82,8 @@ export function offerRatePlaceholder(categoryId: string | null | undefined): str
       return "50";
     case "home_maintenance":
       return "120";
+    case "beauty_personal_care":
+      return "80";
     default:
       return "50";
   }

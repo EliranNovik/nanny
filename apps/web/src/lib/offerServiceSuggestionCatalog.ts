@@ -38,13 +38,27 @@ const NANNY_OFFER_CHIPS: ChipDef[] = [
   { slug: "extra_hands", followUps: [CHILDREN_AGES] },
 ];
 
+function withMultiFollowUps(chips: ChipDef[]): ChipDef[] {
+  return chips.map((chip) => {
+    if (!chip.followUps?.length) return chip;
+    return {
+      ...chip,
+      followUps: chip.followUps.map((followUp) =>
+        followUp.key === "moreSpecifically" && followUp.options?.length
+          ? { ...followUp, multi: true }
+          : followUp,
+      ),
+    };
+  });
+}
+
 export function chipsForOfferCategory(
   serviceType: string,
   otherType?: string | null,
 ): ChipDef[] {
   const key = catalogKeyFor(serviceType, otherType);
   if (key === "nanny") return NANNY_OFFER_CHIPS;
-  return chipsForCategory(serviceType, otherType);
+  return withMultiFollowUps(chipsForCategory(serviceType, otherType));
 }
 
 export function extraOfferFollowUps(

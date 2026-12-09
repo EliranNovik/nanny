@@ -21,14 +21,14 @@ export default function FreelancerProfileAboutPage() {
   return (
     <ProfileSubpageLayout
       title="About you"
-      description="Tell families what makes you a great match"
+      description="Tell people what you can help with"
     >
       <div className="space-y-6">
         <Card className="border border-border/50 shadow-sm">
           <CardHeader>
             <CardTitle className="text-lg font-semibold">Bio</CardTitle>
             <CardDescription>
-              Share your experience and what you love about childcare
+              Share your experience and how you like to help
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -38,7 +38,7 @@ export default function FreelancerProfileAboutPage() {
             <textarea
               id="bio"
               className={textareaClass}
-              placeholder="Share your experience, what you love about childcare, etc."
+              placeholder="Share your experience, specialties, and how you like to help."
               value={ctx.data.bio}
               onChange={(e) => ctx.updateField("bio", e.target.value)}
             />

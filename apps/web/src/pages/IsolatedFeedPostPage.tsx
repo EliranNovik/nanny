@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, PanelRightOpen, Pencil, Share2, Users } from "lucide-react";
+import { Loader2, PanelRightOpen, Pencil, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
@@ -32,6 +32,7 @@ import { OfferOwnerNextSteps } from "@/components/compose/OfferOwnerNextSteps";
 import { isIdentityVerified } from "@/lib/kyc";
 import { categoryIllustrationSrc } from "@/lib/discoverCategoryTileIcons";
 import {
+  feedPostCustomCategory,
   feedPostServiceCategoryMeta,
   feedPostTitle,
   type ViewerLocation,
@@ -181,10 +182,14 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
     focusedPost?.author_id === user?.id &&
     focusedPost?.source === "post";
 
-  const focusedOfferCategoryId =
-    focusedPost && focusedPost.source === "post"
-      ? feedPostServiceCategoryMeta(t, focusedPost)?.id ?? null
-      : null;
+  const focusedOfferCategoryId = (() => {
+    if (!focusedPost || focusedPost.source !== "post") return null;
+    const custom = feedPostCustomCategory(focusedPost)?.trim() || "";
+    if (custom && custom !== "other_help") return custom;
+    const id = feedPostServiceCategoryMeta(t, focusedPost)?.id ?? null;
+    if (id && id !== "other_help") return id;
+    return custom || id;
+  })();
 
   async function shareOwnOffer() {
     if (!focusedPost || focusedPost.source !== "post") return;
@@ -334,7 +339,7 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
                 onShare={() => void shareOwnOffer()}
               />
             ) : null}
-            {user && focusedPost && focusedPost.author_id === user.id ? (
+            {user && focusedPost && focusedPost.author_id === user.id && !isOwnOffer ? (
               <div className="mb-4 flex flex-wrap justify-end gap-2 px-1.5 md:px-0">
                 {ownRequestId ? (
                   <button
@@ -376,16 +381,6 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
                   <Pencil className="h-4 w-4" />
                   {kind === "request" ? "Edit request" : "Edit post"}
                 </button>
-                {isOwnOffer ? (
-                  <button
-                    type="button"
-                    onClick={() => void shareOwnOffer()}
-                    className="inline-flex h-11 items-center gap-2 rounded-full bg-zinc-100 px-5 text-sm font-extrabold text-zinc-700 shadow-sm transition hover:bg-zinc-200/80 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
-                  >
-                    <Share2 className="h-4 w-4" />
-                    {t("offerPost.share", { defaultValue: "Share" })}
-                  </button>
-                ) : null}
                 {ownRequestId ? (
                   <button
                     type="button"

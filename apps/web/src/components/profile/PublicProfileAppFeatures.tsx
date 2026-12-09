@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { avatarUrl } from "@/lib/imageTransform";
 import { initialsGradient } from "@/components/ui/avatar";
+import { personInitials } from "@/lib/personInitials";
 
 export type PublicAvailabilityDay = {
   day: string;
@@ -190,36 +191,29 @@ export function AnimatedProfileRing({
           top: photoPad,
           width: photo,
           height: photo,
-          ...(photoUrl ? undefined : { backgroundImage: initialsGradient(name) }),
+          ...(!photoUrl || !photoLoaded
+            ? { backgroundImage: initialsGradient(name) }
+            : undefined),
         }}
       >
+        <span className="flex h-full items-center justify-center text-3xl font-black text-white">
+          {personInitials(name)}
+        </span>
         {photoUrl ? (
-          <>
-            {!photoLoaded ? (
-              <span
-                className="absolute inset-0 animate-pulse bg-zinc-200 dark:bg-zinc-700"
-                aria-hidden
-              />
-            ) : null}
-            <img
-              ref={imgRef}
-              src={photoSrc}
-              alt=""
-              className={cn(
-                "h-full w-full object-cover transition-opacity duration-200",
-                photoLoaded ? "opacity-100" : "opacity-0",
-              )}
-              decoding="async"
-              loading="eager"
-              fetchPriority="high"
-              onLoad={() => setPhotoLoaded(true)}
-            />
-          </>
-        ) : (
-          <span className="flex h-full items-center justify-center text-3xl font-black text-white">
-            {name.charAt(0).toUpperCase()}
-          </span>
-        )}
+          <img
+            ref={imgRef}
+            src={photoSrc}
+            alt=""
+            className={cn(
+              "absolute inset-0 h-full w-full object-cover transition-opacity duration-200",
+              photoLoaded ? "opacity-100" : "opacity-0",
+            )}
+            decoding="async"
+            loading="eager"
+            fetchPriority="high"
+            onLoad={() => setPhotoLoaded(true)}
+          />
+        ) : null}
       </div>
     </div>
   );

@@ -27,7 +27,13 @@
     "detectingLocation": "Detecting…",
     "addLocation": "Add location",
     "close": "Close",
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "publicProfile": "Public profile",
+    "settings": "Settings",
+    "aiChat": "AI chat",
+    "darkTheme": "Dark theme",
+    "lightMode": "Light mode",
+    "newActivity": "New activity"
   },
   "language": {
     "label": "Language",
@@ -634,6 +640,8 @@
       "moreHelp": "More help",
       "chipsHint": "What can you help with?",
       "availabilityLabel": "When are you available?",
+      "pickupFromCity": "Pick up from city",
+      "pickupToCity": "Deliver to city",
       "photoNudge": "A real photo helps people trust you",
       "days": {
         "sun": "Sun",
@@ -705,9 +713,44 @@
       "sharePost": "Share Post",
       "findHelpers": "Find Helpers",
       "postRequest": "Post Request",
+      "postOffer": "Post offer",
       "myRequests": "My Requests",
       "pending": "Pending",
       "liveHelp": "Live Help"
+    },
+    "searchPlaceholder": "Search offers, events, or people…",
+    "search": {
+      "searching": "Searching the community…",
+      "noResults": "No results for “{{query}}”",
+      "noResultsHint": "Try another spelling, or pick a shortcut",
+      "idleTitle": "Try searching for…",
+      "idleHint": "Offers, events, posts, and people",
+      "findHelpers": "Find helpers",
+      "findHelpersHint": "People nearby who can help",
+      "postRequest": "Post a request",
+      "postRequestHint": "Ask for help with a task",
+      "browseOffers": "Browse offers",
+      "browseOffersHint": "See what helpers are offering",
+      "groupOffers": "Offers",
+      "groupEvents": "Events",
+      "groupPosts": "Posts",
+      "groupPeople": "People",
+      "groupPages": "Pages",
+      "groupRecent": "Recent"
+    },
+    "headerMenu": {
+      "ariaLabel": "Categories",
+      "pickType": "Pick a type",
+      "findHelpers": "Find helpers",
+      "findHelpersHint": "People nearby who can help",
+      "postRequest": "Post a request",
+      "postRequestHint": "Ask for help",
+      "findOffers": "Find offers",
+      "findOffersHint": "Helpers offering this",
+      "findRequests": "Find requests",
+      "findRequestsHint": "People who need this",
+      "postOffer": "Offer help",
+      "postOfferHint": "Share what you can do"
     },
     "filters": {
       "all": "All",
@@ -727,12 +770,12 @@
     },
     "heroHire": {
       "badge": "Fast & easy",
-      "title": "Find someone in minutes.",
+      "title": "A little help, nearby",
       "sub": "Post what you need and get matched with helpers nearby — fast."
     },
     "heroWork": {
       "badge": "Posts near you",
-      "title": "Community requests",
+      "title": "Someone nearby needs your help",
       "sub": "Go live and get requests instantly in your area."
     }
   },
@@ -806,6 +849,7 @@
     "openRequestsSubtitle": "New jobs posted in the last 24h",
     "ourCommunityLive": "Our community live",
     "offersForYou": "Offers for you",
+    "requestsNearYou": "Requests near you",
     "offerLocationFromYou": "{{location}} • {{km}} km from you",
     "noLiveHelpYet": "No live help yet",
     "noLiveHelpYetSub": "When a helper is confirmed on your request, it will appear here.",
@@ -865,6 +909,7 @@
     "defaultUser": "User",
     "budget": {
       "perHour": "per hour",
+      "perTreatment": "per treatment",
       "fixedPrice": "fixed price"
     },
     "postType": {
@@ -1064,6 +1109,11 @@
       "member": "Member",
       "verified": "Verified"
     }
+  },
+  "postDetailPanel": {
+    "moreBy": "More by {{name}}",
+    "empty": "No posts yet",
+    "viewing": "Viewing"
   },
   "profile": {
     "addAsFavorite": "Add as favorite",

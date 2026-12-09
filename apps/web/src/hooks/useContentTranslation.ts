@@ -120,19 +120,21 @@ export function useContentTranslation({
         targetLocale,
       });
       setResult(response);
-      if (response.alreadyInTargetLanguage) {
-        setError(t("translate.alreadyInLanguage"));
-        return response;
-      }
+      const translatedBody = response.fields.body?.trim() || "";
+      const translatedTitle = response.fields.title?.trim() || "";
+      const bodyChanged =
+        Boolean(translatedBody) && translatedBody !== (body?.trim() ?? "");
+      const titleChanged =
+        Boolean(translatedTitle) && translatedTitle !== (title?.trim() ?? "");
       if (response.skipped) {
         setError(t("translate.error"));
         return response;
       }
-      if (
-        !response.fields.body?.trim() &&
-        !response.fields.title?.trim()
-      ) {
+      if (!translatedBody && !translatedTitle) {
         setError(t("translate.error"));
+        return response;
+      }
+      if (response.alreadyInTargetLanguage && !bodyChanged && !titleChanged) {
         return response;
       }
       setMode("translated");
@@ -145,7 +147,7 @@ export function useContentTranslation({
     } finally {
       setLoading(false);
     }
-  }, [canAttempt, contentId, contentKind, hasPrecomputed, result, t, targetLocale]);
+  }, [body, canAttempt, contentId, contentKind, hasPrecomputed, result, t, targetLocale, title]);
 
   const autoTriedKeyRef = useRef<string | null>(null);
   useEffect(() => {

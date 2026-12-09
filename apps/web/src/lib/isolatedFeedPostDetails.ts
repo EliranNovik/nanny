@@ -13,6 +13,8 @@ import {
   formatOfferAvailability,
   parseOfferAvailability,
 } from "@/lib/offerAvailability";
+import { listingUserNotes } from "@/lib/localizedListingCopy";
+import { parseGeneratedPostCopy } from "@/lib/generatedPostCopy";
 
 export type IsolatedFeedDetailKind =
   | "location"
@@ -344,7 +346,13 @@ export function isolatedFeedDetailRows(input: {
     }
   }
 
-  const notes = asTrimmedString(row?.notes);
+  const generated = parseGeneratedPostCopy(row?.ai_generated_copy);
+  const notes = listingUserNotes(
+    caption,
+    generated?.short_text,
+    generated?.title,
+    row?.notes,
+  );
   const captionText = caption?.trim() ?? "";
   if (notes && notes !== captionText) {
     push({ key: "notes", kind: "notes", value: notes });
