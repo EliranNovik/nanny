@@ -85,22 +85,22 @@ export async function fetchRecentJobAddresses(options?: {
   const found = new Map<string, RecentJobAddress>();
 
   const [requests, posts] = await Promise.all([
-    supabase
-      .from("job_requests")
-      .select("location_city, location_lat, location_lng, service_details, created_at")
-      .or(`client_id.eq.${userId},selected_freelancer_id.eq.${userId}`)
-      .order("created_at", { ascending: false })
-      .limit(50)
-      .then((res) => res)
-      .catch(() => ({ data: null, error: null })),
-    supabase
-      .from("profile_posts")
-      .select("post_metadata, created_at")
-      .eq("author_id", userId)
-      .order("created_at", { ascending: false })
-      .limit(50)
-      .then((res) => res)
-      .catch(() => ({ data: null, error: null })),
+    Promise.resolve(
+      supabase
+        .from("job_requests")
+        .select("location_city, location_lat, location_lng, service_details, created_at")
+        .or(`client_id.eq.${userId},selected_freelancer_id.eq.${userId}`)
+        .order("created_at", { ascending: false })
+        .limit(50),
+    ).catch(() => ({ data: null, error: null })),
+    Promise.resolve(
+      supabase
+        .from("profile_posts")
+        .select("post_metadata, created_at")
+        .eq("author_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(50),
+    ).catch(() => ({ data: null, error: null })),
   ]);
 
   for (const row of requests.data ?? []) {
