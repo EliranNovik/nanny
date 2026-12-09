@@ -23,6 +23,13 @@ function flatten(value) {
     .trim();
 }
 
+function stripNotSureWhen(value) {
+  return flatten(value)
+    .replace(/\s+not[_\s-]?sure\b/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
 function truncate(value, max) {
   const text = flatten(value);
   if (text.length <= max) return text;
@@ -167,19 +174,21 @@ function firstPostImagePath(post) {
 function generatedCopy(raw) {
   if (!raw || typeof raw !== "object") return null;
   return {
-    title: typeof raw.title === "string" ? raw.title : "",
-    short:
+    title: stripNotSureWhen(typeof raw.title === "string" ? raw.title : ""),
+    short: stripNotSureWhen(
       typeof raw.short_text === "string"
         ? raw.short_text
         : typeof raw.shortText === "string"
           ? raw.shortText
           : "",
-    preview:
+    ),
+    preview: stripNotSureWhen(
       typeof raw.feed_preview === "string"
         ? raw.feed_preview
         : typeof raw.feedPreview === "string"
           ? raw.feedPreview
           : "",
+    ),
   };
 }
 
@@ -222,14 +231,25 @@ export default async function handler(req, res) {
     const serviceLabel = String(row?.service_type || "help").replace(/_/g, " ");
     const prettyService = serviceLabel.charAt(0).toUpperCase() + serviceLabel.slice(1);
     const notes = flatten(row?.notes);
+    const details =
+      row?.service_details && typeof row.service_details === "object"
+        ? row.service_details
+        : {};
+    const taskSummary = flatten(details.task_summary);
     const city = flatten(row?.location_city);
-    title = truncate(copy.title || `Help with ${prettyService}`, 90);
+    const freeTextTitle = stripNotSureWhen(notes.split("\n")[0] || taskSummary);
+    title = truncate(
+      freeTextTitle || copy.title || `Help with ${prettyService}`,
+      90,
+    );
     description = truncate(
-      copy.short ||
-        copy.preview ||
-        notes ||
-        [prettyService, city].filter(Boolean).join(" in ") ||
-        `${siteName} help request`,
+      stripNotSureWhen(
+        (notes && notes !== title ? notes : "") ||
+          copy.short ||
+          copy.preview ||
+          [prettyService, city].filter(Boolean).join(" in ") ||
+          `${siteName} help request`,
+      ),
       180,
     );
 

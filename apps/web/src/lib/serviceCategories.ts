@@ -1,3 +1,8 @@
+import {
+  catalogKeyFromHint,
+  catalogKeyFromSuggestionSlugs,
+} from "@/lib/requestHelpSuggestionCatalog";
+
 /** Canonical job / request service types — align with job_requests.service_type and the create flow. */
 
 export const SERVICE_CATEGORY_IDS = [
@@ -95,13 +100,53 @@ export function originalServiceTypeFromDetails(details: unknown): string | null 
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
+const NESTED_MAIN_HIRE_KEYS = [
+  "other_type",
+  "custom_category",
+  "subcategory",
+  "service",
+  "category",
+] as const;
+
+function nestedMainHireCategory(details: unknown): string | null {
+  if (!details || typeof details !== "object" || Array.isArray(details)) return null;
+  const rec = details as Record<string, unknown>;
+  for (const key of NESTED_MAIN_HIRE_KEYS) {
+    const value = rec[key];
+    if (typeof value !== "string") continue;
+    const id = value.trim().toLowerCase();
+    if (isServiceCategoryId(id) && id !== "other_help") return id;
+    const fromHint = catalogKeyFromHint(id);
+    if (fromHint && isServiceCategoryId(fromHint) && fromHint !== "other_help") {
+      return fromHint;
+    }
+  }
+  return null;
+}
+
 export function canonicalJobServiceType(
   serviceType: string | null | undefined,
   details?: unknown,
 ): string {
   const original = originalServiceTypeFromDetails(details);
-  if (original && isServiceCategoryId(original)) return original;
+  if (original && isServiceCategoryId(original) && original !== "other_help") {
+    return original;
+  }
+  const nested = nestedMainHireCategory(details);
+  if (nested) return nested;
   const current = (serviceType || "").trim();
+  if (current && isServiceCategoryId(current) && current !== "other_help") {
+    return current;
+  }
+  const fromCurrent = catalogKeyFromHint(current);
+  if (fromCurrent && isServiceCategoryId(fromCurrent) && fromCurrent !== "other_help") {
+    return fromCurrent;
+  }
+  const fromSlugs = catalogKeyFromSuggestionSlugs(details);
+  if (fromSlugs && isServiceCategoryId(fromSlugs) && fromSlugs !== "other_help") {
+    return fromSlugs;
+  }
+  if (original && isServiceCategoryId(original)) return original;
   return current || "other_help";
 }
 
@@ -157,6 +202,12 @@ export function postServiceCategoryLabel(
   categoryId?: string | null,
   customCategory?: string | null,
 ): string {
+  const customHint = catalogKeyFromHint(customCategory);
+  if (customHint && customHint !== "other_help") {
+    const subLabel = otherHelpSubcategoryLabel(customHint);
+    if (subLabel) return subLabel;
+    if (isServiceCategoryId(customHint)) return serviceCategoryLabel(customHint);
+  }
   if (categoryId === "other_help" && customCategory?.trim()) {
     const trimmed = customCategory.trim();
     return otherHelpSubcategoryLabel(trimmed) ?? trimmed;

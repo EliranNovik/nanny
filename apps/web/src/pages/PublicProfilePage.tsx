@@ -44,6 +44,7 @@ import {
   publicProfileMediaUrl,
 } from "@/lib/publicProfileMedia";
 import { mediaUrl } from "@/lib/imageTransform";
+import { compressImageFile } from "@/lib/compressImageFile";
 import { FullscreenMapModal } from "@/components/FullscreenMapModal";
 import { WhatsAppIcon, TelegramIcon } from "@/components/BrandIcons";
 import { ImageLightboxModal } from "@/components/ImageLightboxModal";
@@ -284,7 +285,15 @@ function publicProfileCategoryBadgeIcon(
 }
 
 const profileCategoryBadgeClass =
-  "inline-flex shrink-0 items-center gap-2 rounded-full border-transparent px-4 py-2 text-[12px] font-black uppercase tracking-wide shadow-none";
+  "inline-flex shrink-0 items-center gap-1.5 rounded-full border-0 bg-zinc-100 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-600 shadow-none ring-0 hover:bg-zinc-100 focus:ring-0 focus:ring-offset-0 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800";
+
+const profileCategoryIconClass = "text-zinc-500 dark:text-zinc-400";
+
+function visiblePublicProfileCategories(categories: string[] | null | undefined) {
+  const list = categories ?? [];
+  const hasSubcategory = list.some((cat) => Boolean(otherHelpSubcategoryLabel(cat)));
+  return list.filter((cat) => cat !== "other_help" || !hasSubcategory);
+}
 
 const profileCategoryScrollRowClass =
   "flex gap-2.5 overflow-x-auto scroll-smooth pb-0.5 [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
@@ -921,10 +930,16 @@ export default function PublicProfilePage() {
     string | null
   >(null);
   const [profileMediaTab, setProfileMediaTab] =
-    useState<ProfileMediaSectionTab>("posts");
+    useState<ProfileMediaSectionTab>(() =>
+      currentUser?.id && userId && currentUser.id === userId ? "posts" : "images",
+    );
   const [profileSocialGroup, setProfileSocialGroup] = useState<
     "posts" | "listings"
   >("listings");
+  useEffect(() => {
+    const viewingOwn = Boolean(currentUser?.id && userId && currentUser.id === userId);
+    setProfileMediaTab(viewingOwn ? "posts" : "images");
+  }, [userId, currentUser?.id]);
   useEffect(() => {
     if (effectiveProfilePanelOpen && profileMediaTab === "about") {
       setProfileMediaTab("posts");
@@ -1342,17 +1357,19 @@ export default function PublicProfilePage() {
             }
           }
 
-          if (reviewsData.error) throw reviewsData.error;
-          if (mediaData.error) throw mediaData.error;
-          if (serviceBoardData.error) throw serviceBoardData.error;
-
           if (!cancelled) {
             setLiveHelpWeekCount(nextLiveHelpWeek);
             setSharedJobs([]);
-            setReviews((reviewsData.data || []) as unknown as UserReview[]);
-            setMediaItems((mediaData.data || []) as PublicProfileMediaRow[]);
+            setReviews(
+              (reviewsData.error ? [] : reviewsData.data || []) as unknown as UserReview[],
+            );
+            setMediaItems(
+              (mediaData.error ? [] : mediaData.data || []) as PublicProfileMediaRow[],
+            );
             setServiceBoardPosts(
-              (serviceBoardData.data || []) as PublicProfileServiceBoardPost[],
+              (serviceBoardData.error
+                ? []
+                : serviceBoardData.data || []) as PublicProfileServiceBoardPost[],
             );
             setPostedHelpRequests([]);
             setLoading(false);
@@ -1499,10 +1516,14 @@ export default function PublicProfilePage() {
         }
         if (!cancelled) setLiveHelpWeekCount(nextLiveHelpWeek);
 
-        if (reviewsData.error) throw reviewsData.error;
-        if (mediaData.error) throw mediaData.error;
-        if (serviceBoardData.error) throw serviceBoardData.error;
-        if (postedHelpData.error) throw postedHelpData.error;
+        const reviewsDataSafe = reviewsData.error ? { data: [] } : reviewsData;
+        const mediaDataSafe = mediaData.error ? { data: [] } : mediaData;
+        const serviceBoardDataSafe = serviceBoardData.error
+          ? { data: [] }
+          : serviceBoardData;
+        const postedHelpDataSafe = postedHelpData.error
+          ? { data: [] }
+          : postedHelpData;
 
         function embeddedJobRequest(n: any): SharedJob | null {
           const raw = n.job_requests;
@@ -1550,13 +1571,13 @@ export default function PublicProfilePage() {
 
         if (!cancelled) {
           setSharedJobs(shared);
-          setReviews((reviewsData.data || []) as unknown as UserReview[]);
-          setMediaItems((mediaData.data || []) as PublicProfileMediaRow[]);
+          setReviews((reviewsDataSafe.data || []) as unknown as UserReview[]);
+          setMediaItems((mediaDataSafe.data || []) as PublicProfileMediaRow[]);
           setServiceBoardPosts(
-            (serviceBoardData.data || []) as PublicProfileServiceBoardPost[],
+            (serviceBoardDataSafe.data || []) as PublicProfileServiceBoardPost[],
           );
           setPostedHelpRequests(
-            postedHelpData.data as ProfilePostedHelpRequest[],
+            postedHelpDataSafe.data as ProfilePostedHelpRequest[],
           );
           setLoading(false);
           writePublicProfileCache(viewerId, userId, {
@@ -1567,10 +1588,10 @@ export default function PublicProfilePage() {
               available_now: freelancerData?.available_now ?? null,
             },
             sharedJobs: shared,
-            reviews: reviewsData.data,
-            mediaItems: mediaData.data,
-            serviceBoardPosts: serviceBoardData.data,
-            postedHelpRequests: postedHelpData.data,
+            reviews: reviewsDataSafe.data,
+            mediaItems: mediaDataSafe.data,
+            serviceBoardPosts: serviceBoardDataSafe.data,
+            postedHelpRequests: postedHelpDataSafe.data,
           });
         }
       } catch (e: unknown) {
@@ -1593,11 +1614,15 @@ export default function PublicProfilePage() {
     if (!userId || !currentUser || userId !== currentUser.id) return;
     setUploadingMedia(true);
     try {
-      const ext = file.name.split(".").pop();
+      const uploadFile =
+        type === "image" ? await compressImageFile(file) : file;
+      const ext = uploadFile.name.split(".").pop();
       const path = `${userId}/${Date.now()}.${ext}`;
       const { error: upErr } = await supabase.storage
         .from(PUBLIC_PROFILE_MEDIA_BUCKET)
-        .upload(path, file);
+        .upload(path, uploadFile, {
+          contentType: uploadFile.type || undefined,
+        });
       if (upErr) throw upErr;
 
       const { error: insErr } = await supabase
@@ -1746,6 +1771,26 @@ export default function PublicProfilePage() {
       <span className="relative block h-[18px] w-[18px] rounded-full bg-emerald-500 shadow-[0_0_18px_rgba(16,185,129,0.95)]" />
     </span>
   ) : null;
+
+  const profileCategoryBadges =
+    profile?.categories && profile.categories.length > 0 ? (
+      <div className={profileCategoryScrollRowClass}>
+        {visiblePublicProfileCategories(profile.categories).map((cat, i) => (
+          <Badge
+            key={`${cat}-${i}`}
+            variant="secondary"
+            className={profileCategoryBadgeClass}
+          >
+            {publicProfileCategoryBadgeIcon(cat, profileCategoryIconClass)}
+            {otherHelpSubcategoryLabel(cat)
+              ? t(`otherHelpSubcategories.${cat}`, {
+                  defaultValue: otherHelpSubcategoryLabel(cat)!,
+                })
+              : serviceCategoryLabel(cat)}
+          </Badge>
+        ))}
+      </div>
+    ) : null;
 
   const helperBadgesRow = showLiveHelpWeekBadge ? (
     <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -2001,7 +2046,7 @@ export default function PublicProfilePage() {
         <div className="app-desktop-shell relative px-4">
           <div className="flex flex-col gap-6 md:flex-row md:items-start">
             {/* Avatar block — hidden on mobile hero layout to move it below header */}
-            <div className="hidden h-[119px] w-[119px] shrink-0 md:block">
+            <div className="hidden h-[180px] w-[180px] shrink-0 md:block">
               <button
                 type="button"
                 className="relative block h-full w-full rounded-full transition hover:scale-[1.02] active:scale-[0.98]"
@@ -2012,6 +2057,7 @@ export default function PublicProfilePage() {
                   photoUrl={profile.photo_url}
                   name={profile.full_name ?? "Profile"}
                   helper={showHelperBadges}
+                  size={180}
                 />
                 {profileLiveNowDot}
               </button>
@@ -2048,7 +2094,7 @@ export default function PublicProfilePage() {
                     </p>
                   ) : null}
                   </div>
-                  <div className="mt-4 md:-ms-[143px] md:w-[calc(100%+143px)]">
+                  <div className="mt-4 md:-ms-[204px] md:w-[calc(100%+204px)]">
                     <ProfileBioHeader
                       profile={profile}
                       isOwnProfile={isOwnProfile}
@@ -2065,35 +2111,6 @@ export default function PublicProfilePage() {
                       <AvailabilityCard value={publicAvailability} />
                     </div>
                     {helperBadgesRow}
-                    {profile.categories && profile.categories.length > 0 && (
-                      <div className={cn("mt-2.5", profileCategoryScrollRowClass)}>
-                        {profile.categories
-                          .filter(
-                            (cat) =>
-                              cat !== "other_help" ||
-                              !profile.categories?.some((candidate) =>
-                                Boolean(otherHelpSubcategoryLabel(candidate)),
-                              ),
-                          )
-                          .map((cat, i) => (
-                          <Badge
-                            key={i}
-                            variant="secondary"
-                            className={cn(
-                              profileCategoryBadgeClass,
-                              "border border-black/[0.04] bg-white text-slate-700 shadow-[0_8px_18px_-8px_rgba(15,23,42,0.35)] dark:border-transparent dark:bg-zinc-800/80 dark:text-slate-200 dark:shadow-none",
-                            )}
-                          >
-                            {publicProfileCategoryBadgeIcon(cat)}
-                            {otherHelpSubcategoryLabel(cat)
-                              ? t(`otherHelpSubcategories.${cat}`, {
-                                  defaultValue: otherHelpSubcategoryLabel(cat)!,
-                                })
-                              : serviceCategoryLabel(cat)}
-                          </Badge>
-                        ))}
-                      </div>
-                    )}
                   </div>
                 </div>
 
@@ -2201,6 +2218,10 @@ export default function PublicProfilePage() {
               </div>
             </div>
           </div>
+
+          {profileCategoryBadges ? (
+            <div className="mt-5 md:mt-6">{profileCategoryBadges}</div>
+          ) : null}
 
           {/* Inline quick-stats — Hidden on mobile as they are moved to About tab */}
           <div className="hidden md:flex items-center gap-8 pb-3 border-b border-border/30">
@@ -2360,39 +2381,8 @@ export default function PublicProfilePage() {
                   </span>
                 )}
               </div>
-              {profile.categories && profile.categories.length > 0 ? (
-                <div
-                  className={cn(
-                    "-mx-5 mt-2.5 px-5",
-                    profileCategoryScrollRowClass,
-                  )}
-                >
-                  {profile.categories
-                    .filter(
-                      (cat) =>
-                        cat !== "other_help" ||
-                        !profile.categories?.some((candidate) =>
-                          Boolean(otherHelpSubcategoryLabel(candidate)),
-                        ),
-                    )
-                    .map((cat, i) => (
-                    <span
-                      key={i}
-                      className={cn(
-                        profileCategoryBadgeClass,
-                        "pointer-events-none select-none border-0 bg-black/45 px-3 py-1.5 text-[11px] text-white shadow-none ring-0",
-                        "[-webkit-tap-highlight-color:transparent] backdrop-blur-xl backdrop-saturate-150",
-                      )}
-                    >
-                      {publicProfileCategoryBadgeIcon(cat)}
-                      {otherHelpSubcategoryLabel(cat)
-                        ? t(`otherHelpSubcategories.${cat}`, {
-                            defaultValue: otherHelpSubcategoryLabel(cat)!,
-                          })
-                        : serviceCategoryLabel(cat)}
-                    </span>
-                  ))}
-                </div>
+              {profileCategoryBadges ? (
+                <div className="-mx-5 mt-3 px-5">{profileCategoryBadges}</div>
               ) : null}
             </div>
           </div>
@@ -2431,6 +2421,9 @@ export default function PublicProfilePage() {
             </div>
           </div>
           {helperBadgesRow}
+          {profileCategoryBadges ? (
+            <div className="mt-3">{profileCategoryBadges}</div>
+          ) : null}
 
           <ProfileBioHeader
             profile={profile}

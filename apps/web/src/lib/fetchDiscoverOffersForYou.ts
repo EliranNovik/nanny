@@ -1,14 +1,28 @@
 import { parseGeneratedPostCopy } from "@/lib/generatedPostCopy";
-import { postServiceCategoryLabel } from "@/lib/serviceCategories";
+import {
+  canonicalJobServiceType,
+  isServiceCategoryId,
+  postServiceCategoryLabel,
+} from "@/lib/serviceCategories";
+import { catalogKeyFromHint } from "@/lib/requestHelpSuggestionCatalog";
 import { publicProfileMediaUrl } from "@/lib/publicProfileMedia";
 import { supabase } from "@/lib/supabase";
 import { OTHER_HELP_SUBCATEGORY_UI } from "@/lib/discoverCategoryTileIcons";
+import {
+  withProfilePostTranslationOverlays,
+  type ProfilePostTranslationOverlay,
+} from "@/lib/profilePostTranslations";
 
 export type DiscoverOfferForYou = {
   id: string;
   title: string;
-  /** User free-text caption — preferred over generated/localized titles when set. */
+  /** User free-text caption — shown under the localized listing title. */
   caption: string | null;
+  /** English/generated title used to hide auto-copy from the notes line. */
+  generatedTitle: string | null;
+  generatedBody: string | null;
+  original_language?: string | null;
+  translation_overlay?: ProfilePostTranslationOverlay | null;
   categoryId: string | null;
   customCategory: string | null;
   categoryLabel: string;
@@ -45,6 +59,7 @@ type ProfilePostRow = {
   post_metadata: Record<string, unknown> | null;
   custom_category: string | null;
   ai_generated_copy: unknown;
+  original_language?: string | null;
 };
 
 function generatedTitle(raw: unknown): string | null {
@@ -71,14 +86,24 @@ function categoryFromMeta(
   meta: Record<string, unknown> | null,
   customCategory: string | null,
 ): { id: string | null; custom: string | null } {
-  const id =
-    (typeof meta?.service === "string" && meta.service) ||
-    (typeof meta?.category === "string" && meta.category) ||
-    null;
   const custom =
     (typeof meta?.custom_category === "string" && meta.custom_category.trim()) ||
     customCategory?.trim() ||
     null;
+  const raw =
+    (typeof meta?.service === "string" && meta.service) ||
+    (typeof meta?.category === "string" && meta.category) ||
+    custom ||
+    null;
+  const details = {
+    ...(meta ?? {}),
+    ...(custom ? { custom_category: custom } : {}),
+  };
+  const resolved = canonicalJobServiceType(raw, details);
+  const id =
+    resolved && resolved !== "other_help"
+      ? resolved
+      : raw;
   return { id, custom };
 }
 
@@ -95,12 +120,25 @@ export function offerMatchesCategoryFilter(
   const sub = (otherSubFilter ?? "").trim().toLowerCase();
   if (filter === "other_help") {
     if (sub) return id === sub || custom === sub;
+    if (id && isServiceCategoryId(id) && id !== "other_help") return false;
+    if (custom && isServiceCategoryId(custom) && custom !== "other_help") {
+      return false;
+    }
     return (
       id === "other_help" ||
       Boolean(OTHER_HELP_SUBCATEGORY_UI[id] || OTHER_HELP_SUBCATEGORY_UI[custom])
     );
   }
-  return id === filter || custom === filter;
+  const idHint = catalogKeyFromHint(id);
+  const customHint = catalogKeyFromHint(custom);
+  const filterHint = catalogKeyFromHint(filter);
+  return (
+    id === filter ||
+    custom === filter ||
+    (idHint != null && idHint === filter) ||
+    (customHint != null && customHint === filter) ||
+    (filterHint != null && (id === filterHint || custom === filterHint || idHint === filterHint || customHint === filterHint))
+  );
 }
 
 export async function fetchDiscoverOffersForYou(
@@ -108,6 +146,7 @@ export async function fetchDiscoverOffersForYou(
   limit = 10,
   categoryFilter: string = "all",
   otherSubFilter: string | null = null,
+  viewerLocale?: string | null,
 ): Promise<DiscoverOfferForYou[]> {
   const needsCategoryScan = categoryFilter !== "all";
   const queryLimit = needsCategoryScan
@@ -116,7 +155,7 @@ export async function fetchDiscoverOffersForYou(
   let query = supabase
     .from("profile_posts")
     .select(
-      "id, author_id, caption, media_type, storage_path, created_at, post_metadata, custom_category, ai_generated_copy",
+      "id, author_id, caption, media_type, storage_path, created_at, post_metadata, custom_category, ai_generated_copy, original_language",
     )
     .eq("post_type_id", "offer_service")
     .order("created_at", { ascending: false })
@@ -170,11 +209,10 @@ export async function fetchDiscoverOffersForYou(
     }
     const categoryLabel = postServiceCategoryLabel(categoryId, custom);
     const caption = (row.caption ?? "").trim() || null;
-    // Prefer free text as the display title when the author wrote one.
-    const title =
-      caption ||
-      generatedTitle(row.ai_generated_copy) ||
-      categoryLabel;
+    const generatedCopy = parseGeneratedPostCopy(row.ai_generated_copy);
+    const generated = generatedCopy?.title?.trim() || generatedTitle(row.ai_generated_copy);
+    const generatedBody = generatedCopy?.short_text?.trim() || null;
+    const title = generated || caption || categoryLabel;
     const profile = profileMap.get(row.author_id);
     const authorName = profile?.full_name?.trim() || "Member";
     const ratingRaw = profile?.average_rating;
@@ -203,6 +241,9 @@ export async function fetchDiscoverOffersForYou(
       id: row.id,
       title,
       caption,
+      generatedTitle: generated,
+      generatedBody,
+      original_language: row.original_language ?? null,
       categoryId,
       customCategory: custom,
       categoryLabel,
@@ -221,5 +262,6 @@ export async function fetchDiscoverOffersForYou(
     });
   }
 
-  return offers;
+  if (!viewerLocale) return offers;
+  return withProfilePostTranslationOverlays(offers, viewerLocale);
 }

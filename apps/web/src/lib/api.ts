@@ -29,28 +29,12 @@ export function apiUrl(path: string): string {
 }
 
 async function authHeader(): Promise<Record<string, string>> {
-  try {
-    const { data, error } = await getSupabaseSession();
-
-    if (error) {
-      console.error("[authHeader] Error getting session:", error);
-      throw new Error(
-        "Failed to get authentication session. Please log in again.",
-      );
-    }
-
-    const token = data.session?.access_token;
-    if (!token) {
-      console.warn("[authHeader] No auth token available");
-      throw new Error("Not authenticated. Please log in.");
-    }
-
-    console.log("[authHeader] Token retrieved successfully");
-    return { Authorization: `Bearer ${token}` };
-  } catch (err: any) {
-    console.error("[authHeader] Exception:", err);
-    throw err;
+  const { data } = await getSupabaseSession();
+  const token = data.session?.access_token;
+  if (!token) {
+    throw new Error("Not authenticated. Please log in.");
   }
+  return { Authorization: `Bearer ${token}` };
 }
 
 async function readResponseJson<T>(res: Response): Promise<T> {

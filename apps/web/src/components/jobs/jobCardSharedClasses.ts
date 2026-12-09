@@ -79,6 +79,28 @@ export const MY_POSTED_CARD_SHADOW = cn(
   "dark:hover:!shadow-[0_18px_40px_-12px_rgba(0,0,0,0.72)]",
 );
 
+/** Same grid as Offers / Requests near you on the home tab. */
+export const NEARBY_LISTING_GRID =
+  "grid grid-cols-1 items-stretch gap-5 md:grid-cols-3 md:gap-x-5 md:gap-y-6 xl:grid-cols-4 min-[1440px]:grid-cols-5";
+
+/** Photo-top listing box used by Offers near you on desktop. */
+export const NEARBY_LISTING_CARD = cn(
+  "group flex h-[10rem] w-full cursor-pointer items-stretch gap-2.5 overflow-hidden rounded-[20px] p-0 pe-2 text-left",
+  "md:h-full md:flex-col md:gap-0 md:self-stretch md:pe-0",
+  "bg-white shadow-[0_5px_20px_rgba(15,23,42,0.08)] outline-none transition-all",
+  "hover:-translate-y-0.5 hover:shadow-[0_8px_26px_rgba(15,23,42,0.12)] active:opacity-80",
+  "dark:bg-[#1d1f21] dark:shadow-none",
+);
+
+export const NEARBY_LISTING_IMAGE =
+  "relative shrink-0 overflow-hidden bg-zinc-200 dark:bg-zinc-800 w-[9.25rem] self-stretch md:aspect-[4/3] md:w-full md:self-auto";
+
+export const NEARBY_LISTING_BODY =
+  "flex min-h-0 min-w-0 flex-col w-0 flex-1 basis-0 justify-center md:w-full md:flex-1 md:justify-start md:px-4 md:pb-2 md:pt-2.5";
+
+export const NEARBY_LISTING_MENU =
+  "relative z-20 flex shrink-0 items-end self-end pb-2.5 pe-0.5 md:mx-4 md:mb-3.5 md:mt-auto md:items-center md:justify-end md:self-stretch md:p-0";
+
 /** Image / map tile on explore job cards — light: inset grey, no ring; dark: subtle border. */
 export const EXPLORE_PAGE_CARD_THUMB = cn(
   "relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl border-0 bg-zinc-100 shadow-none ring-0",

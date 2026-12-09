@@ -141,7 +141,9 @@ export async function fetchClientOpenJobRequestsForFeed(
     .is("community_post_id", null)
     .order("created_at", { ascending: false })
     .limit(50);
-  if (error) throw error;
+  if (error) {
+    return [];
+  }
   const jobRows = (jobs ?? []) as JobRequestDbRow[];
   if (jobRows.length === 0) return [];
 

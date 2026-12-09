@@ -1,8 +1,12 @@
 const DEFAULT_DEV_ORIGINS = [
   "http://localhost:5173",
+  "http://localhost:5174",
   "http://localhost:5175",
+  "http://localhost:5176",
   "http://127.0.0.1:5173",
+  "http://127.0.0.1:5174",
   "http://127.0.0.1:5175",
+  "http://127.0.0.1:5176",
 ];
 
 const DEFAULT_PROD_ORIGINS = [
@@ -21,6 +25,18 @@ export function getAllowedCorsOrigins(): string[] {
   return [...new Set([...baseAllowed, ...DEFAULT_PROD_ORIGINS])];
 }
 
+
+function isLocalViteOrigin(origin: string): boolean {
+  try {
+    const url = new URL(origin);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+    if (url.hostname !== "localhost" && url.hostname !== "127.0.0.1") return false;
+    const port = Number(url.port || (url.protocol === "https:" ? 443 : 80));
+    return port >= 5173 && port <= 5180;
+  } catch {
+    return false;
+  }
+}
 
 function isDevNgrokOrigin(origin: string): boolean {
   return (
@@ -42,11 +58,15 @@ export function corsOriginDelegate(
     return;
   }
 
-  if (allowed.includes(origin) || isDevNgrokOrigin(origin)) {
+  if (
+    allowed.includes(origin) ||
+    isLocalViteOrigin(origin) ||
+    isDevNgrokOrigin(origin)
+  ) {
     callback(null, origin);
     return;
   }
 
   console.warn("[CORS] Blocked origin:", origin, "allowed:", allowed.join(", "));
-  callback(new Error(`CORS blocked origin: ${origin}`));
+  callback(null, false);
 }

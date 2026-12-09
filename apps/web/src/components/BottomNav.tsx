@@ -15,6 +15,8 @@ import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useKycGate } from "@/context/KycGateContext";
 import { useUnreadCounts } from "@/hooks/useUnreadCounts";
+import { useMyListingsActivityDots } from "@/hooks/useMyListingsActivityDots";
+import { markMyListingsSeen } from "@/lib/myListingsActivity";
 import { HeaderBackChevron } from "@/components/HeaderBackChevron";
 import {
   badgeCountForJobsTab,
@@ -215,6 +217,7 @@ export function BottomNav() {
   const { t } = useTranslation();
   const { collapsed: desktopSidePanelCollapsed } = useDesktopSidePanel();
   const { activityInboxCount, unreadMessages } = useUnreadCounts();
+  const listingActivityDots = useMyListingsActivityDots();
   const jobsTabCounts = useJobsTabCounts(user);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -1069,17 +1072,25 @@ export function BottomNav() {
               <button
                 type="button"
                 onClick={() => setBrandMenuOpen((open) => !open)}
-                className="inline-flex h-11 items-center gap-2 rounded-full border border-zinc-200 bg-zinc-50 py-1 pe-2.5 ps-1 shadow-sm transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800"
+                className="relative inline-flex h-11 items-center gap-2 rounded-full border border-zinc-200 bg-zinc-50 py-1 pe-2.5 ps-1 shadow-sm transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800"
                 aria-haspopup="menu"
                 aria-expanded={brandMenuOpen}
                 aria-label={`${appMenuUserLabel} account`}
               >
-                <Avatar className="h-8 w-8 shrink-0 border border-black/10 dark:border-white/15">
-                  <AvatarImage src={profile?.photo_url ?? undefined} alt="" className="object-cover" />
-                  <AvatarFallback className="bg-white text-[10px] font-bold text-zinc-900 dark:bg-zinc-800 dark:text-white">
-                    {(profile?.full_name ?? user?.email ?? "U").slice(0, 2).toUpperCase()}
-                  </AvatarFallback>
-                </Avatar>
+                <span className="relative shrink-0">
+                  <Avatar className="h-8 w-8 border border-black/10 dark:border-white/15">
+                    <AvatarImage src={profile?.photo_url ?? undefined} alt="" className="object-cover" />
+                    <AvatarFallback className="bg-white text-[10px] font-bold text-zinc-900 dark:bg-zinc-800 dark:text-white">
+                      {(profile?.full_name ?? user?.email ?? "U").slice(0, 2).toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
+                  {listingActivityDots.requests || listingActivityDots.offers ? (
+                    <span
+                      className="absolute -end-0.5 -top-0.5 z-10 h-2.5 w-2.5 rounded-full bg-red-600 ring-2 ring-white dark:ring-zinc-900"
+                      aria-hidden
+                    />
+                  ) : null}
+                </span>
                 {desktopBrandCollapsed ? null : (
                   <span className="max-w-[10rem] truncate text-[15px] font-semibold tracking-tight text-zinc-900 dark:text-white">
                     {appMenuUserLabel}
@@ -1121,24 +1132,34 @@ export function BottomNav() {
                     role="menuitem"
                     onClick={() => {
                       setBrandMenuOpen(false);
+                      if (user?.id) markMyListingsSeen(user.id, "requests");
                       navigate("/my-requests");
                     }}
                     className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-zinc-900 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-zinc-800"
                   >
                     <ClipboardList className="h-4 w-4 text-zinc-500" />
-                    {t("discover.myRequests")}
+                    <span className="min-w-0 flex-1">{t("discover.myRequests")}</span>
+                    {listingActivityDots.requests ? (
+                      <span className="h-2 w-2 shrink-0 rounded-full bg-red-600" aria-label="New activity" />
+                    ) : null}
                   </button>
                   <button
                     type="button"
                     role="menuitem"
                     onClick={() => {
                       setBrandMenuOpen(false);
+                      if (user?.id) markMyListingsSeen(user.id, "offers");
                       navigate("/my-offers");
                     }}
                     className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-zinc-900 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-zinc-800"
                   >
                     <HelpingHand className="h-4 w-4 text-zinc-500" />
-                    {t("discover.myOffers", { defaultValue: "My offers" })}
+                    <span className="min-w-0 flex-1">
+                      {t("discover.myOffers", { defaultValue: "My offers" })}
+                    </span>
+                    {listingActivityDots.offers ? (
+                      <span className="h-2 w-2 shrink-0 rounded-full bg-red-600" aria-label="New activity" />
+                    ) : null}
                   </button>
                   <button
                     type="button"
@@ -1504,23 +1525,33 @@ export function BottomNav() {
             variant="ghost"
             className="justify-start gap-2 w-full"
             onClick={() => {
+              if (user?.id) markMyListingsSeen(user.id, "requests");
               navigate("/my-requests");
               setProfileMenuOpen(false);
             }}
           >
             <ClipboardList className="w-4 h-4" />
-            {t("discover.myRequests")}
+            <span className="min-w-0 flex-1 text-left">{t("discover.myRequests")}</span>
+            {listingActivityDots.requests ? (
+              <span className="h-2 w-2 shrink-0 rounded-full bg-red-600" aria-label="New activity" />
+            ) : null}
           </Button>
           <Button
             variant="ghost"
             className="justify-start gap-2 w-full"
             onClick={() => {
+              if (user?.id) markMyListingsSeen(user.id, "offers");
               navigate("/my-offers");
               setProfileMenuOpen(false);
             }}
           >
             <HelpingHand className="w-4 h-4" />
-            {t("discover.myOffers", { defaultValue: "My offers" })}
+            <span className="min-w-0 flex-1 text-left">
+              {t("discover.myOffers", { defaultValue: "My offers" })}
+            </span>
+            {listingActivityDots.offers ? (
+              <span className="h-2 w-2 shrink-0 rounded-full bg-red-600" aria-label="New activity" />
+            ) : null}
           </Button>
           <Button
             variant="ghost"

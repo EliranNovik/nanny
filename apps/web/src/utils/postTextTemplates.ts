@@ -138,8 +138,18 @@ function locationSuffix(location?: string): string {
   return location?.trim() ? ` in ${location.trim()}` : "";
 }
 
+const FLEXIBLE_WHEN_RE =
+  /^(not[_\s-]?sure|i['’]?m flexible|i am flexible)$/i;
+
+function isFlexibleWhenPhrase(value?: string): boolean {
+  return FLEXIBLE_WHEN_RE.test(value?.trim() ?? "");
+}
+
+/** Timing is omitted when the poster chose “I’m flexible” — never “not sure”. */
 function timePrefix(whenNeeded?: string): string {
-  return whenNeeded?.trim() ? ` ${whenNeeded.trim()}` : "";
+  const w = whenNeeded?.trim();
+  if (!w || isFlexibleWhenPhrase(w)) return "";
+  return ` ${w}`;
 }
 
 function durationSentence(duration?: string): string {
@@ -164,7 +174,9 @@ function buildRequestTags(
   const kids = kidsTag(data.childrenCount);
   return [
     categoryDisplayLabel(category),
-    data.whenNeeded ? titleCase(data.whenNeeded) : null,
+    data.whenNeeded && !isFlexibleWhenPhrase(data.whenNeeded)
+      ? titleCase(data.whenNeeded)
+      : null,
     kids,
     data.location?.trim() || null,
   ].filter((t): t is string => Boolean(t));
@@ -388,9 +400,10 @@ export function buildPostTextInputFromProfile(
   const postType = mapProfilePostTypeToCopyType(postTypeId) ?? "request";
   const timeframe =
     typeof metadata.timeframe === "string" ? metadata.timeframe : undefined;
-  const whenNeeded = timeframe
-    ? requestHelpWhenLabel({ timeframe }) ?? humanizeSnake(timeframe)
-    : undefined;
+  const whenNeeded =
+    timeframe && timeframe !== "not_sure"
+      ? requestHelpWhenLabel({ timeframe }) ?? humanizeSnake(timeframe)
+      : undefined;
 
   return {
     postType,
@@ -434,7 +447,7 @@ function formatJobBudget(job: Record<string, unknown>): string | undefined {
 
 function formatJobWhen(job: Record<string, unknown>): string | undefined {
   const timeframe = typeof job.when_timeframe === "string" ? job.when_timeframe : undefined;
-  if (!timeframe) return undefined;
+  if (!timeframe || timeframe === "not_sure") return undefined;
   if (timeframe === "custom" && typeof job.custom_when_at === "string") {
     const parsed = new Date(job.custom_when_at);
     if (!Number.isNaN(parsed.getTime())) {

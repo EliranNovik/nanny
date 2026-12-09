@@ -306,7 +306,11 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
               focusPostId={postId}
               focusRequestId={requestId}
               filterPostTypeIds={
-                kind === "request" ? ["request_help"] : undefined
+                kind === "request"
+                  ? ["request_help"]
+                  : kind === "offer"
+                    ? ["offer_service"]
+                    : undefined
               }
               externalFavoritesSidePanel
               viewerLocation={viewerLocation}

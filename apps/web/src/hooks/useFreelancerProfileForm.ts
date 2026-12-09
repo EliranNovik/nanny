@@ -1,10 +1,10 @@
 import { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/components/ui/toast";
 import { supabase } from "@/lib/supabase";
 import { getCityFromLocation } from "@/lib/location";
 import type { LocationRadiusValue } from "@/components/LocationRadiusPicker";
+import { compressImageFile } from "@/lib/compressImageFile";
 
 export interface FreelancerData {
   bio: string;
@@ -33,9 +33,8 @@ export const FREELANCER_LANGUAGES = [
 export function useFreelancerProfileForm() {
   const { user, profile, refreshProfile } = useAuth();
   const { addToast } = useToast();
-  const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [availabilitySaving, setAvailabilitySaving] = useState(false);
   const [rateMode, setRateMode] = useState<RateMode>("single");
@@ -97,22 +96,31 @@ export function useFreelancerProfileForm() {
 
     fetchingRef.current = true;
     try {
+      const controller = new AbortController();
+      const abortTimer = window.setTimeout(() => controller.abort(), 4000);
       const { data: freelancerProfile, error } = await supabase
         .from("freelancer_profiles")
-        .select("*")
+        .select(
+          "bio, languages, has_first_aid, newborn_experience, special_needs_experience, max_children, hourly_rate_min, hourly_rate_max, available_now, availability_note",
+        )
         .eq("user_id", userId)
+        .abortSignal(controller.signal)
         .maybeSingle();
+      window.clearTimeout(abortTimer);
 
-      if (error && error.code !== "PGRST116") {
-        console.error(
-          "[FreelancerProfile] Error fetching freelancer profile:",
-          error,
+      if (
+        error &&
+        error.code !== "PGRST116" &&
+        !/abort/i.test(error.message || "")
+      ) {
+        console.warn(
+          "[FreelancerProfile] Could not load freelancer profile:",
+          error.message,
         );
         return;
       }
 
       if (!freelancerProfile) {
-        navigate("/onboarding?role=freelancer", { replace: true });
         return;
       }
 
@@ -138,8 +146,16 @@ export function useFreelancerProfileForm() {
       } else {
         setRateMode("single");
       }
-    } catch (err: any) {
-      console.error("[FreelancerProfile] Exception fetching profile:", err);
+    } catch (err: unknown) {
+      const aborted =
+        (typeof err === "object" &&
+          err !== null &&
+          "name" in err &&
+          (err as { name?: string }).name === "AbortError") ||
+        (err instanceof Error && /abort/i.test(err.message));
+      if (!aborted) {
+        console.warn("[FreelancerProfile] Could not load freelancer profile");
+      }
     } finally {
       fetchingRef.current = false;
     }
@@ -163,10 +179,9 @@ export function useFreelancerProfileForm() {
     }
 
     let cancelled = false;
-    setLoading(true);
-    fetchFreelancerProfile(user.id).finally(() => {
+    setLoading(false);
+    void fetchFreelancerProfile(user.id).finally(() => {
       if (!cancelled) {
-        setLoading(false);
         hasFetchedRef.current = user.id;
       }
     });
@@ -258,6 +273,7 @@ export function useFreelancerProfileForm() {
     setUploading(true);
 
     try {
+      const uploadFile = await compressImageFile(file);
       if (photoUrl) {
         const oldPath = photoUrl.split("/").pop();
         if (oldPath) {
@@ -265,15 +281,16 @@ export function useFreelancerProfileForm() {
         }
       }
 
-      const fileExt = file.name.split(".").pop();
+      const fileExt = uploadFile.name.split(".").pop() || "jpg";
       const fileName = `${user.id}-${Date.now()}.${fileExt}`;
       const filePath = fileName;
 
       const { error: uploadError } = await supabase.storage
         .from("avatars")
-        .upload(filePath, file, {
+        .upload(filePath, uploadFile, {
           cacheControl: "3600",
           upsert: false,
+          contentType: uploadFile.type || undefined,
         });
 
       if (uploadError) {

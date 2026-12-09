@@ -42,6 +42,7 @@ import {
   ALL_HELP_CATEGORY_ID,
   DISCOVER_HOME_CATEGORIES,
   SERVICE_CATEGORIES,
+  canonicalJobServiceType,
   isServiceCategoryId,
   serviceCategoryLabel,
 } from "@/lib/serviceCategories";
@@ -1686,7 +1687,7 @@ function mapJobLikeToWorkRow(opts: {
   service_details?: unknown;
   notes?: string | null;
 }): WorkRowItem {
-  const cat = opts.serviceType;
+  const cat = canonicalJobServiceType(opts.serviceType, opts.service_details);
   const title =
     cat && isServiceCategoryId(cat)
       ? serviceCategoryLabel(cat as ServiceCategoryId)
@@ -1735,7 +1736,7 @@ function mapJobLikeToWorkRow(opts: {
     distanceKm: opts.distanceKm ?? null,
     is_verified: opts.is_verified ?? null,
     clientId: opts.clientId,
-    categoryId: opts.serviceType as ServiceCategoryId,
+    categoryId: cat as ServiceCategoryId,
     inboundNotifId: opts.inboundNotifId ?? null,
     jobPhotoUrls,
     jobNotes: jobNotesTrim.length > 0 ? jobNotesTrim : null,

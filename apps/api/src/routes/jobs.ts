@@ -338,11 +338,29 @@ jobsRouter.post("/", async (req: Request, res: Response): Promise<void> => {
     return;
   }
 
+  const incomingDetails =
+    payload.service_details &&
+    typeof payload.service_details === "object" &&
+    !Array.isArray(payload.service_details)
+      ? { ...(payload.service_details as Record<string, unknown>) }
+      : {};
+  const stampedDetails =
+    payload.service_type && payload.service_type !== "other_help"
+      ? {
+          ...incomingDetails,
+          original_service_type:
+            typeof incomingDetails.original_service_type === "string"
+              ? incomingDetails.original_service_type
+              : payload.service_type,
+        }
+      : payload.service_details;
+
   const baseInsert = {
     client_id: user.id,
     status: "ready",
     stage: "Request" as const,
     ...payload,
+    service_details: stampedDetails,
     start_at: toIsoDateTime(payload.start_at),
     custom_when_at: toIsoDateTime(payload.custom_when_at),
   };

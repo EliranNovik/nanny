@@ -3,6 +3,7 @@ import {
   OTHER_HELP_SUBCATEGORIES,
   type ServiceCategoryId,
 } from "@/lib/serviceCategories";
+import { catalogKeyFromHint } from "@/lib/requestHelpSuggestionCatalog";
 import { helpCategoryIdFromServiceDetails } from "@/lib/discoverCategoryTileIcons";
 
 export type DiscoverHomeCategoryFilter = ServiceCategoryId | "all";
@@ -29,7 +30,7 @@ export const DISCOVER_HOME_LISTING_SORTS: {
   { id: "nearest", label: "Location" },
 ];
 
-export type DiscoverHomeWhenFilter = "" | "now" | "today" | "tomorrow" | "this_week";
+export type DiscoverHomeWhenFilter = "" | "now" | "not_sure";
 
 export type DiscoverHomeListingFilters = {
   dateFrom: string;
@@ -82,18 +83,18 @@ function dayBound(value: string, end: boolean): number | null {
 
 function matchesWhen(createdAt: string | null, when: string | null, selected: DiscoverHomeWhenFilter): boolean {
   if (!selected) return true;
-  if (when) return when === selected;
-  const created = new Date(createdAt ?? 0);
-  if (Number.isNaN(created.getTime())) return false;
-  const now = new Date();
-  if (selected === "now") return now.getTime() - created.getTime() <= 24 * 60 * 60 * 1000;
-  if (selected === "today") return created.toDateString() === now.toDateString();
-  if (selected === "tomorrow") {
-    const tomorrow = new Date(now);
-    tomorrow.setDate(now.getDate() + 1);
-    return created.toDateString() === tomorrow.toDateString();
+  const token = (when || "").trim().toLowerCase();
+  if (selected === "not_sure") {
+    return token === "not_sure" || token === "flexible" || token === "i_am_flexible";
   }
-  return now.getTime() - created.getTime() <= 7 * 24 * 60 * 60 * 1000;
+  if (selected === "now") {
+    if (token) return token === "now";
+    const created = new Date(createdAt ?? 0);
+    if (Number.isNaN(created.getTime())) return false;
+    return Date.now() - created.getTime() <= 24 * 60 * 60 * 1000;
+  }
+  if (token) return token === selected;
+  return true;
 }
 
 export function matchesListingFilters(
@@ -107,10 +108,20 @@ export function matchesListingFilters(
   if (to != null && (!Number.isFinite(created) || created > to)) return false;
   if (!matchesWhen(item.createdAt, item.when, filters.when)) return false;
   if (filters.categories.length > 0) {
-    const id = (item.categoryId ?? "").toLowerCase();
-    const custom = (item.customCategory ?? "").toLowerCase();
+    const itemKeys = new Set<string>();
+    for (const raw of [item.categoryId, item.customCategory]) {
+      const value = (raw ?? "").trim().toLowerCase();
+      if (!value) continue;
+      itemKeys.add(value);
+      const hint = catalogKeyFromHint(value);
+      if (hint) itemKeys.add(hint);
+    }
     const selected = filters.categories.map((category) => category.toLowerCase());
-    if (!selected.includes(id) && !selected.includes(custom)) return false;
+    const matches = selected.some((id) => {
+      const hint = catalogKeyFromHint(id);
+      return itemKeys.has(id) || (hint ? itemKeys.has(hint) : false);
+    });
+    if (!matches) return false;
   }
   const minRating = filters.reviewMin.trim() === "" ? null : Number(filters.reviewMin);
   const maxRating = filters.reviewMax.trim() === "" ? null : Number(filters.reviewMax);

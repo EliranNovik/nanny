@@ -8,6 +8,8 @@ import {
   updateCommunicationSettings,
 } from "../lib/engagement/settings";
 import { runEngagementWorker } from "../lib/engagement/processEngagement";
+import { enrollNewProfilesFromDatabase } from "../lib/engagement/journeys";
+import { forceSendCommunicationJob } from "../lib/engagement/jobs";
 import { getEmailProvider } from "../lib/engagement/email/resendProvider";
 import {
   appendEngagementEmailTextFooter,
@@ -166,6 +168,14 @@ adminEngagementRouter.get("/journeys", async (_req, res: Response) => {
 /** Users in onboarding with computed day stage + emails received. */
 adminEngagementRouter.get("/enrollments", async (req, res: Response) => {
   try {
+    try {
+      await enrollNewProfilesFromDatabase();
+    } catch (syncErr) {
+      console.error(
+        "[Engagement] enrollment sync failed:",
+        syncErr instanceof Error ? syncErr.message : syncErr,
+      );
+    }
     const statusFilter =
       typeof req.query.status === "string" && req.query.status !== "all"
         ? req.query.status
@@ -700,6 +710,28 @@ adminEngagementRouter.post("/process", async (_req, res: Response) => {
   } catch (err) {
     res.status(500).json({
       error: err instanceof Error ? err.message : "Process failed",
+    });
+  }
+});
+
+/** Send a blocked / skipped / failed job now, bypassing the original skip reason. */
+adminEngagementRouter.post("/jobs/:jobId/send", async (req, res: Response) => {
+  try {
+    const jobId = String(req.params.jobId || "");
+    if (!jobId) {
+      res.status(400).json({ error: "Missing job id" });
+      return;
+    }
+    const result = await forceSendCommunicationJob(jobId);
+    if (!result.ok) {
+      res.status(400).json({ error: result.error || "Send failed", ...result });
+      return;
+    }
+    res.json(result);
+  } catch (err) {
+    console.error("[AdminEngagement] force send failed:", err);
+    res.status(500).json({
+      error: err instanceof Error ? err.message : "Send failed",
     });
   }
 });

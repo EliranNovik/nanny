@@ -68,20 +68,19 @@ function pickBestType(
   return scored[0].id;
 }
 
-export async function enrollUserInOnboarding(
-  userId: string,
-): Promise<{ enrolled: boolean; enrollmentId?: string; reason?: string }> {
+async function loadOnboardingJourney(): Promise<{
+  journeyId: string;
+  versionId: string;
+  durationDays: number;
+} | null> {
   const { data: journey } = await supabaseAdmin
     .from("engagement_journeys")
-    .select("id, status")
+    .select("id, duration_days")
     .eq("key", ONBOARDING_KEY)
     .maybeSingle();
 
-  if (!journey) {
-    return { enrolled: false, reason: "journey_missing" };
-  }
+  if (!journey) return null;
 
-  // Prefer active version; fall back to latest paused/draft for enrollment bookkeeping
   let { data: version } = await supabaseAdmin
     .from("engagement_journey_versions")
     .select("id, status")
@@ -102,27 +101,53 @@ export async function enrollUserInOnboarding(
     version = anyVersion;
   }
 
-  if (!version) return { enrolled: false, reason: "version_missing" };
+  if (!version) return null;
+  return {
+    journeyId: journey.id,
+    versionId: version.id,
+    durationDays: Math.max(1, journey.duration_days ?? 14),
+  };
+}
+
+function journeyDayFrom(enrolledAt: string | null | undefined): number {
+  const t = enrolledAt ? Date.parse(enrolledAt) : NaN;
+  if (!Number.isFinite(t)) return 0;
+  return Math.max(0, Math.floor((Date.now() - t) / (1000 * 60 * 60 * 24)));
+}
+
+export async function enrollUserInOnboarding(
+  userId: string,
+  opts?: { enrolledAt?: string | null },
+): Promise<{ enrolled: boolean; enrollmentId?: string; reason?: string }> {
+  const journey = await loadOnboardingJourney();
+  if (!journey) {
+    return { enrolled: false, reason: "journey_missing" };
+  }
 
   const { data: existing } = await supabaseAdmin
     .from("engagement_enrollments")
     .select("id, status")
     .eq("user_id", userId)
-    .eq("journey_id", journey.id)
+    .eq("journey_id", journey.journeyId)
+    .limit(1)
     .maybeSingle();
 
   if (existing) {
     return { enrolled: false, enrollmentId: existing.id, reason: "already_enrolled" };
   }
 
+  const enrolledAt = opts?.enrolledAt?.trim() || new Date().toISOString();
+  const currentDay = journeyDayFrom(enrolledAt);
+
   const { data: enrollment, error } = await supabaseAdmin
     .from("engagement_enrollments")
     .insert({
       user_id: userId,
-      journey_id: journey.id,
-      version_id: version.id,
+      journey_id: journey.journeyId,
+      version_id: journey.versionId,
       status: "active",
-      current_day: 0,
+      enrolled_at: enrolledAt,
+      current_day: currentDay,
     })
     .select("id")
     .maybeSingle();
@@ -147,6 +172,102 @@ export async function enrollUserInOnboarding(
   await recomputeEngagementUserState(userId);
 
   return { enrolled: true, enrollmentId: enrollment?.id };
+}
+
+/**
+ * Enroll recent profiles that never hit the web onboarding enroll call
+ * (iOS / Android signups). Journey day is based on profiles.created_at.
+ */
+export async function enrollNewProfilesFromDatabase(limit = 500): Promise<{
+  enrolled: number;
+  skipped: number;
+}> {
+  const journey = await loadOnboardingJourney();
+  if (!journey) return { enrolled: 0, skipped: 0 };
+
+  const since = new Date(
+    Date.now() - journey.durationDays * 24 * 60 * 60 * 1000,
+  ).toISOString();
+
+  const pageSize = 200;
+  const maxRows = Math.min(Math.max(limit, pageSize), 2000);
+  const profiles: Array<{
+    id: string;
+    created_at: string | null;
+    role: string | null;
+    is_admin: boolean | null;
+  }> = [];
+
+  for (let offset = 0; offset < maxRows; offset += pageSize) {
+    const { data, error: profileError } = await supabaseAdmin
+      .from("profiles")
+      .select("id, created_at, role, is_admin")
+      .gte("created_at", since)
+      .order("created_at", { ascending: false })
+      .range(offset, offset + pageSize - 1);
+
+    if (profileError) {
+      console.error("[Engagement] profile enroll scan failed:", profileError.message);
+      break;
+    }
+    if (!data?.length) break;
+    for (const row of data) {
+      if (typeof row.id === "string") {
+        profiles.push({
+          id: row.id,
+          created_at: typeof row.created_at === "string" ? row.created_at : null,
+          role: typeof row.role === "string" ? row.role : null,
+          is_admin: row.is_admin === true,
+        });
+      }
+    }
+    if (data.length < pageSize) break;
+  }
+
+  const candidates = profiles.filter((row) => {
+    if (row.is_admin === true) return false;
+    const role = row.role ?? "";
+    return role === "client" || role === "freelancer";
+  });
+  if (candidates.length === 0) return { enrolled: 0, skipped: 0 };
+
+  const already = new Set<string>();
+  for (let i = 0; i < candidates.length; i += 100) {
+    const batch = candidates.slice(i, i + 100).map((row) => row.id);
+    const { data: existing } = await supabaseAdmin
+      .from("engagement_enrollments")
+      .select("user_id")
+      .eq("journey_id", journey.journeyId)
+      .in("user_id", batch);
+    for (const row of existing ?? []) {
+      if (typeof row.user_id === "string") already.add(row.user_id);
+    }
+  }
+
+  let enrolled = 0;
+  let skipped = 0;
+  for (const profile of candidates) {
+    if (already.has(profile.id)) {
+      skipped += 1;
+      continue;
+    }
+    try {
+      const result = await enrollUserInOnboarding(profile.id, {
+        enrolledAt: typeof profile.created_at === "string" ? profile.created_at : null,
+      });
+      if (result.enrolled) enrolled += 1;
+      else skipped += 1;
+    } catch (err) {
+      skipped += 1;
+      console.error(
+        "[Engagement] profile enroll failed:",
+        profile.id,
+        err instanceof Error ? err.message : err,
+      );
+    }
+  }
+
+  return { enrolled, skipped };
 }
 
 type StepRow = {

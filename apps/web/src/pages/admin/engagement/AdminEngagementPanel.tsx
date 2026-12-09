@@ -20,6 +20,7 @@ import {
   RefreshCw,
   Route,
   Search,
+  Send,
   ShieldAlert,
   UserMinus,
   Users,
@@ -156,6 +157,7 @@ export function AdminEngagementPanel({ compact = false }: { compact?: boolean })
   const [statusFilter, setStatusFilter] = useState<"active" | "all" | "completed">("active");
   const [stageFilter, setStageFilter] = useState<string>("all");
   const [expandedUserId, setExpandedUserId] = useState<string | null>(null);
+  const [sendingJobId, setSendingJobId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState<TabId>("overview");
   const [unsubStats, setUnsubStats] = useState<UnsubscribesPayload["stats"] | null>(
@@ -259,7 +261,7 @@ export function AdminEngagementPanel({ compact = false }: { compact?: boolean })
       {
         done: (overview?.usersInJourney ?? 0) > 0,
         title: "Members enrolled",
-        detail: "New signups enroll after onboarding completes",
+        detail: "New accounts enroll from the database (web, iOS, and Android)",
       },
     ],
     [paused, activeJourney, overview?.logsCount, overview?.usersInJourney],
@@ -307,6 +309,19 @@ export function AdminEngagementPanel({ compact = false }: { compact?: boolean })
       setError(err instanceof Error ? err.message : "Worker failed");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function sendBlockedEmail(jobId: string) {
+    setSendingJobId(jobId);
+    setError(null);
+    try {
+      await apiPost(`/api/admin/engagement/jobs/${jobId}/send`, {});
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not send email");
+    } finally {
+      setSendingJobId(null);
     }
   }
 
@@ -853,9 +868,13 @@ export function AdminEngagementPanel({ compact = false }: { compact?: boolean })
                                 title="Blocked / skipped / failed"
                                 empty="None"
                                 items={row.emailsBlockedOrSkipped.map((e) => ({
+                                  id: e.id,
                                   title: String(e.typeName),
                                   meta: e.status,
                                   sub: e.typeId,
+                                  actionLabel: "Send",
+                                  actionBusy: sendingJobId === e.id,
+                                  onAction: () => void sendBlockedEmail(e.id),
                                 }))}
                               />
                             </div>
@@ -886,7 +905,7 @@ export function AdminEngagementPanel({ compact = false }: { compact?: boolean })
                     >
                       {loading
                         ? "Loading…"
-                        : "No enrolled users yet. New signups enroll after onboarding."}
+                        : "No enrolled users yet. New accounts are enrolled from the database."}
                     </td>
                   </tr>
                 ) : null}
@@ -1104,7 +1123,15 @@ function EmailList({
 }: {
   title: string;
   empty: string;
-  items: Array<{ title: string; meta: string; sub: string }>;
+  items: Array<{
+    id?: string;
+    title: string;
+    meta: string;
+    sub: string;
+    actionLabel?: string;
+    actionBusy?: boolean;
+    onAction?: () => void;
+  }>;
 }) {
   return (
     <div>
@@ -1117,12 +1144,32 @@ function EmailList({
         <ul className="space-y-2">
           {items.map((item, idx) => (
             <li
-              key={`${item.title}-${idx}`}
+              key={item.id || `${item.title}-${idx}`}
               className="rounded-xl bg-white px-3 py-2 shadow-sm dark:bg-zinc-950"
             >
-              <div className="font-medium">{item.title}</div>
-              <div className="text-xs text-muted-foreground">{item.meta}</div>
-              <div className="truncate text-xs text-zinc-500">{item.sub}</div>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-medium">{item.title}</div>
+                  <div className="text-xs text-muted-foreground">{item.meta}</div>
+                  <div className="truncate text-xs text-zinc-500">{item.sub}</div>
+                </div>
+                {item.onAction && item.actionLabel ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="h-8 shrink-0 rounded-full px-3"
+                    disabled={item.actionBusy}
+                    onClick={item.onAction}
+                  >
+                    {item.actionBusy ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Send className="h-3.5 w-3.5" />
+                    )}
+                    Send
+                  </Button>
+                ) : null}
+              </div>
             </li>
           ))}
         </ul>

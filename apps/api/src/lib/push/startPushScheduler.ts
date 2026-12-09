@@ -50,6 +50,7 @@ async function tick(): Promise<void> {
         if (
           engagement.jobs_claimed > 0 ||
           engagement.enrollments_evaluated > 0 ||
+          engagement.enrollments_synced > 0 ||
           engagement.automations_enqueued > 0
         ) {
           console.log("[Engagement] Tick complete", engagement);

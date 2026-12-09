@@ -4,6 +4,7 @@ import { useToast } from "@/components/ui/toast";
 import { supabase } from "@/lib/supabase";
 import { getCityFromLocation } from "@/lib/location";
 import type { LocationRadiusValue } from "@/components/LocationRadiusPicker";
+import { compressImageFile } from "@/lib/compressImageFile";
 
 export function useClientProfileForm() {
   const { user, profile, refreshProfile } = useAuth();
@@ -88,17 +89,19 @@ export function useClientProfileForm() {
 
     setUploading(true);
     try {
+      const uploadFile = await compressImageFile(file);
       if (photoUrl) {
         const oldPath = photoUrl.split("/").pop();
         if (oldPath) await supabase.storage.from("avatars").remove([oldPath]);
       }
-      const fileExt = file.name.split(".").pop();
+      const fileExt = uploadFile.name.split(".").pop() || "jpg";
       const fileName = `${user.id}-${Date.now()}.${fileExt}`;
       const { error: uploadError } = await supabase.storage
         .from("avatars")
-        .upload(fileName, file, {
+        .upload(fileName, uploadFile, {
           cacheControl: "3600",
           upsert: false,
+          contentType: uploadFile.type || undefined,
         });
       if (uploadError) throw uploadError;
       const { data } = supabase.storage.from("avatars").getPublicUrl(fileName);

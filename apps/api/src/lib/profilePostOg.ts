@@ -7,6 +7,7 @@ import {
   parseShareUuid,
   publicProfileMediaObjectUrl,
   publicSiteOrigin,
+  resolveShareDescription,
   resolveShareTitle,
   shareCategoryId,
   truncateOgText,
@@ -91,19 +92,20 @@ export async function fetchProfilePostOgMeta(
   const postMetadata = (post.post_metadata as Record<string, unknown> | null) ?? null;
   const caption = (post.caption as string | null) ?? "";
   const title = truncateOgText(
-    generatedCopy?.title?.trim() ||
-      resolveShareTitle({
-        generatedCopy,
-        postTypeId: post.post_type_id as string | null,
-        postMetadata,
-        caption,
-      }),
+    resolveShareTitle({
+      generatedCopy,
+      postTypeId: post.post_type_id as string | null,
+      postMetadata,
+      caption,
+    }),
     90,
   );
   const description = truncateOgText(
-    generatedCopy?.short_text?.trim() ||
-      generatedCopy?.feed_preview?.trim() ||
+    resolveShareDescription({
+      generatedCopy,
       caption,
+      title,
+    }),
     180,
   );
 

@@ -115,9 +115,7 @@ export function CreateJobCityAutocomplete({
   const generatedId = useId();
   const inputId = "city";
   const listId = `${generatedId}-city-suggestions`;
-  const [inputValue, setInputValue] = useState(() =>
-    isConfirmed ? confirmedCity : "",
-  );
+  const [inputValue, setInputValue] = useState(() => confirmedCity.trim());
   const [predictions, setPredictions] = useState<CityPrediction[]>([]);
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(0);
@@ -163,12 +161,12 @@ export function CreateJobCityAutocomplete({
   }, [isLoaded]);
 
   useEffect(() => {
-    if (isConfirmed && confirmedCity) {
+    if (confirmedCity.trim()) {
       setInputValue(confirmedCity);
       setPredictions([]);
       setOpen(false);
     }
-  }, [isConfirmed, confirmedCity]);
+  }, [confirmedCity]);
 
   useEffect(() => {
     return () => {

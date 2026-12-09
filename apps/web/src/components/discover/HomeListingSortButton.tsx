@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import * as SliderPrimitive from "@radix-ui/react-slider";
 import { Check, SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { SERVICE_CATEGORIES } from "@/lib/serviceCategories";
+import { OTHER_HELP_SUBCATEGORIES, SERVICE_CATEGORIES } from "@/lib/serviceCategories";
 import {
   DISCOVER_HOME_LISTING_SORTS,
   EMPTY_LISTING_FILTERS,
@@ -13,12 +13,13 @@ import {
 } from "@/lib/discoverHomeCategoryFilter";
 
 const WHEN_OPTIONS: { id: DiscoverHomeWhenFilter; label: string }[] = [
-  { id: "", label: "Any" },
   { id: "now", label: "Now" },
-  { id: "today", label: "Today" },
-  { id: "tomorrow", label: "Tomorrow" },
-  { id: "this_week", label: "This week" },
+  { id: "not_sure", label: "Flexible" },
 ];
+
+const MAIN_FILTER_CATEGORIES: { id: string; label: string }[] = SERVICE_CATEGORIES.filter(
+  (category) => category.id !== "other_help",
+);
 
 export function HomeListingSortButton({
   value,
@@ -36,7 +37,11 @@ export function HomeListingSortButton({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const subcategorySelected = OTHER_HELP_SUBCATEGORIES.some((category) =>
+    filters.categories.includes(category.id),
+  );
   const active = value !== "newest" || listingFiltersAreActive(filters);
   const ring = tone === "emerald" ? "ring-emerald-500/40" : "ring-orange-500/40";
   const selectedText =
@@ -56,6 +61,10 @@ export function HomeListingSortButton({
     document.addEventListener("mousedown", onDoc);
     return () => document.removeEventListener("mousedown", onDoc);
   }, [open]);
+
+  useEffect(() => {
+    if (subcategorySelected) setMoreOpen(true);
+  }, [subcategorySelected]);
 
   const patch = (next: Partial<DiscoverHomeListingFilters>) => {
     onFiltersChange?.({ ...filters, ...next });
@@ -140,9 +149,11 @@ export function HomeListingSortButton({
             <div className="flex flex-wrap gap-1.5">
               {WHEN_OPTIONS.map((option) => (
                 <button
-                  key={option.id || "any"}
+                  key={option.id}
                   type="button"
-                  onClick={() => patch({ when: option.id })}
+                  onClick={() =>
+                    patch({ when: filters.when === option.id ? "" : option.id })
+                  }
                   className={cn(
                     "rounded-full px-2.5 py-1 text-xs font-bold",
                     filters.when === option.id
@@ -159,7 +170,7 @@ export function HomeListingSortButton({
           <div className="mt-3">
             <p className="px-1 pb-2 text-[11px] font-bold uppercase tracking-wide text-zinc-400">Category</p>
             <div className="flex flex-wrap gap-1.5">
-              {SERVICE_CATEGORIES.map((category) => {
+              {MAIN_FILTER_CATEGORIES.map((category) => {
                 const selected = filters.categories.includes(category.id);
                 return (
                   <button
@@ -175,6 +186,39 @@ export function HomeListingSortButton({
                   </button>
                 );
               })}
+              <button
+                type="button"
+                aria-expanded={moreOpen}
+                onClick={() => setMoreOpen((current) => !current)}
+                className={cn(
+                  "rounded-full px-2.5 py-1 text-xs font-bold",
+                  moreOpen || subcategorySelected
+                    ? chipOn
+                    : "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200",
+                )}
+              >
+                More
+              </button>
+              {moreOpen
+                ? OTHER_HELP_SUBCATEGORIES.map((category) => {
+                    const selected = filters.categories.includes(category.id);
+                    return (
+                      <button
+                        key={category.id}
+                        type="button"
+                        onClick={() => toggleCategory(category.id)}
+                        className={cn(
+                          "rounded-full px-2.5 py-1 text-xs font-bold",
+                          selected
+                            ? chipOn
+                            : "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200",
+                        )}
+                      >
+                        {category.label}
+                      </button>
+                    );
+                  })
+                : null}
             </div>
           </div>
 

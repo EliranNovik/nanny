@@ -1,10 +1,23 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { format } from "date-fns";
+import { useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/context/AuthContext";
 import { AppBootSplash } from "@/components/AppBootSplash";
 import { Button } from "@/components/ui/button";
+
+function isPublicBrowsePath(pathname: string) {
+  return (
+    pathname.startsWith("/profile/") ||
+    pathname.startsWith("/offers/") ||
+    pathname.startsWith("/requests/") ||
+    pathname.startsWith("/open-requests/") ||
+    pathname.startsWith("/posts/")
+  );
+}
+
+const BAN_CHECK_TIMEOUT_MS = 2500;
 
 type ActiveBan = {
   reason: string;
@@ -28,9 +41,11 @@ function firstBan(data: unknown): ActiveBan | null {
 
 export function BanGate({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
+  const { pathname } = useLocation();
   const { user, signOut } = useAuth();
   const [ban, setBan] = useState<ActiveBan | null>(null);
   const [checkedUserId, setCheckedUserId] = useState<string | null>(null);
+  const publicBrowse = isPublicBrowsePath(pathname);
 
   useEffect(() => {
     if (!user) {
@@ -40,9 +55,14 @@ export function BanGate({ children }: { children: ReactNode }) {
     }
 
     let cancelled = false;
+    const failOpen = window.setTimeout(() => {
+      if (cancelled) return;
+      setCheckedUserId((current) => current ?? user.id);
+    }, BAN_CHECK_TIMEOUT_MS);
     const load = async () => {
       const { data, error } = await supabase.rpc("my_active_ban");
       if (cancelled) return;
+      window.clearTimeout(failOpen);
       setBan(error ? null : firstBan(data));
       setCheckedUserId(user.id);
     };
@@ -53,12 +73,13 @@ export function BanGate({ children }: { children: ReactNode }) {
     const timer = window.setInterval(() => void load(), 60_000);
     return () => {
       cancelled = true;
+      window.clearTimeout(failOpen);
       window.removeEventListener("focus", onFocus);
       window.clearInterval(timer);
     };
   }, [user]);
 
-  if (user && checkedUserId !== user.id) {
+  if (user && checkedUserId !== user.id && !publicBrowse) {
     return <AppBootSplash />;
   }
 

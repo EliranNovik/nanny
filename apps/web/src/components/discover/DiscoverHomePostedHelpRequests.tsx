@@ -13,6 +13,7 @@ import {
   Loader2,
   MessageCircle,
   MoreHorizontal,
+  Share2,
   Star,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -23,7 +24,16 @@ import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/components/ui/toast";
 import { acceptOpenHelpRequest } from "@/lib/acceptOpenHelpRequest";
 import { globalCommunityFeedPath } from "@/lib/communityFeedNav";
-import { isolatedOpenRequestPath } from "@/lib/jobRequestShare";
+import {
+  buildJobRequestSharePayload,
+  isolatedOpenRequestPath,
+} from "@/lib/jobRequestShare";
+import {
+  copyTextToClipboard,
+  isTouchMobileShareEnvironment,
+  shareViaNativeSheet,
+} from "@/lib/profilePostShare";
+import { ShareLinkModal, type ShareLinkModalData } from "@/components/ShareLinkModal";
 import { toggleJobRequestFavorite } from "@/lib/jobRequestFavorites";
 import { useJobRequestFavoriteIds } from "@/hooks/data/useJobRequestFavoriteIds";
 import { useGuestAuthPrompt } from "@/context/GuestAuthPromptContext";
@@ -43,7 +53,20 @@ import {
   DiscoverOpenHelpRequestsSeeMoreButton,
 } from "@/components/discover/DiscoverOpenHelpRequestCard";
 import { haversineDistanceKm } from "@/lib/geo";
-import type { ViewerLocation } from "@/lib/globalFeedPostUi";
+import {
+  feedCategoryLabel,
+  feedLocationDisplayLabel,
+  type ViewerLocation,
+} from "@/lib/globalFeedPostUi";
+import { useContentTranslation } from "@/hooks/useContentTranslation";
+import {
+  listingCityPart,
+  listingUserNotes,
+  listingWhenLabel,
+  localizedListingTitle,
+} from "@/lib/localizedListingCopy";
+import { parseGeneratedPostCopy } from "@/lib/generatedPostCopy";
+import { bidirectionalTextProps } from "@/lib/textDirection";
 import { HomeListingSortButton } from "@/components/discover/HomeListingSortButton";
 import {
   filterOpenHelpRequestsByCategory,
@@ -64,7 +87,10 @@ import {
   helpCategoryIdFromServiceDetails,
 } from "@/lib/discoverCategoryTileIcons";
 import { jobRequestImageUrls } from "@/lib/openHelpRequestFeedPost";
-import { postServiceCategoryLabel } from "@/lib/serviceCategories";
+import {
+  canonicalJobServiceType,
+  postServiceCategoryLabel,
+} from "@/lib/serviceCategories";
 import {
   Dialog,
   DialogContent,
@@ -136,6 +162,7 @@ export function DiscoverNearbyRequestCard({
   onAccept,
   onIgnore,
   onReport,
+  onShare,
   saved = false,
   saveBusy = false,
   onToggleSave,
@@ -149,6 +176,7 @@ export function DiscoverNearbyRequestCard({
   onAccept?: () => void;
   onIgnore?: () => void;
   onReport?: () => void;
+  onShare?: () => void;
   saved?: boolean;
   saveBusy?: boolean;
   onToggleSave?: () => void;
@@ -178,9 +206,15 @@ export function DiscoverNearbyRequestCard({
     };
   }, [menuOpen]);
   const authorPhoto = row.client_photo_url?.trim() || null;
-  const categoryArt = categoryIllustrationSrc(
+  const categoryId = canonicalJobServiceType(
     row.service_type,
-    helpCategoryIdFromServiceDetails(row.service_details),
+    row.service_details,
+  );
+  const detailsHint = helpCategoryIdFromServiceDetails(row.service_details);
+  const categoryArt = categoryIllustrationSrc(
+    categoryId,
+    detailsHint,
+    row.notes,
   );
   // Prefer request media, then category art (skip profile photo fallback).
   // Keep a list so a broken upload (video/HEIC/404) falls through instead of
@@ -199,13 +233,47 @@ export function DiscoverNearbyRequestCard({
   }, [row.id, imageCandidates.join("|")]);
   const image =
     imageIndex < imageCandidates.length ? imageCandidates[imageIndex]! : null;
-  const category = postServiceCategoryLabel(
-    row.service_type,
-    helpCategoryIdFromServiceDetails(row.service_details),
-  );
-  const freeText = (row.notes ?? "").replace(/\s+/g, " ").trim();
-  const title =
-    freeText || openHelpRequestTitle(row, t).replace(/\s+/g, " ").trim();
+  const category = feedCategoryLabel(t, categoryId, detailsHint);
+  const generatedCopy = parseGeneratedPostCopy(row.ai_generated_copy);
+  const freeText = listingUserNotes(
+    null,
+    generatedCopy?.short_text,
+    generatedCopy?.title,
+    row.notes,
+  ).replace(/\s+/g, " ").trim();
+  const listingTitle = (
+    localizedListingTitle(t, {
+      kind: "request",
+      categoryLabel: category,
+      when: listingWhenLabel(t, row.when_timeframe, row.custom_when_at),
+      location: feedLocationDisplayLabel(t, listingCityPart(row.location_city)),
+    }) || openHelpRequestTitle(row, t)
+  )
+    .replace(/\s+/g, " ")
+    .trim();
+  const translation = useContentTranslation({
+    contentKind: "job_request",
+    contentId: row.id,
+    title: null,
+    body: freeText || null,
+    enabled: !preview && Boolean(row.id && freeText),
+    autoTranslate: !preview,
+  });
+  const title = preview
+    ? freeText || listingTitle
+    : listingTitle;
+  const displayNotes = preview
+    ? ""
+    : (translation.displayBody ?? freeText)
+        .replace(/\s+/g, " ")
+        .trim();
+  const notesToShow =
+    displayNotes &&
+    displayNotes.toLocaleLowerCase() !== title.toLocaleLowerCase()
+      ? displayNotes
+      : "";
+  const titleLayout = bidirectionalTextProps(title);
+  const notesLayout = notesToShow ? bidirectionalTextProps(notesToShow) : null;
   const whenLabel = formatOpenHelpRequestWhen(row);
   const author = row.client_display_name?.trim() || "Member";
   const timeAgo = preview
@@ -336,13 +404,29 @@ export function DiscoverNearbyRequestCard({
         <p
           className={cn(
             "mt-0.5 w-full break-normal leading-snug text-zinc-900 dark:text-white",
+            titleLayout.className,
             preview
               ? "line-clamp-2 text-[15px] font-normal [overflow-wrap:anywhere] md:text-[16px]"
-              : "line-clamp-2 text-[15px] font-bold [overflow-wrap:normal] [word-break:normal] md:text-[16px]",
+              : cn(
+                  "text-[15px] font-bold [overflow-wrap:normal] [word-break:normal] md:text-[16px]",
+                  notesToShow ? "line-clamp-1 md:line-clamp-2" : "line-clamp-2",
+                ),
           )}
+          dir={titleLayout.dir}
         >
           {title}
         </p>
+        {notesToShow ? (
+          <p
+            className={cn(
+              "mt-0.5 line-clamp-2 w-full break-normal text-[13px] font-medium leading-snug text-zinc-700 [overflow-wrap:normal] [word-break:normal] dark:text-zinc-300 md:text-[14px]",
+              notesLayout?.className,
+            )}
+            dir={notesLayout?.dir}
+          >
+            {notesToShow}
+          </p>
+        ) : null}
         <p className="mt-1 truncate text-[12px] font-semibold text-zinc-600 dark:text-zinc-400 md:mt-1.5 md:w-fit md:max-w-full md:rounded-full md:bg-zinc-100 md:px-2.5 md:py-1 md:text-[12px] md:font-semibold md:text-zinc-700 dark:md:bg-zinc-800 dark:md:text-zinc-300">
           {category}
         </p>
@@ -424,6 +508,17 @@ export function DiscoverNearbyRequestCard({
               type="button"
               onClick={() => {
                 setMenuOpen(false);
+                onShare?.();
+              }}
+              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            >
+              <Share2 className="h-3.5 w-3.5 shrink-0" />
+              Share
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
                 onReport?.();
               }}
               className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/15"
@@ -478,6 +573,7 @@ export function DiscoverHomePostedHelpRequests({
   const [reportReason, setReportReason] = useState("");
   const [reportDetails, setReportDetails] = useState("");
   const [reportSubmitting, setReportSubmitting] = useState(false);
+  const [shareModal, setShareModal] = useState<ShareLinkModalData | null>(null);
 
   const openReportDialog = (jobId: string) => {
     if (!user?.id) {
@@ -487,6 +583,49 @@ export function DiscoverHomePostedHelpRequests({
     setReportJobId(jobId);
     setReportReason("");
     setReportDetails("");
+  };
+
+  const handleShare = async (row: DiscoverOpenHelpRequestRow) => {
+    const shareTitle = openHelpRequestTitle(row, t);
+    const categoryId = canonicalJobServiceType(row.service_type, row.service_details);
+    const detailsHint = helpCategoryIdFromServiceDetails(row.service_details);
+    const previewImage =
+      jobRequestImageUrls(
+        (row.service_details as Record<string, unknown> | null | undefined) ?? null,
+      )[0] || categoryIllustrationSrc(categoryId, detailsHint, row.notes);
+    const payload = buildJobRequestSharePayload({
+      jobId: row.id,
+      authorName: row.client_display_name,
+      caption: row.notes,
+      title: shareTitle,
+      body: row.notes,
+    });
+    let sharedViaNative = false;
+    if (isTouchMobileShareEnvironment()) {
+      const native = await shareViaNativeSheet(payload);
+      if (native === "cancelled") return;
+      sharedViaNative = native === "shared";
+    }
+    if (!sharedViaNative) {
+      const copied = await copyTextToClipboard(payload.url);
+      setShareModal({
+        ...payload,
+        autoCopied: copied,
+        preview: {
+          imageUrl: previewImage,
+          eyebrow: t("share.requestEyebrow", { defaultValue: "Request" }),
+          title: shareTitle,
+          subtitle: row.notes,
+        },
+      });
+      if (copied) {
+        addToast({
+          title: "Link copied",
+          description: "Paste anywhere to share this request.",
+          variant: "success",
+        });
+      }
+    }
   };
 
   const handleIgnore = (jobId: string) => {
@@ -591,7 +730,10 @@ export function DiscoverHomePostedHelpRequests({
         {
           createdAt: row.created_at,
           when: row.when_timeframe ?? null,
-          categoryId: row.service_type,
+          categoryId: canonicalJobServiceType(
+            row.service_type,
+            row.service_details,
+          ),
           customCategory: helpCategoryIdFromServiceDetails(row.service_details),
           rating:
             row.client_average_rating != null ? Number(row.client_average_rating) : null,
@@ -636,11 +778,11 @@ export function DiscoverHomePostedHelpRequests({
       }
       if (listingSort === "category") {
         const aLabel = postServiceCategoryLabel(
-          a.service_type,
+          canonicalJobServiceType(a.service_type, a.service_details),
           helpCategoryIdFromServiceDetails(a.service_details),
         );
         const bLabel = postServiceCategoryLabel(
-          b.service_type,
+          canonicalJobServiceType(b.service_type, b.service_details),
           helpCategoryIdFromServiceDetails(b.service_details),
         );
         return aLabel.localeCompare(bLabel);
@@ -938,6 +1080,7 @@ export function DiscoverHomePostedHelpRequests({
                 onAccept={() => void handleAccept(row.id, row.client_display_name)}
                 onIgnore={() => handleIgnore(row.id)}
                 onReport={() => openReportDialog(row.id)}
+                onShare={() => void handleShare(row)}
                 saved={savedJobIds.has(row.id)}
                 saveBusy={savingJobId === row.id}
                 onToggleSave={() => void handleToggleSave(row.id)}
@@ -1003,6 +1146,17 @@ export function DiscoverHomePostedHelpRequests({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <ShareLinkModal
+        open={Boolean(shareModal)}
+        onOpenChange={(open) => {
+          if (!open) setShareModal(null);
+        }}
+        url={shareModal?.url ?? ""}
+        title={shareModal?.title ?? ""}
+        text={shareModal?.text ?? ""}
+        autoCopied={shareModal?.autoCopied ?? false}
+        preview={shareModal?.preview}
+      />
     </section>
   );
 }

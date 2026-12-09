@@ -30,12 +30,12 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
 import {
   canonicalJobServiceType,
-  getServiceCategoryImage,
   isServiceCategoryId,
   originalServiceTypeFromDetails,
   otherHelpSubcategoryLabel,
   serviceCategoryLabel,
 } from "@/lib/serviceCategories";
+import { initialsGradient } from "@/components/ui/avatar";
 import { publicProfileMediaPublicUrl } from "@/lib/publicProfileMedia";
 import { respondsWithinCardLabel } from "@/lib/liveCanStart";
 import { isFreelancerInActive24hLiveWindow } from "@/lib/freelancerLiveWindow";
@@ -48,7 +48,7 @@ import {
 import { bidirectionalTextProps } from "@/lib/textDirection";
 import { useToast } from "@/components/ui/toast";
 import { DiscoverHomeOffersForYou } from "@/components/discover/DiscoverHomeOffersForYou";
-import { ShareLinkModal } from "@/components/ShareLinkModal";
+import { ShareLinkModal, type ShareLinkModalData } from "@/components/ShareLinkModal";
 import { buildJobRequestSharePayload, isolatedOpenRequestPath } from "@/lib/jobRequestShare";
 import {
   copyTextToClipboard,
@@ -449,10 +449,21 @@ function PageSkeleton({ onBack }: { onBack: () => void }) {
   );
 }
 
+function helperCardInitials(name: string | null | undefined): string {
+  const parts = (name ?? "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) {
+    const word = parts[0]!;
+    return word.slice(0, Math.min(2, word.length)).toUpperCase();
+  }
+  return `${parts[0]![0] ?? ""}${parts[parts.length - 1]![0] ?? ""}`.toUpperCase();
+}
+
 function ApplicantRow({ helper, gallery, replyLabel, onClick }: { helper: Freelancer; gallery: ProfileMedia[]; replyLabel: string | null; onClick: () => void }) {
   const fp = helper.freelancer_profiles;
   const firstImage = gallery.find((item) => item.media_type === "image");
-  const image = helper.photo_url || (firstImage ? publicProfileMediaPublicUrl(firstImage.storage_path) : null);
+  const image = helper.photo_url?.trim() || (firstImage ? publicProfileMediaPublicUrl(firstImage.storage_path) : null);
+  const initials = helperCardInitials(helper.full_name);
   const categories = fp.live_until && isFreelancerInActive24hLiveWindow(fp) ? ["Available now"] : ["Helper"];
   const rate = fp.hourly_rate_min != null
     ? fp.hourly_rate_max != null && fp.hourly_rate_max !== fp.hourly_rate_min
@@ -462,7 +473,17 @@ function ApplicantRow({ helper, gallery, replyLabel, onClick }: { helper: Freela
   return (
     <button type="button" onClick={onClick} className="relative flex w-full gap-3 rounded-2xl border border-zinc-200/80 bg-white p-[5px] pe-3 text-start transition hover:bg-zinc-50/80 active:opacity-80 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:bg-zinc-900">
       <div className="relative h-[104px] w-[104px] shrink-0 overflow-hidden rounded-[15px] bg-muted">
-        {image ? <img src={image} alt="" className="h-full w-full object-cover" /> : <img src={getServiceCategoryImage("other_help")} alt="" className="h-full w-full object-cover" />}
+        {image ? (
+          <img src={image} alt="" className="h-full w-full object-cover" />
+        ) : (
+          <div
+            className="flex h-full w-full items-center justify-center text-[34px] font-black tracking-tight text-white"
+            style={{ backgroundImage: initialsGradient(helper.full_name || helper.id) }}
+            aria-hidden
+          >
+            {initials}
+          </div>
+        )}
         <span className={cn("absolute bottom-1.5 right-1.5 h-4 w-4 rounded-full border-[2.5px] border-white", isFreelancerInActive24hLiveWindow(fp) ? "bg-emerald-500" : "bg-slate-400")} />
       </div>
       <div className="min-w-0 flex-1 space-y-[5px] pt-1">
@@ -558,12 +579,7 @@ export default function ConfirmedListParity() {
   const { t } = useTranslation();
   const { user, profile: viewerProfile } = useAuth();
   const [sharing, setSharing] = useState(false);
-  const [shareModal, setShareModal] = useState<{
-    url: string;
-    title: string;
-    text: string;
-    autoCopied: boolean;
-  } | null>(null);
+  const [shareModal, setShareModal] = useState<ShareLinkModalData | null>(null);
   const seededJob = (location.state as { job?: any } | null)?.job ?? null;
   const [job, setJob] = useState<any>(seededJob);
   const jobRef = useRef(job);
@@ -694,7 +710,17 @@ export default function ConfirmedListParity() {
 
       if (!sharedViaNative) {
         const copied = await copyTextToClipboard(payload.url);
-        setShareModal({ ...payload, autoCopied: copied });
+        const photos = jobAttachmentImageUrls({ service_details: job?.service_details });
+        setShareModal({
+          ...payload,
+          autoCopied: copied,
+          preview: {
+            imageUrl: photos[0] || categoryImageSrc,
+            eyebrow: t("share.requestEyebrow", { defaultValue: "Request" }),
+            title: categoryLabel,
+            subtitle: caption,
+          },
+        });
         if (copied) {
           addToast({
             title: t("confirmedLive.linkCopied", { defaultValue: "Link copied" }),
@@ -845,6 +871,7 @@ export default function ConfirmedListParity() {
         title={shareModal?.title ?? ""}
         text={shareModal?.text ?? ""}
         autoCopied={shareModal?.autoCopied ?? false}
+        preview={shareModal?.preview}
       />
     </main>
   );

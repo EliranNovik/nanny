@@ -92,6 +92,7 @@ import {
   publicProfileMediaPublicUrl,
 } from "@/lib/publicProfileMedia";
 import { mediaUrl as optimizedMediaUrl } from "@/lib/imageTransform";
+import { compressImageFile } from "@/lib/compressImageFile";
 import {
   scrollToProfilePostWhenReady,
   parseProfilePostShareId,
@@ -102,7 +103,7 @@ import {
   isTouchMobileShareEnvironment,
   shareViaNativeSheet,
 } from "@/lib/profilePostShare";
-import { ShareLinkModal } from "@/components/ShareLinkModal";
+import { ShareLinkModal, type ShareLinkModalData } from "@/components/ShareLinkModal";
 import { fetchProfilePostById, preloadedProfilePostImageRatio } from "@/lib/fetchProfilePostById";
 import { normalizeAppLocale } from "@/i18n";
 import {
@@ -166,7 +167,9 @@ import {
 } from "@/lib/jobRequestShare";
 import { acceptOpenHelpRequest } from "@/lib/acceptOpenHelpRequest";
 import { toggleJobRequestFavorite } from "@/lib/jobRequestFavorites";
+import { toggleProfilePostFavorite } from "@/lib/profilePostFavorites";
 import { useJobRequestFavoriteIds } from "@/hooks/data/useJobRequestFavoriteIds";
+import { useProfilePostFavoriteIds } from "@/hooks/data/useProfilePostFavoriteIds";
 import {
   buildPostTextInputFromProfile,
   generatePostText,
@@ -1607,6 +1610,7 @@ export function ComposeModal({
   const [tagResults, setTagResults] = useState<ProfileSnippet[]>([]);
   const [taggedUsers, setTaggedUsers] = useState<ProfileSnippet[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [submitPhase, setSubmitPhase] = useState<"idle" | "uploading" | "posting">("idle");
   const [postTypes, setPostTypes] = useState<{ id: string; name: string; emoji: string; color: string }[]>([]);
   const [selectedPostTypeId, setSelectedPostTypeId] = useState<string | null>(null);
 
@@ -1957,6 +1961,7 @@ export function ComposeModal({
       return;
     }
     setSubmitting(true);
+    setSubmitPhase(composeMedia.length > 0 ? "uploading" : "posting");
     try {
       const reviewTitle =
         selectedPostTypeId === "community"
@@ -1969,20 +1974,23 @@ export function ComposeModal({
 
       const uploadedMedia: ProfilePostMediaItem[] = await Promise.all(
         composeMedia.map(async (item) => {
+          const file =
+            item.kind === "image" ? await compressImageFile(item.file) : item.file;
           const ext =
-            item.file.name.split(".").pop()?.toLowerCase() ??
+            file.name.split(".").pop()?.toLowerCase() ??
             (item.kind === "image" ? "jpg" : "mp4");
           const path = `${user.id}/${crypto.randomUUID()}.${ext}`;
           const { error: upErr } = await supabase.storage
             .from(PUBLIC_PROFILE_MEDIA_BUCKET)
-            .upload(path, item.file, {
+            .upload(path, file, {
               upsert: false,
-              contentType: item.file.type || undefined,
+              contentType: file.type || undefined,
             });
           if (upErr) throw upErr;
           return { storage_path: path, media_type: item.kind } satisfies ProfilePostMediaItem;
         }),
       );
+      setSubmitPhase("posting");
 
       const primaryMedia = uploadedMedia[0] ?? null;
       const savedCustomCategory = usesOtherHelpCategory ? trimmedCustomCategory : null;
@@ -2004,6 +2012,9 @@ export function ComposeModal({
         metadata = {
           ...metadata,
           category: requestHelpCategory,
+          ...(requestHelpCategory && requestHelpCategory !== "other_help"
+            ? { original_service_type: requestHelpCategory }
+            : {}),
           location: requestIsPickup ? pickupFrom.address : postLocation.address,
           location_lat: requestIsPickup ? pickupFrom.lat : postLocation.lat,
           location_lng: requestIsPickup ? pickupFrom.lng : postLocation.lng,
@@ -2034,6 +2045,9 @@ export function ComposeModal({
         metadata = {
           ...metadata,
           service: offerServiceCategory,
+          ...(offerServiceCategory && offerServiceCategory !== "other_help"
+            ? { original_service_type: offerServiceCategory }
+            : {}),
           location: offerIsPickup ? pickupFrom.address : postLocation.address,
           location_lat: offerIsPickup ? pickupFrom.lat : postLocation.lat,
           location_lng: offerIsPickup ? pickupFrom.lng : postLocation.lng,
@@ -2195,6 +2209,7 @@ export function ComposeModal({
       addToast({ title: "Could not post", description: message, variant: "error" });
     } finally {
       setSubmitting(false);
+      setSubmitPhase("idle");
     }
   }
 
@@ -3358,7 +3373,10 @@ export function ComposeModal({
                 )}
               >
                 {submitting ? (
-                  <Loader2 className="mx-auto h-4 w-4 animate-spin" />
+                  <span className="inline-flex items-center gap-1.5">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    {submitPhase === "uploading" ? "Uploading…" : "Posting…"}
+                  </span>
                 ) : (
                   t("composePost.post")
                 )}
@@ -3434,7 +3452,10 @@ export function ComposeModal({
             )}
           >
             {submitting ? (
-              <Loader2 className="mx-auto h-4 w-4 animate-spin" />
+              <span className="inline-flex items-center gap-1.5">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                {submitPhase === "uploading" ? "Uploading…" : "Posting…"}
+              </span>
             ) : (
               t("composePost.post")
             )}
@@ -4232,6 +4253,7 @@ function PostCard({
   const [authorSaved, setAuthorSaved] = useState(false);
   const [favoriteBusy, setFavoriteBusy] = useState(false);
   const [jobSaveBusy, setJobSaveBusy] = useState(false);
+  const [postSaveBusy, setPostSaveBusy] = useState(false);
   const [jobAccepting, setJobAccepting] = useState(false);
   const [jobAcceptedAt, setJobAcceptedAt] = useState<string | null>(null);
   const [jobCommentCount, setJobCommentCount] = useState(post.comment_count);
@@ -4360,12 +4382,7 @@ function PostCard({
   };
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [galleryIndex, setGalleryIndex] = useState(0);
-  const [shareModalData, setShareModalData] = useState<{
-    url: string;
-    title: string;
-    text: string;
-    autoCopied: boolean;
-  } | null>(null);
+  const [shareModalData, setShareModalData] = useState<ShareLinkModalData | null>(null);
   const [mediaCarouselIndex, setMediaCarouselIndex] = useState(0);
   const [showAllTagged, setShowAllTagged] = useState(false);
   const videoUnmutedByUser = globalVideoUnmuted;
@@ -4449,9 +4466,12 @@ function PostCard({
   const { data: savedJobIds = new Set<string>() } = useJobRequestFavoriteIds(
     isJobRequest ? user?.id : undefined,
   );
+  const { data: savedPostIds = new Set<string>() } = useProfilePostFavoriteIds(
+    post.source === "post" ? user?.id : undefined,
+  );
   const jobSaved = isJobRequest && savedJobIds.has(post.id);
-  const postSaved = isJobRequest ? jobSaved : Boolean(post.liked_by_me);
-  const saveBusy = isJobRequest ? jobSaveBusy : liking;
+  const postSaved = isJobRequest ? jobSaved : savedPostIds.has(post.id);
+  const saveBusy = isJobRequest ? jobSaveBusy : postSaveBusy;
 
   useEffect(() => {
     if (!isJobRequest) return;
@@ -4562,9 +4582,11 @@ function PostCard({
   const headerRowClass = "flex items-start gap-2.5 max-md:gap-2 md:gap-3";
   const cardMarginX =
     isGlobalFeed ? "mx-0" : isDiscover || isPlainCard ? "mx-2 md:mx-4" : "mx-4";
+  const isolateMediaAlignClass =
+    "max-md:mx-0 max-md:w-full md:mx-3.5 md:w-[calc(100%-1.75rem)]";
   const mobileMediaInsetClass = isGlobalFeed
     ? isolateFocusedPost
-      ? "max-md:mx-0 max-md:w-full max-md:overflow-hidden max-md:rounded-2xl md:mx-3.5 md:w-[calc(100%-1.75rem)] md:overflow-hidden md:rounded-xl"
+      ? cn(isolateMediaAlignClass, "overflow-hidden rounded-2xl")
       : "max-md:mx-2 max-md:w-[calc(100%-1rem)] max-md:overflow-hidden max-md:rounded-2xl md:mx-3.5 md:w-[calc(100%-1.75rem)] md:overflow-hidden md:rounded-xl"
     : "max-md:mx-2 max-md:w-[calc(100%-1rem)] max-md:overflow-hidden max-md:rounded-2xl";
   // Height caps live on the media element so the box can shrink-wrap.
@@ -4630,7 +4652,8 @@ function PostCard({
   // Single image/video: the frame matches the media. Portrait keeps a full-width
   // gray row so only the side bars show; landscape has no bars at all.
   const singleMediaShellClass = cn(
-    "post-media-shell relative mt-0 flex items-start justify-center overflow-hidden md:rounded-xl",
+    "post-media-shell relative mt-0 flex items-start justify-center overflow-hidden",
+    isolateFocusedPost ? "rounded-2xl" : "md:rounded-xl",
     mobileMediaInsetClass,
     desktopDiscoverMediaColumnClass,
     (fallbackCategoryMediaUrl || (frameRatio && (!mediaAspectRatio || !isLandscape))) &&
@@ -4795,23 +4818,10 @@ function PostCard({
       return;
     }
     if (post.source !== "post") return;
-    const saved = Boolean(post.liked_by_me);
-    setLiking(true);
+    const saved = savedPostIds.has(post.id);
+    setPostSaveBusy(true);
     try {
-      if (saved) {
-        const { error } = await supabase
-          .from("profile_post_likes")
-          .delete()
-          .eq("post_id", post.id)
-          .eq("user_id", currentUserId);
-        if (error) throw error;
-      } else {
-        const { error } = await supabase
-          .from("profile_post_likes")
-          .insert({ post_id: post.id, user_id: currentUserId });
-        if (error) throw error;
-      }
-      onLikeToggle(post.id, !saved);
+      await toggleProfilePostFavorite(currentUserId, post.id, saved);
       void queryClient.invalidateQueries({
         queryKey: queryKeys.profilePostSaves(currentUserId),
       });
@@ -4826,7 +4836,7 @@ function PostCard({
         variant: "error",
       });
     } finally {
-      setLiking(false);
+      setPostSaveBusy(false);
     }
   }
 
@@ -5042,7 +5052,13 @@ function PostCard({
     const budgetVal =
       typeof listingMetadata?.budget === "number"
         ? listingMetadata.budget
-        : null;
+        : typeof listingMetadata?.rate === "number"
+          ? listingMetadata.rate
+          : typeof listingMetadata?.rate === "string" && listingMetadata.rate.trim()
+            ? Number(listingMetadata.rate)
+            : typeof listingMetadata?.budget === "string" && listingMetadata.budget.trim()
+              ? Number(listingMetadata.budget)
+              : null;
     const rateType =
       typeof listingMetadata?.rate_type === "string"
         ? listingMetadata.rate_type
@@ -5129,6 +5145,17 @@ function PostCard({
       setShareModalData({
         ...payload,
         autoCopied: copied,
+        preview: {
+          imageUrl: mediaUrl,
+          eyebrow:
+            post.source === "job_request"
+              ? t("share.requestEyebrow", { defaultValue: "Request" })
+              : postTypeId === "offer_service"
+                ? t("share.offerEyebrow", { defaultValue: "Offer" })
+                : t("share.postEyebrow", { defaultValue: "Post" }),
+          title: shareTitle,
+          subtitle: shareBody,
+        },
       });
       if (copied) {
         addToast({
@@ -5371,8 +5398,6 @@ function PostCard({
     const ink = onLightGlass ? "text-zinc-900" : undefined;
     if (isolateFocusedPost) {
       const isEventOrCommunity = postTypeId === "event" || postTypeId === "community";
-      const isOfferOrRequest =
-        postTypeId === "offer_service" || postTypeId === "request_help" || isJobRequest;
       const placeKinds = new Set(["location", "when", "schedule"]);
       const visible = isolatedDetails.filter((item) => !omitWhen || item.kind !== "when");
       const placeItems = isEventOrCommunity
@@ -5397,7 +5422,6 @@ function PostCard({
       const rest = visible.filter(
         (item) =>
           !(isEventOrCommunity && placeKinds.has(item.kind)) &&
-          !(isOfferOrRequest && (item.kind === "budget" || item.kind === "rate")) &&
           !((postTypeId === "request_help" || isJobRequest) && item.kind === "schedule"),
       );
       return (
@@ -5523,7 +5547,7 @@ function PostCard({
         ) : null}
         {post.source === "post" &&
         post.post_type_id === "offer_service" &&
-        post.post_metadata?.rate ? (
+        Number(post.post_metadata?.rate) > 0 ? (
           <div
             className={cn(
               "flex min-w-0 items-center gap-2",
@@ -5745,7 +5769,9 @@ function PostCard({
               )
             : isGlobalFeed
             ? cn(
-                cardPadX,
+                isolateFocusedPost
+                  ? cn(isolateMediaAlignClass, "max-md:px-3 md:px-0")
+                  : cardPadX,
                 engagementUnderMedia
                   ? isolateFocusedPost
                     ? "mt-1.5 pb-0 pt-0"
@@ -5772,6 +5798,7 @@ function PostCard({
                 engagementTextClass,
                 engagementBtnPx,
                 btnPad,
+                isolateFocusedPost && "md:ps-0",
                 post.liked_by_me
                   ? overlayOnMedia
                     ? "bg-rose-500/90 text-white shadow-sm ring-1 ring-white/25 backdrop-blur-md"
@@ -5873,6 +5900,7 @@ function PostCard({
               engagementTextClass,
               engagementBtnPx,
               btnPad,
+              isolateFocusedPost && "md:pe-0",
               jobSaved
                 ? overlayOnMedia
                   ? "bg-amber-500/90 text-white shadow-sm ring-1 ring-white/25 backdrop-blur-md"
@@ -5914,6 +5942,7 @@ function PostCard({
               engagementTextClass,
               engagementBtnPx,
               btnPad,
+              isolateFocusedPost && "md:pe-0",
               authorSaved
                 ? "text-amber-600 hover:text-amber-700 dark:text-amber-400"
                 : cn(engagementIdleClass, "hover:text-orange-600 dark:hover:text-orange-400"),
@@ -6734,13 +6763,14 @@ function PostCard({
             />
           ) : null}
           <div
-            className={
+            className={cn(
               fallbackCategoryMediaUrl
                 ? "relative z-[1] h-[220px] sm:h-[250px] w-full"
                 : frameRatio
                   ? "post-media-frame relative z-[1]"
-                  : "relative z-[1] w-full"
-            }
+                  : "relative z-[1] w-full",
+              isolateFocusedPost && "overflow-hidden rounded-2xl",
+            )}
             style={singleMediaFrameStyle}
           >
           <button
@@ -6748,6 +6778,7 @@ function PostCard({
             onClick={openPostFromCard}
             className={cn(
               "overflow-hidden focus-visible:outline-none",
+              isolateFocusedPost && "rounded-2xl",
               fallbackCategoryMediaUrl || frameRatio
                 ? "absolute inset-0 block h-full w-full"
                 : "flex w-full items-center justify-center",
@@ -6757,7 +6788,7 @@ function PostCard({
             <img
               src={mediaUrl}
               alt=""
-              className={singleMediaFillClass}
+              className={cn(singleMediaFillClass, isolateFocusedPost && "rounded-2xl")}
               loading={isolateFocusedPost ? "eager" : "lazy"}
               fetchPriority={isolateFocusedPost ? "high" : "auto"}
               decoding="async"
@@ -6838,7 +6869,10 @@ function PostCard({
             />
           ) : null}
           <div
-            className={frameRatio ? "post-media-frame relative z-[1]" : "relative z-[1] w-full"}
+            className={cn(
+              frameRatio ? "post-media-frame relative z-[1]" : "relative z-[1] w-full",
+              isolateFocusedPost && "overflow-hidden rounded-2xl",
+            )}
             style={singleMediaFrameStyle}
           >
           <video
@@ -6852,6 +6886,7 @@ function PostCard({
             className={cn(
               singleMediaFillClass,
               frameRatio && "absolute inset-0",
+              isolateFocusedPost && "rounded-2xl",
             )}
             onLoadedMetadata={(e) => {
               const el = e.currentTarget;
@@ -7906,6 +7941,7 @@ function PostCard({
         title={shareModalData?.title ?? ""}
         text={shareModalData?.text ?? ""}
         autoCopied={shareModalData?.autoCopied ?? false}
+        preview={shareModalData?.preview}
       />
 
       {saveNoticeOpen ? (
@@ -8537,16 +8573,14 @@ export function ProfilePostsFeed({
 
       if (ppErr) throw ppErr;
       if (availRes.error) throw availRes.error;
-      if (jobRes.error) {
-        console.error("[ProfilePostsFeed] job_requests", jobRes.error);
-      }
       const availRows = !skipAvailability ? (availRes.data ?? []) : [];
-      let jobRequestRows = !skipJobRequests
-        ? ((jobRes.data ?? []) as DiscoverOpenHelpRequestRow[]).filter((r) => {
-            if (r.status == null || r.status === "") return true;
-            return isJobOpenForDiscoverListing(String(r.status));
-          })
-        : [];
+      let jobRequestRows =
+        !skipJobRequests && !jobRes.error
+          ? ((jobRes.data ?? []) as DiscoverOpenHelpRequestRow[]).filter((r) => {
+              if (r.status == null || r.status === "") return true;
+              return isJobOpenForDiscoverListing(String(r.status));
+            })
+          : [];
 
       if (currentUserId && hideOwnJobRequests) {
         jobRequestRows = jobRequestRows.filter(

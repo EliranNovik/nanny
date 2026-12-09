@@ -110,6 +110,190 @@ async function loadApprovedTemplate(typeId: string): Promise<{
   };
 }
 
+async function loadSendableTemplate(typeId: string): Promise<{
+  subject: string;
+  html: string;
+  text: string | null;
+} | null> {
+  const approved = await loadApprovedTemplate(typeId);
+  if (approved) return approved;
+  const { data } = await supabaseAdmin
+    .from("email_templates")
+    .select("subject, html_body, text_body")
+    .eq("communication_type_id", typeId)
+    .order("version", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const subject = data?.subject?.trim();
+  if (!subject) return null;
+  const html =
+    data.html_body?.trim() ||
+    (data.text_body
+      ? `<p style="white-space:pre-wrap">${data.text_body
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")}</p>`
+      : "");
+  if (!html) return null;
+  return { subject, html, text: data.text_body };
+}
+
+const FORCE_SENDABLE = new Set(["blocked", "skipped", "cancelled", "failed"]);
+
+/**
+ * Admin override: send a blocked / skipped / failed job immediately,
+ * ignoring pause, caps, and the original skip reason.
+ */
+export async function forceSendCommunicationJob(jobId: string): Promise<{
+  ok: boolean;
+  to?: string;
+  typeId?: string;
+  error?: string;
+}> {
+  const { data: job, error } = await supabaseAdmin
+    .from("communication_jobs")
+    .select(
+      "id, user_id, communication_type_id, status, attempts, payload, enrollment_id, step_id, origin, priority, dedupe_key",
+    )
+    .eq("id", jobId)
+    .maybeSingle();
+
+  if (error) return { ok: false, error: error.message };
+  if (!job) return { ok: false, error: "Job not found" };
+  if (job.status === "sent") {
+    return { ok: false, typeId: job.communication_type_id, error: "Already sent" };
+  }
+  if (!FORCE_SENDABLE.has(String(job.status))) {
+    return {
+      ok: false,
+      typeId: job.communication_type_id,
+      error: `Cannot send a ${job.status} job`,
+    };
+  }
+
+  const template = await loadSendableTemplate(job.communication_type_id);
+  if (!template) {
+    return {
+      ok: false,
+      typeId: job.communication_type_id,
+      error: "No email template content for this type",
+    };
+  }
+
+  const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(
+    job.user_id,
+  );
+  const to = authUser.user?.email;
+  if (!to) {
+    return {
+      ok: false,
+      typeId: job.communication_type_id,
+      error: "User has no email address",
+    };
+  }
+
+  const settings = await getCommunicationSettings();
+  const provider = getEmailProvider();
+  const unsubscribeUrl = buildRecipientUnsubscribeUrl(job.user_id, to);
+  const html = await wrapEngagementEmailHtml(template.html, {
+    includeExploreCta: job.communication_type_id.startsWith("WELCOME_"),
+    unsubscribeUrl,
+  });
+  const result = await provider.send({
+    to,
+    subject: template.subject,
+    html,
+    text: appendEngagementEmailTextFooter(template.text, unsubscribeUrl),
+    from: settings.default_from_email,
+    replyTo: settings.default_reply_to ?? undefined,
+    idempotencyKey: `admin-force:${job.id}:${Date.now()}`,
+    headers: {
+      "List-Unsubscribe": `<${unsubscribeUrl}>`,
+      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    },
+    tags: [
+      { name: "type", value: job.communication_type_id.slice(0, 50) },
+      { name: "job_id", value: job.id },
+      { name: "admin_force", value: "true" },
+    ],
+  });
+
+  if (!result.ok) {
+    await supabaseAdmin
+      .from("communication_jobs")
+      .update({
+        status: "failed",
+        last_error: result.error,
+        attempts: (job.attempts ?? 0) + 1,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", job.id);
+    return {
+      ok: false,
+      to,
+      typeId: job.communication_type_id,
+      error: result.error || "Send failed",
+    };
+  }
+
+  const sentAt = new Date().toISOString();
+  await supabaseAdmin
+    .from("communication_jobs")
+    .update({
+      status: "sent",
+      last_error: null,
+      provider_message_id: result.providerMessageId,
+      sent_at: sentAt,
+      attempts: (job.attempts ?? 0) + 1,
+      updated_at: sentAt,
+    })
+    .eq("id", job.id);
+
+  await supabaseAdmin.from("communication_logs").insert({
+    job_id: job.id,
+    user_id: job.user_id,
+    communication_type_id: job.communication_type_id,
+    channel: "email",
+    provider: provider.name,
+    provider_message_id: result.providerMessageId,
+    to_email: to,
+    subject: template.subject,
+    status: "sent",
+    sent_at: sentAt,
+    scheduled_at: sentAt,
+    metadata: { admin_force_send: true },
+  });
+
+  await persistDecision(
+    {
+      userId: job.user_id,
+      communicationTypeId: job.communication_type_id,
+      origin: "admin_force_send",
+      enrollmentId: job.enrollment_id,
+      stepId: job.step_id,
+    },
+    {
+      outcome: "SEND",
+      reasonCode: "admin_force_send",
+      context: { admin_force_send: true, to },
+      priority: job.priority ?? 5,
+      communicationType: null,
+      scheduledFor: new Date(),
+    },
+    job.id,
+  );
+
+  await supabaseAdmin
+    .from("engagement_user_state")
+    .update({
+      last_email_sent_at: sentAt,
+      updated_at: sentAt,
+    })
+    .eq("user_id", job.user_id);
+
+  return { ok: true, to, typeId: job.communication_type_id };
+}
+
 export async function processClaimedJob(job: {
   id: string;
   user_id: string;

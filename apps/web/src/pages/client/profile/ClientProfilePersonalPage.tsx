@@ -33,12 +33,6 @@ export default function ClientProfilePersonalPage() {
   const [cropOpen, setCropOpen] = useState(false);
   const snapshotRef = useRef<Snapshot | null>(null);
 
-  const isCityValid =
-    !ctx.city.trim() ||
-    (!!ctx.locationRadius.lat &&
-      !!ctx.locationRadius.lng &&
-      ctx.city === ctx.locationRadius.address);
-
   function beginEdit() {
     snapshotRef.current = {
       fullName: ctx.fullName,
@@ -120,7 +114,7 @@ export default function ClientProfilePersonalPage() {
                 size="sm"
                 className="rounded-full gap-1.5"
                 onClick={saveAndClose}
-                disabled={ctx.saving || ctx.uploading || !isCityValid}
+                disabled={ctx.saving || ctx.uploading}
               >
                 {ctx.saving ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -222,11 +216,7 @@ export default function ClientProfilePersonalPage() {
                 </Label>
                 <CreateJobCityAutocomplete
                   confirmedCity={ctx.city}
-                  isConfirmed={
-                    !!ctx.locationRadius.lat &&
-                    !!ctx.locationRadius.lng &&
-                    ctx.city === ctx.locationRadius.address
-                  }
+                  isConfirmed={Boolean(ctx.city.trim())}
                   onPickCity={(selection) => {
                     ctx.setCity(selection.label);
                     ctx.setLocationRadius((prev) => ({

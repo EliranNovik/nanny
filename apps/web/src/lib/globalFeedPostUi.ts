@@ -12,9 +12,12 @@ import {
 } from "@/lib/requestHelpWhen";
 import { cn } from "@/lib/utils";
 import {
+  canonicalJobServiceType,
   isServiceCategoryId,
   otherHelpSubcategoryLabel,
 } from "@/lib/serviceCategories";
+import { catalogKeyFromHint } from "@/lib/requestHelpSuggestionCatalog";
+import { resolveHelpCategoryIconId } from "@/lib/discoverCategoryTileIcons";
 import {
   listingCityPart,
   listingWhenLabel,
@@ -135,6 +138,16 @@ export function feedCategoryLabel(
   categoryId?: string | null,
   customCategory?: string | null,
 ): string {
+  const hint = catalogKeyFromHint(customCategory);
+  if (hint && hint !== "other_help") {
+    const subLabel = otherHelpSubcategoryLabel(hint);
+    if (subLabel) {
+      return t(`otherHelpSubcategories.${hint}`, { defaultValue: subLabel });
+    }
+    if (isServiceCategoryId(hint)) {
+      return t(`feed.categories.${hint}`);
+    }
+  }
   if (categoryId === "other_help" && customCategory?.trim()) {
     const trimmed = customCategory.trim();
     const subLabel = otherHelpSubcategoryLabel(trimmed);
@@ -157,16 +170,26 @@ export function feedPostServiceCategoryMeta(
   const typeId = feedPostTypeId(post);
   const categoryId =
     post.source === "job_request"
-      ? post.post_metadata?.category ?? post.row?.service_type
+      ? canonicalJobServiceType(
+          feedMetaString(post.post_metadata?.category) ?? post.row?.service_type,
+          post.row?.service_details,
+        )
       : typeId === "request_help"
-        ? post.post_metadata?.category
+        ? canonicalJobServiceType(
+            feedMetaString(post.post_metadata?.category),
+            post.post_metadata,
+          )
         : typeId === "offer_service"
-          ? post.post_metadata?.service ?? post.post_metadata?.category
+          ? canonicalJobServiceType(
+              feedMetaString(post.post_metadata?.service) ??
+                feedMetaString(post.post_metadata?.category),
+              post.post_metadata,
+            )
           : null;
   if (!categoryId) return null;
   const id = String(categoryId);
   const customCategory = feedPostCustomCategory(post);
-  const iconId = id === "other_help" && customCategory ? customCategory : id;
+  const iconId = resolveHelpCategoryIconId(id, customCategory) || id;
   return {
     id,
     iconId,

@@ -48,13 +48,16 @@ export async function fetchJobRequestOgMeta(
 
   const authorName = (client?.full_name as string | null)?.trim() || "Member";
   const generatedCopy = parseGeneratedCopy(row.ai_generated_copy);
+  const notes = (row.notes as string | null)?.trim() || "";
+  const details = requestServiceDetails(row.service_details);
+  const taskSummary =
+    typeof details?.task_summary === "string" ? details.task_summary.trim() : "";
   const title = resolveShareTitle({
     generatedCopy,
     postTypeId: "request_help",
     serviceType: row.service_type as string | null,
-    caption: row.notes as string | null,
+    caption: notes || taskSummary || null,
   });
-  const notes = (row.notes as string | null)?.trim() || "";
   const city = (row.location_city as string | null)?.trim() || "";
   const description =
     resolveShareDescription({
@@ -66,7 +69,6 @@ export async function fetchJobRequestOgMeta(
     `${title}${city ? ` in ${city}` : ""}`;
 
   const origin = publicSiteOrigin(opts?.pageOrigin);
-  const details = requestServiceDetails(row.service_details);
   const attachedImage = firstRequestImageUrl(details);
   const categoryImage = categoryIconImageUrl(
     origin,

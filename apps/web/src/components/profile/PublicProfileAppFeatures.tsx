@@ -3,8 +3,6 @@ import {
   Banknote,
   ChevronDown,
   Clock3,
-  HeartHandshake,
-  HelpingHand,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
@@ -65,12 +63,18 @@ export function AnimatedProfileRing({
   name,
   helper,
   className,
+  size = 119,
 }: {
   photoUrl: string | null;
   name: string;
   helper: boolean;
   className?: string;
+  size?: number;
 }) {
+  const ring = Math.round((size * 145) / 119);
+  const inset = Math.round((ring - size) / 2);
+  const photoPad = Math.round((size * 7.5) / 119);
+  const photo = size - photoPad * 2;
   const gradientId = useId().replace(/:/g, "");
   const dark = useDarkMode();
   const [frame, setFrame] = useState({ progress: 0, ripple: 0, rotation: -90 });
@@ -136,10 +140,18 @@ export function AnimatedProfileRing({
       : ["#FDBA74", "#FB923C", "#F97316", "#EA580C", "#C2410C"];
 
   return (
-    <div className={cn("relative h-[119px] w-[119px] shrink-0", className)}>
+    <div
+      className={cn("relative shrink-0", className)}
+      style={{ width: size, height: size }}
+    >
       <svg
         viewBox="0 0 145 145"
-        className="pointer-events-none absolute -inset-[13px] h-[145px] w-[145px] overflow-visible"
+        className="pointer-events-none absolute overflow-visible"
+        style={{
+          width: ring,
+          height: ring,
+          inset: -inset,
+        }}
         aria-hidden
       >
         <defs>
@@ -164,12 +176,18 @@ export function AnimatedProfileRing({
         />
       </svg>
       <div
-        className="absolute left-[7.5px] top-[7.5px] h-[104px] w-[104px] overflow-hidden rounded-full bg-muted"
-        style={photoUrl ? undefined : { backgroundImage: initialsGradient(name) }}
+        className="absolute overflow-hidden rounded-full bg-muted"
+        style={{
+          left: photoPad,
+          top: photoPad,
+          width: photo,
+          height: photo,
+          ...(photoUrl ? undefined : { backgroundImage: initialsGradient(name) }),
+        }}
       >
         {photoUrl ? (
           <img
-            src={avatarUrl.md(photoUrl)}
+            src={(size > 140 ? avatarUrl.lg : avatarUrl.md)(photoUrl)}
             alt={name}
             className="h-full w-full object-cover"
             decoding="async"
@@ -200,17 +218,15 @@ export function MemberSinceBadge({
     month: "short",
     year: "numeric",
   }).format(date);
-  const Icon = helper ? HelpingHand : HeartHandshake;
   return (
     <span
       className={cn(
-        "mb-1.5 inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[12px] font-semibold leading-none",
+        "mb-1.5 inline-flex h-7 items-center whitespace-nowrap rounded-full px-2.5 text-[12px] font-semibold leading-none",
         helper
           ? "bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
           : "bg-orange-500/15 text-orange-700 dark:bg-orange-500/20 dark:text-orange-300",
       )}
     >
-      <Icon className="h-3.5 w-3.5 shrink-0 fill-current" strokeWidth={2.2} aria-hidden />
       {t("publicProfileFeatures.since", { date: formatted })}
     </span>
   );

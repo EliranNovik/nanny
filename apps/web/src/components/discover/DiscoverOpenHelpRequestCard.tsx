@@ -54,13 +54,18 @@ import {
   OTHER_HELP_SUBCATEGORY_UI,
   resolveHelpCategoryIconId,
 } from "@/lib/discoverCategoryTileIcons";
-import { isServiceCategoryId, postServiceCategoryLabel } from "@/lib/serviceCategories";
+import {
+  canonicalJobServiceType,
+  isServiceCategoryId,
+  postServiceCategoryLabel,
+} from "@/lib/serviceCategories";
 
 const CATEGORY_ICONS: Record<string, React.ElementType> = {
   cleaning: Sparkles,
   cooking: UtensilsCrossed,
   pickup_delivery: Car,
   nanny: Baby,
+  home_maintenance: Home,
   other_help: Wrench,
 };
 
@@ -74,7 +79,7 @@ function CategoryIcon({
   className?: string;
 }) {
   const id = resolveHelpCategoryIconId(
-    serviceType,
+    canonicalJobServiceType(serviceType, serviceDetails),
     helpCategoryIdFromServiceDetails(serviceDetails),
   );
   const ui =
@@ -98,7 +103,7 @@ function CategoryIllustration({
     <span className={cn("relative isolate block overflow-hidden rounded-full bg-transparent", className)}>
       <img
         src={categoryIllustrationSrc(
-          serviceType,
+          canonicalJobServiceType(serviceType, serviceDetails),
           helpCategoryIdFromServiceDetails(serviceDetails),
         )}
         alt=""
@@ -460,7 +465,7 @@ export function DiscoverOpenHelpRequestCard({
   const scheduleLine = openHelpRequestScheduleLine(row);
   const budget = formatOpenHelpRequestBudget(row);
   const categoryLabel = postServiceCategoryLabel(
-    row.service_type,
+    canonicalJobServiceType(row.service_type, row.service_details),
     helpCategoryIdFromServiceDetails(row.service_details),
   ).toUpperCase();
   const postedLabel = timeAgo(row.created_at);
@@ -474,7 +479,7 @@ export function DiscoverOpenHelpRequestCard({
     pickupStaticMapUrl(row.service_details),
     resolveClientPhotoUrl(row.client_photo_url),
     categoryIllustrationSrc(
-      row.service_type,
+      canonicalJobServiceType(row.service_type, row.service_details),
       helpCategoryIdFromServiceDetails(row.service_details),
     ),
   ].filter((src, index, all): src is string => Boolean(src) && all.indexOf(src) === index);
@@ -850,7 +855,7 @@ export function DiscoverMyOpenRequestCard({
   const scheduleLine = openHelpRequestScheduleLine(row);
   const budget = formatOpenHelpRequestBudget(row);
   const categoryLabel = postServiceCategoryLabel(
-    row.service_type,
+    canonicalJobServiceType(row.service_type, row.service_details),
     helpCategoryIdFromServiceDetails(row.service_details),
   ).toUpperCase();
   const postedLabel = timeAgo(row.created_at);
@@ -862,7 +867,7 @@ export function DiscoverMyOpenRequestCard({
     }),
     resolveClientPhotoUrl(row.client_photo_url),
     categoryIllustrationSrc(
-      row.service_type,
+      canonicalJobServiceType(row.service_type, row.service_details),
       helpCategoryIdFromServiceDetails(row.service_details),
     ),
   ].filter((src, index, all): src is string => Boolean(src) && all.indexOf(src) === index);

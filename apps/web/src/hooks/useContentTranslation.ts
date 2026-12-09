@@ -23,6 +23,8 @@ type UseContentTranslationArgs = {
   enabled?: boolean;
   /** Precomputed feed overlay — do not call Google. */
   precomputed?: PrecomputedTranslation | null;
+  /** Fetch on mount when text is not already in the UI language. */
+  autoTranslate?: boolean;
 };
 
 export function useContentTranslation({
@@ -32,6 +34,7 @@ export function useContentTranslation({
   body,
   enabled = true,
   precomputed = null,
+  autoTranslate = false,
 }: UseContentTranslationArgs) {
   const { i18n, t } = useTranslation();
   const targetLocale = normalizeAppLocale(i18n.language);
@@ -143,6 +146,33 @@ export function useContentTranslation({
       setLoading(false);
     }
   }, [canAttempt, contentId, contentKind, hasPrecomputed, result, t, targetLocale]);
+
+  const autoTriedKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!autoTranslate || hasPrecomputed) return;
+    autoTriedKeyRef.current = null;
+    setResult(null);
+    setMode("original");
+    setError(null);
+  }, [autoTranslate, contentId, hasPrecomputed, targetLocale]);
+
+  useEffect(() => {
+    if (!autoTranslate) return;
+    if (!canAttempt || hasPrecomputed || likelyAlreadyInLanguage) return;
+    const key = `${contentKind}:${contentId}:${targetLocale}`;
+    if (autoTriedKeyRef.current === key) return;
+    autoTriedKeyRef.current = key;
+    void fetchTranslation();
+  }, [
+    autoTranslate,
+    canAttempt,
+    contentId,
+    contentKind,
+    fetchTranslation,
+    hasPrecomputed,
+    likelyAlreadyInLanguage,
+    targetLocale,
+  ]);
 
   const toggle = useCallback(async () => {
     if (mode === "translated") {

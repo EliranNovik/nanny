@@ -80,10 +80,6 @@ import { UserSearch } from "@/components/UserSearch";
 import { DiscoverHomeOffersForYou } from "@/components/discover/DiscoverHomeOffersForYou";
 import { DiscoverHomeCategoryFilterRow } from "@/components/discover/DiscoverHomeCategoryFilterRow";
 import { HomeListingSortButton } from "@/components/discover/HomeListingSortButton";
-import {
-  categoryIllustrationSrc,
-  helpCategoryIdFromServiceDetails,
-} from "@/lib/discoverCategoryTileIcons";
 
 type HomeMode = "hire" | "work";
 
@@ -199,7 +195,6 @@ export function DiscoverHomeActionFirst({
   const { data: liveAvatarsPayload } = useDiscoverLiveAvatars(user?.id);
   const categoryAvatars = liveAvatarsPayload?.byCategory ?? {};
   const { data: frData } = useFreelancerRequests(user?.id);
-  const [myOfferCategoryIds, setMyOfferCategoryIds] = useState<string[]>([]);
 
   const pendingSubRef = useRef<string | null | undefined>(undefined);
 
@@ -302,60 +297,6 @@ export function DiscoverHomeActionFirst({
 
   useDiscoverHomeOverlayLock(quickMoreOpen || pendingWorkRequestsOpen);
 
-  useEffect(() => {
-    if (!user?.id) {
-      setMyOfferCategoryIds([]);
-      return;
-    }
-    void supabase
-      .from("profile_posts")
-      .select("id, custom_category, post_metadata")
-      .eq("author_id", user.id)
-      .eq("post_type_id", "offer_service")
-      .order("created_at", { ascending: false })
-      .limit(8)
-      .then(({ data, error }) => {
-        if (error) return;
-        const ids: string[] = [];
-        for (const row of data ?? []) {
-          const meta =
-            row.post_metadata && typeof row.post_metadata === "object"
-              ? (row.post_metadata as Record<string, unknown>)
-              : null;
-          const fromMeta =
-            (typeof meta?.category === "string" && meta.category) ||
-            (typeof meta?.service_type === "string" && meta.service_type) ||
-            null;
-          const custom =
-            (typeof row.custom_category === "string" && row.custom_category.trim()) ||
-            (typeof meta?.custom_category === "string" &&
-              meta.custom_category.trim()) ||
-            null;
-          const id = (fromMeta || custom || "other_help").toLowerCase();
-          if (!ids.includes(id)) ids.push(id);
-          if (ids.length >= 3) break;
-        }
-        setMyOfferCategoryIds(ids);
-      });
-  }, [user?.id]);
-
-  const myRequestThumbIds = useMemo(() => {
-    const ids: string[] = [];
-    for (const job of frData?.myOpenRequests ?? []) {
-      const sub = helpCategoryIdFromServiceDetails(
-        (job as { service_details?: Record<string, unknown> | null }).service_details,
-      );
-      const id = (
-        sub ||
-        (typeof job.service_type === "string" ? job.service_type : null) ||
-        "other_help"
-      ).toLowerCase();
-      if (!ids.includes(id)) ids.push(id);
-      if (ids.length >= 3) break;
-    }
-    return ids;
-  }, [frData?.myOpenRequests]);
-
   /** Clients + freelancers both persist 24h go-live on `freelancer_profiles` — refetch when returning to the tab. */
   useEffect(() => {
     if (isHire) return;
@@ -404,16 +345,6 @@ export function DiscoverHomeActionFirst({
 
   const myRequestsCount = useMemo(() => {
     return (frData?.myOpenRequests ?? []).length;
-  }, [frData]);
-
-  const myRequestsAcceptedCount = useMemo(() => {
-    return (frData?.myOpenRequests ?? []).reduce((sum, job) => {
-      const n =
-        typeof (job as { acceptedCount?: number }).acceptedCount === "number"
-          ? (job as { acceptedCount: number }).acceptedCount
-          : 0;
-      return sum + n;
-    }, 0);
   }, [frData]);
 
   const pendingWorkRequestsCount = useMemo(() => {
@@ -933,88 +864,8 @@ export function DiscoverHomeActionFirst({
     );
   }
 
-  function renderSummaryThumbStack(categoryIds: string[], emptyTone: "orange" | "emerald") {
-    const ids = categoryIds.length > 0 ? categoryIds.slice(0, 3) : ["other_help"];
-    return (
-      <span className="relative flex h-9 w-[3.75rem] shrink-0 items-center" aria-hidden>
-        {ids.map((id, index) => (
-          <span
-            key={`${id}-${index}`}
-            className={cn(
-              "absolute top-0 h-9 w-9 overflow-hidden rounded-lg ring-2 ring-white shadow-sm dark:ring-zinc-900",
-              emptyTone === "orange" ? "bg-orange-100" : "bg-emerald-100",
-            )}
-            style={{
-              left: `${index * 12}px`,
-              zIndex: ids.length - index,
-            }}
-          >
-            <img
-              src={categoryIllustrationSrc(id)}
-              alt=""
-              className="h-full w-full object-cover object-center"
-              loading="lazy"
-              decoding="async"
-            />
-          </span>
-        ))}
-      </span>
-    );
-  }
-
-  function renderMyContentSummaryCard(
-    kind: "requests" | "offers",
-    opts?: { showTitleInside?: boolean },
-  ) {
-    const isRequests = kind === "requests";
-    const showTitleInside = opts?.showTitleInside ?? true;
-    const acceptedBadge =
-      isRequests && myRequestsAcceptedCount > 0 ? (
-        <span
-          className={cn(
-            "inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums",
-            "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
-          )}
-          aria-label={`${myRequestsAcceptedCount} accepted`}
-        >
-          <Users className="h-3 w-3 shrink-0" strokeWidth={2.25} aria-hidden />
-          {myRequestsAcceptedCount}
-        </span>
-      ) : null;
-    return (
-      <button
-        type="button"
-        onClick={() =>
-          navigate(isRequests ? "/my-requests" : "/my-offers")
-        }
-        className={cn(
-          "flex w-full items-center gap-2.5 rounded-xl border border-zinc-200/80 bg-white/95 p-1.5 pe-3 text-left shadow-sm backdrop-blur-sm transition hover:bg-white hover:shadow-md",
-          "dark:border-white/10 dark:bg-[#1d1f21]/95 dark:shadow-none",
-          showTitleInside && "md:h-11 md:rounded-xl md:p-1 md:pe-3",
-        )}
-      >
-        {renderSummaryThumbStack(
-          isRequests ? myRequestThumbIds : myOfferCategoryIds,
-          isRequests ? "orange" : "emerald",
-        )}
-        {showTitleInside ? (
-          <span className="min-w-0 flex-1">
-            <span className="block text-[13.5px] font-semibold tracking-tight text-foreground">
-              {isRequests ? "My requests" : "My offers"}
-            </span>
-          </span>
-        ) : (
-          <span className="min-w-0 flex-1" />
-        )}
-        {acceptedBadge}
-        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground rtl-flip-icon" />
-      </button>
-    );
-  }
-
-  /** Desktop hero overlay: My requests / My offers, bottom-aligned with action buttons. */
+  /** Desktop hero overlay: live help jobs, bottom-aligned with action buttons. */
   function renderHeroMyContentSummary() {
-    const hasOwn = isHire ? myRequestsCount > 0 : myOfferCategoryIds.length > 0;
     return (
       <div
         className={cn(
@@ -1023,35 +874,6 @@ export function DiscoverHomeActionFirst({
         )}
       >
         <DiscoverHomeMyLiveHelpJobs mode={isHire ? "hire" : "work"} variant="hero" />
-        {hasOwn
-          ? isHire
-            ? renderMyContentSummaryCard("requests")
-            : renderMyContentSummaryCard("offers")
-          : null}
-      </div>
-    );
-  }
-
-  /** Mobile: section below hero — title on page background, box underneath. */
-  function renderMobileMyContentSummary() {
-    const hasOwn = isHire ? myRequestsCount > 0 : myOfferCategoryIds.length > 0;
-    if (!hasOwn) return null;
-    const kind = isHire ? "requests" : "offers";
-    const title = isHire ? "My requests" : "My offers";
-    const titleClass = isHire
-      ? "text-orange-700 dark:text-orange-400"
-      : "text-emerald-700 dark:text-emerald-400";
-    return (
-      <div className="px-4 pt-4">
-        <h2
-          className={cn(
-            "mb-2.5 text-[22px] font-black tracking-tight",
-            titleClass,
-          )}
-        >
-          {title}
-        </h2>
-        {renderMyContentSummaryCard(kind, { showTitleInside: false })}
       </div>
     );
   }
@@ -1189,8 +1011,6 @@ export function DiscoverHomeActionFirst({
             />
           </div>
         ) : null}
-        {renderMobileMyContentSummary()}
-
         {isHire ? (
           <div className="flex flex-col px-0 pb-6">
             <div className="w-full px-4 pt-4 pb-1">

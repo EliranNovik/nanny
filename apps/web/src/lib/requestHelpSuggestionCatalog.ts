@@ -269,6 +269,75 @@ export const REQUEST_HELP_CHIP_CATALOG: Record<string, ChipDef[]> = {
   ],
 };
 
+const SUGGESTION_SLUG_TO_CATALOG_KEY: Record<string, string> = (() => {
+  const map: Record<string, string> = {};
+  for (const [key, chips] of Object.entries(REQUEST_HELP_CHIP_CATALOG)) {
+    for (const chip of chips) {
+      if (!map[chip.slug]) map[chip.slug] = key;
+    }
+  }
+  return map;
+})();
+
+/** Legacy free-text / other_type values that map onto a catalog key. */
+const HINT_ALIASES: Record<string, string> = {
+  caregiving: "elderly_help",
+  caregiver: "elderly_help",
+  elderly: "elderly_help",
+  elderly_care: "elderly_help",
+  elder_care: "elderly_help",
+  technical: "technical_help",
+  tech: "technical_help",
+  tech_help: "technical_help",
+  computer: "technical_help",
+  it_support: "technical_help",
+  dog_walking: "pet_help",
+  dog_walk: "pet_help",
+  pets: "pet_help",
+  shopping: "shopping_errands",
+  grocery: "shopping_errands",
+  groceries: "shopping_errands",
+  moving: "heavy_lifting_moving",
+  lifting: "heavy_lifting_moving",
+  beauty: "beauty_personal_care",
+  tutoring: "coaching_lessons",
+  tutor: "coaching_lessons",
+  coaching: "coaching_lessons",
+  lessons: "coaching_lessons",
+  paperwork: "paperwork_bureaucracy",
+  event: "event_help",
+  events: "event_help",
+  creative: "digital_creative",
+  digital: "digital_creative",
+  religious: "religious_community",
+};
+
+function normalizeHint(value: string): string {
+  return value.trim().toLowerCase().replace(/[\s-]+/g, "_");
+}
+
+/** Catalog key (`home_maintenance`, `pet_help`, …) from a stored id or task slug. */
+export function catalogKeyFromHint(value: string | null | undefined): string | null {
+  const id = normalizeHint(value || "");
+  if (!id) return null;
+  if (REQUEST_HELP_CHIP_CATALOG[id]) return id;
+  if (SUGGESTION_SLUG_TO_CATALOG_KEY[id]) return SUGGESTION_SLUG_TO_CATALOG_KEY[id];
+  return HINT_ALIASES[id] ?? null;
+}
+
+/** Catalog key (`home_maintenance`, `pet_help`, …) inferred from wizard task chips. */
+export function catalogKeyFromSuggestionSlugs(details: unknown): string | null {
+  if (!details || typeof details !== "object" || Array.isArray(details)) return null;
+  const raw = (details as { suggestion_slugs?: unknown }).suggestion_slugs;
+  if (!Array.isArray(raw)) return null;
+  for (const item of raw) {
+    if (typeof item !== "string") continue;
+    const key = catalogKeyFromHint(item);
+    if (key) return key;
+  }
+  return null;
+}
+
 export const MAIN_REQUEST_SERVICE_TYPES = [
   "cleaning",
   "cooking",

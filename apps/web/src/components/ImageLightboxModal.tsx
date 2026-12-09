@@ -1,9 +1,16 @@
 import { useState, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { X, ChevronLeft, ChevronRight } from "lucide-react";
+import { Loader2, X, ChevronLeft, ChevronRight } from "lucide-react";
+import { mediaUrl } from "@/lib/imageTransform";
+import { cn } from "@/lib/utils";
 
 export function isVideoMediaUrl(url: string): boolean {
   return /\.(mp4|webm|mov|m4v|ogv|ogg)(\?|#|$)/i.test(url);
+}
+
+function lightboxSrc(url: string): string {
+  if (isVideoMediaUrl(url)) return url;
+  return mediaUrl.full(url) || url;
 }
 
 interface ImageLightboxModalProps {
@@ -21,10 +28,15 @@ export function ImageLightboxModal({
   onClose,
 }: ImageLightboxModalProps) {
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     setCurrentIndex(initialIndex);
   }, [initialIndex, isOpen]);
+
+  useEffect(() => {
+    setLoaded(false);
+  }, [currentIndex, isOpen]);
 
   const goNext = useCallback(() => {
     setCurrentIndex((prev) => (prev + 1) % images.length);
@@ -55,6 +67,9 @@ export function ImageLightboxModal({
   }, [isOpen]);
 
   if (!isOpen || images.length === 0) return null;
+
+  const currentSrc = lightboxSrc(images[currentIndex]);
+  const currentIsVideo = isVideoMediaUrl(images[currentIndex]);
 
   const el = (
     <div
@@ -96,21 +111,32 @@ export function ImageLightboxModal({
         className="relative z-10 flex min-h-0 w-full flex-1 items-center justify-center px-0 md:px-4"
         onClick={(e) => e.stopPropagation()}
       >
-        {isVideoMediaUrl(images[currentIndex]) ? (
+        {currentIsVideo ? (
           <video
-            key={images[currentIndex]}
-            src={images[currentIndex]}
+            key={currentSrc}
+            src={currentSrc}
             controls
             playsInline
             className="relative z-0 max-h-full w-full max-w-full object-contain md:max-h-[85vh] md:max-w-[90vw] md:rounded-2xl md:shadow-2xl"
           />
         ) : (
-          <img
-            src={images[currentIndex]}
-            alt={`Job photo ${currentIndex + 1}`}
-            className="relative z-0 h-full w-full max-h-full object-contain select-none md:max-h-[85vh] md:max-w-[90vw] md:rounded-2xl md:shadow-2xl"
-            draggable={false}
-          />
+          <>
+            {!loaded ? (
+              <Loader2 className="absolute h-10 w-10 animate-spin text-white/70" />
+            ) : null}
+            <img
+              key={currentSrc}
+              src={currentSrc}
+              alt={`Job photo ${currentIndex + 1}`}
+              className={cn(
+                "relative z-0 h-full w-full max-h-full object-contain select-none md:max-h-[85vh] md:max-w-[90vw] md:rounded-2xl md:shadow-2xl",
+                loaded ? "opacity-100" : "opacity-0",
+              )}
+              draggable={false}
+              onLoad={() => setLoaded(true)}
+              onError={() => setLoaded(true)}
+            />
+          </>
         )}
 
         {images.length > 1 && (
@@ -171,7 +197,7 @@ export function ImageLightboxModal({
                   />
                 ) : (
                   <img
-                    src={img}
+                    src={mediaUrl.thumb(img) || img}
                     alt=""
                     className="pointer-events-none h-full w-full object-cover"
                     draggable={false}

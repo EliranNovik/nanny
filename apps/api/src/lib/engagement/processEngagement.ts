@@ -1,8 +1,9 @@
 import { processEventAutomations } from "./eventAutomations";
 import { claimAndProcessJobs } from "./jobs";
-import { processDueEnrollments } from "./journeys";
+import { enrollNewProfilesFromDatabase, processDueEnrollments } from "./journeys";
 
 export async function runEngagementWorker(): Promise<{
+  enrollments_synced: number;
   enrollments_evaluated: number;
   automations_checked: number;
   automations_enqueued: number;
@@ -12,11 +13,13 @@ export async function runEngagementWorker(): Promise<{
   jobs_blocked: number;
   jobs_postponed: number;
 }> {
+  const synced = await enrollNewProfilesFromDatabase();
   const enrollments = await processDueEnrollments(100);
   const automations = await processEventAutomations();
   const jobs = await claimAndProcessJobs(50);
 
   return {
+    enrollments_synced: synced.enrolled,
     enrollments_evaluated: enrollments.evaluated,
     automations_checked: automations.checked,
     automations_enqueued: automations.enqueued,

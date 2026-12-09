@@ -239,37 +239,31 @@ export function PostDetailAuthorStrips({ authorId }: { authorId: string }) {
         )}
       </section>
 
+      {media.length > 0 ? (
       <section aria-label="Profile media">
         <div className="mb-2 flex items-center gap-2 px-1">
           <h3 className={cn("text-[17px] font-extrabold text-foreground")}>Media</h3>
-          {media.length > 0 ? (
-            <span className="text-[15px] font-semibold text-muted-foreground">{media.length}</span>
-          ) : null}
+          <span className="text-[15px] font-semibold text-muted-foreground">{media.length}</span>
         </div>
-        {media.length > 0 ? (
-          <MediaStrip
-            items={media}
-            onOpen={(index) => {
-              const row = media[index];
-              if (!row) return;
-              if (row.media_type === "video") {
-                setVideoUrl(publicProfileMediaPublicUrl(row.storage_path));
-                return;
-              }
-              const url = publicProfileMediaPublicUrl(row.storage_path);
-              const imageIndex = imageUrls.indexOf(url);
-              setImageLightbox({
-                urls: imageUrls,
-                index: imageIndex >= 0 ? imageIndex : 0,
-              });
-            }}
-          />
-        ) : (
-          <p className="px-1 py-3 text-sm font-medium text-slate-400 dark:text-slate-500">
-            No profile media yet
-          </p>
-        )}
+        <MediaStrip
+          items={media}
+          onOpen={(index) => {
+            const row = media[index];
+            if (!row) return;
+            if (row.media_type === "video") {
+              setVideoUrl(publicProfileMediaPublicUrl(row.storage_path));
+              return;
+            }
+            const url = publicProfileMediaPublicUrl(row.storage_path);
+            const imageIndex = imageUrls.indexOf(url);
+            setImageLightbox({
+              urls: imageUrls,
+              index: imageIndex >= 0 ? imageIndex : 0,
+            });
+          }}
+        />
       </section>
+      ) : null}
 
       <ProfileReviewsSheet
         open={reviewsOpen}

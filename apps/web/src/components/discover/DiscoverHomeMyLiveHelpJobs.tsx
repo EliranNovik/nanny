@@ -13,7 +13,10 @@ import {
   categoryIllustrationSrc,
   helpCategoryIdFromServiceDetails,
 } from "@/lib/discoverCategoryTileIcons";
-import { postServiceCategoryLabel } from "@/lib/serviceCategories";
+import {
+  canonicalJobServiceType,
+  postServiceCategoryLabel,
+} from "@/lib/serviceCategories";
 
 type Mode = "hire" | "work";
 
@@ -131,16 +134,13 @@ function useDiscoverMyLiveHelpJobs(userId: string | undefined, mode: Mode) {
 }
 
 function jobCategoryLabel(job: JobRow): string {
+  const type = canonicalJobServiceType(job.service_type, job.service_details);
   const sub = helpCategoryIdFromServiceDetails(job.service_details);
-  return postServiceCategoryLabel(job.service_type, sub);
+  return postServiceCategoryLabel(type, sub);
 }
 
 function jobCategoryId(job: JobRow): string | null {
-  return (
-    helpCategoryIdFromServiceDetails(job.service_details) ||
-    job.service_type ||
-    null
-  );
+  return canonicalJobServiceType(job.service_type, job.service_details);
 }
 
 export function DiscoverHomeMyLiveHelpJobs({

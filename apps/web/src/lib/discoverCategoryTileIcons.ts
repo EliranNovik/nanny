@@ -17,7 +17,15 @@ import {
   UtensilsCrossed,
   Wrench,
 } from "lucide-react";
-import type { ServiceCategoryId } from "@/lib/serviceCategories";
+import {
+  catalogKeyFromHint,
+  catalogKeyFromSuggestionSlugs,
+} from "@/lib/requestHelpSuggestionCatalog";
+import {
+  isServiceCategoryId,
+  originalServiceTypeFromDetails,
+  type ServiceCategoryId,
+} from "@/lib/serviceCategories";
 
 /** Lucide + tile chrome for Discover “What do you need?” (no photos). */
 export const HIRE_CATEGORY_TILE_UI: Record<
@@ -138,9 +146,14 @@ export const OTHER_HELP_SUBCATEGORY_UI: Record<
   },
 };
 
+function isMainHireCategory(id: string): boolean {
+  return isServiceCategoryId(id) && id !== "other_help";
+}
+
 /**
- * Prefer an Other-help subcategory id (`digital_creative`, `pet_help`, …)
- * when present, otherwise the main hire category.
+ * Prefer a main hire category (`home_maintenance`, `cleaning`, …) so posts
+ * persisted as `other_help` + `original_service_type` still get the right art.
+ * Then Other-help subcategories, then the raw id.
  */
 export function resolveHelpCategoryIconId(
   categoryId?: string | null,
@@ -150,8 +163,17 @@ export function resolveHelpCategoryIconId(
     .map((value) => (typeof value === "string" ? value.trim().toLowerCase() : ""))
     .filter(Boolean);
   const main = (categoryId || "").trim().toLowerCase();
+  const all = [main, ...extras].filter(Boolean);
+  const hire = all.find(isMainHireCategory);
+  if (hire) return hire;
+  for (const id of all) {
+    const fromHint = catalogKeyFromHint(id);
+    if (fromHint && isMainHireCategory(fromHint)) return fromHint;
+  }
   for (const id of extras) {
     if (OTHER_HELP_SUBCATEGORY_UI[id]) return id;
+    const fromHint = catalogKeyFromHint(id);
+    if (fromHint && OTHER_HELP_SUBCATEGORY_UI[fromHint]) return fromHint;
   }
   if (main && OTHER_HELP_SUBCATEGORY_UI[main]) return main;
   return main || extras[0] || null;
@@ -181,11 +203,21 @@ export function helpCategoryIdFromServiceDetails(
   details?: Record<string, unknown> | null,
 ): string | null {
   if (!details) return null;
+  const original = originalServiceTypeFromDetails(details);
+  if (original && isMainHireCategory(original)) return original;
+  const fromSlugs = catalogKeyFromSuggestionSlugs(details);
+  if (fromSlugs && isMainHireCategory(fromSlugs)) return fromSlugs;
+  if (fromSlugs && OTHER_HELP_SUBCATEGORY_UI[fromSlugs]) return fromSlugs;
   for (const key of ["other_type", "custom_category", "subcategory"]) {
     const value = details[key];
-    if (typeof value === "string" && value.trim()) return value.trim();
+    if (typeof value !== "string" || !value.trim()) continue;
+    const trimmed = value.trim();
+    const fromHint = catalogKeyFromHint(trimmed);
+    if (fromHint && isMainHireCategory(fromHint)) return fromHint;
+    if (fromHint && OTHER_HELP_SUBCATEGORY_UI[fromHint]) return fromHint;
+    return trimmed;
   }
-  return null;
+  return original;
 }
 
 /** Bump when replacing files in `public/category-icons/` so SW/browser caches refresh. */

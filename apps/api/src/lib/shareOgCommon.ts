@@ -92,6 +92,16 @@ export function apiPublicOrigin(req?: {
   return "";
 }
 
+/** Drop the old auto-title “not sure” when-phrase from stored generated copy. */
+export function stripLegacyNotSureWhen(value: string | null | undefined): string | null {
+  if (typeof value !== "string") return null;
+  const stripped = value
+    .replace(/\s+not[_\s-]?sure\b/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  return stripped || null;
+}
+
 export function flattenOgText(value: string | null | undefined): string {
   return (value || "").replace(/\s+/g, " ").trim();
 }
@@ -213,20 +223,28 @@ export function parseGeneratedCopy(raw: unknown): GeneratedCopyLike | null {
   if (!raw || typeof raw !== "object") return null;
   const o = raw as Record<string, unknown>;
   return {
-    title: typeof o.title === "string" ? o.title : null,
-    short_text:
+    title: typeof o.title === "string" ? stripLegacyNotSureWhen(o.title) : null,
+    short_text: stripLegacyNotSureWhen(
       typeof o.short_text === "string"
         ? o.short_text
         : typeof o.shortText === "string"
           ? o.shortText
           : null,
-    feed_preview:
+    ),
+    feed_preview: stripLegacyNotSureWhen(
       typeof o.feed_preview === "string"
         ? o.feed_preview
         : typeof o.feedPreview === "string"
           ? o.feedPreview
           : null,
+    ),
   };
+}
+
+function firstFreeTextLine(caption?: string | null): string {
+  const text = flattenOgText(caption);
+  if (!text) return "";
+  return text.split("\n")[0]?.trim() || text;
 }
 
 export function resolveShareTitle(input: {
@@ -236,13 +254,16 @@ export function resolveShareTitle(input: {
   serviceType?: string | null;
   caption?: string | null;
 }): string {
-  const aiTitle = input.generatedCopy?.title?.trim();
-  if (aiTitle) return aiTitle;
+  const freeTextTitle = firstFreeTextLine(input.caption);
+  if (freeTextTitle) return freeTextTitle;
 
   if (input.postTypeId === "event") {
     const name = input.postMetadata?.event_name;
     if (typeof name === "string" && name.trim()) return name.trim();
   }
+
+  const aiTitle = stripLegacyNotSureWhen(input.generatedCopy?.title);
+  if (aiTitle) return aiTitle;
 
   const categoryId =
     (input.postMetadata?.category as string | undefined) ??
@@ -257,9 +278,6 @@ export function resolveShareTitle(input: {
     return `Help with ${categoryLabel}`;
   }
 
-  const caption = input.caption?.trim();
-  if (caption) return caption;
-
   const shortText = input.generatedCopy?.short_text?.trim();
   if (shortText) return shortText;
 
@@ -271,14 +289,23 @@ export function resolveShareDescription(input: {
   caption?: string | null;
   title: string;
 }): string {
-  const text = (
-    input.generatedCopy?.short_text?.trim() ||
-    input.generatedCopy?.feed_preview?.trim() ||
-    input.caption?.trim() ||
-    ""
-  );
+  const caption = flattenOgText(input.caption);
+  const title = flattenOgText(input.title);
+  if (caption) {
+    if (title && caption.toLowerCase().startsWith(title.toLowerCase())) {
+      const rest = caption.slice(title.length).trim();
+      if (rest) return rest;
+    }
+    if (title && caption.toLowerCase() !== title.toLowerCase()) return caption;
+    return "";
+  }
+
+  const text =
+    stripLegacyNotSureWhen(input.generatedCopy?.short_text) ||
+    stripLegacyNotSureWhen(input.generatedCopy?.feed_preview) ||
+    "";
   if (!text) return "";
-  if (text.toLowerCase() === input.title.toLowerCase()) return "";
+  if (title && text.toLowerCase() === title.toLowerCase()) return "";
   return text;
 }
 
@@ -336,8 +363,15 @@ export function firstRequestImageUrl(
 }
 
 export function buildShareOgHtml(meta: ShareOgMeta): string {
-  const title = escapeHtml(truncateOgText(meta.title, 90));
-  const descriptionBody = escapeHtml(truncateOgText(meta.description, 180));
+  const title = escapeHtml(
+    truncateOgText(stripLegacyNotSureWhen(meta.title) || meta.title, 90),
+  );
+  const descriptionBody = escapeHtml(
+    truncateOgText(
+      stripLegacyNotSureWhen(meta.description) || meta.description,
+      180,
+    ),
+  );
   const ogDescription = descriptionBody || title;
   const imageUrl = escapeHtml(meta.imageUrl);
   const canonicalUrl = escapeHtml(meta.canonicalUrl);

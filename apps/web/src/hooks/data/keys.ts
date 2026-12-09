@@ -33,6 +33,7 @@ export const queryKeys = {
     limit = 10,
     categoryFilter: string = "all",
     otherSubFilter: string | null = null,
+    locale?: string | null,
   ) =>
     [
       ...queryKeys.communityFeed,
@@ -41,6 +42,7 @@ export const queryKeys = {
       limit,
       categoryFilter,
       otherSubFilter ?? "none",
+      locale ?? "default",
     ] as const,
 
   /** Explore "Live help now" cards — scoped by viewer + mode so hire/work cache independently. */
@@ -55,7 +57,7 @@ export const queryKeys = {
   jobRequestFavorites: (userId?: string | null) =>
     [...queryKeys.jobs, "jobRequestFavorites", userId ?? "none"] as const,
 
-  /** Offer posts the current user saved (`profile_post_likes`, shown on Settings → Saved → Posts). */
+  /** Offer/profile posts the current user saved (`profile_post_favorites`). */
   profilePostSaves: (userId?: string | null) =>
     [...queryKeys.community, "profilePostSaves", userId ?? "none"] as const,
 

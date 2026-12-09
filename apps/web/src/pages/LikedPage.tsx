@@ -277,11 +277,11 @@ export function SavedContent({ dataLikedPage }: { dataLikedPage?: boolean }) {
           if (dataLikedPage) {
             const postFavRes = await withTimeout(
               supabase
-                .from("profile_post_likes")
+                .from("profile_post_favorites")
                 .select("post_id, created_at")
                 .eq("user_id", user.id)
                 .order("created_at", { ascending: false }),
-              "profile_post_likes select (by user_id)",
+              "profile_post_favorites select (by user_id)",
               8000,
             );
             if (postFavRes.error) throw postFavRes.error;
@@ -505,7 +505,7 @@ export function SavedContent({ dataLikedPage }: { dataLikedPage?: boolean }) {
     try {
       const { error } = dataLikedPage
         ? await supabase
-          .from("profile_post_likes")
+          .from("profile_post_favorites")
           .delete()
           .eq("user_id", user.id)
           .eq("post_id", postId)
@@ -517,7 +517,7 @@ export function SavedContent({ dataLikedPage }: { dataLikedPage?: boolean }) {
       if (error) throw error;
       if (dataLikedPage) {
         setLikedProfilePosts((prev) => prev.filter((p) => p.id !== postId));
-        addToast({ title: "Removed from liked posts", variant: "success" });
+        addToast({ title: "Removed from saved posts", variant: "success" });
       } else {
         setPosts((prev) => prev.filter((p) => p.id !== postId));
         addToast({ title: "Removed from saved posts", variant: "success" });

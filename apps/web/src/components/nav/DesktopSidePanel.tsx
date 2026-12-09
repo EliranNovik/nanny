@@ -335,7 +335,7 @@ export function DesktopSidePanel() {
     setSavedPostsLoading(true);
     try {
       const favRes = await supabase
-        .from("profile_post_likes")
+        .from("profile_post_favorites")
         .select("post_id, created_at")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false })

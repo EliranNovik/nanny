@@ -122,7 +122,31 @@ export function ProfileHubSkeleton({ className }: { className?: string }) {
 }
 
 /** Single list card used by My requests / My offers. */
-export function ListingCardSkeleton({ className }: { className?: string }) {
+export function ListingCardSkeleton({
+  className,
+  stacked = false,
+}: {
+  className?: string;
+  stacked?: boolean;
+}) {
+  if (stacked) {
+    return (
+      <div
+        className={cn(
+          "flex h-[10rem] items-stretch gap-2.5 overflow-hidden rounded-[20px] bg-white pe-2 shadow-[0_5px_20px_rgba(15,23,42,0.08)] dark:bg-[#1d1f21] md:h-auto md:flex-col md:pe-0",
+          className,
+        )}
+      >
+        <Skeleton className="h-full w-[9.25rem] shrink-0 rounded-none md:aspect-[4/3] md:h-auto md:w-full" />
+        <div className="min-w-0 flex-1 space-y-2 py-3 md:px-4 md:pb-4 md:pt-3.5">
+          <Skeleton className="h-6 w-24 rounded-full" />
+          <Skeleton className="h-4 w-4/5" />
+          <Skeleton className="h-4 w-3/5" />
+          <Skeleton className="h-3 w-1/2" />
+        </div>
+      </div>
+    );
+  }
   return (
     <div
       className={cn(
@@ -145,15 +169,19 @@ export function ListingPageSkeleton({
   count = 6,
   className,
   gridClassName,
+  stacked = false,
 }: {
   count?: number;
   className?: string;
   gridClassName?: string;
+  stacked?: boolean;
 }) {
   return (
     <div
       className={cn(
-        "grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3",
+        stacked
+          ? "grid grid-cols-1 items-stretch gap-5 md:grid-cols-3 md:gap-x-5 md:gap-y-6 xl:grid-cols-4 min-[1440px]:grid-cols-5"
+          : "grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3",
         gridClassName,
         className,
       )}
@@ -162,7 +190,7 @@ export function ListingPageSkeleton({
       aria-label="Loading"
     >
       {Array.from({ length: count }, (_, i) => (
-        <ListingCardSkeleton key={i} />
+        <ListingCardSkeleton key={i} stacked={stacked} />
       ))}
     </div>
   );

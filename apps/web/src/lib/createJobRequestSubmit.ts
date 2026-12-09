@@ -268,6 +268,9 @@ export function buildCreateJobPayload(
     ...(draft.service_type === "other_help" && draft.other_type
       ? { other_type: draft.other_type }
       : {}),
+    ...(draft.service_type && draft.service_type !== "other_help"
+      ? { original_service_type: draft.service_type }
+      : {}),
     ...(draft.suggestion_slugs.length > 0 ? { suggestion_slugs: draft.suggestion_slugs } : {}),
     ...(Object.keys(followUpOut).length > 0 ? { follow_up: followUpOut } : {}),
     ...(taskSummaryFromDraft(draft) ? { task_summary: taskSummaryFromDraft(draft) } : {}),

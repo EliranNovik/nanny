@@ -33,12 +33,6 @@ export default function FreelancerProfilePersonalPage() {
   const [cropOpen, setCropOpen] = useState(false);
   const snapshotRef = useRef<Snapshot | null>(null);
 
-  const isCityValid =
-    !ctx.city.trim() ||
-    (!!ctx.locationRadius.lat &&
-      !!ctx.locationRadius.lng &&
-      ctx.city === ctx.locationRadius.address);
-
   function beginEdit() {
     snapshotRef.current = {
       fullName: ctx.fullName,
@@ -127,7 +121,7 @@ export default function FreelancerProfilePersonalPage() {
                 size="sm"
                 className="gap-1.5 rounded-full"
                 onClick={saveAndClose}
-                disabled={ctx.saving || ctx.uploading || !isCityValid}
+                disabled={ctx.saving || ctx.uploading}
               >
                 {ctx.saving ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -262,11 +256,7 @@ export default function FreelancerProfilePersonalPage() {
                 </Label>
                 <CreateJobCityAutocomplete
                   confirmedCity={ctx.city}
-                  isConfirmed={
-                    !!ctx.locationRadius.lat &&
-                    !!ctx.locationRadius.lng &&
-                    ctx.city === ctx.locationRadius.address
-                  }
+                  isConfirmed={Boolean(ctx.city.trim())}
                   onPickCity={(selection) => {
                     ctx.setCity(selection.label);
                     ctx.setLocationRadius((prev) => ({

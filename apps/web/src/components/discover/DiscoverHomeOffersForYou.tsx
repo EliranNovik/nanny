@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
-import { BadgeCheck, ChevronLeft, ChevronRight, Star } from "lucide-react";
+import { BadgeCheck, ChevronLeft, ChevronRight, MoreHorizontal, Share2, Star } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useAuth } from "@/context/AuthContext";
 import { useGuestAuthPrompt } from "@/context/GuestAuthPromptContext";
@@ -14,13 +14,25 @@ import { ListingImageSaveButton } from "@/components/discover/ListingImageSaveBu
 import {
   fetchDiscoverOffersForYou,
   offerMatchesCategoryFilter,
+  type DiscoverOfferForYou,
 } from "@/lib/fetchDiscoverOffersForYou";
+import { useContentTranslation } from "@/hooks/useContentTranslation";
+import { precomputedFromProfilePostOverlay } from "@/lib/profilePostTranslations";
+import { bidirectionalTextProps } from "@/lib/textDirection";
 import { dateFnsLocaleFor } from "@/lib/dateFnsLocale";
-import { isolatedOfferPostPath } from "@/lib/profilePostShare";
+import {
+  buildProfilePostSharePayloadSync,
+  copyTextToClipboard,
+  isolatedOfferPostPath,
+  isTouchMobileShareEnvironment,
+  shareViaNativeSheet,
+} from "@/lib/profilePostShare";
+import { ShareLinkModal, type ShareLinkModalData } from "@/components/ShareLinkModal";
 import { haversineDistanceKm } from "@/lib/geo";
 import { feedCategoryLabel, feedLocationDisplayLabel, type ViewerLocation } from "@/lib/globalFeedPostUi";
 import {
   listingCityPart,
+  listingUserNotes,
   localizedListingTitle,
 } from "@/lib/localizedListingCopy";
 import { categoryIllustrationSrc } from "@/lib/discoverCategoryTileIcons";
@@ -86,6 +98,255 @@ function trimUrl(value: string | null | undefined): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
+function DiscoverNearbyOfferCard({
+  offer,
+  layout,
+  isLanding,
+  viewerLocation,
+  saved,
+  saveBusy,
+  onToggleSave,
+  menuOpen,
+  onToggleMenu,
+  onOpen,
+  onShare,
+}: {
+  offer: DiscoverOfferForYou;
+  layout: "grid" | "carousel";
+  isLanding: boolean;
+  viewerLocation: ViewerLocation | null;
+  saved: boolean;
+  saveBusy: boolean;
+  onToggleSave: () => void;
+  menuOpen: boolean;
+  onToggleMenu: () => void;
+  onOpen: () => void;
+  onShare: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const postMediaUrl = trimUrl(offer.imageUrl);
+  const authorPhotoUrl = trimUrl(offer.authorPhotoUrl);
+  const listingImageUrl =
+    postMediaUrl ||
+    categoryIllustrationSrc(offer.categoryId, offer.customCategory);
+  const viewerLat = viewerLocation?.lat;
+  const viewerLng = viewerLocation?.lng;
+  const hasCoords =
+    offer.locationLat != null &&
+    offer.locationLng != null &&
+    typeof viewerLat === "number" &&
+    typeof viewerLng === "number" &&
+    Number.isFinite(viewerLat) &&
+    Number.isFinite(viewerLng);
+  const km = hasCoords
+    ? haversineDistanceKm(viewerLat, viewerLng, offer.locationLat!, offer.locationLng!)
+    : null;
+  const localizedLocation = feedLocationDisplayLabel(
+    t,
+    listingCityPart(offer.locationLabel),
+  );
+  const categoryLabel = feedCategoryLabel(t, offer.categoryId, offer.customCategory);
+  const listingTitle = (
+    localizedListingTitle(t, {
+      kind: "offer",
+      categoryLabel,
+      location: localizedLocation,
+    }) || offer.title
+  )
+    .replace(/\s+/g, " ")
+    .trim();
+  const freeText = listingUserNotes(
+    offer.caption,
+    offer.generatedBody,
+    offer.generatedTitle,
+  )
+    .replace(/\s+/g, " ")
+    .trim();
+  const translation = useContentTranslation({
+    contentKind: "profile_post",
+    contentId: offer.id,
+    title: null,
+    body: freeText || null,
+    enabled: Boolean(freeText),
+    autoTranslate: true,
+    precomputed: precomputedFromProfilePostOverlay(offer.translation_overlay),
+  });
+  const displayNotes = (translation.displayBody ?? freeText)
+    .replace(/\s+/g, " ")
+    .trim();
+  const notesToShow =
+    displayNotes &&
+    displayNotes.toLocaleLowerCase() !== listingTitle.toLocaleLowerCase()
+      ? displayNotes
+      : "";
+  const titleLayout = bidirectionalTextProps(listingTitle);
+  const notesLayout = notesToShow ? bidirectionalTextProps(notesToShow) : null;
+  const locationLine = localizedLocation
+    ? km != null
+      ? t("discover.offerLocationFromYou", {
+          location: localizedLocation,
+          km: km.toFixed(1),
+        })
+      : localizedLocation
+    : null;
+  const timeAgo = formatDistanceToNow(new Date(offer.createdAt), {
+    addSuffix: true,
+    locale: dateFnsLocaleFor(i18n.language),
+  });
+
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onOpen}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onOpen();
+        }
+      }}
+      className={cn(
+        "group flex h-[10rem] w-full cursor-pointer items-stretch gap-2.5 overflow-hidden rounded-[20px] p-0 pe-2 text-left md:h-auto md:flex-col md:gap-0 md:self-stretch md:pe-0",
+        layout === "carousel" &&
+          (isLanding
+            ? "!h-auto !flex-col !gap-0 !pe-0 w-[16.75rem] shrink-0 snap-start sm:w-[18.5rem] md:!w-[20rem] lg:!w-[21.5rem]"
+            : "!h-auto !flex-col !gap-0 !pe-0 w-[230px] shrink-0 snap-start md:w-[calc((100%-32px)/3)] lg:w-[calc((100%-48px)/4)]"),
+        isLanding
+          ? "bg-white shadow-[0_12px_32px_-18px_rgba(24,24,27,0.28)] outline-none transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_18px_40px_-20px_rgba(24,24,27,0.35)] active:opacity-90 dark:bg-[#1d1f21] dark:shadow-none"
+          : "bg-white shadow-[0_5px_20px_rgba(15,23,42,0.08)] outline-none transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_26px_rgba(15,23,42,0.12)] active:opacity-80 dark:bg-[#1d1f21] dark:shadow-none",
+        "focus-visible:ring-2 focus-visible:ring-orange-500/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+      )}
+    >
+      <div
+        className={cn(
+          "relative shrink-0 overflow-hidden bg-zinc-200 dark:bg-zinc-800",
+          layout === "carousel"
+            ? "aspect-[4/3] w-full"
+            : "w-[9.25rem] self-stretch md:aspect-[4/3] md:w-full md:self-auto",
+        )}
+      >
+        <img
+          src={listingImageUrl}
+          alt=""
+          className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-500 md:group-hover:scale-[1.04]"
+          loading="lazy"
+          decoding="async"
+        />
+        <ListingImageSaveButton
+          saved={saved}
+          busy={saveBusy}
+          label={saved ? "Remove from saved" : "Save offer"}
+          onToggle={onToggleSave}
+        />
+        {offer.budgetLabel ? (
+          <span className="absolute bottom-2.5 end-2.5 z-[2] hidden md:inline-flex">
+            <span className="inline-flex rounded-full bg-orange-600 px-3.5 py-1.5 text-[16px] font-bold leading-none text-white shadow-md">
+              {offer.budgetLabel}
+            </span>
+          </span>
+        ) : null}
+      </div>
+
+      <div
+        className={cn(
+          "flex min-h-0 min-w-0 flex-col",
+          layout === "carousel"
+            ? "w-full justify-start px-3.5 pb-3.5 pt-2.5"
+            : "w-0 flex-1 basis-0 justify-center md:h-auto md:w-full md:min-h-fit md:flex-none md:basis-auto md:justify-start md:px-4 md:pb-4 md:pt-2.5",
+        )}
+      >
+        <span className="mb-1 flex min-w-0 items-center gap-1.5">
+          <Avatar className="h-6 w-6 md:h-7 md:w-7">
+            <AvatarImage src={authorPhotoUrl ?? undefined} alt="" />
+            <AvatarFallback className="text-[10px] font-bold">
+              {listingNameInitials(offer.authorName)}
+            </AvatarFallback>
+          </Avatar>
+          <span className="min-w-0 truncate text-[12px] font-semibold text-zinc-800 dark:text-zinc-100 md:text-[13px]">
+            {offer.authorName}
+          </span>
+          {offer.authorVerified ? (
+            <BadgeCheck
+              className="h-3.5 w-3.5 shrink-0"
+              fill="#0ea5e9"
+              color="#ffffff"
+              aria-label="Verified"
+            />
+          ) : null}
+          {offer.authorRating != null && offer.authorRating > 0 ? (
+            <span className="ms-auto inline-flex shrink-0 items-center gap-0.5 text-[12px] font-bold leading-none text-zinc-900 dark:text-zinc-100 md:text-[13px]">
+              <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" aria-hidden />
+              {offer.authorRating.toFixed(1)}
+              <span className="font-semibold text-zinc-500">
+                ({offer.authorRatingCount ?? 0})
+              </span>
+            </span>
+          ) : null}
+        </span>
+        <p
+          className={cn(
+            "mt-0.5 w-full break-normal text-[15px] font-bold leading-snug text-zinc-900 [overflow-wrap:normal] [word-break:normal] dark:text-white md:text-[16px]",
+            notesToShow ? "line-clamp-1 md:line-clamp-2" : "line-clamp-2",
+            titleLayout.className,
+          )}
+          dir={titleLayout.dir}
+        >
+          {listingTitle}
+        </p>
+        {notesToShow ? (
+          <p
+            className={cn(
+              "mt-0.5 line-clamp-2 w-full break-normal text-[13px] font-medium leading-snug text-zinc-700 [overflow-wrap:normal] [word-break:normal] dark:text-zinc-300 md:text-[14px]",
+              notesLayout?.className,
+            )}
+            dir={notesLayout?.dir}
+          >
+            {notesToShow}
+          </p>
+        ) : null}
+        {categoryLabel ? (
+          <p className="mt-1 truncate text-[12px] font-semibold text-zinc-600 dark:text-zinc-400 md:mt-1.5 md:w-fit md:max-w-full md:rounded-full md:bg-zinc-100 md:px-2.5 md:py-1 md:font-semibold md:text-zinc-700 dark:md:bg-zinc-800 dark:md:text-zinc-300">
+            {categoryLabel}
+          </p>
+        ) : null}
+        <p className="mt-0.5 truncate text-[12px] font-medium text-zinc-500 dark:text-zinc-400 md:text-[13px]">
+          {[locationLine, timeAgo].filter(Boolean).join(" · ")}
+        </p>
+      </div>
+
+      <div className="relative flex shrink-0 items-end self-end pb-2.5 pe-0.5 md:mx-4 md:mb-3.5 md:mt-2 md:items-center md:justify-end md:self-stretch md:p-0">
+        <button
+          type="button"
+          aria-label="Offer options"
+          aria-expanded={menuOpen}
+          onClick={(event) => {
+            event.stopPropagation();
+            onToggleMenu();
+          }}
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-zinc-200/90 bg-zinc-50 text-zinc-700 transition hover:bg-zinc-100 active:scale-[0.96] dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+        >
+          <MoreHorizontal className="h-4 w-4" aria-hidden />
+        </button>
+        {menuOpen ? (
+          <div
+            onClick={(event) => event.stopPropagation()}
+            className="absolute bottom-full end-0 z-30 mb-1.5 w-44 overflow-hidden rounded-2xl border border-zinc-200/90 bg-white p-1.5 shadow-xl dark:border-zinc-700 dark:bg-zinc-900"
+          >
+            <button
+              type="button"
+              onClick={onShare}
+              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            >
+              <Share2 className="h-3.5 w-3.5 shrink-0" />
+              Share
+            </button>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 export function DiscoverHomeOffersForYou({
   className,
   categoryFilter = "all",
@@ -128,6 +389,8 @@ export function DiscoverHomeOffersForYou({
   const { openGuestAuthPrompt } = useGuestAuthPrompt();
   const { user, profile } = useAuth();
   const [savingOfferId, setSavingOfferId] = useState<string | null>(null);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [shareModal, setShareModal] = useState<ShareLinkModalData | null>(null);
   const localCarouselRef = useRef<HTMLDivElement>(null);
   const carouselRef = carouselRefProp ?? localCarouselRef;
   const isAdmin = profile?.is_admin === true;
@@ -140,7 +403,7 @@ export function DiscoverHomeOffersForYou({
     staleTime: 30_000,
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("profile_post_likes")
+        .from("profile_post_favorites")
         .select("post_id")
         .eq("user_id", user!.id);
       if (error) throw error;
@@ -158,14 +421,14 @@ export function DiscoverHomeOffersForYou({
     try {
       if (saved) {
         const { error } = await supabase
-          .from("profile_post_likes")
+          .from("profile_post_favorites")
           .delete()
           .eq("user_id", user.id)
           .eq("post_id", offerId);
         if (error) throw error;
       } else {
         const { error } = await supabase
-          .from("profile_post_likes")
+          .from("profile_post_favorites")
           .insert({ user_id: user.id, post_id: offerId });
         if (error) throw error;
       }
@@ -191,12 +454,14 @@ export function DiscoverHomeOffersForYou({
     }
   };
 
+  const viewerLocale = i18n.language;
   const { data: offers = [], isLoading } = useQuery({
     queryKey: queryKeys.discoverOffersForYou(
       excludeUserId,
       offerLimit,
       categoryFilter,
       otherSubFilter,
+      viewerLocale,
     ),
     queryFn: () =>
       fetchDiscoverOffersForYou(
@@ -204,14 +469,15 @@ export function DiscoverHomeOffersForYou({
         offerLimit,
         categoryFilter,
         otherSubFilter,
+        viewerLocale,
       ),
     staleTime: 60_000,
   });
 
   const needFallback = fallbackToAllWhenEmpty && !isLoading && offers.length === 0;
   const { data: fallbackOffers = [], isLoading: fallbackLoading } = useQuery({
-    queryKey: queryKeys.discoverOffersForYou(excludeUserId, 20, "all", null),
-    queryFn: () => fetchDiscoverOffersForYou(excludeUserId, 20, "all", null),
+    queryKey: queryKeys.discoverOffersForYou(excludeUserId, 20, "all", null, viewerLocale),
+    queryFn: () => fetchDiscoverOffersForYou(excludeUserId, 20, "all", null, viewerLocale),
     staleTime: 60_000,
     enabled: needFallback,
   });
@@ -300,6 +566,44 @@ export function DiscoverHomeOffersForYou({
 
   const openOffer = (postId: string) => {
     navigate(isolatedOfferPostPath(postId));
+  };
+
+  const handleShareOffer = async (offer: (typeof sortedOffers)[number]) => {
+    const payload = buildProfilePostSharePayloadSync({
+      postId: offer.id,
+      authorName: offer.authorName,
+      caption: offer.caption,
+      title: offer.title,
+      body: offer.caption,
+    });
+    let sharedViaNative = false;
+    if (isTouchMobileShareEnvironment()) {
+      const native = await shareViaNativeSheet(payload);
+      if (native === "cancelled") return;
+      sharedViaNative = native === "shared";
+    }
+    if (!sharedViaNative) {
+      const copied = await copyTextToClipboard(payload.url);
+      setShareModal({
+        ...payload,
+        autoCopied: copied,
+        preview: {
+          imageUrl:
+            offer.imageUrl ||
+            categoryIllustrationSrc(offer.categoryId, offer.customCategory),
+          eyebrow: t("share.offerEyebrow", { defaultValue: "Offer" }),
+          title: offer.title,
+          subtitle: offer.caption,
+        },
+      });
+      if (copied) {
+        addToast({
+          title: "Link copied",
+          description: "Paste anywhere to share this offer.",
+          variant: "success",
+        });
+      }
+    }
   };
 
   const isLanding = variant === "landing";
@@ -417,169 +721,41 @@ export function DiscoverHomeOffersForYou({
               : "grid grid-cols-1 items-stretch gap-5 md:grid-cols-3 md:gap-x-5 md:gap-y-6 xl:grid-cols-4 min-[1440px]:grid-cols-5"
           }
         >
-          {sortedOffers.map((offer) => {
-            const postMediaUrl = trimUrl(offer.imageUrl);
-            const authorPhotoUrl = trimUrl(offer.authorPhotoUrl);
-            // Prefer post media; otherwise use the same category illustration as the home filter row.
-            const listingImageUrl =
-              postMediaUrl ||
-              categoryIllustrationSrc(offer.categoryId, offer.customCategory);
-            const viewerLat = viewerLocation?.lat;
-            const viewerLng = viewerLocation?.lng;
-            const hasCoords =
-              offer.locationLat != null &&
-              offer.locationLng != null &&
-              typeof viewerLat === "number" &&
-              typeof viewerLng === "number" &&
-              Number.isFinite(viewerLat) &&
-              Number.isFinite(viewerLng);
-            const km = hasCoords
-              ? haversineDistanceKm(viewerLat, viewerLng, offer.locationLat!, offer.locationLng!)
-              : null;
-            const localizedLocation = feedLocationDisplayLabel(
-              t,
-              listingCityPart(offer.locationLabel),
-            );
-            const freeTextTitle = offer.caption?.trim() || "";
-            const offerTitle = (
-              freeTextTitle ||
-              localizedListingTitle(t, {
-                kind: "offer",
-                categoryLabel: feedCategoryLabel(t, offer.categoryId, offer.customCategory),
-                location: localizedLocation,
-              }) ||
-              offer.title
-            ).replace(/\s+/g, " ").trim();
-            const locationLine = localizedLocation
-              ? km != null
-                ? t("discover.offerLocationFromYou", {
-                    location: localizedLocation,
-                    km: km.toFixed(1),
-                  })
-                : localizedLocation
-              : null;
-            const categoryLabel = feedCategoryLabel(t, offer.categoryId, offer.customCategory);
-            const timeAgo = formatDistanceToNow(new Date(offer.createdAt), {
-              addSuffix: true,
-              locale: dateFnsLocaleFor(i18n.language),
-            });
-
-            return (
-              <div
-                key={offer.id}
-                role="button"
-                tabIndex={0}
-                onClick={() => openOffer(offer.id)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    openOffer(offer.id);
-                  }
-                }}
-                className={cn(
-                  "group flex h-[10rem] w-full cursor-pointer items-stretch gap-2.5 overflow-hidden rounded-[20px] p-0 pe-2 text-left md:h-auto md:flex-col md:gap-0 md:self-stretch md:pe-0",
-                  layout === "carousel" &&
-                    (isLanding
-                      ? "!h-auto !flex-col !gap-0 !pe-0 w-[16.75rem] shrink-0 snap-start sm:w-[18.5rem] md:!w-[20rem] lg:!w-[21.5rem]"
-                      : "!h-auto !flex-col !gap-0 !pe-0 w-[230px] shrink-0 snap-start md:w-[calc((100%-32px)/3)] lg:w-[calc((100%-48px)/4)]"),
-                  isLanding
-                    ? "bg-white shadow-[0_12px_32px_-18px_rgba(24,24,27,0.28)] outline-none transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_18px_40px_-20px_rgba(24,24,27,0.35)] active:opacity-90 dark:bg-[#1d1f21] dark:shadow-none"
-                    : "bg-white shadow-[0_5px_20px_rgba(15,23,42,0.08)] outline-none transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_26px_rgba(15,23,42,0.12)] active:opacity-80 dark:bg-[#1d1f21] dark:shadow-none",
-                  "focus-visible:ring-2 focus-visible:ring-orange-500/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-                )}
-              >
-                <div
-                  className={cn(
-                    "relative shrink-0 overflow-hidden bg-zinc-200 dark:bg-zinc-800",
-                    layout === "carousel"
-                      ? "aspect-[4/3] w-full"
-                      : "w-[9.25rem] self-stretch md:aspect-[4/3] md:w-full md:self-auto",
-                  )}
-                >
-                  <img
-                    src={listingImageUrl}
-                    alt=""
-                    className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-500 md:group-hover:scale-[1.04]"
-                    loading="lazy"
-                    decoding="async"
-                  />
-                  <ListingImageSaveButton
-                    saved={savedOfferIds.has(offer.id)}
-                    busy={savingOfferId === offer.id}
-                    label={savedOfferIds.has(offer.id) ? "Remove from saved" : "Save offer"}
-                    onToggle={() => void toggleOfferSave(offer.id)}
-                  />
-                  {offer.budgetLabel ? (
-                    <span className="absolute bottom-2.5 end-2.5 z-[2] hidden md:inline-flex">
-                      <span className="inline-flex rounded-full bg-orange-600 px-3.5 py-1.5 text-[16px] font-bold leading-none text-white shadow-md">
-                        {offer.budgetLabel}
-                      </span>
-                    </span>
-                  ) : null}
-                </div>
-
-                <div
-                  className={cn(
-                    "flex min-h-0 min-w-0 flex-col",
-                    layout === "carousel"
-                      ? "w-full justify-start px-3.5 pb-3.5 pt-2.5"
-                      : "w-0 flex-1 basis-0 justify-center md:h-auto md:w-full md:min-h-fit md:flex-none md:basis-auto md:justify-start md:px-4 md:pb-4 md:pt-2.5",
-                  )}
-                >
-                  <span className="mb-1 flex min-w-0 items-center gap-1.5">
-                    <Avatar className="h-6 w-6 md:h-7 md:w-7">
-                      <AvatarImage src={authorPhotoUrl ?? undefined} alt="" />
-                      <AvatarFallback className="text-[10px] font-bold">
-                        {listingNameInitials(offer.authorName)}
-                      </AvatarFallback>
-                    </Avatar>
-                    <span className="min-w-0 truncate text-[12px] font-semibold text-zinc-800 dark:text-zinc-100 md:text-[13px]">
-                      {offer.authorName}
-                    </span>
-                    {offer.authorVerified ? (
-                      <BadgeCheck
-                        className="h-3.5 w-3.5 shrink-0"
-                        fill="#0ea5e9"
-                        color="#ffffff"
-                        aria-label="Verified"
-                      />
-                    ) : null}
-                    {offer.authorRating != null && offer.authorRating > 0 ? (
-                      <span className="ms-auto inline-flex shrink-0 items-center gap-0.5 text-[12px] font-bold leading-none text-zinc-900 dark:text-zinc-100 md:text-[13px]">
-                        <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" aria-hidden />
-                        {offer.authorRating.toFixed(1)}
-                        <span className="font-semibold text-zinc-500">
-                          ({offer.authorRatingCount ?? 0})
-                        </span>
-                      </span>
-                    ) : null}
-                  </span>
-                  <p className="mt-0.5 line-clamp-2 w-full break-normal text-[15px] font-bold leading-snug text-zinc-900 [overflow-wrap:normal] [word-break:normal] dark:text-white md:text-[16px]">
-                    {offerTitle}
-                  </p>
-                  {categoryLabel ? (
-                    <p className="mt-1 truncate text-[12px] font-semibold text-zinc-600 dark:text-zinc-400 md:mt-1.5 md:w-fit md:max-w-full md:rounded-full md:bg-zinc-100 md:px-2.5 md:py-1 md:font-semibold md:text-zinc-700 dark:md:bg-zinc-800 dark:md:text-zinc-300">
-                      {categoryLabel}
-                    </p>
-                  ) : null}
-                  <p className="mt-0.5 truncate text-[12px] font-medium text-zinc-500 dark:text-zinc-400 md:text-[13px]">
-                    {[locationLine, timeAgo].filter(Boolean).join(" · ")}
-                  </p>
-                </div>
-
-                {layout === "carousel" ? null : (
-                <ChevronRight
-                  className="h-6 w-6 shrink-0 self-center text-zinc-300 rtl-flip-icon dark:text-zinc-600 sm:h-5 sm:w-5 md:hidden"
-                  strokeWidth={2}
-                  aria-hidden
-                />
-                )}
-              </div>
-            );
-          })}
+          {sortedOffers.map((offer) => (
+            <DiscoverNearbyOfferCard
+              key={offer.id}
+              offer={offer}
+              layout={layout}
+              isLanding={isLanding}
+              viewerLocation={viewerLocation}
+              saved={savedOfferIds.has(offer.id)}
+              saveBusy={savingOfferId === offer.id}
+              onToggleSave={() => void toggleOfferSave(offer.id)}
+              menuOpen={openMenuId === offer.id}
+              onToggleMenu={() =>
+                setOpenMenuId((current) => (current === offer.id ? null : offer.id))
+              }
+              onOpen={() => openOffer(offer.id)}
+              onShare={() => {
+                setOpenMenuId(null);
+                void handleShareOffer(offer);
+              }}
+            />
+          ))}
         </div>
         </div>
       )}
+      <ShareLinkModal
+        open={Boolean(shareModal)}
+        onOpenChange={(open) => {
+          if (!open) setShareModal(null);
+        }}
+        url={shareModal?.url ?? ""}
+        title={shareModal?.title ?? ""}
+        text={shareModal?.text ?? ""}
+        autoCopied={shareModal?.autoCopied ?? false}
+        preview={shareModal?.preview}
+      />
     </section>
   );
 }

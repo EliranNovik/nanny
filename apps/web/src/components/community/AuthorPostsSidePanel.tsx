@@ -10,6 +10,7 @@ import {
   categoryIllustrationSrc,
   helpCategoryIdFromServiceDetails,
 } from "@/lib/discoverCategoryTileIcons";
+import { canonicalJobServiceType } from "@/lib/serviceCategories";
 import { jobRequestImageUrls } from "@/lib/openHelpRequestFeedPost";
 import { publicProfileMediaPublicUrl } from "@/lib/publicProfileMedia";
 import { supabase } from "@/lib/supabase";
@@ -123,16 +124,20 @@ function requestThumb(row: DiscoverOpenHelpRequestRow): {
   isCategoryImage: boolean;
 } {
   const details = detailsRecord(row.service_details);
+  const categoryId = canonicalJobServiceType(row.service_type, details);
   const subcategory = otherSubcategoryId(
     helpCategoryIdFromServiceDetails(details),
     row.service_type,
   );
   const fromImages = details ? jobRequestImageUrls(details)[0] : null;
   if (fromImages) return { url: fromImages, isCategoryImage: false };
+  if (categoryId && categoryId !== "other_help") {
+    return { url: categoryIllustrationSrc(categoryId), isCategoryImage: true };
+  }
   if (subcategory) {
     return { url: categoryIllustrationSrc(subcategory), isCategoryImage: true };
   }
-  return { url: categoryIllustrationSrc(row.service_type), isCategoryImage: true };
+  return { url: categoryIllustrationSrc(categoryId || row.service_type), isCategoryImage: true };
 }
 
 export function AuthorPostsSidePanel({

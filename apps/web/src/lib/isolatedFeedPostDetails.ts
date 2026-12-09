@@ -302,14 +302,23 @@ export function isolatedFeedDetailRows(input: {
         ? `₪${metadata.budget} ${rateTypeLabel}`
         : `₪${metadata.budget}`,
     });
-  } else if (postTypeId === "offer_service" && metadata?.rate != null && metadata.rate !== "") {
-    push({
-      key: "rate",
-      kind: "rate",
-      value: rateTypeLabel
-        ? `₪${metadata.rate} ${rateTypeLabel}`
-        : `₪${metadata.rate}`,
-    });
+  } else if (postTypeId === "offer_service") {
+    const rateRaw = metadata?.rate ?? metadata?.hourly_rate ?? metadata?.budget;
+    const rateNumber =
+      typeof rateRaw === "number"
+        ? rateRaw
+        : typeof rateRaw === "string" && rateRaw.trim()
+          ? Number(rateRaw)
+          : NaN;
+    if (Number.isFinite(rateNumber) && rateNumber > 0) {
+      push({
+        key: "rate",
+        kind: "rate",
+        value: rateTypeLabel
+          ? `₪${rateNumber} ${rateTypeLabel}`
+          : `₪${rateNumber}`,
+      });
+    }
   }
 
   const notes = asTrimmedString(row?.notes);

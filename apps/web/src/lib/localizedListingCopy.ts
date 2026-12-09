@@ -20,10 +20,6 @@ const WHEN_I18N_KEYS: Record<string, string> = {
   this_week: "feed.filters.whenThisWeek",
 };
 
-const WHEN_FALLBACK_LABELS: Record<string, string> = {
-  not_sure: "I am flexible",
-};
-
 const REQUEST_LOOKING_KEYS = new Set([
   "cleaning",
   "cooking",
@@ -40,10 +36,12 @@ export function listingWhenLabel(
   customWhen?: string | null,
 ): string {
   if (!timeframe?.trim()) return "";
+  // “I’m flexible” is a badge, not a word jammed into auto titles.
+  if (timeframe === "not_sure") return "";
   if (timeframe === "custom") return customWhen?.trim() || "";
   const key = WHEN_I18N_KEYS[timeframe];
   if (key) return t(key);
-  return WHEN_FALLBACK_LABELS[timeframe] ?? timeframe.replace(/_/g, " ");
+  return timeframe.replace(/_/g, " ");
 }
 
 export function listingCityPart(location?: string | null): string {
@@ -144,6 +142,8 @@ export function localizedListingBody(t: TFunction, input: ListingCopyInput): str
 export function joinListingLeadAndNotes(lead: string, notes?: string | null): string {
   const head = lead.trim();
   const tail = notes?.trim() ?? "";
-  if (head && tail) return `${head} ${tail}`;
-  return head || tail;
+  // Prefer the author's own text. Auto lead ("I'm offering … in Jerusalem.")
+  // is only a fallback when they did not write a caption.
+  if (tail) return tail;
+  return head;
 }
