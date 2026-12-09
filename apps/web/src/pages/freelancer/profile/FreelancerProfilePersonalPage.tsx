@@ -65,7 +65,7 @@ export default function FreelancerProfilePersonalPage() {
     if (ok) setEditing(false);
   }
 
-  const dash = (v: string) => (v.trim() ? v : "—");
+  const dash = (v: string) => (v.trim() ? v : "Not added");
 
   const initials =
     ctx.fullName

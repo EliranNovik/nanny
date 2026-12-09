@@ -11,7 +11,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { PanelRightClose, PanelRightOpen, Search, SlidersHorizontal, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { debugProfilePostDeepLink } from "@/lib/profilePostDeepLinkDebug";
-import { parseProfilePostShareId } from "@/lib/profilePostShare";
+import { isolatedOfferPostPath, parseProfilePostShareId } from "@/lib/profilePostShare";
 import { parseJobRequestShareId } from "@/lib/jobRequestShare";
 import { LandingSiteHeader } from "@/components/LandingSiteHeader";
 import { GuestCommunityFeedAside } from "@/components/GuestCommunityFeedAside";
@@ -995,10 +995,14 @@ export default function GlobalPostsPage() {
             setComposeInitialPostTypeId(null);
             setComposeInitialCategory(null);
           }}
-          onPosted={(postId) => {
+          onPosted={(postId, postTypeId) => {
             setComposeOpen(false);
             setComposeInitialPostTypeId(null);
             setComposeInitialCategory(null);
+            if (postTypeId === "offer_service" && postId) {
+              navigate(isolatedOfferPostPath(postId));
+              return;
+            }
             setPostTypeFilter("all");
             setCommentedFilterActive(false);
             setAcceptedFilterActive(false);

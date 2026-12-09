@@ -615,7 +615,31 @@
       "tapToChange": "Appuyer pour changer",
       "panelTitle": "En quoi pouvez-vous aider ?",
       "popular": "Populaires",
-      "moreHelp": "Plus d'aide"
+      "moreHelp": "Plus d'aide",
+      "chipsHint": "En quoi pouvez-vous aider ?",
+      "availabilityLabel": "Quand êtes-vous disponible ?",
+      "photoNudge": "Une vraie photo aide les gens à vous faire confiance",
+      "days": {
+        "sun": "Dim",
+        "mon": "Lun",
+        "tue": "Mar",
+        "wed": "Mer",
+        "thu": "Jeu",
+        "fri": "Ven",
+        "sat": "Sam"
+      },
+      "windows": {
+        "mornings": "Matin",
+        "afternoons": "Après-midi",
+        "evenings": "Soir",
+        "overnight": "Nuit",
+        "weekends": "Week-end",
+        "flexible": "Flexible"
+      }
+    },
+    "searchCity": "Rechercher une ville",
+    "toast": {
+      "offerLive": "Votre offre est en ligne"
     },
     "event": {
       "nameLabel": "Nom de l'événement",
@@ -643,6 +667,18 @@
       "helpersMin": "Le nombre d'aides doit être d'au moins 1",
       "enterTitle": "Veuillez saisir un titre pour votre publication",
       "addCaptionOrMedia": "Ajoutez un texte ou un média"
+    }
+  },
+  "offerPost": {
+    "shareBanner": "Partagez votre offre pour recevoir votre premier message",
+    "share": "Partager",
+    "addPhoto": "Ajouter une photo",
+    "edit": "Modifier",
+    "checklistTitle": "Renforcez votre offre",
+    "checklist": {
+      "photo": "Ajoutez une vraie photo",
+      "availability": "Ajoutez vos disponibilités",
+      "verify": "Faites vérifier votre compte"
     }
   },
   "discoverHome": {
@@ -1452,5 +1488,13 @@
       "chat": "Messagerie directe rapide",
       "community": "Une communauté durable"
     }
+  },
+  "incomingRequestToast": {
+    "badge": "Nouvelle demande",
+    "decline": "Refuser",
+    "accept": "Accepter",
+    "ignore": "Ignorer",
+    "someoneNearby": "Quelqu'un à proximité",
+    "fallbackAbout": "Nouvelle demande d'aide près de vous"
   }
 }

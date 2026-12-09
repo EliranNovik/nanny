@@ -631,7 +631,31 @@
       "tapToChange": "Tap to change",
       "panelTitle": "What can you help with?",
       "popular": "Popular",
-      "moreHelp": "More help"
+      "moreHelp": "More help",
+      "chipsHint": "What can you help with?",
+      "availabilityLabel": "When are you available?",
+      "photoNudge": "A real photo helps people trust you",
+      "days": {
+        "sun": "Sun",
+        "mon": "Mon",
+        "tue": "Tue",
+        "wed": "Wed",
+        "thu": "Thu",
+        "fri": "Fri",
+        "sat": "Sat"
+      },
+      "windows": {
+        "mornings": "Mornings",
+        "afternoons": "Afternoons",
+        "evenings": "Evenings",
+        "overnight": "Overnight",
+        "weekends": "Weekends",
+        "flexible": "Flexible"
+      }
+    },
+    "searchCity": "Search for a city",
+    "toast": {
+      "offerLive": "Your offer is live"
     },
     "event": {
       "nameLabel": "Event Name",
@@ -659,6 +683,18 @@
       "helpersMin": "Helpers needed must be at least 1",
       "enterTitle": "Please enter a title for your post",
       "addCaptionOrMedia": "Add a caption or media"
+    }
+  },
+  "offerPost": {
+    "shareBanner": "Share your offer to get your first message",
+    "share": "Share",
+    "addPhoto": "Add photo",
+    "edit": "Edit",
+    "checklistTitle": "Make it stronger",
+    "checklist": {
+      "photo": "Add a real photo",
+      "availability": "Add when you’re available",
+      "verify": "Get verified"
     }
   },
   "discoverHome": {
@@ -1478,5 +1514,13 @@
       "chat": "Fast direct chat",
       "community": "Community that lasts"
     }
+  },
+  "incomingRequestToast": {
+    "badge": "New request",
+    "decline": "Decline",
+    "accept": "Accept",
+    "ignore": "Ignore",
+    "someoneNearby": "Someone nearby",
+    "fallbackAbout": "New help request near you"
   }
 }

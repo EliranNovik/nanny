@@ -40,6 +40,8 @@ import {
   Phone,
   Star,
   UsersRound,
+  Pencil,
+  Share2,
 } from "lucide-react";
 import { WhatsAppIcon, TelegramIcon } from "@/components/BrandIcons";
 import { getTelegramLink, getWhatsAppLink } from "@/lib/socialContactLinks";
@@ -62,6 +64,7 @@ import {
   OfferCategorySidePanel,
   offerCategoryDisplay,
 } from "@/components/compose/OfferCategorySidePanel";
+import { OfferComposeFields } from "@/components/compose/OfferComposeFields";
 import { cn, noFieldSpinnerClass } from "@/lib/utils";
 import {
   mobileSheetSafePaddingBottom,
@@ -221,6 +224,7 @@ import {
   listingUserNotes,
   listingWhenLabel,
   localizedListingBody,
+  localizedListingTitle,
 } from "@/lib/localizedListingCopy";
 import {
   REQUEST_HELP_WHEN_OPTIONS,
@@ -233,6 +237,14 @@ import { isJobOpenForDiscoverListing } from "@/lib/discoverOpenJobStatuses";
 import {
   isolatedFeedDetailRows,
 } from "@/lib/isolatedFeedPostDetails";
+import { requestHelpSuggestionTitle } from "@/lib/requestHelpSuggestionDisplay";
+import type { FollowUpAnswers } from "@/lib/createJobRequestSubmit";
+import {
+  EMPTY_OFFER_AVAILABILITY,
+  formatOfferAvailability,
+  serializeOfferAvailability,
+  type OfferAvailability,
+} from "@/lib/offerAvailability";
 import type { DiscoverOpenHelpRequestRow } from "@/hooks/data/useDiscoverOpenHelpRequests";
 import {
   requestPostAccentTextClass,
@@ -1601,7 +1613,7 @@ export function ComposeModal({
 }: {
   open: boolean;
   onClose: () => void;
-  onPosted: (postId?: string) => void;
+  onPosted: (postId?: string, postTypeId?: string) => void;
   authorProfile: ProfileSnippet;
   initialPostTypeId?: string | null;
   initialServiceCategory?: string | null;
@@ -1648,6 +1660,11 @@ export function ComposeModal({
   const [offerCategoryPanelOpen, setOfferCategoryPanelOpen] = useState(false);
   const [offerRate, setOfferRate] = useState("");
   const [offerRateType, setOfferRateType] = useState<"per_hour" | "fixed">("per_hour");
+  const [offerSuggestionSlugs, setOfferSuggestionSlugs] = useState<string[]>([]);
+  const [offerFollowUp, setOfferFollowUp] = useState<FollowUpAnswers>({});
+  const [offerAvailability, setOfferAvailability] = useState<OfferAvailability>(
+    EMPTY_OFFER_AVAILABILITY,
+  );
 
   const [eventName, setEventName] = useState("");
   const [eventDate, setEventDate] = useState<Date | null>(null);
@@ -1673,6 +1690,9 @@ export function ComposeModal({
         setOfferServiceCategory(next);
         setCustomCategory(nextCustom);
         if (nextCustom !== OTHER_CATEGORY_CUSTOM_VALUE) setCustomCategoryText("");
+        setOfferSuggestionSlugs([]);
+        setOfferFollowUp({});
+        setOfferAvailability(EMPTY_OFFER_AVAILABILITY);
       }}
     />
   );
@@ -1782,6 +1802,9 @@ export function ComposeModal({
     setOfferCategoryPanelOpen(false);
     setOfferRate("");
     setOfferRateType("per_hour");
+    setOfferSuggestionSlugs([]);
+    setOfferFollowUp({});
+    setOfferAvailability(EMPTY_OFFER_AVAILABILITY);
     setEventName("");
     setEventDate(null);
     setEventTime("");
@@ -2074,6 +2097,13 @@ export function ComposeModal({
           location_lng: offerIsPickup ? pickupFrom.lng : postLocation.lng,
           rate: offerRate ? Number(offerRate) : null,
           rate_type: offerRateType,
+          ...(offerSuggestionSlugs.length > 0
+            ? { suggestion_slugs: offerSuggestionSlugs }
+            : {}),
+          ...(Object.keys(offerFollowUp).length > 0 ? { follow_up: offerFollowUp } : {}),
+          ...(serializeOfferAvailability(offerAvailability)
+            ? { availability: serializeOfferAvailability(offerAvailability) }
+            : {}),
           ...(savedCustomCategory ? { custom_category: savedCustomCategory } : {}),
           ...pickupMeta,
         };
@@ -2220,9 +2250,15 @@ export function ComposeModal({
         );
       }
 
-      addToast({ title: "Post shared!", variant: "success" });
+      addToast({
+        title:
+          selectedPostTypeId === "offer_service"
+            ? t("composePost.toast.offerLive", { defaultValue: "Your offer is live" })
+            : "Post shared!",
+        variant: "success",
+      });
       reset();
-      onPosted(insertedProfilePostId ?? undefined);
+      onPosted(insertedProfilePostId ?? undefined, selectedPostTypeId ?? undefined);
       onClose();
     } catch (e) {
       console.error("[ComposeModal] submit", e);
@@ -2374,6 +2410,7 @@ export function ComposeModal({
           <span className="text-[14px] font-semibold">{t("composePost.dropMedia")}</span>
         </button>
       ) : !wideMediaDrop && composeMedia.length === 0 ? (
+        <div className="flex items-center gap-3">
         <button
           type="button"
           onClick={() => mediaInputRef.current?.click()}
@@ -2383,6 +2420,14 @@ export function ComposeModal({
         >
           <Plus className="h-6 w-6" strokeWidth={2.5} />
         </button>
+        {selectedPostTypeId === "offer_service" ? (
+          <p className="max-w-[14rem] text-[12px] font-medium leading-snug text-emerald-700 dark:text-emerald-300">
+            {t("composePost.offerService.photoNudge", {
+              defaultValue: "A real photo helps people trust you",
+            })}
+          </p>
+        ) : null}
+        </div>
       ) : null}
     </div>
   );
@@ -2442,6 +2487,14 @@ export function ComposeModal({
             ) : (
               <video src={composeMedia[0].previewUrl} className="h-full w-full object-cover" muted playsInline />
             )}
+            {selectedPostTypeId === "offer_service" && offerRate ? (
+              <span className="absolute left-2 top-2 rounded-full bg-emerald-600 px-2.5 py-1 text-[11px] font-black text-white shadow-sm">
+                ₪{offerRate}{" "}
+                <span className="font-semibold opacity-90">
+                  {feedRateTypeLabel(t, offerRateType)}
+                </span>
+              </span>
+            ) : null}
             {composeMedia.length > 1 ? (
               <div className="absolute bottom-2 right-2 flex items-end">
                 {composeMedia.slice(1, 4).map((item, i) => (
@@ -2471,12 +2524,32 @@ export function ComposeModal({
         ) : null}
 
         {(() => {
+          const offerChipTitle =
+            selectedPostTypeId === "offer_service"
+              ? requestHelpSuggestionTitle(
+                  offerServiceCategory === "other_help"
+                    ? resolvedCustomCategory
+                    : offerServiceCategory,
+                  {
+                    suggestion_slugs: offerSuggestionSlugs,
+                    follow_up: offerFollowUp,
+                  },
+                )
+              : null;
           const previewTitle =
             selectedPostTypeId === "community"
               ? communityTitle.trim()
               : selectedPostTypeId === "event"
                 ? eventName.trim()
-                : "";
+                : selectedPostTypeId === "offer_service"
+                  ? localizedListingTitle(t, {
+                      kind: "offer",
+                      categoryLabel:
+                        offerChipTitle ||
+                        feedCategoryLabel(t, offerServiceCategory, resolvedCustomCategory),
+                      location: listingCityPart(postLocation.address),
+                    })
+                  : "";
           if (!previewTitle && !caption.trim()) return null;
           return (
             <div>
@@ -2594,8 +2667,14 @@ export function ComposeModal({
                         <span>{feedLocationDisplayLabel(t, postLocation.address)}</span>
                       </div>
                     ) : null}
+                    {formatOfferAvailability(offerAvailability) ? (
+                      <div className="flex items-center gap-1.5 text-foreground font-bold">
+                        <Clock className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                        <span>{formatOfferAvailability(offerAvailability)}</span>
+                      </div>
+                    ) : null}
                   </div>
-                  {offerRate && (
+                  {offerRate ? (
                     <div className="flex items-center gap-1.5 pt-1 border-t border-zinc-200/50 dark:border-zinc-800/50 text-xs font-black text-emerald-600 dark:text-emerald-400">
                       <Coins className="h-3.5 w-3.5 shrink-0" />
                       <span>₪{offerRate}</span>
@@ -2603,7 +2682,7 @@ export function ComposeModal({
                         {feedRateTypeLabel(t, offerRateType)}
                       </span>
                     </div>
-                  )}
+                  ) : null}
                 </>
               )}
 
@@ -3031,60 +3110,33 @@ export function ComposeModal({
                       );
                     })()}
 
-                    {offerServiceCategory === "pickup_delivery" ? (
-                      <DualLocationPicker
-                        fromLabel={t("createJob.pickup.fromLabel")}
-                        toLabel={t("createJob.pickup.toLabel")}
-                        fromPlaceholder={t("createJob.pickup.fromPlaceholder")}
-                        toPlaceholder={t("createJob.pickup.toPlaceholder")}
-                        fromValue={pickupFrom}
-                        toValue={pickupTo}
-                        onFromChange={setPickupFrom}
-                        onToChange={setPickupTo}
+                    {offerServiceCategory ? (
+                      <OfferComposeFields
+                        categoryId={offerServiceCategory}
+                        otherType={
+                          offerServiceCategory === "other_help"
+                            ? resolvedCustomCategory
+                            : null
+                        }
+                        suggestionSlugs={offerSuggestionSlugs}
+                        onSuggestionSlugsChange={setOfferSuggestionSlugs}
+                        followUp={offerFollowUp}
+                        onFollowUpChange={setOfferFollowUp}
+                        availability={offerAvailability}
+                        onAvailabilityChange={setOfferAvailability}
+                        location={postLocation}
+                        onLocationChange={setPostLocation}
+                        pickupFrom={pickupFrom}
+                        pickupTo={pickupTo}
+                        onPickupFromChange={setPickupFrom}
+                        onPickupToChange={setPickupTo}
+                        rate={offerRate}
+                        onRateChange={setOfferRate}
+                        rateType={offerRateType}
+                        onRateTypeChange={setOfferRateType}
+                        submitting={submitting}
                       />
-                    ) : (
-                      <LocationPicker
-                        label={t("composePost.location")}
-                        labelClassName="text-[13px] font-bold text-foreground"
-                        inputClassName="h-12 rounded-xl border-input bg-muted/40 text-sm font-medium dark:bg-zinc-800/60"
-                        placeholder={t("composePost.searchPlace")}
-                        value={postLocation}
-                        onChange={setPostLocation}
-                        requireSelection
-                      />
-                    )}
-
-                    {/* Rate */}
-                    <div className="space-y-1.5">
-                      <label className="text-[13px] font-bold text-foreground">{t("composePost.rateOptional")}</label>
-                      <div className="flex gap-2">
-                        <div className="relative flex-1">
-                          <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-muted-foreground pointer-events-none">₪</span>
-                          <input
-                            type="number"
-                            placeholder="200"
-                            value={offerRate}
-                            onChange={(e) => setOfferRate(e.target.value)}
-                            className={cn(
-                              "w-full h-12 rounded-xl border border-input bg-muted/40 pl-8 pr-4 text-sm outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20 font-medium text-foreground dark:bg-zinc-800/60",
-                              noFieldSpinnerClass,
-                            )}
-                            disabled={submitting}
-                          />
-                        </div>
-                        <div className="relative w-36">
-                          <select
-                            value={offerRateType}
-                            onChange={(e) => setOfferRateType(e.target.value as any)}
-                            className="w-full h-12 rounded-xl border border-input bg-muted/40 px-3.5 text-sm outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20 appearance-none font-medium text-foreground dark:bg-zinc-800/60"
-                            disabled={submitting}
-                          >
-                            <option value="per_hour">{t("feed.budget.perHour")}</option>
-                            <option value="fixed">{t("feed.budget.fixedPrice")}</option>
-                          </select>
-                        </div>
-                      </div>
-                    </div>
+                    ) : null}
                   </>
                 )}
 
@@ -4503,6 +4555,8 @@ function PostCard({
     [post, t],
   );
   const postTypeId = feedPostTypeId(post);
+  const isOwnOfferPost =
+    postTypeId === "offer_service" && post.author_id === currentUserId;
   const rawMediaUrl = post.storage_path
     ? publicProfileMediaPublicUrl(post.storage_path)
     : null;
@@ -4961,6 +5015,10 @@ function PostCard({
 
   async function handlePrimaryFeedAction(e: React.MouseEvent) {
     e.stopPropagation();
+    if (isolateFocusedPost && isOwnOfferPost) {
+      openEditPostPage();
+      return;
+    }
     if (
       linkedJobRequestId &&
       currentUserId === post.author_id
@@ -5423,6 +5481,9 @@ function PostCard({
           ? "Pending confirmation"
           : t("feed.accept", { defaultValue: "Accept" });
       }
+      if (isolateFocusedPost && isOwnOfferPost) {
+        return t("offerPost.edit", { defaultValue: "Edit" });
+      }
       return globalFeedCtaLabel(t, {
         isJobRequest,
         jobAcceptedAt,
@@ -5439,6 +5500,7 @@ function PostCard({
       isolateFocusedPost,
       isJobRequest,
       isOwnEventPost,
+      isOwnOfferPost,
       jobAcceptedAt,
       linkedJobRequestId,
       post.author_id,
@@ -5501,6 +5563,7 @@ function PostCard({
     frequency: "Frequency",
     budget: "Budget",
     rate: "Rate",
+    availability: "Availability",
     people: "People",
     kids: "Children",
     task: "Task",
@@ -6120,7 +6183,8 @@ function PostCard({
     (post.source === "post" &&
       post.post_types &&
       post.post_types.id !== "community" &&
-      post.post_types.id !== "request_help"));
+      post.post_types.id !== "request_help" &&
+      !(post.post_types.id === "offer_service" && isOwnOfferPost && !isolateFocusedPost)));
 
   const feedActionButtonClass = cn(
     "inline-flex h-9 w-full md:w-[10.75rem] md:self-end shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-[11px] font-bold uppercase tracking-wide transition-all duration-200 active:scale-95 disabled:opacity-65 shadow-none border-0",
@@ -6220,12 +6284,32 @@ function PostCard({
         <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
       ) : chatOpening || eventJoinBusy ? (
         <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+      ) : isolateFocusedPost && isOwnOfferPost ? (
+        <Pencil className="h-4 w-4 shrink-0" strokeWidth={2.25} />
       ) : isolateFocusedPost && !isAcceptableHelpRequest && !isEventPost ? (
         <MessageCircle className="h-5 w-5 shrink-0" strokeWidth={2.25} />
       ) : null}
       <span>{globalFeedCtaText}</span>
     </button>
   ) : null;
+
+  const ownerOfferActions =
+    isolateFocusedPost && isOwnOfferPost ? (
+      <div className="flex w-full items-center gap-2">
+        {globalFeedCtaButton}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            void handleShare();
+          }}
+          className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-zinc-100 px-4 text-[14px] font-bold text-zinc-800 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700 md:h-12"
+        >
+          <Share2 className="h-4 w-4 shrink-0" />
+          {t("offerPost.share", { defaultValue: "Share" })}
+        </button>
+      </div>
+    ) : null;
 
   const portraitMediaGlassOverlay = showPortraitMediaOverlay ? (
     <div
@@ -7193,10 +7277,15 @@ function PostCard({
             ? (() => {
                 const authorPhone =
                   post.author?.whatsapp_number_e164?.trim() || null;
-                const showWa = Boolean(post.author?.share_whatsapp && authorPhone);
-                const showTg = Boolean(
-                  post.author?.share_telegram && post.author?.telegram_username?.trim(),
-                );
+                const hideOwnContact = currentUserId === post.author_id;
+                const showWa =
+                  !hideOwnContact &&
+                  Boolean(post.author?.share_whatsapp && authorPhone);
+                const showTg =
+                  !hideOwnContact &&
+                  Boolean(
+                    post.author?.share_telegram && post.author?.telegram_username?.trim(),
+                  );
                 const waHref =
                   showWa && authorPhone ? getWhatsAppLink(authorPhone) : null;
                 const tgHref =
@@ -7298,11 +7387,15 @@ function PostCard({
                         </p>
                       ) : null}
 
-                      {globalFeedCtaButton || waHref || tgHref || callHref ? (
+                      {ownerOfferActions || globalFeedCtaButton || waHref || tgHref || callHref ? (
                         <>
                           <div className="my-3.5 border-t border-zinc-200/80 dark:border-zinc-700/80" />
                           <div className="flex flex-col gap-2">
-                            {globalFeedCtaButton || callHref ? (
+                            {ownerOfferActions ? (
+                              <div className="flex w-full items-center gap-2 [&>div]:w-full [&>div>button]:h-11 [&>div>button]:min-w-0 [&>div>button]:flex-1 [&>div>button]:max-w-none [&>div>button]:rounded-full [&>div>button]:px-4 [&>div>button]:text-[14px]">
+                                {ownerOfferActions}
+                              </div>
+                            ) : globalFeedCtaButton || callHref ? (
                               <div className="flex w-full items-center gap-2 [&>button]:h-11 [&>button]:min-w-0 [&>button]:flex-1 [&>button]:max-w-none [&>button]:rounded-full [&>button]:px-4 [&>button]:text-[14px]">
                                 {isEventPost && !hasMedia ? null : globalFeedCtaButton}
                                 {callHref ? (
@@ -7329,7 +7422,9 @@ function PostCard({
                                   defaultValue: "Ready to help out?",
                                 })}
                               </p>
-                            ) : postTypeId === "offer_service" && globalFeedCtaButton ? (
+                            ) : postTypeId === "offer_service" &&
+                              globalFeedCtaButton &&
+                              !isOwnOfferPost ? (
                               <p className="pt-0.5 text-center text-xs font-medium text-zinc-500 dark:text-zinc-400">
                                 {t("postDetail.askMoreInfoPrompt", {
                                   defaultValue: "Ask for more information.",

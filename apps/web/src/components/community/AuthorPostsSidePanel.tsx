@@ -267,6 +267,28 @@ export function AuthorPostsSidePanel({
   });
 
   const currentKey = selectedKey || `${post.source}:${post.id}`;
+  const otherItems = items.filter((item) => {
+    if (`${item.source}:${item.id}` === currentKey) return false;
+    if (
+      post.source === "job_request" &&
+      item.linkedJobRequestId === post.id
+    ) {
+      return false;
+    }
+    if (
+      post.source === "post" &&
+      item.source === "job_request" &&
+      post.post_metadata &&
+      typeof post.post_metadata === "object" &&
+      String((post.post_metadata as { job_request_id?: unknown }).job_request_id ?? "") ===
+        item.id
+    ) {
+      return false;
+    }
+    return true;
+  });
+
+  if (!isPending && otherItems.length === 0) return null;
 
   return (
     <aside className={authorPostsAsideClass}>
@@ -299,7 +321,7 @@ export function AuthorPostsSidePanel({
           </p>
         ) : (
           <div className="space-y-3 xl:space-y-4">
-            {items.map((item) => {
+            {otherItems.map((item) => {
               const selected = currentKey === `${item.source}:${item.id}`;
               return (
                 <button
@@ -378,27 +400,28 @@ export function AuthorPostsSidePanel({
                       aria-hidden
                       className="pointer-events-none absolute inset-x-0 bottom-0 z-[3] h-[44%] bg-gradient-to-t from-black/75 via-black/30 to-transparent"
                     />
-                    <span className="absolute end-2.5 top-2.5 z-10 rounded-full bg-black/45 px-2.5 py-0.5 text-[10.5px] font-semibold text-white ring-1 ring-white/20 backdrop-blur-md shadow-sm">
-                      {t(`feed.postType.${item.postTypeId}`, {
-                        defaultValue: item.postTypeId,
-                      })}
+                    <span className="absolute end-2.5 top-2.5 z-10 flex max-w-[calc(100%-1.25rem)] items-center gap-1">
+                      {selected ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-orange-500 px-2 py-0.5 text-[10.5px] font-bold text-white shadow-sm">
+                          <Eye className="h-3 w-3" />{" "}
+                          {t("postDetailPanel.viewing", { defaultValue: "Viewing" })}
+                        </span>
+                      ) : null}
+                      <span className="rounded-full bg-black/45 px-2.5 py-0.5 text-[10.5px] font-semibold text-white ring-1 ring-white/20 backdrop-blur-md shadow-sm">
+                        {t(`feed.postType.${item.postTypeId}`, {
+                          defaultValue: item.postTypeId,
+                        })}
+                      </span>
                     </span>
                     <span className="absolute inset-x-0 bottom-0 z-10 flex min-w-0 flex-col gap-0.5 px-3 pb-1.5 pt-2">
                       <span className="line-clamp-2 text-[12.5px] xl:text-[13.5px] font-bold leading-[1.2] text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)]">
                         {item.title}
                       </span>
-                      <span className="flex items-center justify-start">
-                        {selected ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-orange-500 px-2 py-0.5 text-[10.5px] font-bold text-white shadow-sm">
-                            <Eye className="h-3 w-3" />{" "}
-                            {t("postDetailPanel.viewing", { defaultValue: "Viewing" })}
-                          </span>
-                        ) : (
-                          <span className="text-[11px] font-medium leading-none text-white/85 drop-shadow-[0_1px_1px_rgba(0,0,0,0.6)]">
-                            {relativeDate(item.createdAt, i18n.language)}
-                          </span>
-                        )}
-                      </span>
+                      {selected ? null : (
+                        <span className="text-[11px] font-medium leading-none text-white/85 drop-shadow-[0_1px_1px_rgba(0,0,0,0.6)]">
+                          {relativeDate(item.createdAt, i18n.language)}
+                        </span>
+                      )}
                     </span>
                   </span>
                 </button>

@@ -655,19 +655,21 @@ export default function OnboardingPage({
     setLoading(true);
     setError("");
 
-    // Get current user
-    console.log("[OnboardingPage] Getting current user...");
-    const {
-      data: { user: currentUser },
-      error: userError,
-    } = await supabase.auth.getUser();
-    if (userError) {
-      console.error("[OnboardingPage] Error getting user", userError);
-      setError(t("onboarding.errors.userMissing"));
-      setLoading(false);
-      setCompletingSignup(false);
-      creatingProfileRef.current = false;
-      return;
+    let currentUser = user;
+    if (!currentUser) {
+      const {
+        data: { user: fetchedUser },
+        error: userError,
+      } = await supabase.auth.getUser();
+      if (userError) {
+        console.error("[OnboardingPage] Error getting user", userError);
+        setError(t("onboarding.errors.userMissing"));
+        setLoading(false);
+        setCompletingSignup(false);
+        creatingProfileRef.current = false;
+        return;
+      }
+      currentUser = fetchedUser;
     }
     if (!currentUser) {
       console.error("[OnboardingPage] No current user");
@@ -677,7 +679,6 @@ export default function OnboardingPage({
       creatingProfileRef.current = false;
       return;
     }
-    console.log("[OnboardingPage] Got user", { userId: currentUser.id });
 
     // Validate required fields
     if (!fullName.trim() || !cityFields) {
@@ -694,20 +695,8 @@ export default function OnboardingPage({
     }
     console.log("[OnboardingPage] Validation passed");
 
-    // Check if profile already exists before creating
-    const { data: existingProfile, error: checkError } = await supabase
-      .from("profiles")
-      .select("*")
-      .eq("id", currentUser.id)
-      .maybeSingle();
-
-    if (checkError && checkError.code !== "PGRST116") {
-      console.error(
-        "[OnboardingPage] Error checking for existing profile",
-        checkError,
-      );
-      // Continue with creation attempt
-    } else if (existingProfile) {
+    const existingProfile = profile ?? null;
+    if (existingProfile) {
       console.log(
         "[OnboardingPage] Profile already exists, skipping creation",
         existingProfile,
@@ -798,12 +787,9 @@ export default function OnboardingPage({
       profileData[0],
     );
 
-    // Enroll in Engagement Center onboarding journey (best-effort)
-    try {
-      await apiPost("/api/engagement/enroll-onboarding", {});
-    } catch (enrollErr) {
+    void apiPost("/api/engagement/enroll-onboarding", {}).catch((enrollErr) => {
       console.warn("[OnboardingPage] Engagement enroll skipped:", enrollErr);
-    }
+    });
 
     // If freelancer, also create freelancer_profiles entry
     if (role === "freelancer") {

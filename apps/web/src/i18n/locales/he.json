@@ -615,7 +615,31 @@
       "tapToChange": "הקישו לשינוי",
       "panelTitle": "במה אתם יכולים לעזור?",
       "popular": "פופולרי",
-      "moreHelp": "עזרה נוספת"
+      "moreHelp": "עזרה נוספת",
+      "chipsHint": "במה אתם יכולים לעזור?",
+      "availabilityLabel": "מתי אתם זמינים?",
+      "photoNudge": "תמונה אמיתית עוזרת לאנשים לסמוך עליכם",
+      "days": {
+        "sun": "א׳",
+        "mon": "ב׳",
+        "tue": "ג׳",
+        "wed": "ד׳",
+        "thu": "ה׳",
+        "fri": "ו׳",
+        "sat": "ש׳"
+      },
+      "windows": {
+        "mornings": "בוקר",
+        "afternoons": "צהריים",
+        "evenings": "ערב",
+        "overnight": "לילה",
+        "weekends": "סופ״ש",
+        "flexible": "גמיש"
+      }
+    },
+    "searchCity": "חיפוש עיר",
+    "toast": {
+      "offerLive": "ההצעה שלכם באוויר"
     },
     "event": {
       "nameLabel": "שם האירוע",
@@ -643,6 +667,18 @@
       "helpersMin": "מספר העוזרים חייב להיות לפחות 1",
       "enterTitle": "אנא הזינו כותרת לפוסט",
       "addCaptionOrMedia": "הוסיפו טקסט או מדיה"
+    }
+  },
+  "offerPost": {
+    "shareBanner": "שתפו את ההצעה כדי לקבל את ההודעה הראשונה",
+    "share": "שיתוף",
+    "addPhoto": "הוספת תמונה",
+    "edit": "עריכה",
+    "checklistTitle": "כדאי לחזק את ההצעה",
+    "checklist": {
+      "photo": "הוסיפו תמונה אמיתית",
+      "availability": "הוסיפו מתי אתם זמינים",
+      "verify": "עברו אימות"
     }
   },
   "discoverHome": {
@@ -1452,5 +1488,13 @@
       "chat": "צ׳אט ישיר ומהיר",
       "community": "קהילה שנשארת"
     }
+  },
+  "incomingRequestToast": {
+    "badge": "בקשה חדשה",
+    "decline": "דחייה",
+    "accept": "קבלה",
+    "ignore": "סגירה",
+    "someoneNearby": "מישהו בקרבת מקום",
+    "fallbackAbout": "בקשת עזרה חדשה לידכם"
   }
 }

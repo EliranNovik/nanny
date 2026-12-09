@@ -181,7 +181,6 @@ export function openHelpRequestTitle(
     serviceType,
     job.service_details,
   );
-  if (suggestionTitle) return suggestionTitle;
 
   const hasTaskChips = readSuggestionSlugs(job.service_details).length > 0;
   // Prefer author free text when they didn't pick task chips (including
@@ -189,16 +188,19 @@ export function openHelpRequestTitle(
   const freeText = job.notes?.trim() || "";
   if (freeText && !hasTaskChips) return freeText;
 
+  const customCategory =
+    typeof job.service_details?.other_type === "string"
+      ? job.service_details.other_type
+      : typeof job.service_details?.custom_category === "string"
+        ? job.service_details.custom_category
+        : null;
+  const headlineCategory =
+    suggestionTitle || postServiceCategoryLabel(serviceType, customCategory);
+
   if (t) {
-    const customCategory =
-      typeof job.service_details?.other_type === "string"
-        ? job.service_details.other_type
-        : typeof job.service_details?.custom_category === "string"
-          ? job.service_details.custom_category
-          : null;
     const rebuilt = localizedListingTitle(t, {
       kind: "request",
-      categoryLabel: postServiceCategoryLabel(serviceType, customCategory),
+      categoryLabel: headlineCategory,
       when: listingWhenLabel(t, job.when_timeframe, job.custom_when_at),
       location: feedLocationDisplayLabel(t, listingCityPart(job.location_city)),
     });
@@ -206,7 +208,7 @@ export function openHelpRequestTitle(
   }
 
   const generated = parseGeneratedPostCopy(job.ai_generated_copy);
-  const service = serviceCategoryTitle(serviceType).toLowerCase();
+  const service = (headlineCategory || serviceCategoryTitle(serviceType)).toLowerCase();
   const city = (job.location_city || "").trim();
   const when = job.when_timeframe as RequestHelpTimeframe | null | undefined;
 

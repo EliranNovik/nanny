@@ -43,7 +43,6 @@ import { HomeListingSortButton } from "@/components/discover/HomeListingSortButt
 
 const HOME_LISTING_GRID_CLASS =
   "grid grid-cols-1 gap-5 md:grid-cols-3 md:gap-x-5 md:gap-y-6 xl:grid-cols-4 min-[1440px]:grid-cols-5";
-const NEARBY_OFFER_KM = 45;
 
 function HomeListingCardSkeleton({
   tone,
@@ -127,9 +126,11 @@ function DiscoverNearbyOfferCard({
   const { t, i18n } = useTranslation();
   const postMediaUrl = trimUrl(offer.imageUrl);
   const authorPhotoUrl = trimUrl(offer.authorPhotoUrl);
-  const listingImageUrl =
-    postMediaUrl ||
-    categoryIllustrationSrc(offer.categoryId, offer.customCategory);
+  const categoryArt = categoryIllustrationSrc(
+    offer.categoryId,
+    offer.customCategory,
+  );
+  const listingImageUrl = postMediaUrl || categoryArt;
   const viewerLat = viewerLocation?.lat;
   const viewerLng = viewerLocation?.lng;
   const hasCoords =
@@ -226,33 +227,23 @@ function DiscoverNearbyOfferCard({
             : "w-[9.25rem] self-stretch md:aspect-[4/3] md:w-full md:self-auto",
         )}
       >
+        <img
+          src={categoryArt}
+          alt=""
+          aria-hidden
+          className="absolute inset-0 h-full w-full object-cover object-center"
+          loading="eager"
+          decoding="async"
+        />
         {postMediaUrl ? (
-          <>
-            <img
-              src={listingImageUrl}
-              alt=""
-              aria-hidden
-              className="absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-md"
-              loading="lazy"
-              decoding="async"
-            />
-            <img
-              src={listingImageUrl}
-              alt=""
-              className="relative z-[1] h-full w-full object-contain object-center"
-              loading="lazy"
-              decoding="async"
-            />
-          </>
-        ) : (
           <img
             src={listingImageUrl}
             alt=""
-            className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-500 md:group-hover:scale-[1.04]"
+            className="relative z-[1] h-full w-full object-cover object-center"
             loading="lazy"
             decoding="async"
           />
-        )}
+        ) : null}
         <ListingImageSaveButton
           saved={saved}
           busy={saveBusy}
@@ -384,6 +375,7 @@ export function DiscoverHomeOffersForYou({
   showCarouselNav = true,
   hideWhenEmpty = false,
   fallbackToAllWhenEmpty = false,
+  preferredCategoryId = null,
   carouselRef: carouselRefProp,
 }: {
   className?: string;
@@ -401,6 +393,7 @@ export function DiscoverHomeOffersForYou({
   showCarouselNav?: boolean;
   hideWhenEmpty?: boolean;
   fallbackToAllWhenEmpty?: boolean;
+  preferredCategoryId?: string | null;
   carouselRef?: RefObject<HTMLDivElement>;
 }) {
   const { t, i18n } = useTranslation();
@@ -415,7 +408,7 @@ export function DiscoverHomeOffersForYou({
   const localCarouselRef = useRef<HTMLDivElement>(null);
   const carouselRef = carouselRefProp ?? localCarouselRef;
   const isAdmin = profile?.is_admin === true;
-  const offerLimit = isAdmin ? 200 : categoryFilter === "all" ? 24 : 80;
+  const offerLimit = isAdmin ? 200 : categoryFilter === "all" ? 48 : 80;
   const excludeUserId = isAdmin ? null : user?.id;
 
   const { data: savedOfferIds = new Set<string>() } = useQuery({
@@ -495,44 +488,22 @@ export function DiscoverHomeOffersForYou({
     staleTime: 60_000,
   });
 
-  const offerDistanceKm = (offer: DiscoverOfferForYou) => {
-    const lat = viewerLocation?.lat;
-    const lng = viewerLocation?.lng;
-    if (
-      offer.locationLat == null ||
-      offer.locationLng == null ||
-      typeof lat !== "number" ||
-      typeof lng !== "number" ||
-      !Number.isFinite(lat) ||
-      !Number.isFinite(lng)
-    ) {
-      return null;
-    }
-    return haversineDistanceKm(lat, lng, offer.locationLat, offer.locationLng);
-  };
-
-  const nearbyMatchedCount = offers.filter((offer) => {
-    if (
-      !offerMatchesCategoryFilter(
-        offer.categoryId,
-        offer.customCategory,
-        categoryFilter,
-        otherSubFilter,
-      )
-    ) {
-      return false;
-    }
-    const km = offerDistanceKm(offer);
-    return km != null && km <= NEARBY_OFFER_KM;
-  }).length;
+  const matchedCount = offers.filter((offer) =>
+    offerMatchesCategoryFilter(
+      offer.categoryId,
+      offer.customCategory,
+      categoryFilter,
+      otherSubFilter,
+    ),
+  ).length;
 
   const needFallback =
     fallbackToAllWhenEmpty &&
     !isLoading &&
-    (offers.length === 0 || nearbyMatchedCount < 2);
-  const { data: fallbackOffers = [], isLoading: fallbackLoading } = useQuery({
-    queryKey: queryKeys.discoverOffersForYou(excludeUserId, 24, "all", null, viewerLocale),
-    queryFn: () => fetchDiscoverOffersForYou(excludeUserId, 24, "all", null, viewerLocale),
+    matchedCount < 8;
+  const { data: fallbackOffers = [] } = useQuery({
+    queryKey: queryKeys.discoverOffersForYou(excludeUserId, 48, "all", null, viewerLocale),
+    queryFn: () => fetchDiscoverOffersForYou(excludeUserId, 48, "all", null, viewerLocale),
     staleTime: 60_000,
     enabled: needFallback,
   });
@@ -547,7 +518,7 @@ export function DiscoverHomeOffersForYou({
       ),
     );
     if (!fallbackToAllWhenEmpty) return matched;
-    if (nearbyMatchedCount >= 2) return matched;
+    if (matched.length >= 8) return matched;
     const seen = new Set(matched.map((offer) => offer.id));
     const extras = fallbackOffers.filter((offer) => !seen.has(offer.id));
     return [...matched, ...extras];
@@ -557,7 +528,6 @@ export function DiscoverHomeOffersForYou({
     categoryFilter,
     otherSubFilter,
     fallbackToAllWhenEmpty,
-    nearbyMatchedCount,
   ]);
 
   const filteredOffers = useMemo(() => {
@@ -606,6 +576,11 @@ export function DiscoverHomeOffersForYou({
       return haversineDistanceKm(lat, lng, offer.locationLat, offer.locationLng);
     };
     return [...filteredOffers].sort((a, b) => {
+      if (preferredCategoryId) {
+        const aMatch = a.categoryId === preferredCategoryId ? 0 : 1;
+        const bMatch = b.categoryId === preferredCategoryId ? 0 : 1;
+        if (aMatch !== bMatch) return aMatch - bMatch;
+      }
       if (listingSort === "oldest") return postedAt(a) - postedAt(b);
       if (listingSort === "reviews") {
         const ratingDiff = (b.authorRating ?? -1) - (a.authorRating ?? -1);
@@ -627,7 +602,7 @@ export function DiscoverHomeOffersForYou({
       }
       return postedAt(b) - postedAt(a);
     });
-  }, [filteredOffers, listingSort, t, viewerLocation]);
+  }, [filteredOffers, listingSort, preferredCategoryId, t, viewerLocation]);
 
   const openOffer = (postId: string) => {
     navigate(isolatedOfferPostPath(postId));
@@ -677,7 +652,7 @@ export function DiscoverHomeOffersForYou({
     if (el) el.scrollBy({ left: direction * (el.clientWidth * 0.78), behavior: "smooth" });
   };
 
-  if (isLoading || (needFallback && fallbackLoading)) {
+  if (isLoading && offers.length === 0) {
     const skeletonCount = layout === "carousel" ? 4 : 5;
     return (
       <section className={cn("w-full", className)} aria-label={t("discover.offersForYou")}>

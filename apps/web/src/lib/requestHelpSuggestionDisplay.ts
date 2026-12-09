@@ -40,6 +40,11 @@ export const REQUEST_HELP_HIDDEN_DETAIL_KEYS = new Set([
   "custom_category",
   "subcategory",
   "children_ages",
+  "availability",
+  "rate",
+  "rate_type",
+  "hourly_rate",
+  "service",
 ]);
 
 export type RequestHelpSuggestionChip = {

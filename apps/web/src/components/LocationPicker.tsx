@@ -40,6 +40,8 @@ interface LocationPickerProps {
   placeholder?: string;
   /** When true, only autocomplete / map picks update the saved value (not free typing). */
   requireSelection?: boolean;
+  /** Restrict suggestions to cities (skip POIs like parking lots). */
+  citiesOnly?: boolean;
   labelClassName?: string;
   inputClassName?: string;
 }
@@ -50,6 +52,7 @@ export function LocationPicker({
   onChange,
   placeholder,
   requireSelection = false,
+  citiesOnly = false,
   labelClassName,
   inputClassName,
 }: LocationPickerProps) {
@@ -208,6 +211,7 @@ export function LocationPicker({
           const nextSuggestions = await fetchAddressSuggestions(
             trimmed,
             sessionTokenRef.current,
+            { citiesOnly },
           );
           if (requestId !== requestIdRef.current) return;
           setSuggestions(nextSuggestions);
@@ -219,7 +223,7 @@ export function LocationPicker({
         }
       })();
     }, 220);
-  }, []);
+  }, [citiesOnly]);
 
   const handleAddressChange = (address: string) => {
     setDraftAddress(address);

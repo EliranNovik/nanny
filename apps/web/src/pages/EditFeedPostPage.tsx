@@ -62,6 +62,13 @@ import {
   type FollowUpAnswers,
 } from "@/lib/createJobRequestSubmit";
 import { categoryIllustrationSrc } from "@/lib/discoverCategoryTileIcons";
+import { OfferComposeFields } from "@/components/compose/OfferComposeFields";
+import {
+  EMPTY_OFFER_AVAILABILITY,
+  parseOfferAvailability,
+  serializeOfferAvailability,
+  type OfferAvailability,
+} from "@/lib/offerAvailability";
 
 type EditKind = "post" | "request";
 
@@ -145,6 +152,9 @@ export default function EditFeedPostPage({ kind }: { kind: EditKind }) {
   const [baseMetadata, setBaseMetadata] = useState<Record<string, unknown>>({});
   const [suggestionSlugs, setSuggestionSlugs] = useState<string[]>([]);
   const [followUp, setFollowUp] = useState<FollowUpAnswers>({});
+  const [offerAvailability, setOfferAvailability] = useState<OfferAvailability>(
+    EMPTY_OFFER_AVAILABILITY,
+  );
   const [volunteering, setVolunteering] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -278,6 +288,7 @@ export default function EditFeedPostPage({ kind }: { kind: EditKind }) {
             : [],
         );
         setFollowUp(parseStoredFollowUp(meta.follow_up));
+        setOfferAvailability(parseOfferAvailability(meta.availability));
         setVolunteering(meta.volunteering === true);
       } else if (kind === "request" && requestId) {
         const { data, error } = await supabase
@@ -577,6 +588,20 @@ export default function EditFeedPostPage({ kind }: { kind: EditKind }) {
             metadata.service = categoryId || null;
             metadata.rate = offerRate ? Number(offerRate) : null;
             metadata.rate_type = budgetRateType;
+            if (suggestionSlugs.length > 0) metadata.suggestion_slugs = suggestionSlugs;
+            else delete metadata.suggestion_slugs;
+            const followUpOut: Record<string, string | string[]> = {};
+            for (const [key, value] of Object.entries(followUp)) {
+              if (typeof value === "string" && value.trim()) followUpOut[key] = value.trim();
+              else if (Array.isArray(value) && value.some((item) => item.trim())) {
+                followUpOut[key] = value.filter((item) => item.trim());
+              }
+            }
+            if (Object.keys(followUpOut).length > 0) metadata.follow_up = followUpOut;
+            else delete metadata.follow_up;
+            const availabilityOut = serializeOfferAvailability(offerAvailability);
+            if (availabilityOut) metadata.availability = availabilityOut;
+            else delete metadata.availability;
           } else {
             metadata.category = categoryId || null;
             metadata.timeframe = timeframe;
@@ -995,6 +1020,49 @@ export default function EditFeedPostPage({ kind }: { kind: EditKind }) {
                             onChange={(e) => setCustomCategory(e.target.value)}
                             placeholder="Custom category"
                             className="h-12 w-full rounded-xl border border-input bg-muted/30 px-4 text-sm font-semibold"
+                          />
+                        ) : null}
+                        {categoryId ? (
+                          <OfferComposeFields
+                            categoryId={
+                              OTHER_HELP_SUBCATEGORIES.some((s) => s.id === categoryId)
+                                ? "other_help"
+                                : categoryId
+                            }
+                            otherType={
+                              OTHER_HELP_SUBCATEGORIES.some((s) => s.id === categoryId)
+                                ? categoryId
+                                : customCategory
+                            }
+                            suggestionSlugs={suggestionSlugs}
+                            onSuggestionSlugsChange={setSuggestionSlugs}
+                            followUp={followUp}
+                            onFollowUpChange={setFollowUp}
+                            availability={offerAvailability}
+                            onAvailabilityChange={setOfferAvailability}
+                            location={{
+                              address: location.address,
+                              lat: location.lat ?? undefined,
+                              lng: location.lng ?? undefined,
+                            }}
+                            onLocationChange={() => undefined}
+                            pickupFrom={{
+                              address: pickupFrom.address,
+                              lat: pickupFrom.lat ?? undefined,
+                              lng: pickupFrom.lng ?? undefined,
+                            }}
+                            pickupTo={{
+                              address: pickupTo.address,
+                              lat: pickupTo.lat ?? undefined,
+                              lng: pickupTo.lng ?? undefined,
+                            }}
+                            onPickupFromChange={() => undefined}
+                            onPickupToChange={() => undefined}
+                            rate={offerRate}
+                            onRateChange={setOfferRate}
+                            rateType={budgetRateType}
+                            onRateTypeChange={setBudgetRateType}
+                            showLocationAndRate={false}
                           />
                         ) : null}
                       </>

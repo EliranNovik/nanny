@@ -27,7 +27,7 @@ const PEOPLE_COUNT: FollowUpDef = {
   options: ["people_1_2", "people_3_5", "people_6_10", "people_11_plus"],
 };
 
-const CHILDREN_AGES: FollowUpDef = {
+export const CHILDREN_AGES: FollowUpDef = {
   key: "children_ages",
   required: true,
   multi: true,
@@ -82,6 +82,8 @@ export const REQUEST_HELP_CHIP_CATALOG: Record<string, ChipDef[]> = {
   nanny: [
     { slug: "babysitting", followUps: [CHILDREN_AGES, DURATION] },
     { slug: "after_school_care", followUps: [CHILDREN_AGES] },
+    { slug: "overnight_care", followUps: [CHILDREN_AGES] },
+    { slug: "newborn_care", followUps: [CHILDREN_AGES] },
     { slug: "school_pickup", followUps: [CHILDREN_AGES, ADDRESSES] },
     { slug: "extra_hands", followUps: [CHILDREN_AGES] },
   ],
@@ -204,12 +206,96 @@ export const REQUEST_HELP_CHIP_CATALOG: Record<string, ChipDef[]> = {
     { slug: "clear_bulky_items" },
   ],
   coaching_lessons: [
-    { slug: "schoolwork_exam_prep" },
-    { slug: "language_practice" },
-    { slug: "computer_skills" },
-    { slug: "music_lessons" },
-    { slug: "fitness_sports" },
-    { slug: "career_interview" },
+    {
+      slug: "schoolwork_exam_prep",
+      followUps: [
+        {
+          key: "moreSpecifically",
+          required: true,
+          options: ["math", "english", "hebrew", "science", "another_subject"],
+        },
+        {
+          key: "lesson_place",
+          required: true,
+          options: ["online", "in_person", "either_place"],
+        },
+      ],
+    },
+    {
+      slug: "language_practice",
+      followUps: [
+        {
+          key: "moreSpecifically",
+          required: true,
+          options: ["conversation", "reading_writing", "beginner_lessons", "exam_practice"],
+        },
+        {
+          key: "lesson_place",
+          required: true,
+          options: ["online", "in_person", "either_place"],
+        },
+      ],
+    },
+    {
+      slug: "computer_skills",
+      followUps: [
+        {
+          key: "moreSpecifically",
+          required: true,
+          options: ["smartphone_basics", "computer_basics", "excel_sheets", "coding"],
+        },
+        {
+          key: "lesson_place",
+          required: true,
+          options: ["online", "in_person", "either_place"],
+        },
+      ],
+    },
+    {
+      slug: "music_lessons",
+      followUps: [
+        {
+          key: "music_instrument",
+          required: true,
+          options: ["piano_keyboard", "guitar", "singing", "another_instrument"],
+        },
+        {
+          key: "lesson_place",
+          required: true,
+          options: ["online", "in_person", "either_place"],
+        },
+      ],
+    },
+    {
+      slug: "fitness_sports",
+      followUps: [
+        {
+          key: "moreSpecifically",
+          required: true,
+          options: ["personal_training", "running", "swimming", "learn_a_sport"],
+        },
+        {
+          key: "lesson_place",
+          required: true,
+          options: ["online", "in_person", "either_place"],
+        },
+      ],
+    },
+    {
+      slug: "career_interview",
+      followUps: [
+        {
+          key: "moreSpecifically",
+          required: true,
+          options: ["mock_interview", "presentation_practice", "job_search_coaching"],
+        },
+        {
+          key: "lesson_place",
+          required: true,
+          options: ["online", "in_person", "either_place"],
+        },
+      ],
+    },
   ],
   shopping_errands: [
     { slug: "shop_for_groceries" },

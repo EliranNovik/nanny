@@ -113,6 +113,7 @@ import {
 import {
   GLOBAL_POSTS_PATH,
   globalProfilePostFeedPath,
+  isolatedOfferPostPath,
 } from "@/lib/profilePostShare";
 
 /** Tab icons: outline when inactive, filled when active. */
@@ -422,13 +423,17 @@ export function BottomNav() {
     openSharePostCompose();
   };
 
-  const handleSharePostPosted = (postId?: string) => {
+  const handleSharePostPosted = (postId?: string, postTypeId?: string) => {
     setComposeOpen(false);
     setComposeInitialPostTypeId(null);
     void queryClient.invalidateQueries({
       queryKey: queryKeys.community,
       refetchType: "active",
     });
+    if (postTypeId === "offer_service" && postId) {
+      navigate(isolatedOfferPostPath(postId));
+      return;
+    }
     const onFeed = location.pathname === GLOBAL_POSTS_PATH;
     if (onFeed) {
       if (!postId) return;

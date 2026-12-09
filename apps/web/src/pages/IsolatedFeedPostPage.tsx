@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, PanelRightOpen, Pencil, Users } from "lucide-react";
+import { Loader2, PanelRightOpen, Pencil, Share2, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
@@ -20,10 +20,24 @@ import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/components/ui/toast";
 import { useGuestAuthPrompt } from "@/context/GuestAuthPromptContext";
 import { useTabletViewport } from "@/hooks/useIsTabletViewport";
-import { parseProfilePostShareId } from "@/lib/profilePostShare";
+import {
+  buildProfilePostSharePayloadSync,
+  copyTextToClipboard,
+  isTouchMobileShareEnvironment,
+  parseProfilePostShareId,
+  shareViaNativeSheet,
+} from "@/lib/profilePostShare";
+import { ShareLinkModal, type ShareLinkModalData } from "@/components/ShareLinkModal";
+import { OfferOwnerNextSteps } from "@/components/compose/OfferOwnerNextSteps";
+import { isIdentityVerified } from "@/lib/kyc";
+import { categoryIllustrationSrc } from "@/lib/discoverCategoryTileIcons";
+import {
+  feedPostServiceCategoryMeta,
+  feedPostTitle,
+  type ViewerLocation,
+} from "@/lib/globalFeedPostUi";
 import { liveRequestPath, parseJobRequestShareId } from "@/lib/jobRequestShare";
 import { editOpenRequestPath, editProfilePostPath } from "@/lib/editPostPaths";
-import type { ViewerLocation } from "@/lib/globalFeedPostUi";
 import { getProfilePostMediaItems } from "@/lib/profilePostMedia";
 import { publicProfileMediaPublicUrl } from "@/lib/publicProfileMedia";
 import { applyPageSeo } from "@/lib/seo";
@@ -47,6 +61,7 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
   const { t } = useTranslation();
   const { user, profile } = useAuth();
   const { addToast } = useToast();
+  const [shareModal, setShareModal] = useState<ShareLinkModalData | null>(null);
   const [deleting, setDeleting] = useState(false);
   const { openGuestAuthPrompt } = useGuestAuthPrompt();
   const { isTablet } = useTabletViewport();
@@ -160,6 +175,68 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
     if (post) setFocusedPost(post);
   }, []);
 
+  const isOwnOffer =
+    kind === "offer" &&
+    Boolean(user?.id) &&
+    focusedPost?.author_id === user?.id &&
+    focusedPost?.source === "post";
+
+  const focusedOfferCategoryId =
+    focusedPost && focusedPost.source === "post"
+      ? feedPostServiceCategoryMeta(t, focusedPost)?.id ?? null
+      : null;
+
+  async function shareOwnOffer() {
+    if (!focusedPost || focusedPost.source !== "post") return;
+    const title =
+      feedPostTitle(
+        t,
+        focusedPost,
+        focusedPost.ai_generated_copy ?? null,
+        feedPostServiceCategoryMeta(t, focusedPost)?.label,
+      ) ||
+      focusedPost.caption ||
+      "Offer on tebnu";
+    const payload = buildProfilePostSharePayloadSync({
+      postId: focusedPost.id,
+      authorName: focusedPost.author?.full_name ?? "",
+      caption: focusedPost.caption,
+      title,
+      body: focusedPost.caption,
+    });
+    let sharedViaNative = false;
+    if (isTouchMobileShareEnvironment()) {
+      const native = await shareViaNativeSheet(payload);
+      if (native === "cancelled") return;
+      sharedViaNative = native === "shared";
+    }
+    if (!sharedViaNative) {
+      const copied = await copyTextToClipboard(payload.url);
+      const imageItem = getProfilePostMediaItems(focusedPost).find(
+        (item) => item.media_type === "image",
+      );
+      setShareModal({
+        ...payload,
+        autoCopied: copied,
+        preview: {
+          imageUrl:
+            (imageItem?.storage_path
+              ? publicProfileMediaPublicUrl(imageItem.storage_path)
+              : null) ||
+            categoryIllustrationSrc(
+              focusedOfferCategoryId,
+              typeof focusedPost.post_metadata?.custom_category === "string"
+                ? focusedPost.post_metadata.custom_category
+                : null,
+            ),
+          eyebrow: t("share.offerEyebrow", { defaultValue: "Offer" }),
+          title,
+          subtitle: focusedPost.author?.full_name ?? "",
+        },
+      });
+    }
+  }
+
   useEffect(() => {
     if (!focusedPost) return;
     const path =
@@ -245,6 +322,18 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
         ) : null}
         <main className="min-h-0 w-full flex-1 overflow-y-auto overscroll-y-contain [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <div className={user ? "mx-auto w-full max-w-5xl px-1.5 pb-24 pt-4 md:px-6 md:pb-10" : "w-full px-4 pb-24 pt-4 md:px-8 md:pb-10"}>
+            {isOwnOffer && focusedPost ? (
+              <OfferOwnerNextSteps
+                postId={focusedPost.id}
+                hasPhoto={getProfilePostMediaItems(focusedPost).some(
+                  (item) => item.media_type === "image" || item.media_type === "video",
+                )}
+                metadata={focusedPost.post_metadata}
+                verified={isIdentityVerified(profile)}
+                viewerRole={profile?.role}
+                onShare={() => void shareOwnOffer()}
+              />
+            ) : null}
             {user && focusedPost && focusedPost.author_id === user.id ? (
               <div className="mb-4 flex flex-wrap justify-end gap-2 px-1.5 md:px-0">
                 {ownRequestId ? (
@@ -287,6 +376,16 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
                   <Pencil className="h-4 w-4" />
                   {kind === "request" ? "Edit request" : "Edit post"}
                 </button>
+                {isOwnOffer ? (
+                  <button
+                    type="button"
+                    onClick={() => void shareOwnOffer()}
+                    className="inline-flex h-11 items-center gap-2 rounded-full bg-zinc-100 px-5 text-sm font-extrabold text-zinc-700 shadow-sm transition hover:bg-zinc-200/80 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+                  >
+                    <Share2 className="h-4 w-4" />
+                    {t("offerPost.share", { defaultValue: "Share" })}
+                  </button>
+                ) : null}
                 {ownRequestId ? (
                   <button
                     type="button"
@@ -334,7 +433,8 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
                   viewerLocation={viewerLocation}
                   showSortButton={false}
                   layout="carousel"
-                  listingSort="nearest"
+                  listingSort="newest"
+                  preferredCategoryId={focusedOfferCategoryId}
                 />
               )}
             </div>
@@ -355,6 +455,18 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
             <AuthorPostsSidePanelSkeleton onCollapse={() => setSidePanelOpen(false)} />
           )
         ) : null}
+
+        <ShareLinkModal
+          open={Boolean(shareModal)}
+          onOpenChange={(open) => {
+            if (!open) setShareModal(null);
+          }}
+          url={shareModal?.url ?? ""}
+          title={shareModal?.title ?? ""}
+          text={shareModal?.text ?? ""}
+          autoCopied={shareModal?.autoCopied ?? false}
+          preview={shareModal?.preview}
+        />
 
         {isTablet && !sidePanelOpen ? (
           <button

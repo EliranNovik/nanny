@@ -4,10 +4,13 @@ import { DiscoverHomeContent } from "@/components/discover/DiscoverHomeContent";
 import { HomePageSkeleton } from "@/components/loading/PageSkeletons";
 
 export default function FreelancerHomePage() {
-  const { profile, loading, profileResolved } = useAuth();
+  const { user, profile, loading, profileResolved } = useAuth();
   const location = useLocation();
 
   if ((loading || !profileResolved) && !profile) {
+    if (user) {
+      return <DiscoverHomeContent role="freelancer" />;
+    }
     return (
       <div className="min-h-screen bg-white dark:bg-background">
         <HomePageSkeleton />

@@ -150,8 +150,8 @@ export async function fetchDiscoverOffersForYou(
 ): Promise<DiscoverOfferForYou[]> {
   const needsCategoryScan = categoryFilter !== "all";
   const queryLimit = needsCategoryScan
-    ? Math.min(Math.max(limit * 6, 200), 500)
-    : Math.max(1, Math.min(Math.max(limit * 5, 100), 500));
+    ? Math.min(Math.max(limit * 4, 80), 240)
+    : Math.max(1, Math.min(Math.max(limit, 48), 80));
   let query = supabase
     .from("profile_posts")
     .select(
@@ -223,9 +223,9 @@ export async function fetchDiscoverOffersForYou(
       row.media_type === "image" && Boolean(row.storage_path?.trim());
     const imageUrl = hasImage
       ? publicProfileMediaUrl(row.storage_path!, {
-          width: 900,
-          quality: 82,
-          resize: "contain",
+          width: 480,
+          quality: 72,
+          resize: "cover",
         })
       : null;
     const meta = row.post_metadata;

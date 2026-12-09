@@ -2239,10 +2239,12 @@ export default function PublicProfilePage() {
 
           {/* Inline quick-stats — Hidden on mobile as they are moved to About tab */}
           <div className="hidden md:flex items-center gap-8 pb-3 border-b border-border/30">
+            {showHelperBadges || helpedOthersCount > 0 ? (
             <div className="flex items-baseline gap-1.5">
               <span className="text-xl font-black text-slate-900 dark:text-white">{helpedOthersCount}</span>
               <span className="text-sm font-medium text-muted-foreground">helped others</span>
             </div>
+            ) : null}
             <div className="flex items-baseline gap-1.5">
               <span className="text-xl font-black text-slate-900 dark:text-white">{gotHelpedCount}</span>
               <span className="text-sm font-medium text-muted-foreground">got helped</span>
@@ -2644,6 +2646,7 @@ export default function PublicProfilePage() {
             </section>
 
             <section className="flex flex-wrap items-baseline gap-x-8 gap-y-2 px-0.5">
+              {showHelperBadges || helpedOthersCount > 0 ? (
               <div className="flex items-baseline gap-1.5">
                 <span className="text-2xl font-black tabular-nums text-slate-900 dark:text-white">
                   {helpedOthersCount}
@@ -2652,6 +2655,7 @@ export default function PublicProfilePage() {
                   helped others
                 </span>
               </div>
+              ) : null}
               <div className="flex items-baseline gap-1.5">
                 <span className="text-2xl font-black tabular-nums text-slate-900 dark:text-white">
                   {gotHelpedCount}

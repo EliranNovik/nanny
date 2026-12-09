@@ -9,6 +9,10 @@ import {
   REQUEST_HELP_HIDDEN_DETAIL_KEYS,
   requestHelpSuggestionChips,
 } from "@/lib/requestHelpSuggestionDisplay";
+import {
+  formatOfferAvailability,
+  parseOfferAvailability,
+} from "@/lib/offerAvailability";
 
 export type IsolatedFeedDetailKind =
   | "location"
@@ -22,6 +26,7 @@ export type IsolatedFeedDetailKind =
   | "frequency"
   | "budget"
   | "rate"
+  | "availability"
   | "people"
   | "kids"
   | "task"
@@ -55,6 +60,7 @@ const SKIP_DETAIL_KEYS = new Set([
   "kids_count",
   "people_count",
   "original_service_type",
+  "availability",
 ]);
 
 const NOTE_KEYS = new Set([
@@ -310,6 +316,16 @@ export function isolatedFeedDetailRows(input: {
         : `₪${metadata.budget}`,
     });
   } else if (postTypeId === "offer_service") {
+    const availabilityLabel = formatOfferAvailability(
+      parseOfferAvailability(metadata?.availability),
+    );
+    if (availabilityLabel) {
+      push({
+        key: "availability",
+        kind: "availability",
+        value: availabilityLabel,
+      });
+    }
     const rateRaw = metadata?.rate ?? metadata?.hourly_rate ?? metadata?.budget;
     const rateNumber =
       typeof rateRaw === "number"

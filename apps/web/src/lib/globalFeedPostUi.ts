@@ -23,6 +23,7 @@ import {
   listingWhenLabel,
   localizedListingTitle,
 } from "@/lib/localizedListingCopy";
+import { requestHelpSuggestionTitle } from "@/lib/requestHelpSuggestionDisplay";
 import { preferredPostFreeText } from "@/lib/postFreeText";
 import {
   requestPostAccentTextClass,
@@ -285,9 +286,17 @@ export function feedPostTitle(
       t,
       listingCityPart(feedPostLocationAddress(post)),
     );
+    const details =
+      post.source === "job_request"
+        ? post.row?.service_details
+        : post.post_metadata;
+    const chipLabel = requestHelpSuggestionTitle(
+      feedPostServiceCategoryMeta(t, post)?.id,
+      details,
+    );
     const rebuilt = localizedListingTitle(t, {
       kind: isOffer ? "offer" : "request",
-      categoryLabel: trimmedCategory,
+      categoryLabel: chipLabel || trimmedCategory,
       when: isHelpRequest ? listingWhenLabel(t, timeframe, customWhen) : "",
       location,
     });

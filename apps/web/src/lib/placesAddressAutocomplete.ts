@@ -33,9 +33,14 @@ export async function createAddressAutocompleteSessionToken(): Promise<
   return new lib.AutocompleteSessionToken();
 }
 
+export type AddressSuggestionOptions = {
+  citiesOnly?: boolean;
+};
+
 export async function fetchAddressSuggestions(
   input: string,
   sessionToken: google.maps.places.AutocompleteSessionToken | null,
+  options?: AddressSuggestionOptions,
 ): Promise<AddressSuggestion[]> {
   const trimmed = input.trim();
   if (!trimmed) return [];
@@ -47,6 +52,9 @@ export async function fetchAddressSuggestions(
         input: trimmed,
         includedRegionCodes: ["il"],
       };
+      if (options?.citiesOnly) {
+        request.includedPrimaryTypes = ["locality"];
+      }
       if (sessionToken) {
         request.sessionToken = sessionToken;
       }
@@ -80,6 +88,7 @@ export async function fetchAddressSuggestions(
       {
         input: trimmed,
         componentRestrictions: { country: "il" },
+        ...(options?.citiesOnly ? { types: ["(cities)"] } : {}),
       },
       (predictions, status) => {
         if (status !== google.maps.places.PlacesServiceStatus.OK || !predictions) {

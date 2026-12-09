@@ -11,6 +11,15 @@ export function LandingOffersCarousel() {
   const { t } = useTranslation();
   const { user, profile } = useAuth();
   const carouselRef = useRef<HTMLDivElement>(null);
+  const viewerLocation =
+    typeof profile?.location_lat === "number" &&
+    typeof profile?.location_lng === "number"
+      ? {
+          lat: profile.location_lat,
+          lng: profile.location_lng,
+          city: profile.city ?? null,
+        }
+      : null;
   const isAdmin = profile?.is_admin === true;
   const offerLimit = isAdmin ? 200 : 10;
   const excludeUserId = isAdmin ? null : user?.id;
@@ -79,6 +88,8 @@ export function LandingOffersCarousel() {
           hideHeading
           variant="landing"
           showCarouselNav={false}
+          listingSort="newest"
+          viewerLocation={viewerLocation}
           carouselRef={carouselRef}
         />
       </div>

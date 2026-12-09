@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Check, Loader2, MapPin, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -18,6 +19,7 @@ import { useIsReceivingRequests } from "@/hooks/useIsReceivingRequests";
 import { useRealtimeSubscription } from "@/hooks/useRealtimeSubscription";
 import { jobRequestImageUrls } from "@/lib/openHelpRequestFeedPost";
 import {
+  formatOpenHelpRequestBudget,
   openHelpRequestDescription,
   openHelpRequestTitle,
 } from "@/lib/openHelpRequestDisplay";
@@ -29,6 +31,13 @@ import {
 import type { ServiceCategoryId } from "@/lib/serviceCategories";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
+import { useContentTranslation } from "@/hooks/useContentTranslation";
+import {
+  feedCategoryLabel,
+  feedLocationDisplayLabel,
+} from "@/lib/globalFeedPostUi";
+import { requestPostBudgetTextClass } from "@/lib/requestPostTheme";
+import { bidirectionalTextProps } from "@/lib/textDirection";
 
 const POLL_INTERVAL_MS = 6000;
 const DISCOVER_POLL_LIMIT = 24;
@@ -46,6 +55,9 @@ type IncomingRequestToast = {
   city: string | null;
   photoUrl: string | null;
   serviceDetails: Record<string, unknown> | null;
+  budgetMin: number | null;
+  budgetMax: number | null;
+  budgetRateType: string | null;
 };
 
 function declinedStorageKey(userId: string) {
@@ -96,6 +108,17 @@ function buildAboutLine(job: {
   return "New help request near you";
 }
 
+function rateTypeFromDetails(
+  details: Record<string, unknown> | null,
+  fallback?: string | null,
+): string | null {
+  if (typeof fallback === "string" && fallback.trim()) return fallback.trim();
+  const fromDetails = details?.rate_type ?? details?.budget_rate_type;
+  return typeof fromDetails === "string" && fromDetails.trim()
+    ? fromDetails.trim()
+    : null;
+}
+
 function categoryLabelFor(serviceType: string | null | undefined): string {
   const t = (serviceType ?? "").trim();
   if (t && isServiceCategoryId(t)) {
@@ -117,13 +140,48 @@ function IncomingRequestToastCard({
   onIgnore: () => void;
   busy: boolean;
 }) {
+  const { t } = useTranslation();
   const categorySrc = categoryIllustrationSrc(
     canonicalJobServiceType(toast.categoryId, toast.serviceDetails),
     helpCategoryIdFromServiceDetails(toast.serviceDetails),
   );
-  const preview = toast.about?.trim() && toast.about.trim() !== toast.title.trim()
-    ? toast.about
-    : toast.title;
+  const customCategory =
+    typeof toast.serviceDetails?.other_type === "string"
+      ? toast.serviceDetails.other_type
+      : typeof toast.serviceDetails?.custom_category === "string"
+        ? toast.serviceDetails.custom_category
+        : null;
+  const categoryLabel = feedCategoryLabel(t, toast.categoryId, customCategory);
+  const cityLabel = toast.city
+    ? feedLocationDisplayLabel(t, toast.city)
+    : null;
+  const translation = useContentTranslation({
+    contentKind: "job_request",
+    contentId: toast.jobId,
+    title: toast.title,
+    body: toast.about,
+    enabled: Boolean(toast.jobId && (toast.title.trim() || toast.about.trim())),
+    autoTranslate: true,
+  });
+  const title = (translation.displayTitle ?? toast.title).trim();
+  const about = (translation.displayBody ?? toast.about).trim();
+  const preview =
+    about && about.toLocaleLowerCase() !== title.toLocaleLowerCase() ? about : title;
+  const previewLayout = bidirectionalTextProps(preview);
+  const photoSrc = toast.photoUrl ? mediaUrl.hero(toast.photoUrl) : null;
+  const budgetAmount = formatOpenHelpRequestBudget({
+    budget_min: toast.budgetMin,
+    budget_max: toast.budgetMax,
+    budget_rate_type: toast.budgetRateType,
+    service_details: toast.serviceDetails,
+  });
+  const budgetLabel = !budgetAmount
+    ? null
+    : budgetAmount === "Volunteer"
+      ? t("createJob.budget.volunteer")
+      : toast.budgetRateType === "per_hour"
+        ? `${budgetAmount}/hr`
+        : budgetAmount;
 
   return (
     <div
@@ -136,12 +194,20 @@ function IncomingRequestToastCard({
       )}
     >
       <div className="relative h-[8.5rem] overflow-hidden bg-orange-50 dark:bg-orange-950/40">
-        {toast.photoUrl ? (
-          <img
-            src={mediaUrl.card(toast.photoUrl)}
-            alt=""
-            className="h-full w-full object-cover"
-          />
+        {photoSrc ? (
+          <>
+            <img
+              src={photoSrc}
+              alt=""
+              aria-hidden
+              className="absolute inset-0 h-full w-full scale-110 object-cover opacity-40 blur-md"
+            />
+            <img
+              src={photoSrc}
+              alt=""
+              className="relative z-[1] h-full w-full object-contain"
+            />
+          </>
         ) : (
           <>
             <DiscoverRequestHeroPlaceholder
@@ -157,20 +223,20 @@ function IncomingRequestToastCard({
           </>
         )}
         <div
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-white via-white/70 to-transparent dark:from-[#1c1c1e] dark:via-[#1c1c1e]/80"
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-[2] h-16 bg-gradient-to-t from-white via-white/70 to-transparent dark:from-[#1c1c1e] dark:via-[#1c1c1e]/80"
           aria-hidden
         />
         <button
           type="button"
           onClick={onIgnore}
           disabled={busy}
-          className="absolute end-2.5 top-2.5 z-[1] flex h-8 w-8 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm transition hover:bg-black/50 disabled:opacity-50"
-          aria-label="Ignore"
+          className="absolute end-2.5 top-2.5 z-[3] flex h-8 w-8 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm transition hover:bg-black/50 disabled:opacity-50"
+          aria-label={t("incomingRequestToast.ignore")}
         >
           <X className="h-4 w-4" strokeWidth={2.5} />
         </button>
-        <span className="absolute start-2.5 top-2.5 rounded-full bg-orange-600 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-white shadow-sm">
-          New request
+        <span className="absolute start-2.5 top-2.5 z-[3] rounded-full bg-orange-600 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-white shadow-sm">
+          {t("incomingRequestToast.badge")}
         </span>
       </div>
 
@@ -191,19 +257,31 @@ function IncomingRequestToastCard({
             </AvatarFallback>
           </Avatar>
           <div className="min-w-0 flex-1 pb-0.5">
-            <p className="truncate text-[15px] font-bold leading-tight">
-              {toast.clientName}
-            </p>
+            <div className="flex items-start justify-between gap-2">
+              <p className="min-w-0 truncate text-[15px] font-bold leading-tight">
+                {toast.clientName}
+              </p>
+              {budgetLabel ? (
+                <span
+                  className={cn(
+                    "shrink-0 text-[14px] font-extrabold leading-tight tabular-nums",
+                    requestPostBudgetTextClass,
+                  )}
+                >
+                  {budgetLabel}
+                </span>
+              ) : null}
+            </div>
             <p className="mt-0.5 flex min-w-0 items-center gap-1 text-[12px] font-semibold text-orange-600 dark:text-orange-400">
-              <span className="truncate">{toast.categoryLabel}</span>
-              {toast.city ? (
+              <span className="truncate">{categoryLabel}</span>
+              {cityLabel ? (
                 <>
                   <span className="text-zinc-300 dark:text-zinc-600" aria-hidden>
                     ·
                   </span>
                   <MapPin className="h-3 w-3 shrink-0" strokeWidth={2.5} />
                   <span className="truncate font-medium text-zinc-500 dark:text-zinc-400">
-                    {toast.city}
+                    {cityLabel}
                   </span>
                 </>
               ) : null}
@@ -211,9 +289,17 @@ function IncomingRequestToastCard({
           </div>
         </div>
 
-        <p className="mt-3 line-clamp-2 text-[13px] leading-snug text-zinc-600 dark:text-zinc-300">
-          {preview}
-        </p>
+        {preview ? (
+          <p
+            {...previewLayout}
+            className={cn(
+              "mt-3 line-clamp-2 text-[13px] leading-snug text-zinc-600 dark:text-zinc-300",
+              previewLayout.className,
+            )}
+          >
+            {preview}
+          </p>
+        ) : null}
 
         <div className="mt-3.5 flex gap-2">
           <button
@@ -227,7 +313,7 @@ function IncomingRequestToastCard({
               "dark:bg-white/10 dark:text-zinc-100 dark:hover:bg-white/15",
             )}
           >
-            Decline
+            {t("incomingRequestToast.decline")}
           </button>
           <button
             type="button"
@@ -244,7 +330,7 @@ function IncomingRequestToastCard({
             ) : (
               <Check className="h-4 w-4" strokeWidth={3} aria-hidden />
             )}
-            Accept
+            {t("incomingRequestToast.accept")}
           </button>
         </div>
       </div>
@@ -253,6 +339,7 @@ function IncomingRequestToastCard({
 }
 
 export function IncomingRequestToastListener() {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const receiving = useIsReceivingRequests();
   const { addToast } = useToast();
@@ -286,18 +373,28 @@ export function IncomingRequestToastListener() {
         jobId: row.id,
         inboundNotifId,
         clientName:
-          String(row.client_display_name ?? "").trim() || "Someone nearby",
+          String(row.client_display_name ?? "").trim() ||
+          t("incomingRequestToast.someoneNearby"),
         clientPhoto: row.client_photo_url ?? null,
         categoryLabel: categoryLabelFor(serviceType),
         categoryId: serviceType,
-        title: openHelpRequestTitle(row),
-        about: openHelpRequestDescription(row) || buildAboutLine(row),
+        title: openHelpRequestTitle(row, t),
+        about:
+          openHelpRequestDescription(row, t) ||
+          buildAboutLine(row) ||
+          t("incomingRequestToast.fallbackAbout"),
         city: (row.location_city ?? "").trim() || null,
         photoUrl: photos[0] ?? null,
         serviceDetails,
+        budgetMin: row.budget_min ?? null,
+        budgetMax: row.budget_max ?? null,
+        budgetRateType: rateTypeFromDetails(
+          serviceDetails,
+          row.budget_rate_type,
+        ),
       });
     },
-    [],
+    [t],
   );
 
   const shouldSkipJob = useCallback(
@@ -418,6 +515,8 @@ export function IncomingRequestToastListener() {
         service_details: serviceDetailsRecord(job.service_details),
         budget_min: job.budget_min ?? null,
         budget_max: job.budget_max ?? null,
+        budget_rate_type:
+          typeof job.budget_rate_type === "string" ? job.budget_rate_type : null,
         client_id: job.client_id,
         client_display_name: clientProfile?.full_name ?? null,
         client_photo_url: clientProfile?.photo_url ?? null,

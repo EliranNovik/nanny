@@ -65,7 +65,7 @@ export default function ClientProfilePersonalPage() {
     if (ok) setEditing(false);
   }
 
-  const dash = (v: string) => (v.trim() ? v : "—");
+  const dash = (v: string) => (v.trim() ? v : "Not added");
 
   function onChoosePhoto(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];

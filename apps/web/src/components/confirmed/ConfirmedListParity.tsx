@@ -48,6 +48,7 @@ import {
 import { bidirectionalTextProps } from "@/lib/textDirection";
 import { useToast } from "@/components/ui/toast";
 import { DiscoverHomeOffersForYou } from "@/components/discover/DiscoverHomeOffersForYou";
+import { requestHelpSuggestionTitle } from "@/lib/requestHelpSuggestionDisplay";
 import { ShareLinkModal, type ShareLinkModalData } from "@/components/ShareLinkModal";
 import { buildJobRequestSharePayload, isolatedOpenRequestPath } from "@/lib/jobRequestShare";
 import { readLiveRequestCache, writeLiveRequestCache } from "@/lib/liveRequestCache";
@@ -774,6 +775,8 @@ export default function ConfirmedListParity() {
   const categoryLabel = useMemo(() => {
     if (!job) return "Live request";
     const type = canonicalJobServiceType(job.service_type, job.service_details);
+    const chip = requestHelpSuggestionTitle(type, job.service_details);
+    if (chip) return chip;
     if (type === "other_help") {
       const subtype = job.service_details?.other_type;
       return otherHelpSubcategoryLabel(subtype) || serviceCategoryLabel(type);
@@ -876,7 +879,7 @@ export default function ConfirmedListParity() {
           showSortButton={false}
           hideWhenEmpty
           fallbackToAllWhenEmpty
-          listingSort="nearest"
+          listingSort="newest"
           categoryFilter={offersCategoryFilter}
           otherSubFilter={offersOtherSubFilter}
           viewerLocation={offersViewerLocation}

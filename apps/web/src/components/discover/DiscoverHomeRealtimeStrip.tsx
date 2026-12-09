@@ -99,7 +99,7 @@ import {
   discoverIcon,
 } from "@/components/discover/discoverHomeIcons";
 import { discoverRequestPostedTimeBadgeBaseClass } from "@/components/discover/discoverRequestCarouselCardShared";
-import { globalProfilePostFeedPath, GLOBAL_POSTS_PATH } from "@/lib/profilePostShare";
+import { globalProfilePostFeedPath, GLOBAL_POSTS_PATH, isolatedOfferPostPath } from "@/lib/profilePostShare";
 import { globalCommunityFeedPath, COMMUNITY_FEED_HELP_TYPE_IDS } from "@/lib/communityFeedNav";
 import { feedLocationDisplayLabel } from "@/lib/globalFeedPostUi";
 import { StarRating } from "@/components/StarRating";
@@ -1808,8 +1808,12 @@ export function DiscoverHomeRealtimeStrip({
     });
   };
 
-  const handleComposePosted = (postId?: string) => {
+  const handleComposePosted = (postId?: string, postTypeId?: string) => {
     setComposeOpen(false);
+    if (postTypeId === "offer_service" && postId) {
+      navigate(isolatedOfferPostPath(postId));
+      return;
+    }
     navigate(postId ? globalProfilePostFeedPath(postId) : GLOBAL_POSTS_PATH);
   };
 

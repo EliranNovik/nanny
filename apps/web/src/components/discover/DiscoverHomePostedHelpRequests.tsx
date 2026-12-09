@@ -53,6 +53,7 @@ import {
   DiscoverOpenHelpRequestsSeeMoreButton,
 } from "@/components/discover/DiscoverOpenHelpRequestCard";
 import { haversineDistanceKm } from "@/lib/geo";
+import { storageImageUrl } from "@/lib/imageTransform";
 import {
   feedCategoryLabel,
   feedLocationDisplayLabel,
@@ -65,6 +66,7 @@ import {
   listingWhenLabel,
   localizedListingTitle,
 } from "@/lib/localizedListingCopy";
+import { requestHelpSuggestionTitle } from "@/lib/requestHelpSuggestionDisplay";
 import { parseGeneratedPostCopy } from "@/lib/generatedPostCopy";
 import { bidirectionalTextProps } from "@/lib/textDirection";
 import { HomeListingSortButton } from "@/components/discover/HomeListingSortButton";
@@ -244,7 +246,8 @@ export function DiscoverNearbyRequestCard({
   const listingTitle = (
     localizedListingTitle(t, {
       kind: "request",
-      categoryLabel: category,
+      categoryLabel:
+        requestHelpSuggestionTitle(categoryId, row.service_details) || category,
       when: listingWhenLabel(t, row.when_timeframe, row.custom_when_at),
       location: feedLocationDisplayLabel(t, listingCityPart(row.location_city)),
     }) || openHelpRequestTitle(row, t)
@@ -332,13 +335,22 @@ export function DiscoverNearbyRequestCard({
             : "w-[9.25rem] self-stretch rounded-s-[20px] md:aspect-[4/3] md:w-full md:self-auto md:rounded-b-none md:rounded-t-[20px]",
         )}
       >
-        {image ? (
+        <img
+          src={categoryArt}
+          alt=""
+          aria-hidden
+          className="absolute inset-0 h-full w-full object-cover"
+          loading="eager"
+          decoding="async"
+        />
+        {image && image !== categoryArt ? (
           <img
             key={image}
-            src={image}
+            src={storageImageUrl(image, { width: 480, quality: 72, resize: "cover" })}
             alt=""
-            className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 md:group-hover:scale-[1.04]"
+            className="absolute inset-0 z-[1] h-full w-full object-cover transition-transform duration-500 md:group-hover:scale-[1.04]"
             loading="lazy"
+            decoding="async"
             onError={() => setImageIndex((i) => i + 1)}
           />
         ) : null}
@@ -676,13 +688,13 @@ export function DiscoverHomePostedHelpRequests({
     isAdmin ? null : user?.id,
     isAdmin ? 200 : undefined,
   );
-  const { data: ownOpenRequests = [], isLoading: loadingOwn } = useQuery({
+  const { data: ownOpenRequests = [] } = useQuery({
     queryKey: [...queryKeys.jobs, "ownOpenDiscover", user?.id ?? "anon"],
     enabled: Boolean(enabled && user?.id),
     staleTime: 30 * 1000,
     queryFn: () => fetchClientOpenJobRequestsForFeed(user!.id),
   });
-  const loading = loadingDiscover || (Boolean(user?.id) && loadingOwn);
+  const loading = loadingDiscover && openRequests.length === 0;
   const mergedOpenRequests = useMemo(() => {
     const byId = new Map<string, DiscoverOpenHelpRequestRow>();
     for (const row of openRequests) byId.set(row.id, row);
