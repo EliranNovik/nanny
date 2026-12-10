@@ -54,8 +54,8 @@ export function DiscoverHomeModeSegmentedControl({
               "inline-flex h-full min-w-0 items-center justify-center gap-1.5 rounded-full px-3 text-[13px] font-bold tracking-[-0.01em] transition-colors sm:px-4 sm:text-[14px]",
               active
                 ? option.id === "hire"
-                  ? "bg-orange-100 text-orange-800 shadow-sm dark:bg-orange-500/20 dark:text-orange-200"
-                  : "bg-emerald-100 text-emerald-800 shadow-sm dark:bg-emerald-500/20 dark:text-emerald-200"
+                  ? "bg-orange-700 text-white shadow-sm"
+                  : "bg-emerald-800 text-white shadow-sm"
                 : "text-zinc-500 hover:bg-zinc-50 dark:text-zinc-400 dark:hover:bg-white/10",
             )}
           >

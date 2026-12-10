@@ -793,8 +793,8 @@ export function DiscoverHomeActionFirst({
           <div className={cn("flex min-h-0 min-w-0 flex-col gap-4 md:h-full", !isHire && "hidden")}>
             <section
               className={cn(
-                "relative mx-auto flex min-h-0 w-full max-w-full flex-1 flex-col overflow-hidden rounded-2xl text-left text-orange-950 shadow-sm ring-1 ring-orange-200/80 md:mx-0 md:max-w-none group md:min-h-0",
-                "bg-orange-100 transition-all duration-500 dark:bg-[#5c301c] dark:text-orange-50 dark:ring-white/10",
+                "relative mx-auto flex min-h-0 w-full max-w-full flex-1 flex-col overflow-hidden rounded-2xl text-left text-white shadow-sm ring-1 ring-white/15 md:mx-0 md:max-w-none group md:min-h-0",
+                "bg-orange-700 transition-all duration-500",
               )}
             >
               {renderDesktopHeroQuickActions()}
@@ -834,8 +834,8 @@ export function DiscoverHomeActionFirst({
           
             <section
             className={cn(
-              "relative mx-auto flex min-h-0 w-full max-w-full flex-col overflow-hidden rounded-2xl text-left text-emerald-950 shadow-sm ring-1 ring-emerald-200/80 md:mx-0 md:max-w-none group md:h-full md:min-h-0",
-              "bg-emerald-100 transition-all duration-500 dark:bg-[#124838] dark:text-emerald-50 dark:ring-white/10",
+              "relative mx-auto flex min-h-0 w-full max-w-full flex-col overflow-hidden rounded-2xl text-left text-white shadow-sm ring-1 ring-white/15 md:mx-0 md:max-w-none group md:h-full md:min-h-0",
+              "bg-emerald-800 transition-all duration-500",
               isHire && "hidden"
             )}
           >
