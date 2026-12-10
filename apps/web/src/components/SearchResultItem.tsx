@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils";
 import type { SmartResult } from "@/hooks/useSmartSearch";
+import { avatarUrl, storageImageUrl } from "@/lib/imageTransform";
 import { 
   BadgeCheck,
   MessageCircle, 
@@ -10,6 +11,29 @@ import {
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+
+function searchListingThumb(raw: string): string {
+  const local = raw.match(/^\/category-icons\/(?!thumbs\/)([a-z0-9_]+)\.png/i);
+  if (local) return `/category-icons/thumbs/${local[1]}.png?v=192`;
+  if (raw.includes("/storage/v1/render/image/")) {
+    try {
+      const url = new URL(raw);
+      url.searchParams.set("width", "192");
+      url.searchParams.set("height", "192");
+      url.searchParams.set("quality", "64");
+      url.searchParams.set("resize", "cover");
+      return url.toString();
+    } catch {
+      return raw;
+    }
+  }
+  return storageImageUrl(raw, {
+    width: 192,
+    height: 192,
+    quality: 64,
+    resize: "cover",
+  });
+}
 
 interface SearchResultItemProps {
   result: SmartResult;
@@ -33,8 +57,9 @@ export const SearchResultItem = ({
   const isAction = result.kind === "action";
   const isCategory = result.kind === "category";
   const imageUrl = result.imageUrl?.trim() || "";
+  const listingThumb = imageUrl ? searchListingThumb(imageUrl) : "";
   const authorName = result.metadata?.authorName?.trim() || "";
-  const authorPhotoUrl = result.metadata?.authorPhotoUrl?.trim() || "";
+  const authorPhotoUrl = avatarUrl.xs(result.metadata?.authorPhotoUrl?.trim() || "");
   const authorRating = result.metadata?.authorRating ?? 0;
   const authorRatingCount = result.metadata?.authorRatingCount ?? 0;
 
@@ -69,15 +94,19 @@ export const SearchResultItem = ({
       <div className="shrink-0">
         {isPerson ? (
           <Avatar className="h-8 w-8 border border-border/50 md:h-10 md:w-10">
-            <AvatarImage src={imageUrl || undefined} alt="" />
+            <AvatarImage src={avatarUrl.xs(imageUrl) || undefined} alt="" />
             <AvatarFallback className="bg-primary/10 text-primary text-xs font-bold">
               {result.title.slice(0, 1)}
             </AvatarFallback>
           </Avatar>
-        ) : isListing && imageUrl ? (
+        ) : isListing && listingThumb ? (
           <img
-            src={imageUrl}
+            src={listingThumb}
             alt=""
+            width={112}
+            height={112}
+            decoding="async"
+            fetchPriority="high"
             className="h-14 w-14 rounded-xl object-cover md:h-28 md:w-28 md:rounded-2xl"
           />
         ) : (

@@ -3,7 +3,7 @@ import { formatDistanceToNow } from "date-fns";
 import { useTranslation } from "react-i18next";
 import { dateFnsLocaleFor } from "@/lib/dateFnsLocale";
 import { useAuth } from "@/context/AuthContext";
-import { categoryIllustrationSrc } from "@/lib/discoverCategoryTileIcons";
+import { categoryIllustrationThumbSrc } from "@/lib/discoverCategoryTileIcons";
 import { haversineDistanceKm } from "@/lib/geo";
 import { parseGeneratedPostCopy } from "@/lib/generatedPostCopy";
 import { isolatedOfferPostPath } from "@/lib/profilePostShare";
@@ -108,13 +108,13 @@ function safeIlikeTerm(raw: string) {
 function postImage(row: PostRow, categoryId: string | null, custom: string | null) {
   if (row.media_type === "image" && row.storage_path?.trim()) {
     return publicProfileMediaUrl(row.storage_path, {
-      width: 400,
-      height: 400,
-      quality: 80,
+      width: 192,
+      height: 192,
+      quality: 64,
       resize: "cover",
     });
   }
-  return categoryIllustrationSrc(categoryId, custom);
+  return categoryIllustrationThumbSrc(categoryId, custom);
 }
 
 function postTitle(row: PostRow, categoryId: string | null, custom: string | null) {

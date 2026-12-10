@@ -31,7 +31,6 @@ function accentFor(variant: "hire" | "work") {
         allIdle: "bg-zinc-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-200",
         allSelected:
           "bg-emerald-600 text-white ring-2 ring-emerald-500/40 ring-offset-2 ring-offset-background",
-        activeLabel: "text-emerald-700 dark:text-emerald-300",
         selectedRing:
           "ring-2 ring-emerald-500/50 ring-offset-2 ring-offset-background",
       }
@@ -40,7 +39,6 @@ function accentFor(variant: "hire" | "work") {
         allIdle: "bg-zinc-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-200",
         allSelected:
           "bg-orange-500 text-white ring-2 ring-orange-400/40 ring-offset-2 ring-offset-background",
-        activeLabel: "text-orange-700 dark:text-orange-300",
         selectedRing:
           "ring-2 ring-orange-500/50 ring-offset-2 ring-offset-background",
       };
@@ -79,6 +77,8 @@ type Props = {
   onOtherSubFilterChange?: (id: string | null) => void;
   /** Rendered on the same row, immediately after More. */
   afterMore?: ReactNode;
+  /** Desktop home: one vertical column, aligned on the right. */
+  placement?: "row" | "rail";
   className?: string;
   /** Kept for callers; both layouts render badge boxes. */
   layout?: "circles" | "pills";
@@ -91,11 +91,12 @@ export function DiscoverHomeCategoryFilterRow({
   otherSubFilter = null,
   onOtherSubFilterChange,
   afterMore,
+  placement = "row",
   className,
 }: Props) {
   const { t } = useTranslation();
   const filterAccent = accentFor(variant);
-  const [moreOpen, setMoreOpen] = useState(Boolean(otherSubFilter));
+  const [moreOpen, setMoreOpen] = useState(true);
 
   useEffect(() => {
     if (otherSubFilter) setMoreOpen(true);
@@ -124,11 +125,12 @@ export function DiscoverHomeCategoryFilterRow({
   const moreActive = selected === "other_help" && Boolean(otherSubFilter);
 
   const renderMainButton = (
-    id: ServiceCategoryId,
+    id: string,
     label: string,
     active: boolean,
     onClick: () => void,
     visual: ReactNode,
+    className?: string,
   ) => (
     <button
       key={id}
@@ -139,6 +141,7 @@ export function DiscoverHomeCategoryFilterRow({
         "flex w-[4rem] shrink-0 flex-col items-center gap-1 transition-transform active:scale-95 sm:w-[4.35rem] md:w-[4.6rem]",
         "focus-visible:outline-none focus-visible:rounded-full focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         filterAccent.ring,
+        className,
       )}
     >
       <div
@@ -151,8 +154,7 @@ export function DiscoverHomeCategoryFilterRow({
       </div>
       <span
         className={cn(
-          "line-clamp-2 max-w-full text-center text-[8px] font-extrabold uppercase leading-tight tracking-[0.08em] md:text-[10px]",
-          active ? filterAccent.activeLabel : "text-slate-500 dark:text-zinc-500",
+          "line-clamp-2 max-w-full text-center text-[8px] font-extrabold uppercase leading-tight tracking-[0.08em] text-black dark:text-white md:text-[10px]",
         )}
       >
         {label}
@@ -160,11 +162,36 @@ export function DiscoverHomeCategoryFilterRow({
     </button>
   );
 
+  if (placement === "rail") {
+    return (
+      <div className={cn("flex w-[4.6rem] flex-col items-center gap-3", className)}>
+        {MAIN_FILTER_ITEMS.map((item) =>
+          renderMainButton(
+            item.id,
+            t(`discoverHome.filters.${item.id}`),
+            selected === item.id,
+            () => selectMain(item.id),
+            <CategoryBadgeBox categoryId={item.id} />,
+          ),
+        )}
+        {OTHER_HELP_SUBCATEGORIES.map((sub) =>
+          renderMainButton(
+            sub.id,
+            t(`otherHelpSubcategories.${sub.id}`),
+            selected === "other_help" && otherSubFilter === sub.id,
+            () => selectSub(sub.id),
+            <CategoryBadgeBox categoryId={sub.id} />,
+          ),
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className={cn("min-w-0 w-full", className)}>
       <div
         id="discover-home-category-filters"
-        className="flex items-start gap-x-3 gap-y-4 overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:none] md:flex-wrap md:gap-x-5 md:overflow-visible md:pb-0 [&::-webkit-scrollbar]:hidden"
+        className="flex flex-nowrap items-start gap-x-3 gap-y-4 overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:none] md:flex-wrap md:gap-x-5 md:overflow-visible md:pb-0 [&::-webkit-scrollbar]:hidden"
       >
         {MAIN_FILTER_ITEMS.map((item) => (
           renderMainButton(
@@ -175,6 +202,16 @@ export function DiscoverHomeCategoryFilterRow({
             <CategoryBadgeBox categoryId={item.id} />,
           )
         ))}
+        {OTHER_HELP_SUBCATEGORIES.map((sub) =>
+          renderMainButton(
+            sub.id,
+            t(`otherHelpSubcategories.${sub.id}`),
+            selected === "other_help" && otherSubFilter === sub.id,
+            () => selectSub(sub.id),
+            <CategoryBadgeBox categoryId={sub.id} />,
+            "md:hidden",
+          ),
+        )}
         {afterMore ? (
           <div className="flex min-w-[min(100%,24rem)] flex-1 items-start gap-3 md:gap-5">
             <button
@@ -182,7 +219,7 @@ export function DiscoverHomeCategoryFilterRow({
               aria-expanded={moreOpen}
               onClick={() => setMoreOpen((open) => !open)}
               className={cn(
-                "flex w-[4rem] shrink-0 flex-col items-center gap-1 transition-transform active:scale-95 sm:w-[4.35rem] md:w-[4.6rem]",
+                "hidden w-[4rem] shrink-0 flex-col items-center gap-1 transition-transform active:scale-95 sm:w-[4.35rem] md:flex md:w-[4.6rem]",
                 "focus-visible:outline-none focus-visible:rounded-full focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                 filterAccent.ring,
               )}
@@ -201,10 +238,7 @@ export function DiscoverHomeCategoryFilterRow({
               </div>
               <span
                 className={cn(
-                  "max-w-full truncate text-center text-[8px] font-extrabold uppercase tracking-[0.08em] md:text-[10px]",
-                  moreActive || moreOpen
-                    ? filterAccent.activeLabel
-                    : "text-slate-500 dark:text-zinc-500",
+                  "max-w-full truncate text-center text-[8px] font-extrabold uppercase tracking-[0.08em] text-black dark:text-white md:text-[10px]",
                 )}
               >
                 {t("common.more")}
@@ -218,7 +252,7 @@ export function DiscoverHomeCategoryFilterRow({
             aria-expanded={moreOpen}
             onClick={() => setMoreOpen((open) => !open)}
             className={cn(
-              "flex w-[4rem] shrink-0 flex-col items-center gap-1 transition-transform active:scale-95 sm:w-[4.35rem] md:w-[4.6rem]",
+              "hidden w-[4rem] shrink-0 flex-col items-center gap-1 transition-transform active:scale-95 sm:w-[4.35rem] md:flex md:w-[4.6rem]",
               "focus-visible:outline-none focus-visible:rounded-full focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
               filterAccent.ring,
             )}
@@ -237,10 +271,7 @@ export function DiscoverHomeCategoryFilterRow({
             </div>
             <span
               className={cn(
-                "max-w-full truncate text-center text-[8px] font-extrabold uppercase tracking-[0.08em] md:text-[10px]",
-                moreActive || moreOpen
-                  ? filterAccent.activeLabel
-                  : "text-slate-500 dark:text-zinc-500",
+                "max-w-full truncate text-center text-[8px] font-extrabold uppercase tracking-[0.08em] text-black dark:text-white md:text-[10px]",
               )}
             >
               {t("common.more")}
@@ -250,42 +281,16 @@ export function DiscoverHomeCategoryFilterRow({
       </div>
 
       {moreOpen ? (
-        <div className="mt-4 flex gap-x-3 gap-y-3 overflow-x-auto overscroll-x-contain border-t border-border/40 pt-4 [scrollbar-width:none] md:flex-wrap md:gap-x-4 md:overflow-visible [&::-webkit-scrollbar]:hidden">
-          {OTHER_HELP_SUBCATEGORIES.map((sub) => {
-            const active = selected === "other_help" && otherSubFilter === sub.id;
-            return (
-              <button
-                key={sub.id}
-                type="button"
-                onClick={() => selectSub(sub.id)}
-                aria-pressed={active}
-                className={cn(
-                  "flex w-[3.4rem] shrink-0 flex-col items-center gap-1 transition-transform active:scale-95 md:w-[3.85rem]",
-                  "focus-visible:outline-none focus-visible:rounded-full focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-                  filterAccent.ring,
-                )}
-              >
-                <div
-                  className={cn(
-                    "aspect-square w-full overflow-hidden rounded-full shadow-sm",
-                    active && filterAccent.selectedRing,
-                  )}
-                >
-                  <CategoryBadgeBox categoryId={sub.id} />
-                </div>
-                <span
-                  className={cn(
-                    "line-clamp-2 max-w-full text-center text-[8px] font-extrabold uppercase leading-tight tracking-[0.06em] md:text-[9px]",
-                    active
-                      ? filterAccent.activeLabel
-                      : "text-slate-500 dark:text-zinc-500",
-                  )}
-                >
-                  {t(`otherHelpSubcategories.${sub.id}`)}
-                </span>
-              </button>
-            );
-          })}
+        <div className="mt-4 hidden gap-x-3 gap-y-4 overflow-x-auto overscroll-x-contain border-t border-border/40 pt-4 [scrollbar-width:none] md:flex md:flex-wrap md:gap-x-5 md:overflow-visible [&::-webkit-scrollbar]:hidden">
+          {OTHER_HELP_SUBCATEGORIES.map((sub) =>
+            renderMainButton(
+              sub.id,
+              t(`otherHelpSubcategories.${sub.id}`),
+              selected === "other_help" && otherSubFilter === sub.id,
+              () => selectSub(sub.id),
+              <CategoryBadgeBox categoryId={sub.id} />,
+            ),
+          )}
         </div>
       ) : null}
     </div>

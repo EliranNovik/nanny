@@ -144,6 +144,7 @@ import {
   linkifyMessageBody,
   previewHrefOmitSet,
 } from "@/lib/linkifyMessageBody";
+import { prefetchChatLinkPreviews } from "@/lib/chatLinkPreviewApi";
 import {
   chatContactPreview,
   formatChatContactMessage,
@@ -177,6 +178,20 @@ type MessageReaction = {
   emoji: string;
   created_at: string;
 };
+
+function chatBodyWithoutPreviewUrls(body: string, urls: readonly string[]): string {
+  let text = body;
+  for (const href of urls) {
+    const noScheme = href.replace(/^https?:\/\//i, "");
+    text = text.split(href).join(" ");
+    if (noScheme && noScheme !== href) text = text.split(noScheme).join(" ");
+  }
+  return text
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/[ \t]*\n[ \t]*/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
 
 function CollapsibleChatMessage({
   text,
@@ -456,6 +471,10 @@ export default function ChatPage({
       )
       .map((message) => message.attachment_url as string);
     warmChatImages(urls);
+  }, [messages]);
+
+  useEffect(() => {
+    prefetchChatLinkPreviews(messages.map((message) => message.body));
   }, [messages]);
 
   useEffect(() => {
@@ -892,6 +911,9 @@ export default function ChatPage({
     hasLoadedOlderRef.current = false;
     isInitialLoadRef.current = true;
     stickToBottomRef.current = true;
+    userHoldingAwayRef.current = false;
+    lastUserScrollDirRef.current = null;
+    scrollAnchorRef.current = null;
     anchorBottomUntilRef.current = Date.now() + 4500;
 
     const cached = readThreadCache<ChatThreadPayload>(user.id, conversationId);
@@ -1158,9 +1180,15 @@ export default function ChatPage({
   const lastSeenNewestIdRef = useRef<string | null>(null);
   const isAnchoringRef = useRef(false);
   const anchorTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  /** User is reading older messages; don't snap the thread back to the latest one. */
+  const userHoldingAwayRef = useRef(false);
+  const lastUserScrollDirRef = useRef<"up" | "down" | null>(null);
+  const ignoreScrollRef = useRef(false);
+  const scrollAnchorRef = useRef<{ id: string; offset: number } | null>(null);
+  const chatTouchYRef = useRef(0);
 
   const shouldStickToBottom = useCallback(() => {
-    return stickToBottomRef.current || Date.now() < anchorBottomUntilRef.current;
+    return stickToBottomRef.current && !userHoldingAwayRef.current;
   }, []);
 
   const clearAnchorTimers = useCallback(() => {
@@ -1168,28 +1196,74 @@ export default function ChatPage({
     anchorTimersRef.current = [];
   }, []);
 
+  const releaseBottomAnchor = useCallback(() => {
+    userHoldingAwayRef.current = true;
+    stickToBottomRef.current = false;
+    anchorBottomUntilRef.current = 0;
+    isAnchoringRef.current = false;
+    clearAnchorTimers();
+  }, [clearAnchorTimers]);
+
+  const updateScrollAnchor = useCallback(() => {
+    const root = scrollRef.current;
+    if (!root || shouldStickToBottom()) {
+      scrollAnchorRef.current = null;
+      return;
+    }
+    const rootTop = root.getBoundingClientRect().top;
+    const nodes = root.querySelectorAll<HTMLElement>("[id^='message-']");
+    for (const el of nodes) {
+      const top = el.getBoundingClientRect().top;
+      if (top >= rootTop - 4) {
+        scrollAnchorRef.current = { id: el.id, offset: top - rootTop };
+        return;
+      }
+    }
+  }, [shouldStickToBottom]);
+
+  const restoreScrollAnchor = useCallback(() => {
+    const anchor = scrollAnchorRef.current;
+    const root = scrollRef.current;
+    if (!anchor || !root || shouldStickToBottom()) return;
+    const el = root.querySelector<HTMLElement>(`#${CSS.escape(anchor.id)}`);
+    if (!el) return;
+    const delta =
+      el.getBoundingClientRect().top -
+      root.getBoundingClientRect().top -
+      anchor.offset;
+    if (Math.abs(delta) < 2) return;
+    ignoreScrollRef.current = true;
+    root.scrollTop += delta;
+    ignoreScrollRef.current = false;
+  }, [shouldStickToBottom]);
+
   /** Scroll the thread container to the latest message (not `scrollIntoView` — unreliable on iOS). */
   const scrollToBottom = useCallback((smooth = false): boolean => {
     const root = scrollRef.current;
     if (!root || root.clientHeight <= 0) return false;
 
     const top = Math.max(0, root.scrollHeight - root.clientHeight);
+    ignoreScrollRef.current = true;
     if (smooth) {
       root.scrollTo({ top, behavior: "smooth" });
     } else {
       root.scrollTop = top;
     }
+    ignoreScrollRef.current = false;
     return true;
   }, []);
 
   useEffect(() => {
+    if (!shouldStickToBottom()) return;
     if (peerTyping || (selfTyping && currentUserProfile?.is_admin)) {
-      scrollToBottom(true);
+      scrollToBottom(false);
     }
-  }, [currentUserProfile?.is_admin, peerTyping, scrollToBottom, selfTyping]);
+  }, [currentUserProfile?.is_admin, peerTyping, scrollToBottom, selfTyping, shouldStickToBottom]);
 
   const runBottomAnchorPass = useCallback(
     (smooth = false, opts?: { force?: boolean }) => {
+      if (userHoldingAwayRef.current && !opts?.force) return;
+      if (opts?.force) userHoldingAwayRef.current = false;
       clearAnchorTimers();
       isAnchoringRef.current = true;
       stickToBottomRef.current = true;
@@ -1201,6 +1275,7 @@ export default function ChatPage({
       }
 
       const attempt = () => {
+        if (userHoldingAwayRef.current && !opts?.force) return;
         if (opts?.force || shouldStickToBottom()) scrollToBottom(smooth);
       };
 
@@ -1231,6 +1306,9 @@ export default function ChatPage({
   useEffect(() => {
     isInitialLoadRef.current = true;
     stickToBottomRef.current = true;
+    userHoldingAwayRef.current = false;
+    lastUserScrollDirRef.current = null;
+    scrollAnchorRef.current = null;
     lastAnchoredMessageCountRef.current = 0;
     lastSeenNewestIdRef.current = null;
     anchorBottomUntilRef.current = Date.now() + 4500;
@@ -1289,11 +1367,20 @@ export default function ChatPage({
         return merged;
       });
       setHasMoreOlder(more);
+      userHoldingAwayRef.current = true;
+      stickToBottomRef.current = false;
 
-      requestAnimationFrame(() => {
+      const keepPlace = () => {
         const el = scrollRef.current;
         if (!el) return;
+        ignoreScrollRef.current = true;
         el.scrollTop = el.scrollHeight - prevScrollHeight + prevScrollTop;
+        ignoreScrollRef.current = false;
+        updateScrollAnchor();
+      };
+      requestAnimationFrame(() => {
+        keepPlace();
+        requestAnimationFrame(keepPlace);
       });
     } finally {
       setLoadingOlder(false);
@@ -1303,42 +1390,69 @@ export default function ChatPage({
     hasMoreOlder,
     loadingOlder,
     messages,
+    updateScrollAnchor,
     user?.id,
   ]);
 
-  const handleMessagesScroll = useCallback(() => {
-    if (isAnchoringRef.current) return;
+  const noteUserScroll = useCallback(
+    (direction: "up" | "down") => {
+      lastUserScrollDirRef.current = direction;
+      if (direction === "up") releaseBottomAnchor();
+    },
+    [releaseBottomAnchor],
+  );
 
+  const handleMessagesScroll = useCallback(() => {
     const root = scrollRef.current;
     if (!root) return;
+
+    const distanceFromBottom =
+      root.scrollHeight - root.scrollTop - root.clientHeight;
+
+    if (!ignoreScrollRef.current) {
+      const openingLock =
+        Date.now() < anchorBottomUntilRef.current && !userHoldingAwayRef.current;
+      if (
+        !openingLock &&
+        (userHoldingAwayRef.current || distanceFromBottom > 96)
+      ) {
+        if (distanceFromBottom > 24) {
+          userHoldingAwayRef.current = true;
+          stickToBottomRef.current = false;
+          anchorBottomUntilRef.current = 0;
+          isAnchoringRef.current = false;
+          clearAnchorTimers();
+        }
+      }
+      if (
+        lastUserScrollDirRef.current === "down" &&
+        distanceFromBottom < 32
+      ) {
+        userHoldingAwayRef.current = false;
+        stickToBottomRef.current = true;
+      } else if (!openingLock && distanceFromBottom < 32 && !userHoldingAwayRef.current) {
+        stickToBottomRef.current = true;
+      }
+    }
 
     if (
       root.scrollTop < 120 &&
       hasMoreOlder &&
       !loadingOlder &&
-      Date.now() >= anchorBottomUntilRef.current
+      (userHoldingAwayRef.current || Date.now() >= anchorBottomUntilRef.current)
     ) {
       void loadOlderMessages();
     }
 
-    const distanceFromBottom =
-      root.scrollHeight - root.scrollTop - root.clientHeight;
-
-    // While opening a thread, layout/images can briefly report a large gap — don't treat that as the user scrolling up.
-    if (Date.now() < anchorBottomUntilRef.current) {
-      if (distanceFromBottom < 48) stickToBottomRef.current = true;
-      return;
-    }
-
-    if (distanceFromBottom > 96) {
-      stickToBottomRef.current = false;
-      anchorBottomUntilRef.current = 0;
-      return;
-    }
-    if (distanceFromBottom < 48) {
-      stickToBottomRef.current = true;
-    }
-  }, [hasMoreOlder, loadOlderMessages, loadingOlder]);
+    if (!shouldStickToBottom()) updateScrollAnchor();
+  }, [
+    clearAnchorTimers,
+    hasMoreOlder,
+    loadOlderMessages,
+    loadingOlder,
+    shouldStickToBottom,
+    updateScrollAnchor,
+  ]);
 
   // Open chat already at the bottom (before paint). Jump to latest when you send.
   useLayoutEffect(() => {
@@ -1402,7 +1516,11 @@ export default function ChatPage({
 
     const maybeStick = () => {
       if (!chatPaneVisible || root.clientHeight <= 0) return;
-      if (shouldStickToBottom()) runBottomAnchorPass(false);
+      if (shouldStickToBottom()) {
+        scrollToBottom(false);
+        return;
+      }
+      restoreScrollAnchor();
     };
 
     const roContent = new ResizeObserver(() => maybeStick());
@@ -1425,7 +1543,8 @@ export default function ChatPage({
     conversationId,
     loading,
     messages.length,
-    runBottomAnchorPass,
+    restoreScrollAnchor,
+    scrollToBottom,
     shouldStickToBottom,
   ]);
 
@@ -2027,7 +2146,7 @@ export default function ChatPage({
     text: string,
     msg: Message,
     isOwn: boolean,
-    _omitHrefs?: Set<string>,
+    omitHrefs?: Set<string>,
   ) {
     const visible = messageBodyForDisplay(text);
     if (currentUserProfile?.is_admin !== true) {
@@ -2057,6 +2176,7 @@ export default function ChatPage({
         content={linkifyMessageBody(
           visible,
           isOwn ? chatSentBubbleLinkCn : chatBubbleLinkCn,
+          omitHrefs,
         )}
         meta={bubbleMeta(msg, isOwn)}
       />
@@ -3080,7 +3200,7 @@ export default function ChatPage({
         {/* Messages area */}
         <div
           className={cn(
-            "min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden scroll-auto chat-scroll max-md:scrollbar-hide",
+            "relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden scroll-auto chat-scroll max-md:scrollbar-hide",
             chatAreaBgClass,
             /**
              * Embedded in `MessagesPage`: solid header bar (mobile fixed,
@@ -3096,9 +3216,23 @@ export default function ChatPage({
             WebkitOverflowScrolling: "touch",
             touchAction: "pan-y",
             overscrollBehavior: "contain",
+            overflowAnchor: "none",
           }}
           ref={scrollRef}
           onScroll={handleMessagesScroll}
+          onWheel={(event) => {
+            if (event.deltaY < -1) noteUserScroll("up");
+            else if (event.deltaY > 1) noteUserScroll("down");
+          }}
+          onTouchStart={(event) => {
+            chatTouchYRef.current = event.touches[0]?.clientY ?? 0;
+          }}
+          onTouchMove={(event) => {
+            const y = event.touches[0]?.clientY ?? 0;
+            const delta = y - chatTouchYRef.current;
+            if (delta > 10) noteUserScroll("up");
+            else if (delta < -10) noteUserScroll("down");
+          }}
         >
           <div className="min-w-0 max-w-full">
             {/* Clearance for fixed composer + safe area (tight gap above input bar) */}
@@ -3121,7 +3255,7 @@ export default function ChatPage({
                 />
               )}
               {loadingOlder ? (
-                <div className="flex justify-center py-3">
+                <div className="pointer-events-none absolute inset-x-0 top-3 z-10 flex justify-center">
                   <Loader2
                     className="h-5 w-5 animate-spin text-muted-foreground"
                     aria-hidden
@@ -3282,6 +3416,13 @@ export default function ChatPage({
                   msg.body && !locationShare
                     ? extractChatUrlsFromText(msg.body, 1)
                     : [];
+                const previewCaption = msg.body
+                  ? linkPreviewUrls.length > 0
+                    ? chatBodyWithoutPreviewUrls(msg.body, linkPreviewUrls)
+                    : locationShare
+                      ? chatBodyWithoutPreviewUrls(msg.body, [locationShare.href])
+                      : ""
+                  : "";
 
                 const isMedia =
                   msg.attachment_url &&
@@ -3407,20 +3548,20 @@ export default function ChatPage({
                                 {linkPreviewUrls.length > 0 ? (
                                   <div
                                     className={cn(
-                                      "flex w-full min-w-0 max-w-full flex-col gap-2",
-                                      isOwn ? "items-end" : "items-start",
+                                      "relative min-w-0 w-[min(100%,24rem)] max-w-full overflow-hidden !p-0",
+                                      textBubbleClass(isOwn, msg.body),
                                     )}
                                   >
-                                    {msg.body && (
-                                      <div
-                                        className={cn(
-                                          "relative min-w-0 w-fit transition-all duration-300",
-                                          textBubbleClass(isOwn, msg.body),
-                                        )}
-                                      >
+                                    <ChatLinkPreviewCards
+                                      urls={linkPreviewUrls}
+                                      variant={isOwn ? "sent" : "received"}
+                                      embedded
+                                    />
+                                    {previewCaption ? (
+                                      <div className="px-3.5 pt-1">
                                         <TranslatableChatMessage
                                           messageId={msg.id}
-                                          body={msg.body}
+                                          body={previewCaption}
                                           enabled={!isOwn}
                                           variant={
                                             plainModerationBubble(msg.body) || !isOwn
@@ -3438,14 +3579,11 @@ export default function ChatPage({
                                           }
                                         />
                                       </div>
+                                    ) : (
+                                      <div className="flex justify-end px-3 pb-2">
+                                        {bubbleMeta(msg, isOwn)}
+                                      </div>
                                     )}
-                                    <div className="w-full min-w-0 max-w-full">
-                                      <ChatLinkPreviewCards
-                                        urls={linkPreviewUrls}
-                                        variant={isOwn ? "sent" : "received"}
-                                        embedded={false}
-                                      />
-                                    </div>
                                   </div>
                                 ) : msg.body ? (
                                   <div
@@ -3582,56 +3720,95 @@ export default function ChatPage({
                         ))}
 
                       <div className={chatMessageColumnCn(isOwn)}>
-                        {locationShare ? (
-                          <div className="mb-1.5">
-                            <ChatLocationMap location={locationShare} />
-                          </div>
-                        ) : null}
                         <div
                           className={cn(
                             "flex min-w-0 w-full max-w-full",
                             isOwn ? "justify-end" : "justify-start",
                           )}
                         >
-                        {linkPreviewUrls.length > 0 ? (
+                        {locationShare ? (
                           <div
                             className={cn(
-                              "flex w-full min-w-0 max-w-full flex-col gap-2",
-                              isOwn ? "items-end" : "items-start",
+                              "relative min-w-0 w-[min(100%,20rem)] max-w-full overflow-hidden !p-0",
+                              textBubbleClass(isOwn, msg.body),
                             )}
                           >
-                            {messageAnnotations(msg, isOwn)}
-                            {msg.attachment_url && (
-                              <ChatDocumentPreview
-                                url={msg.attachment_url}
-                                name={msg.attachment_name}
-                                size={msg.attachment_size}
-                                isOwn={isOwn}
-                                footer={
-                                  isDocumentOnly
-                                    ? bubbleMeta(msg, isOwn, "media")
-                                    : undefined
-                                }
-                              />
+                            {messageAnnotations(msg, isOwn, true)}
+                            <ChatLocationMap location={locationShare} embedded />
+                            {previewCaption ? (
+                              <div className="px-3.5 pt-1">
+                                <TranslatableChatMessage
+                                  messageId={msg.id}
+                                  body={previewCaption}
+                                  enabled={!isOwn}
+                                  variant={
+                                    plainModerationBubble(msg.body) || !isOwn
+                                      ? "default"
+                                      : "onDark"
+                                  }
+                                  className="mt-1"
+                                  renderBody={(text) =>
+                                    renderBubbleBodyText(
+                                      text,
+                                      msg,
+                                      isOwn,
+                                      previewHrefOmitSet([locationShare.href]),
+                                    )
+                                  }
+                                />
+                              </div>
+                            ) : (
+                              <div className="px-3.5 pb-2 pt-2">
+                                {locationShare.label ? (
+                                  <p
+                                    className={cn(
+                                      "text-[15px] font-medium leading-snug",
+                                      isOwn
+                                        ? "text-white"
+                                        : "text-zinc-800 dark:text-zinc-100",
+                                    )}
+                                  >
+                                    {locationShare.label}
+                                  </p>
+                                ) : null}
+                                <div className="mt-1 flex justify-end">
+                                  {bubbleMeta(msg, isOwn)}
+                                </div>
+                              </div>
                             )}
+                          </div>
+                        ) : linkPreviewUrls.length > 0 ? (
+                          <div
+                            className={cn(
+                              "relative min-w-0 w-[min(100%,24rem)] max-w-full overflow-hidden !p-0",
+                              textBubbleClass(isOwn, msg.body),
+                            )}
+                          >
+                            {messageAnnotations(msg, isOwn, true)}
+                            {msg.attachment_url ? (
+                              <div className="px-2 pt-2">
+                                <ChatDocumentPreview
+                                  url={msg.attachment_url}
+                                  name={msg.attachment_name}
+                                  size={msg.attachment_size}
+                                  isOwn={isOwn}
+                                  footer={
+                                    isDocumentOnly
+                                      ? bubbleMeta(msg, isOwn, "media")
+                                      : undefined
+                                  }
+                                />
+                              </div>
+                            ) : null}
 
-                            <div className="w-full min-w-0 max-w-full">
-                              <ChatLinkPreviewCards
-                                urls={linkPreviewUrls}
-                                variant={isOwn ? "sent" : "received"}
-                                embedded={false}
-                              />
-                            </div>
+                            <ChatLinkPreviewCards
+                              urls={linkPreviewUrls}
+                              variant={isOwn ? "sent" : "received"}
+                              embedded
+                            />
 
                             {msg.body && matchIntro ? (
-                              <div
-                                className={cn(
-                                  "min-w-0 w-fit transition-all duration-300",
-                                  isOwn
-                                    ? chatSentBubbleCn
-                                    : chatReceivedBubbleCn,
-                                )}
-                              >
+                              <div className="px-3.5 pb-2 pt-2">
                                 <div
                                   className={cn(
                                     "rounded-xl border px-2.5 py-2 text-xl md:px-3 md:py-2 md:text-base",
@@ -3652,16 +3829,11 @@ export default function ChatPage({
                                   {bubbleMeta(msg, isOwn)}
                                 </div>
                               </div>
-                            ) : msg.body ? (
-                              <div
-                                className={cn(
-                                  "relative min-w-0 w-fit transition-all duration-300",
-                                  textBubbleClass(isOwn, msg.body),
-                                )}
-                              >
+                            ) : previewCaption ? (
+                              <div className="px-3.5 pt-1">
                                 <TranslatableChatMessage
                                   messageId={msg.id}
-                                  body={msg.body}
+                                  body={previewCaption}
                                   enabled={!isOwn}
                                   variant={
                                     plainModerationBubble(msg.body) || !isOwn
@@ -3679,7 +3851,11 @@ export default function ChatPage({
                                   }
                                 />
                               </div>
-                            ) : null}
+                            ) : (
+                              <div className="flex justify-end px-3 pb-2">
+                                {bubbleMeta(msg, isOwn)}
+                              </div>
+                            )}
 
                           </div>
                         ) : (

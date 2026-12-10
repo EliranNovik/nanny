@@ -507,7 +507,11 @@ export default function OnboardingPage({
       goToRegisterStep("need");
       return;
     }
-    await createProfile();
+    if (helperCategories().length > 0) {
+      await createProfile();
+      return;
+    }
+    goToRegisterStep("categories");
   }
 
   async function handleNeedContinue(skip = false) {
@@ -556,6 +560,10 @@ export default function OnboardingPage({
       return;
     }
     setError("");
+    if (fullName.trim() && hasCity) {
+      await createProfile();
+      return;
+    }
     goToRegisterStep("details");
   }
 

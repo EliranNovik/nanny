@@ -117,6 +117,7 @@ import PastJobDetailsPage from "@/pages/jobs/PastJobDetailsPage";
 import PublicProfilePage from "@/pages/PublicProfilePage";
 import GlobalPostsPage from "@/pages/GlobalPostsPage";
 import IsolatedFeedPostPage from "@/pages/IsolatedFeedPostPage";
+import DiscoverCategoryBrowsePage from "@/pages/DiscoverCategoryBrowsePage";
 import EditFeedPostPage from "@/pages/EditFeedPostPage";
 import {
   LegacySharedPostRedirect,
@@ -346,6 +347,7 @@ function PageLayoutWithHeader() {
     pathname.startsWith("/open-requests/") ||
     pathname.startsWith("/posts/") ||
     pathname.startsWith("/requests/") ||
+    pathname.startsWith("/browse/") ||
     pathname.startsWith("/p/") ||
     pathname.startsWith("/r/");
   const isHomePath =
@@ -542,6 +544,14 @@ function AppRoutes() {
           element={
             <ProtectedRoute>
               <ClientHomePage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/browse/:categoryId"
+          element={
+            <ProtectedRoute>
+              <DiscoverCategoryBrowsePage />
             </ProtectedRoute>
           }
         />

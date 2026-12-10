@@ -76,6 +76,7 @@ import {
   BottomNavProfileIcon,
 } from "@/components/nav/BottomNavTabGlyphs";
 import { supabase } from "@/lib/supabase";
+import { personInitials } from "@/lib/personInitials";
 import { isFreelancerInActive24hLiveWindow } from "@/lib/freelancerLiveWindow";
 import { GlobalFeedMobileTebnuMenu } from "@/components/community/GlobalFeedMobileTebnuMenu";
 import { DiscoverHomeModeSegmentedControl } from "@/components/discover/DiscoverHomeModeSegmentedControl";
@@ -103,6 +104,7 @@ import { useTranslation } from "react-i18next";
 import { useDesktopSidePanel } from "@/context/DesktopSidePanelContext";
 import { isDesktopSidePanelExcludedRoute } from "@/components/nav/DesktopSidePanel";
 import { AdminHeaderMenuButton } from "@/components/nav/AdminHeaderMenuButton";
+import { PostOverflowMenuIcon } from "@/components/profile/PostOwnerActionsMenu";
 import { useAuthenticatedShellLayout } from "@/hooks/useAuthenticatedShellLayout";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/hooks/data/keys";
@@ -115,6 +117,7 @@ import {
   globalProfilePostFeedPath,
   isolatedOfferPostPath,
 } from "@/lib/profilePostShare";
+import { warmProfilePostDetail } from "@/lib/warmProfilePostDetail";
 
 /** Tab icons: outline when inactive, filled when active. */
 function bottomNavTabGlyphClass(isActive: boolean) {
@@ -245,16 +248,18 @@ export function BottomNav() {
   const [desktopSearchOpen, setDesktopSearchOpen] = useState(false);
   const [adminAccountMenuOpen, setAdminAccountMenuOpen] = useState(false);
   const [brandMenuOpen, setBrandMenuOpen] = useState(false);
+  const [mobileHomeMenuOpen, setMobileHomeMenuOpen] = useState(false);
   const { theme, toggleTheme } = useTheme();
   const adminAccountMenuRef = useRef<HTMLDivElement>(null);
   const brandMenuRef = useRef<HTMLDivElement>(null);
+  const mobileHomeMenuRef = useRef<HTMLDivElement>(null);
   const plusMenuRef = useRef<HTMLDivElement>(null);
   const plusMenuPanelRef = useRef<HTMLDivElement>(null);
   const plusButtonRef = useRef<HTMLButtonElement>(null);
   const desktopCreateRef = useRef<HTMLDivElement>(null);
   const { openReportModal } = useReportIssue();
   const previousPathnameRef = useRef(location.pathname);
-  const viewerId = profile?.id ?? null;
+  const viewerId = profile?.id ?? user?.id ?? null;
   const [freelancerLiveUntil, setFreelancerLiveUntil] = useState<string | null>(
     null,
   );
@@ -270,7 +275,6 @@ export function BottomNav() {
   const {
     isTablet,
     isMdUp,
-    showRail,
     showBottomTabs,
     tabletChatDock,
   } = useAuthenticatedShellLayout({
@@ -329,8 +333,7 @@ export function BottomNav() {
     pathnameNorm === "/messages" ||
     pathnameNorm.startsWith("/messages/") ||
     isHelpersFindPage ||
-    (isFreelancerJobsMatch && !matchSearchChromeVisible) ||
-    isDiscoverHome;
+    (isFreelancerJobsMatch && !matchSearchChromeVisible);
   const isMessagesDesktopRoute =
     pathnameNorm === "/messages" || pathnameNorm.startsWith("/messages/");
   const hideDesktopAppHeader = isMessagesDesktopRoute;
@@ -431,6 +434,7 @@ export function BottomNav() {
       refetchType: "active",
     });
     if (postTypeId === "offer_service" && postId) {
+      warmProfilePostDetail(queryClient, postId);
       navigate(isolatedOfferPostPath(postId));
       return;
     }
@@ -543,6 +547,17 @@ export function BottomNav() {
     document.addEventListener("pointerdown", closeOnOutsideClick);
     return () => document.removeEventListener("pointerdown", closeOnOutsideClick);
   }, [brandMenuOpen]);
+
+  useEffect(() => {
+    if (!mobileHomeMenuOpen) return;
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (!mobileHomeMenuRef.current?.contains(event.target as Node)) {
+        setMobileHomeMenuOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    return () => document.removeEventListener("pointerdown", closeOnOutsideClick);
+  }, [mobileHomeMenuOpen]);
 
   useEffect(() => {
     if (!adminAccountMenuOpen) return;
@@ -906,9 +921,7 @@ export function BottomNav() {
             <Avatar className="h-11 w-11 shrink-0 border border-black/5 shadow-sm dark:border-white/10 md:h-10 md:w-10">
               <AvatarImage src={profile?.photo_url ?? undefined} alt="" />
               <AvatarFallback className="text-sm font-bold bg-slate-100 dark:bg-zinc-800 md:text-xs">
-                {(profile?.full_name ?? user?.email ?? "U")
-                  .slice(0, 2)
-                  .toUpperCase()}
+                {personInitials(profile?.full_name, personInitials(user?.email, "U"))}
               </AvatarFallback>
             </Avatar>
             <span className="min-w-0 truncate text-base font-semibold text-foreground md:text-sm">
@@ -1085,6 +1098,7 @@ export function BottomNav() {
           className={cn(
             "absolute top-[calc(100%+8px)] start-0 z-[150] w-[17rem] overflow-hidden rounded-2xl",
             "border border-border/40 bg-background/95 shadow-xl backdrop-blur-xl",
+            "dark:border-zinc-600/50 dark:bg-zinc-800",
             "animate-in fade-in zoom-in-95 duration-200",
           )}
         >
@@ -1135,17 +1149,146 @@ export function BottomNav() {
     navigate(created?.id ? `/messages?conversation=${created.id}` : "/messages");
   }
 
+  function renderHeaderAccountMenu(close: () => void) {
+    return (
+      <>
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => {
+            close();
+            navigate(headerBackHomeFallback);
+          }}
+          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-zinc-900 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-zinc-800"
+        >
+          <Home className="h-4 w-4 text-zinc-500" />
+          {t("common.backToHome", { defaultValue: "Back to home" })}
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => {
+            close();
+            navigate(viewerId ? `/profile/${viewerId}` : headerBackHomeFallback);
+          }}
+          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-zinc-900 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-zinc-800"
+        >
+          <User className="h-4 w-4 text-zinc-500" />
+          {t("common.publicProfile")}
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => {
+            close();
+            if (user?.id) markMyListingsSeen(user.id, "requests");
+            navigate("/my-requests");
+          }}
+          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-zinc-900 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-zinc-800"
+        >
+          <ClipboardList className="h-4 w-4 text-zinc-500" />
+          <span className="min-w-0 flex-1">{t("discover.myRequests")}</span>
+          {listingActivityDots.requests ? (
+            <span className="h-2 w-2 shrink-0 rounded-full bg-red-600" aria-label={t("common.newActivity")} />
+          ) : null}
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => {
+            close();
+            if (user?.id) markMyListingsSeen(user.id, "offers");
+            navigate("/my-offers");
+          }}
+          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-zinc-900 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-zinc-800"
+        >
+          <HelpingHand className="h-4 w-4 text-zinc-500" />
+          <span className="min-w-0 flex-1">
+            {t("discover.myOffers", { defaultValue: "My offers" })}
+          </span>
+          {listingActivityDots.offers ? (
+            <span className="h-2 w-2 shrink-0 rounded-full bg-red-600" aria-label={t("common.newActivity")} />
+          ) : null}
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => {
+            close();
+            navigate(profile?.role === "freelancer" ? "/freelancer/profile" : "/client/profile");
+          }}
+          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-zinc-900 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-zinc-800"
+        >
+          <Settings className="h-4 w-4 text-zinc-500" />
+          {t("common.settings")}
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          onClick={toggleTheme}
+          className="flex w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-zinc-900 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-zinc-800"
+        >
+          <span className="flex items-center gap-2.5">
+            {theme === "dark" ? (
+              <Sun className="h-4 w-4 text-amber-400" />
+            ) : (
+              <Moon className="h-4 w-4 text-zinc-500" />
+            )}
+            <span>
+              {theme === "dark" ? t("common.lightMode") : t("common.darkTheme")}
+            </span>
+          </span>
+          <span
+            aria-hidden
+            className={cn(
+              "inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors",
+              theme === "dark" ? "bg-zinc-100" : "bg-zinc-200",
+            )}
+          >
+            <span
+              className={cn(
+                "h-4 w-4 rounded-full shadow-sm transition-transform",
+                theme === "dark"
+                  ? "translate-x-4 bg-zinc-900 rtl:-translate-x-4"
+                  : "translate-x-0 bg-white",
+              )}
+            />
+          </span>
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => {
+            close();
+            void openHeaderAiChat();
+          }}
+          className="mt-1 flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-950 px-3 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+        >
+          <Bot className="h-4 w-4" />
+          {t("common.aiChat")}
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          onClick={async () => {
+            close();
+            await signOut();
+          }}
+          className="mt-1 flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
+        >
+          <LogOut className="h-4 w-4" />
+          {t("common.logOut")}
+        </button>
+      </>
+    );
+  }
+
   /** Desktop only: full-width top bar — CSS `md` decides visibility (not isTablet). */
   const DesktopHeader = hideDesktopAppHeader ? null : (
     <header
       data-desktop-header-strip=""
       className={cn(
-        "hidden md:block fixed inset-x-0 top-0 z-[210] w-full border-0 shadow-none",
-        isAdminPage
-          ? "bg-zinc-100 dark:bg-zinc-950"
-          : showRail && !!user
-            ? "bg-[#F4F4F5] dark:bg-[#0c0a09]"
-            : "bg-white dark:bg-zinc-950",
+        "hidden md:block fixed inset-x-0 top-0 z-[210] w-full border-0 bg-[#F4F4F5] shadow-none dark:bg-[#0c0a09]",
       )}
     >
       <div className="flex h-16 w-full items-center gap-2 pe-3 sm:pe-5 lg:pe-6">
@@ -1189,7 +1332,7 @@ export function BottomNav() {
                   <Avatar className="h-8 w-8 border border-black/10 dark:border-white/15">
                     <AvatarImage src={profile?.photo_url ?? undefined} alt="" className="object-cover" />
                     <AvatarFallback className="bg-white text-[10px] font-bold text-zinc-900 dark:bg-zinc-800 dark:text-white">
-                      {(profile?.full_name ?? user?.email ?? "U").slice(0, 2).toUpperCase()}
+                      {personInitials(profile?.full_name, personInitials(user?.email, "U"))}
                     </AvatarFallback>
                   </Avatar>
                   {listingActivityDots.requests || listingActivityDots.offers ? (
@@ -1211,135 +1354,7 @@ export function BottomNav() {
                   role="menu"
                   className="absolute start-0 top-full z-[120] mt-2 w-56 overflow-hidden rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-2xl dark:border-zinc-700 dark:bg-zinc-900"
                 >
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setBrandMenuOpen(false);
-                      navigate(headerBackHomeFallback);
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-zinc-900 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-zinc-800"
-                  >
-                    <Home className="h-4 w-4 text-zinc-500" />
-                    {t("common.backToHome", { defaultValue: "Back to home" })}
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setBrandMenuOpen(false);
-                      navigate(profile?.id ? `/profile/${profile.id}` : headerBackHomeFallback);
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-zinc-900 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-zinc-800"
-                  >
-                    <User className="h-4 w-4 text-zinc-500" />
-                    {t("common.publicProfile")}
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setBrandMenuOpen(false);
-                      if (user?.id) markMyListingsSeen(user.id, "requests");
-                      navigate("/my-requests");
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-zinc-900 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-zinc-800"
-                  >
-                    <ClipboardList className="h-4 w-4 text-zinc-500" />
-                    <span className="min-w-0 flex-1">{t("discover.myRequests")}</span>
-                    {listingActivityDots.requests ? (
-                      <span className="h-2 w-2 shrink-0 rounded-full bg-red-600" aria-label={t("common.newActivity")} />
-                    ) : null}
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setBrandMenuOpen(false);
-                      if (user?.id) markMyListingsSeen(user.id, "offers");
-                      navigate("/my-offers");
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-zinc-900 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-zinc-800"
-                  >
-                    <HelpingHand className="h-4 w-4 text-zinc-500" />
-                    <span className="min-w-0 flex-1">
-                      {t("discover.myOffers", { defaultValue: "My offers" })}
-                    </span>
-                    {listingActivityDots.offers ? (
-                      <span className="h-2 w-2 shrink-0 rounded-full bg-red-600" aria-label={t("common.newActivity")} />
-                    ) : null}
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setBrandMenuOpen(false);
-                      navigate(profile?.role === "freelancer" ? "/freelancer/profile" : "/client/profile");
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-zinc-900 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-zinc-800"
-                  >
-                    <Settings className="h-4 w-4 text-zinc-500" />
-                    {t("common.settings")}
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={toggleTheme}
-                    className="flex w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-zinc-900 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-zinc-800"
-                  >
-                    <span className="flex items-center gap-2.5">
-                      {theme === "dark" ? (
-                        <Sun className="h-4 w-4 text-amber-400" />
-                      ) : (
-                        <Moon className="h-4 w-4 text-zinc-500" />
-                      )}
-                      <span>
-                        {theme === "dark"
-                          ? t("common.lightMode")
-                          : t("common.darkTheme")}
-                      </span>
-                    </span>
-                    <span
-                      aria-hidden
-                      className={cn(
-                        "inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors",
-                        theme === "dark" ? "bg-zinc-100" : "bg-zinc-200",
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          "h-4 w-4 rounded-full shadow-sm transition-transform",
-                          theme === "dark"
-                            ? "translate-x-4 bg-zinc-900 rtl:-translate-x-4"
-                            : "translate-x-0 bg-white",
-                        )}
-                      />
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setBrandMenuOpen(false);
-                      void openHeaderAiChat();
-                    }}
-                    className="mt-1 flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-950 px-3 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
-                  >
-                    <Bot className="h-4 w-4" />
-                    {t("common.aiChat")}
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={async () => {
-                      setBrandMenuOpen(false);
-                      await signOut();
-                    }}
-                    className="mt-1 flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
-                  >
-                    <LogOut className="h-4 w-4" />
-                    {t("common.logOut")}
-                  </button>
+                  {renderHeaderAccountMenu(() => setBrandMenuOpen(false))}
                 </div>
               ) : null}
             </div>
@@ -1349,6 +1364,16 @@ export function BottomNav() {
         <div className="grid h-full min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
           <div className="flex min-w-0 items-center justify-center px-2 md:px-4">
             <div className="flex w-full min-w-0 items-center justify-center gap-2 md:gap-3">
+              {isDiscoverHome && !isAdminPage ? (
+                <DiscoverHomeModeSegmentedControl
+                  mode={discoverHomeMode}
+                  onModeChange={(m) => {
+                    void writeDiscoverHomeIntent(m);
+                  }}
+                  variant="header"
+                  className="shrink-0"
+                />
+              ) : null}
               {!isAdminPage && (
                 <HeaderCategoryMenus
                   mode={discoverHomeMode}
@@ -1478,7 +1503,7 @@ export function BottomNav() {
         <div
           className={cn(
             "flex min-w-0 items-center gap-0.5",
-            isDiscoverHome && !mobileSearchOpen ? "min-w-0 flex-1 justify-start" : "shrink-0",
+            "shrink-0",
           )}
         >
           {isAdminUser ? (
@@ -1499,14 +1524,6 @@ export function BottomNav() {
               </button>
               <GlobalFeedMobileTebnuMenu viewerUserId={viewerId!} />
               </div>
-            ) : isDiscoverHome && !mobileSearchOpen ? (
-            <DiscoverHomeModeSegmentedControl
-              mode={discoverHomeMode}
-              onModeChange={(m) => {
-                void writeDiscoverHomeIntent(m);
-              }}
-              variant="header"
-            />
             ) : !isDiscoverHome && !isAdminUser ? (
             <button
               type="button"
@@ -1517,9 +1534,41 @@ export function BottomNav() {
               <HeaderBackChevron />
             </button>
           ) : null}
+          {isDiscoverHome ? (
+            <div ref={mobileHomeMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setMobileHomeMenuOpen((open) => !open)}
+                className={mobileHeaderIconClass}
+                aria-haspopup="menu"
+                aria-expanded={mobileHomeMenuOpen}
+                aria-label="Account menu"
+              >
+                <PostOverflowMenuIcon className="h-6 w-6" />
+              </button>
+              {mobileHomeMenuOpen ? (
+                <div
+                  role="menu"
+                  className="absolute start-0 top-full z-[120] mt-2 w-56 overflow-hidden rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-2xl dark:border-zinc-700 dark:bg-zinc-900"
+                >
+                  {renderHeaderAccountMenu(() => setMobileHomeMenuOpen(false))}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
         </div>
 
-        {!(isDiscoverHome && !mobileSearchOpen) &&
+        {isDiscoverHome && !mobileSearchOpen ? (
+          <div className="flex min-w-0 flex-1 justify-center px-1">
+            <DiscoverHomeModeSegmentedControl
+              mode={discoverHomeMode}
+              onModeChange={(m) => {
+                void writeDiscoverHomeIntent(m);
+              }}
+              variant="header"
+            />
+          </div>
+        ) : !(isDiscoverHome && !mobileSearchOpen) &&
         !discoverHomeFixedChrome &&
         showCommunityHeaderCategoryDropdown &&
         !mobileSearchOpen ? (
@@ -1538,18 +1587,32 @@ export function BottomNav() {
 
         <div className="flex shrink-0 items-center gap-0.5">
           {discoverHomeFixedChrome ? (
-            discoverHomeMode === "hire" ? null : (
             <>
+              {discoverHomeMode === "hire" ? null : (
+                <button
+                  type="button"
+                  onClick={() => setMobileSearchOpen(true)}
+                  className={signedInHeaderIconBtnClass}
+                  aria-label={t("common.openSearch", { defaultValue: "Search" })}
+                >
+                  <Search className="h-7 w-7" strokeWidth={2.25} aria-hidden />
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => setMobileSearchOpen(true)}
-                className={signedInHeaderIconBtnClass}
-                aria-label={t("common.openSearch", { defaultValue: "Search" })}
+                onClick={() => setNotificationsOpen(true)}
+                className={cn("relative", signedInHeaderIconBtnClass)}
+                aria-label={t("common.notifications")}
               >
-                <Search className="h-7 w-7" strokeWidth={2.25} aria-hidden />
+                <Bell className="h-7 w-7" strokeWidth={2} aria-hidden />
+                {notificationBadgeCount > 0 ? (
+                  <span
+                    className="absolute right-1 top-1 z-10 h-2.5 w-2.5 rounded-full bg-red-600 ring-2 ring-white dark:ring-zinc-900"
+                    aria-hidden
+                  />
+                ) : null}
               </button>
             </>
-            )
           ) : (
             <>
               {isPublicProfilePage ? null : (

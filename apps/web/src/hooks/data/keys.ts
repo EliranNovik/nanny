@@ -140,6 +140,23 @@ export const queryKeys = {
       viewerLocale ?? "",
     ] as const,
 
+  /** Post row + author. Same for every viewer, so a shared link can paint before counts. */
+  profilePostCore: (postId?: string | null) =>
+    [...queryKeys.community, "profilePostCore", postId ?? ""] as const,
+
+  profilePostExtras: (
+    postId?: string | null,
+    viewerUserId?: string | null,
+    viewerLocale?: string | null,
+  ) =>
+    [
+      ...queryKeys.community,
+      "profilePostExtras",
+      postId ?? "",
+      viewerUserId ?? "anon",
+      viewerLocale ?? "",
+    ] as const,
+
   jobRequestById: (jobId?: string | null, viewerUserId?: string | null) =>
     [
       ...queryKeys.jobs,

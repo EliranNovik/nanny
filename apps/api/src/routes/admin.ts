@@ -1165,49 +1165,53 @@ async function notifyMediaRemoved(userId: string, body: string) {
 }
 
 async function notifyInSupportChat(userId: string, body: string) {
-  const { data: adminProfile, error: adminErr } = await supabaseAdmin
+  const { data: adminRows, error: adminErr } = await supabaseAdmin
     .from("profiles")
     .select("id")
-    .eq("is_admin", true)
-    .limit(1)
-    .maybeSingle();
+    .eq("is_admin", true);
   if (adminErr) throw adminErr;
-  if (!adminProfile?.id || adminProfile.id === userId) return;
+  const adminIds = (adminRows ?? [])
+    .map((row) => row.id as string)
+    .filter((id) => id && id !== userId)
+    .sort();
+  if (adminIds.length === 0) return;
+  const adminSet = new Set(adminIds);
 
-  let conversationId: string | null = null;
-  const { data: existingConv } = await supabaseAdmin
+  const { data: existingRows, error: existingErr } = await supabaseAdmin
     .from("conversations")
-    .select("id")
+    .select("id, client_id, freelancer_id, created_at")
     .is("job_id", null)
-    .eq("client_id", adminProfile.id)
-    .eq("freelancer_id", userId)
-    .maybeSingle();
-  if (existingConv?.id) {
-    conversationId = existingConv.id as string;
-  } else {
-    const { data: reverseConv } = await supabaseAdmin
+    .or(`client_id.eq.${userId},freelancer_id.eq.${userId}`)
+    .order("created_at", { ascending: false })
+    .limit(80);
+  if (existingErr) throw existingErr;
+
+  const existing = (existingRows ?? []).find((row) => {
+    const other = row.client_id === userId ? row.freelancer_id : row.client_id;
+    return adminSet.has(other as string);
+  });
+
+  let conversationId: string | null = existing?.id ? (existing.id as string) : null;
+  let senderId =
+    existing && existing.client_id === userId
+      ? (existing.freelancer_id as string)
+      : existing
+        ? (existing.client_id as string)
+        : adminIds[0];
+
+  if (!conversationId) {
+    const { data: newConv, error: convErr } = await supabaseAdmin
       .from("conversations")
+      .insert({ job_id: null, client_id: senderId, freelancer_id: userId })
       .select("id")
-      .is("job_id", null)
-      .eq("freelancer_id", adminProfile.id)
-      .eq("client_id", userId)
-      .maybeSingle();
-    if (reverseConv?.id) {
-      conversationId = reverseConv.id as string;
-    } else {
-      const { data: newConv, error: convErr } = await supabaseAdmin
-        .from("conversations")
-        .insert({ job_id: null, client_id: adminProfile.id, freelancer_id: userId })
-        .select("id")
-        .single();
-      if (convErr || !newConv) throw convErr ?? new Error("Could not open support chat.");
-      conversationId = newConv.id as string;
-    }
+      .single();
+    if (convErr || !newConv) throw convErr ?? new Error("Could not open support chat.");
+    conversationId = newConv.id as string;
   }
 
   const { error: sendErr } = await supabaseAdmin.from("messages").insert({
     conversation_id: conversationId,
-    sender_id: adminProfile.id,
+    sender_id: senderId,
     body,
   });
   if (sendErr) throw sendErr;
@@ -1515,25 +1519,28 @@ adminRouter.post("/users/:id/message", async (req: Request, res: Response): Prom
       res.status(404).json({ error: "Member not found." });
       return;
     }
-    let conversationId: string | null = null;
-    const { data: existingConv } = await supabaseAdmin
-      .from("conversations")
+    const { data: adminRows } = await supabaseAdmin
+      .from("profiles")
       .select("id")
+      .eq("is_admin", true);
+    const adminSet = new Set(
+      (adminRows ?? []).map((row) => row.id as string).filter(Boolean),
+    );
+    const { data: existingRows } = await supabaseAdmin
+      .from("conversations")
+      .select("id, client_id, freelancer_id, created_at")
       .is("job_id", null)
-      .eq("client_id", adminId)
-      .eq("freelancer_id", id)
-      .maybeSingle();
-    if (existingConv?.id) conversationId = existingConv.id as string;
-    if (!conversationId) {
-      const { data: reverseConv } = await supabaseAdmin
-        .from("conversations")
-        .select("id")
-        .is("job_id", null)
-        .eq("freelancer_id", adminId)
-        .eq("client_id", id)
-        .maybeSingle();
-      if (reverseConv?.id) conversationId = reverseConv.id as string;
-    }
+      .or(`client_id.eq.${id},freelancer_id.eq.${id}`)
+      .order("created_at", { ascending: false })
+      .limit(80);
+    const existingSupport = (existingRows ?? []).find((row) => {
+      const other = row.client_id === id ? row.freelancer_id : row.client_id;
+      return adminSet.has(other as string);
+    });
+
+    let conversationId: string | null = existingSupport?.id
+      ? (existingSupport.id as string)
+      : null;
     if (!conversationId) {
       const created = await supabaseAdmin
         .from("conversations")

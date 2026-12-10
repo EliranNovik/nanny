@@ -61,6 +61,17 @@
       box-shadow: none;
     }
 
+    /* Let the rounded main card sit clear of the frosted header so its top corners stay visible. */
+    .app-content-below-fixed-header:has([data-discover-home-page]),
+    .app-content-below-fixed-header:has([data-page-frame="isolated-feed-post"]) {
+      padding-top: 0;
+    }
+
+    .app-main-card:has([data-discover-home-page]),
+    .app-main-card:has([data-page-frame="isolated-feed-post"]) {
+      margin-top: 5.5rem;
+    }
+
     /* Home, explore, and post detail: the panel runs off the bottom of the screen.
        Find helpers is listed separately: that page stays mounted while hidden, so a
        plain :has() would lock every other page too. */
@@ -1265,11 +1276,6 @@
       margin-top: 0;
     }
 
-    /* Discover home: no mobile header — the hero switch sits at the top of the page. */
-    .app-content-below-fixed-header:has(div:not([aria-hidden="true"]) > [data-discover-home-page]) {
-      padding-top: var(--app-safe-top);
-    }
-
     .app-content-below-fixed-header:has([data-public-profile-page]) {
       padding-top: 0;
     }
@@ -1675,9 +1681,9 @@
       isolation: isolate;
       overflow: hidden;
       border: none;
-      background: hsl(0 0% 100% / 0.42);
-      -webkit-backdrop-filter: blur(6px) saturate(1.1);
-      backdrop-filter: blur(6px) saturate(1.1);
+      background: hsl(0 0% 100% / 0.82);
+      -webkit-backdrop-filter: blur(16px) saturate(1.15);
+      backdrop-filter: blur(16px) saturate(1.15);
     }
 
     .bottom-nav-plus-menu-glow {
@@ -1699,13 +1705,13 @@
       border-radius: inherit;
       pointer-events: none;
       z-index: 1;
-      background: hsl(0 0% 96% / 0.24);
+      background: hsl(0 0% 98% / 0.46);
     }
 
     .dark .bottom-nav-plus-menu-panel {
-      background: hsl(0 0% 0% / 0.46);
-      -webkit-backdrop-filter: blur(8px) saturate(1.05);
-      backdrop-filter: blur(8px) saturate(1.05);
+      background: hsl(0 0% 7% / 0.84);
+      -webkit-backdrop-filter: blur(16px) saturate(1.1);
+      backdrop-filter: blur(16px) saturate(1.1);
     }
 
     .dark .bottom-nav-plus-menu-glow {
@@ -1717,7 +1723,7 @@
     }
 
     .dark .bottom-nav-plus-menu-readable {
-      background: hsl(0 0% 14% / 0.4);
+      background: hsl(0 0% 12% / 0.55);
     }
 
     .bottom-nav-mobile-shell .bottom-nav-mobile-tab-inner {

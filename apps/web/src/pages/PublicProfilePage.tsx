@@ -14,6 +14,7 @@ import {
   Video,
   UserCircle,
   Plus,
+  Check,
   Trash2,
   HelpCircle,
   HeartHandshake,
@@ -21,6 +22,8 @@ import {
   Globe,
   User as UserIcon,
   LayoutGrid,
+  PenLine,
+  Camera,
   Medal,
   Trophy,
   Crown,
@@ -85,7 +88,6 @@ import {
   playFavoriteRemovedFromLikedTabFlight,
 } from "@/lib/favoriteToLikedTabFlight";
 import { ProfileKnockMenu } from "@/components/ProfileKnockMenu";
-import { OwnProfileRecentPostersCarousel } from "@/components/profile/OwnProfileRecentPostersCarousel";
 import {
   AnimatedProfileRing,
   AvailabilityCard,
@@ -315,6 +317,7 @@ function ProfilePhotosGrid({
   imageRows,
   isOwnProfile,
   uploadingMedia,
+  uploadProgress = null,
   compact = false,
   onAdd,
   onOpen,
@@ -323,6 +326,7 @@ function ProfilePhotosGrid({
   imageRows: PublicProfileMediaRow[];
   isOwnProfile: boolean;
   uploadingMedia: boolean;
+  uploadProgress?: { done: number; total: number; complete?: boolean } | null;
   compact?: boolean;
   onAdd: () => void;
   onOpen: (index: number) => void;
@@ -344,13 +348,56 @@ function ProfilePhotosGrid({
       {isOwnProfile ? (
         <button
           type="button"
-          disabled={uploadingMedia}
+          disabled={uploadingMedia || Boolean(uploadProgress?.complete)}
           onClick={onAdd}
-          aria-label="Add photos"
-          className="flex aspect-square w-full items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 text-slate-400 transition hover:border-orange-300 hover:bg-orange-50 hover:text-orange-500 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900/70 dark:text-slate-500 dark:hover:border-orange-800 dark:hover:bg-orange-950/40 dark:hover:text-orange-400"
+          aria-label="Add photos to profile gallery"
+          aria-busy={uploadingMedia}
+          className={cn(
+            "flex aspect-square w-full flex-col items-center justify-center rounded-xl border border-dashed transition",
+            uploadProgress?.complete
+              ? "gap-1.5 border-emerald-300 bg-emerald-50 text-emerald-600 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400"
+              : uploadingMedia
+                ? "gap-2 border-orange-300 bg-orange-50 text-orange-600 dark:border-orange-800 dark:bg-orange-950/40 dark:text-orange-400"
+                : "gap-1 border-slate-200 bg-slate-50 text-slate-400 hover:border-orange-300 hover:bg-orange-50 hover:text-orange-500 dark:border-zinc-700 dark:bg-zinc-900/70 dark:text-slate-500 dark:hover:border-orange-800 dark:hover:bg-orange-950/40 dark:hover:text-orange-400",
+          )}
         >
-          {uploadingMedia ? (
-            <Loader2 className={cn("animate-spin", compact ? "h-6 w-6" : "h-8 w-8")} />
+          {uploadProgress?.complete ? (
+            <>
+              <Check
+                className={cn(compact ? "h-10 w-10" : "h-12 w-12")}
+                strokeWidth={2.75}
+                aria-hidden
+              />
+              <span
+                className={cn(
+                  "font-black tracking-tight",
+                  compact ? "text-sm" : "text-base",
+                )}
+                role="status"
+                aria-live="polite"
+              >
+                Uploaded
+              </span>
+            </>
+          ) : uploadingMedia ? (
+            <>
+              <Loader2
+                className={cn("animate-spin", compact ? "h-10 w-10" : "h-12 w-12")}
+                strokeWidth={2.25}
+              />
+              {uploadProgress && uploadProgress.total > 0 ? (
+                <span
+                  className={cn(
+                    "font-black tabular-nums tracking-tight",
+                    compact ? "text-base" : "text-lg",
+                  )}
+                  role="status"
+                  aria-live="polite"
+                >
+                  {uploadProgress.done}/{uploadProgress.total}
+                </span>
+              ) : null}
+            </>
           ) : (
             <Plus className={compact ? "h-7 w-7" : "h-9 w-9"} strokeWidth={2} />
           )}
@@ -414,6 +461,7 @@ function ProfileLanguagesSection({
   editing,
   draft,
   saving,
+  hydrating,
   onEdit,
   onCancel,
   onToggle,
@@ -424,11 +472,23 @@ function ProfileLanguagesSection({
   editing: boolean;
   draft: string[];
   saving: boolean;
+  hydrating?: boolean;
   onEdit: () => void;
   onCancel: () => void;
   onToggle: (lang: string) => void;
   onSave: () => void;
 }) {
+  if (hydrating && languages.length === 0) {
+    return (
+      <div className="mt-8 space-y-3" aria-hidden>
+        <div className="h-3 w-24 animate-pulse rounded-full bg-slate-100 dark:bg-zinc-800" />
+        <div className="flex flex-wrap gap-2">
+          <div className="h-8 w-20 animate-pulse rounded-full bg-slate-100 dark:bg-zinc-800" />
+          <div className="h-8 w-24 animate-pulse rounded-full bg-slate-100 dark:bg-zinc-800" />
+        </div>
+      </div>
+    );
+  }
   if (!isOwnProfile && languages.length === 0) return null;
 
   return (
@@ -523,6 +583,116 @@ function ProfileLanguagesSection({
   );
 }
 
+function OwnProfileClickChecklist({
+  hasBio,
+  hasPhotos,
+  hasPost,
+  onBio,
+  onPhotos,
+  onPost,
+}: {
+  hasBio: boolean;
+  hasPhotos: boolean;
+  hasPost: boolean;
+  onBio: () => void;
+  onPhotos: () => void;
+  onPost: () => void;
+}) {
+  const { t } = useTranslation();
+  const checklist = useMemo(
+    () => [
+      {
+        id: "bio",
+        done: hasBio,
+        label: t("publicProfileChecklist.bio", { defaultValue: "Write a short bio" }),
+        actionLabel: t("publicProfileChecklist.bioAction", { defaultValue: "Write" }),
+        Icon: PenLine,
+        action: onBio,
+      },
+      {
+        id: "photos",
+        done: hasPhotos,
+        label: t("publicProfileChecklist.photos", { defaultValue: "Add photos" }),
+        actionLabel: t("publicProfileChecklist.photosAction", { defaultValue: "Add" }),
+        Icon: Camera,
+        action: onPhotos,
+      },
+      {
+        id: "post",
+        done: hasPost,
+        label: t("publicProfileChecklist.post", { defaultValue: "Share your first post" }),
+        actionLabel: t("publicProfileChecklist.postAction", { defaultValue: "Post" }),
+        Icon: LayoutGrid,
+        action: onPost,
+      },
+    ],
+    [hasBio, hasPhotos, hasPost, onBio, onPhotos, onPost, t],
+  );
+  const doneCount = checklist.filter((item) => item.done).length;
+  if (doneCount === checklist.length) return null;
+
+  return (
+    <div className="my-4 max-w-xl rounded-2xl border border-zinc-200/80 bg-white px-4 py-3.5 dark:border-zinc-800 dark:bg-zinc-900">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-sm font-extrabold text-zinc-900 dark:text-zinc-50">
+          {t("publicProfileChecklist.title", { defaultValue: "Finish your profile" })}
+        </p>
+        <p className="shrink-0 text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+          {t("publicProfileChecklist.progress", {
+            done: doneCount,
+            total: checklist.length,
+            defaultValue: "{{done}} of {{total}}",
+          })}
+        </p>
+      </div>
+      <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
+        <div
+          className="h-full rounded-full bg-emerald-500 transition-all"
+          style={{ width: `${(doneCount / checklist.length) * 100}%` }}
+        />
+      </div>
+      <ul className="mt-2.5 space-y-1.5">
+        {checklist.map((item) => (
+          <li key={item.id}>
+            <button
+              type="button"
+              disabled={item.done}
+              onClick={item.action}
+              className={cn(
+                "flex w-full items-center gap-2.5 rounded-xl px-1 py-1 text-left text-sm font-semibold",
+                item.done
+                  ? "text-zinc-400 line-through dark:text-zinc-500"
+                  : "text-zinc-800 hover:bg-zinc-50 dark:text-zinc-100 dark:hover:bg-zinc-800/70",
+              )}
+            >
+              <span
+                className={cn(
+                  "flex h-6 w-6 shrink-0 items-center justify-center rounded-full",
+                  item.done
+                    ? "bg-emerald-500 text-white"
+                    : "bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-300",
+                )}
+              >
+                {item.done ? (
+                  <Check className="h-3.5 w-3.5" strokeWidth={3} />
+                ) : (
+                  <item.Icon className="h-3.5 w-3.5" />
+                )}
+              </span>
+              <span className="min-w-0 flex-1">{item.label}</span>
+              {item.done ? null : (
+                <span className="inline-flex h-8 shrink-0 items-center rounded-full bg-orange-600 px-3 text-xs font-bold text-white">
+                  {item.actionLabel}
+                </span>
+              )}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function OwnProfileBioActions({
   onEditBio,
   profileEditPath,
@@ -580,6 +750,7 @@ function ProfileBioHeader({
   onSave,
   variant,
   profileEditPath,
+  hydrating,
 }: {
   profile: PublicProfile;
   isOwnProfile: boolean;
@@ -591,10 +762,22 @@ function ProfileBioHeader({
   onSave: (nextBio: string) => void;
   variant: "desktop" | "mobile" | "panel";
   profileEditPath?: string | null;
+  hydrating?: boolean;
 }) {
   const isDesktop = variant === "desktop";
   const isPanel = variant === "panel";
   const hasBio = Boolean(profile.bio?.trim());
+  if (hydrating && !hasBio && !editingBio) {
+    return (
+      <div
+        className={isPanel ? "space-y-2 py-2" : isDesktop ? "mt-2.5 max-w-2xl space-y-2" : "mt-3 space-y-2"}
+        aria-hidden
+      >
+        <div className="h-4 w-full animate-pulse rounded-md bg-slate-100 dark:bg-zinc-800" />
+        <div className="h-4 w-4/5 animate-pulse rounded-md bg-slate-100 dark:bg-zinc-800" />
+      </div>
+    );
+  }
   const draftDirection = textDirection(bioDraft);
 
   if (editingBio && isOwnProfile) {
@@ -886,9 +1069,15 @@ export default function PublicProfilePage() {
   const [sharedJobs, setSharedJobs] = useState<SharedJob[]>([]);
   const [reviews, setReviews] = useState<UserReview[]>([]);
   const [mediaItems, setMediaItems] = useState<PublicProfileMediaRow[]>([]);
-  const [, setServiceBoardPosts] = useState<
+  const [serviceBoardPosts, setServiceBoardPosts] = useState<
     PublicProfileServiceBoardPost[]
   >([]);
+  const [profileExtrasReady, setProfileExtrasReady] = useState(false);
+  const [publishedPostThisVisit, setPublishedPostThisVisit] = useState(false);
+  const [composeRequest, setComposeRequest] = useState<{
+    n: number;
+    desktop: boolean;
+  } | null>(null);
   const [postedHelpRequests, setPostedHelpRequests] = useState<
     ProfilePostedHelpRequest[]
   >([]);
@@ -903,6 +1092,7 @@ export default function PublicProfilePage() {
   const [postedHelpConfirming, setPostedHelpConfirming] = useState(false);
   const [postedHelpDeclining, setPostedHelpDeclining] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [detailsHydrating, setDetailsHydrating] = useState(true);
   const [openingChat, setOpeningChat] = useState(false);
   const [profileFavorited, setProfileFavorited] = useState(false);
   const [favoriteBusy, setFavoriteBusy] = useState(false);
@@ -910,6 +1100,11 @@ export default function PublicProfilePage() {
     useState<PublicAvailability | null>(null);
   const [publicRate, setPublicRate] = useState<PublicRate | null>(null);
   const [uploadingMedia, setUploadingMedia] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{
+    done: number;
+    total: number;
+    complete?: boolean;
+  } | null>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
   const [profileMediaLightbox, setProfileMediaLightbox] = useState<{
@@ -1211,9 +1406,17 @@ export default function PublicProfilePage() {
       setPostedHelpRequests(
         cached.postedHelpRequests as ProfilePostedHelpRequest[],
       );
+      setPublishedPostThisVisit(false);
+      setProfileExtrasReady(true);
       setLoading(false);
+      setDetailsHydrating(true);
     } else {
+      setProfile(null);
+      setServiceBoardPosts([]);
+      setPublishedPostThisVisit(false);
+      setProfileExtrasReady(false);
       setLoading(true);
+      setDetailsHydrating(true);
     }
 
     let cancelled = false;
@@ -1241,6 +1444,7 @@ export default function PublicProfilePage() {
           if (cancelled) return;
           setProfile(null);
           setLoading(false);
+          setDetailsHydrating(false);
           return;
         }
 
@@ -1274,6 +1478,7 @@ export default function PublicProfilePage() {
         // Render the profile and start its high-priority photo request immediately.
         // Reviews, posts, jobs, and other secondary data continue loading below.
         setLoading(false);
+        setDetailsHydrating(false);
 
         const runHelperRpcs = canActAsHelperOnPublicProfile(nextProfile);
 
@@ -1362,6 +1567,7 @@ export default function PublicProfilePage() {
                 : serviceBoardData.data || []) as PublicProfileServiceBoardPost[],
             );
             setPostedHelpRequests([]);
+            setProfileExtrasReady(true);
             setLoading(false);
           }
           return;
@@ -1566,6 +1772,7 @@ export default function PublicProfilePage() {
           setServiceBoardPosts(
             (serviceBoardDataSafe.data || []) as PublicProfileServiceBoardPost[],
           );
+          setProfileExtrasReady(true);
           setPostedHelpRequests(
             postedHelpDataSafe.data as ProfilePostedHelpRequest[],
           );
@@ -1589,6 +1796,7 @@ export default function PublicProfilePage() {
         if (!cancelled) {
           setProfile(null);
           setLoading(false);
+          setDetailsHydrating(false);
           setLiveHelpWeekCount(null);
         }
       }
@@ -1607,22 +1815,24 @@ export default function PublicProfilePage() {
     );
     if (list.length === 0) return;
     setUploadingMedia(true);
+    setUploadProgress({ done: 0, total: list.length });
     try {
       const startOrder = mediaItems.length;
-      const uploaded = await Promise.all(
-        list.map(async (file, index) => {
-          const uploadFile = type === "image" ? await compressImageFile(file) : file;
-          const ext = uploadFile.name.split(".").pop() || (type === "image" ? "jpg" : "mp4");
-          const path = `${userId}/${Date.now()}-${index}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-          const { error: upErr } = await supabase.storage
-            .from(PUBLIC_PROFILE_MEDIA_BUCKET)
-            .upload(path, uploadFile, {
-              contentType: uploadFile.type || undefined,
-            });
-          if (upErr) throw upErr;
-          return path;
-        }),
-      );
+      const uploaded: string[] = [];
+      for (let index = 0; index < list.length; index += 1) {
+        const file = list[index];
+        const uploadFile = type === "image" ? await compressImageFile(file) : file;
+        const ext = uploadFile.name.split(".").pop() || (type === "image" ? "jpg" : "mp4");
+        const path = `${userId}/${Date.now()}-${index}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+        const { error: upErr } = await supabase.storage
+          .from(PUBLIC_PROFILE_MEDIA_BUCKET)
+          .upload(path, uploadFile, {
+            contentType: uploadFile.type || undefined,
+          });
+        if (upErr) throw upErr;
+        uploaded.push(path);
+        setUploadProgress({ done: index + 1, total: list.length });
+      }
 
       const { error: insErr } = await supabase.from("public_profile_media").insert(
         uploaded.map((path, index) => ({
@@ -1649,11 +1859,16 @@ export default function PublicProfilePage() {
             ? "Video added"
             : `${list.length} videos added`;
       addToast({ title: noun, variant: "success" });
+      setUploadingMedia(false);
+      setUploadProgress({ done: list.length, total: list.length, complete: true });
+      window.setTimeout(() => {
+        setUploadProgress((prev) => (prev?.complete ? null : prev));
+      }, 2200);
     } catch (e: unknown) {
       console.error(e);
       addToast({ title: "Upload failed", variant: "error" });
-    } finally {
       setUploadingMedia(false);
+      setUploadProgress(null);
     }
   }
 
@@ -1679,6 +1894,30 @@ export default function PublicProfilePage() {
   }
 
   const isOwnProfile = currentUser?.id === userId;
+
+  function startOwnProfileBio() {
+    setEditingBio(true);
+    window.setTimeout(() => {
+      const nodes = document.querySelectorAll<HTMLElement>("[data-own-profile-bio]");
+      const visible = Array.from(nodes).find((el) => {
+        const rect = el.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0;
+      });
+      visible?.scrollIntoView({ behavior: "smooth", block: "center" });
+      visible?.querySelector("textarea")?.focus();
+    }, 60);
+  }
+
+  function startOwnProfilePhotos() {
+    setProfileMediaTab("images");
+    imageInputRef.current?.click();
+  }
+
+  function startOwnProfilePost() {
+    setProfileMediaTab("posts");
+    const desktop = window.matchMedia("(min-width: 768px)").matches;
+    setComposeRequest((prev) => ({ n: (prev?.n ?? 0) + 1, desktop }));
+  }
 
   async function sharePublicProfile() {
     if (!userId || !profile) return;
@@ -2023,6 +2262,18 @@ export default function PublicProfilePage() {
     );
   }
 
+  const renderOwnProfileChecklist = () =>
+    isOwnProfile && profileExtrasReady ? (
+      <OwnProfileClickChecklist
+        hasBio={Boolean(profile.bio?.trim())}
+        hasPhotos={imageRows.length > 0}
+        hasPost={serviceBoardPosts.length > 0 || publishedPostThisVisit}
+        onBio={startOwnProfileBio}
+        onPhotos={startOwnProfilePhotos}
+        onPost={startOwnProfilePost}
+      />
+    ) : null;
+
   return (
     <div
       className={cn(
@@ -2055,7 +2306,7 @@ export default function PublicProfilePage() {
       {/* Desktop Hero section — hidden on mobile */}
       <div
         className={cn(
-          "profile-beside-about hidden md:block bg-white dark:bg-background/50 pb-4 md:pb-8 border-b border-slate-200/50 dark:border-white/5",
+          "profile-beside-about hidden md:block bg-white dark:bg-background/50 pb-4 md:pb-8",
           currentUser ? "pt-16 md:pt-2" : "pt-6 md:pt-2",
         )}
       >
@@ -2217,7 +2468,10 @@ export default function PublicProfilePage() {
             </div>
           </div>
 
+          {renderOwnProfileChecklist()}
+
           <div className="mt-5">
+            <div data-own-profile-bio="">
             <ProfileBioHeader
               profile={profile}
               isOwnProfile={isOwnProfile}
@@ -2227,9 +2481,11 @@ export default function PublicProfilePage() {
               setBioDraft={setBioDraft}
               savingBio={savingBio}
               onSave={(next) => void saveBio(next)}
+              hydrating={detailsHydrating}
               variant="desktop"
               profileEditPath={isOwnProfile ? ownProfileEditPath : null}
             />
+            </div>
             <div className="mt-3 max-w-2xl">
               <AvailabilityCard value={publicAvailability} />
             </div>
@@ -2241,7 +2497,7 @@ export default function PublicProfilePage() {
           ) : null}
 
           {/* Inline quick-stats — Hidden on mobile as they are moved to About tab */}
-          <div className="hidden md:flex items-center gap-8 pb-3 border-b border-border/30">
+          <div className="hidden md:flex items-center gap-8 pb-3">
             {helpedOthersCount > 0 ? (
             <div className="flex items-baseline gap-1.5">
               <span className="text-xl font-black text-slate-900 dark:text-white">{helpedOthersCount}</span>
@@ -2263,7 +2519,7 @@ export default function PublicProfilePage() {
           </div>
 
           {/* Tab bar — responsive layout */}
-          <div className="flex items-center -mb-px overflow-x-auto no-scrollbar">
+          <div className="flex items-center overflow-x-auto no-scrollbar">
             {desktopTabs.map(({ id, label, Icon }) => (
               <button
                 key={id}
@@ -2280,35 +2536,80 @@ export default function PublicProfilePage() {
                 <span className="md:inline">{label}</span>
               </button>
             ))}
+            <div
+              className="ms-3 inline-flex shrink-0 items-center rounded-full bg-slate-100 p-1 dark:bg-zinc-800"
+              role="tablist"
+              aria-label="Social feed"
+            >
+              {(
+                [
+                  { id: "listings", label: "Offers & requests" },
+                  { id: "posts", label: "Events & community" },
+                ] as const
+              ).map((tab) => {
+                const active =
+                  profileMediaTab === "posts" && profileSocialGroup === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => {
+                      setProfileMediaTab("posts");
+                      setProfileSocialGroup(tab.id);
+                    }}
+                    className={cn(
+                      "rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors",
+                      active
+                        ? "bg-white text-slate-900 shadow-sm dark:bg-zinc-950 dark:text-white"
+                        : "text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-zinc-100",
+                    )}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
             {isOwnProfile && (profileMediaTab === "images" || profileMediaTab === "videos") && (
               <button
                 type="button"
-                disabled={uploadingMedia}
+                disabled={uploadingMedia || Boolean(uploadProgress?.complete)}
                 onClick={() => (profileMediaTab === "images" ? imageInputRef.current?.click() : videoInputRef.current?.click())}
-                className="ml-auto hidden md:inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-50 dark:border-zinc-600 dark:bg-zinc-900 dark:text-slate-200"
+                className={cn(
+                  "ml-auto hidden md:inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-semibold shadow-sm transition disabled:opacity-50",
+                  uploadProgress?.complete
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400"
+                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-zinc-600 dark:bg-zinc-900 dark:text-slate-200",
+                )}
               >
-                {uploadingMedia ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
-                Add {profileMediaTab === "images" ? "photos" : "video"}
+                {uploadProgress?.complete ? (
+                  <Check className="h-4 w-4" strokeWidth={2.75} aria-hidden />
+                ) : uploadingMedia ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Plus className="h-3.5 w-3.5" />
+                )}
+                {uploadProgress?.complete
+                  ? "Uploaded"
+                  : uploadingMedia && uploadProgress
+                    ? `Uploading ${uploadProgress.done}/${uploadProgress.total}`
+                    : `Add ${profileMediaTab === "images" ? "photos" : "video"}`}
               </button>
             )}
           </div>
 
-          {isOwnProfile && currentUser && profileMediaTab === "posts" ? (
-            <OwnProfileRecentPostersCarousel
-              viewerUserId={currentUser.id}
-              className="mt-1 border-x-0 border-t-0 px-0"
-            />
-          ) : null}
         </div>
       </div>
 
-      {/* Shared hidden file inputs */}
       <input
+        id="profile-gallery-images-input"
         ref={imageInputRef}
         type="file"
         accept="image/*"
         multiple
-        className="hidden"
+        className="sr-only"
+        aria-label="Add photos to profile gallery"
         onChange={(e) => {
           const files = e.target.files ? [...e.target.files] : [];
           if (files.length) void handleProfileMediaUpload(files, "image");
@@ -2316,11 +2617,13 @@ export default function PublicProfilePage() {
         }}
       />
       <input
+        id="profile-gallery-videos-input"
         ref={videoInputRef}
         type="file"
         accept="video/*"
         multiple
-        className="hidden"
+        className="sr-only"
+        aria-label="Add videos to profile gallery"
         onChange={(e) => {
           const files = e.target.files ? [...e.target.files] : [];
           if (files.length) void handleProfileMediaUpload(files, "video");
@@ -2463,11 +2766,13 @@ export default function PublicProfilePage() {
               />
             </div>
           </div>
+          {renderOwnProfileChecklist()}
           {helperBadgesRow}
           {profileCategoryBadges ? (
             <div className="mt-3">{profileCategoryBadges}</div>
           ) : null}
 
+          <div data-own-profile-bio="">
           <ProfileBioHeader
             profile={profile}
             isOwnProfile={isOwnProfile}
@@ -2477,9 +2782,11 @@ export default function PublicProfilePage() {
             setBioDraft={setBioDraft}
             savingBio={savingBio}
             onSave={(next) => void saveBio(next)}
+            hydrating={detailsHydrating}
             variant="mobile"
             profileEditPath={isOwnProfile ? ownProfileEditPath : null}
           />
+          </div>
           <div className="mt-4">
             <AvailabilityCard value={publicAvailability} />
           </div>
@@ -2584,15 +2891,12 @@ export default function PublicProfilePage() {
             </div>
           </div>
 
-          {isOwnProfile && currentUser && profileMediaTab === "posts" ? (
-            <OwnProfileRecentPostersCarousel viewerUserId={currentUser.id} />
-          ) : null}
-
           <TabsContent value="images" className="m-0 focus-visible:outline-none">
             <ProfilePhotosGrid
               imageRows={imageRows}
               isOwnProfile={isOwnProfile}
               uploadingMedia={uploadingMedia}
+              uploadProgress={uploadProgress}
               compact
               onAdd={() => imageInputRef.current?.click()}
               onOpen={(idx) => setProfileMediaLightbox({ urls: galleryImageUrls, initialIndex: idx })}
@@ -2627,7 +2931,13 @@ export default function PublicProfilePage() {
               id="profile-social-feed-mobile"
               className={cn(globalFeedMobilePageClass, "pt-1 scroll-mt-24")}
             >
-              <ProfilePostsFeed {...profilePostsFeedProps} />
+              <ProfilePostsFeed
+                {...profilePostsFeedProps}
+                openComposeNonce={
+                  composeRequest && !composeRequest.desktop ? composeRequest.n : 0
+                }
+                onOwnPostPublished={() => setPublishedPostThisVisit(true)}
+              />
             </div>
           </TabsContent>
 
@@ -2644,6 +2954,7 @@ export default function PublicProfilePage() {
                 setBioDraft={setBioDraft}
                 savingBio={savingBio}
                 onSave={(next) => void saveBio(next)}
+                hydrating={detailsHydrating}
                 variant="panel"
                 profileEditPath={isOwnProfile ? ownProfileEditPath : null}
               />
@@ -2653,6 +2964,7 @@ export default function PublicProfilePage() {
                 editing={editingLanguages}
                 draft={languagesDraft}
                 saving={savingLanguages}
+                hydrating={detailsHydrating}
                 onEdit={() => {
                   setLanguagesDraft(profile.languages ?? []);
                   setEditingLanguages(true);
@@ -2785,6 +3097,7 @@ export default function PublicProfilePage() {
                 imageRows={imageRows}
                 isOwnProfile={isOwnProfile}
                 uploadingMedia={uploadingMedia}
+                uploadProgress={uploadProgress}
                 onAdd={() => imageInputRef.current?.click()}
                 onOpen={(idx) => setProfileMediaLightbox({ urls: galleryImageUrls, initialIndex: idx })}
                 onDelete={(row) => void handleDeleteProfileMedia(row)}
@@ -2812,48 +3125,19 @@ export default function PublicProfilePage() {
               </div>
             )}
             {profileMediaTab === "posts" && (
-              <>
-                <div
-                  className="mb-6 flex items-center gap-1 border-b border-border/40"
-                  role="tablist"
-                  aria-label="Social feed"
-                >
-                  {(
-                    [
-                      { id: "listings", label: "Offers & requests" },
-                      { id: "posts", label: "Events & community" },
-                    ] as const
-                  ).map((tab) => {
-                    const active = profileSocialGroup === tab.id;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={active}
-                        onClick={() => setProfileSocialGroup(tab.id)}
-                        className={cn(
-                          "-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors",
-                          active
-                            ? "border-orange-600 text-orange-600 dark:border-orange-400 dark:text-orange-400"
-                            : "border-transparent text-muted-foreground hover:text-foreground/80",
-                        )}
-                      >
-                        {tab.label}
-                      </button>
-                    );
-                  })}
-                </div>
-                <ProfilePostsFeed
-                  {...profilePostsFeedProps}
-                  filterPostTypeIds={
-                    profileSocialGroup === "posts"
-                      ? ["event", "community"]
-                      : ["offer_service", "request_help"]
-                  }
-                  includeAvailabilityPosts={profileSocialGroup === "posts"}
-                />
-              </>
+              <ProfilePostsFeed
+                {...profilePostsFeedProps}
+                filterPostTypeIds={
+                  profileSocialGroup === "posts"
+                    ? ["event", "community"]
+                    : ["offer_service", "request_help"]
+                }
+                includeAvailabilityPosts={profileSocialGroup === "posts"}
+                openComposeNonce={
+                  composeRequest?.desktop ? composeRequest.n : 0
+                }
+                onOwnPostPublished={() => setPublishedPostThisVisit(true)}
+              />
             )}
             {profileMediaTab === "about" && (
               <div className="space-y-4">
@@ -2870,6 +3154,7 @@ export default function PublicProfilePage() {
                     setBioDraft={setBioDraft}
                     savingBio={savingBio}
                     onSave={(next) => void saveBio(next)}
+                    hydrating={detailsHydrating}
                     variant="panel"
                     profileEditPath={isOwnProfile ? ownProfileEditPath : null}
                   />
@@ -2879,6 +3164,7 @@ export default function PublicProfilePage() {
                     editing={editingLanguages}
                     draft={languagesDraft}
                     saving={savingLanguages}
+                    hydrating={detailsHydrating}
                     onEdit={() => {
                       setLanguagesDraft(profile.languages ?? []);
                       setEditingLanguages(true);
@@ -2946,6 +3232,7 @@ export default function PublicProfilePage() {
                 editing={editingLanguages}
                 draft={languagesDraft}
                 saving={savingLanguages}
+                hydrating={detailsHydrating}
                 onEdit={() => {
                   setLanguagesDraft(profile.languages ?? []);
                   setEditingLanguages(true);

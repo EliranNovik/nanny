@@ -12,6 +12,7 @@ import { PanelRightClose, PanelRightOpen, Search, SlidersHorizontal, X } from "l
 import { cn } from "@/lib/utils";
 import { debugProfilePostDeepLink } from "@/lib/profilePostDeepLinkDebug";
 import { isolatedOfferPostPath, parseProfilePostShareId } from "@/lib/profilePostShare";
+import { warmProfilePostDetail } from "@/lib/warmProfilePostDetail";
 import { parseJobRequestShareId } from "@/lib/jobRequestShare";
 import { LandingSiteHeader } from "@/components/LandingSiteHeader";
 import { GuestCommunityFeedAside } from "@/components/GuestCommunityFeedAside";
@@ -1000,6 +1001,7 @@ export default function GlobalPostsPage() {
             setComposeInitialPostTypeId(null);
             setComposeInitialCategory(null);
             if (postTypeId === "offer_service" && postId) {
+              warmProfilePostDetail(queryClient, postId);
               navigate(isolatedOfferPostPath(postId));
               return;
             }

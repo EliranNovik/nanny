@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/context/AuthContext";
 import {
@@ -49,15 +49,70 @@ function findGuideTarget(name: string): HTMLElement | null {
   return sized.find((el) => el.dataset.guideRank === "primary") ?? sized[0] ?? null;
 }
 
+function overlaps(
+  a: { top: number; left: number; width: number; height: number },
+  b: { top: number; left: number; width: number; height: number },
+) {
+  return (
+    a.left < b.left + b.width &&
+    a.left + a.width > b.left &&
+    a.top < b.top + b.height &&
+    a.top + a.height > b.top
+  );
+}
+
+function placeCard(
+  hole: { top: number; left: number; width: number; height: number },
+  cardWidth: number,
+  cardHeight: number,
+) {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const gap = 16;
+  const clampX = (x: number) => Math.min(Math.max(12, x), Math.max(12, vw - cardWidth - 12));
+  const clampY = (y: number) => Math.min(Math.max(12, y), Math.max(12, vh - cardHeight - 12));
+
+  const candidates = [
+    { top: hole.top + hole.height + gap, left: hole.left },
+    { top: hole.top, left: hole.left + hole.width + gap },
+    { top: hole.top, left: hole.left - cardWidth - gap },
+    { top: hole.top - cardHeight - gap, left: hole.left + hole.width - cardWidth },
+    { top: hole.top - cardHeight - gap, left: hole.left },
+  ];
+
+  for (const raw of candidates) {
+    const placed = {
+      top: clampY(raw.top),
+      left: clampX(raw.left),
+      width: cardWidth,
+      height: cardHeight,
+    };
+    const fits =
+      placed.top >= 8 &&
+      placed.left >= 8 &&
+      placed.top + placed.height <= vh - 8 &&
+      placed.left + placed.width <= vw - 8;
+    if (fits && !overlaps(placed, hole)) return placed;
+  }
+
+  return {
+    top: clampY(12),
+    left: clampX(vw - cardWidth - 12),
+    width: cardWidth,
+    height: cardHeight,
+  };
+}
+
 export function CommunitySpotlightGuide() {
   const { t } = useTranslation();
   const { user, profile } = useAuth();
   const { pathname } = useLocation();
-  const navigate = useNavigate();
   const [revision, setRevision] = useState(0);
   const [session, setSession] = useState(0);
   const [step, setStep] = useState<number | null>(null);
   const [rect, setRect] = useState<DOMRect | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const [cardSize, setCardSize] = useState({ width: 320, height: 188 });
 
   useEffect(() => {
     const bump = () => setRevision((value) => value + 1);
@@ -148,11 +203,14 @@ export function CommunitySpotlightGuide() {
   }, [step, user?.id]);
 
   useEffect(() => {
+    if (step == null) return;
+    if (pathname !== home) finish();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- dismiss once they leave home
+  }, [home, pathname, step]);
+
+  useEffect(() => {
     if (!ready) return;
-    if (pathname !== home) {
-      navigate(home, { replace: true });
-      return;
-    }
+    if (pathname !== home) return;
     let cancelled = false;
     let tries = 0;
     let timer = 0;
@@ -174,7 +232,8 @@ export function CommunitySpotlightGuide() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [home, pathname, ready, session, steps, user?.id, navigate]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- start once home is ready
+  }, [home, pathname, ready, session, steps, user?.id]);
 
   useEffect(() => {
     if (step == null) return;
@@ -204,12 +263,34 @@ export function CommunitySpotlightGuide() {
 
   useEffect(() => {
     if (step == null) return;
+    const targetName = steps[step]?.target;
+    if (!targetName) return;
+    const el = findGuideTarget(targetName);
+    if (!el) return;
+    const onClick = () => finish();
+    el.addEventListener("click", onClick);
+    return () => el.removeEventListener("click", onClick);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, steps, rect?.top, rect?.left]);
+
+  useEffect(() => {
+    if (step == null) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") finish();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, user?.id]);
+
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!el || step == null) return;
+    const box = el.getBoundingClientRect();
+    if (box.width > 8 && box.height > 8) {
+      setCardSize({ width: box.width, height: box.height });
+    }
+  }, [step, rect?.top, rect?.left]);
 
   if (step == null) return null;
 
@@ -244,15 +325,11 @@ export function CommunitySpotlightGuide() {
     width: Math.min(rect.width + pad * 2, window.innerWidth - 16),
     height: rect.height + pad * 2,
   };
-  const cardWidth = Math.min(320, window.innerWidth - 24);
-  const cardHeight = 168;
-  let cardTop = hole.top + hole.height + 14;
-  if (cardTop + cardHeight > window.innerHeight - 12) cardTop = Math.max(12, hole.top - cardHeight - 14);
-  let cardLeft = hole.left;
-  cardLeft = Math.min(Math.max(12, cardLeft), window.innerWidth - cardWidth - 12);
+  const cardWidth = Math.min(cardSize.width || 320, window.innerWidth - 24);
+  const placed = placeCard(hole, cardWidth, cardSize.height || 188);
 
   return createPortal(
-    <div className="fixed inset-0 z-[340]">
+    <div className="pointer-events-none fixed inset-0 z-[340]">
       <div className="absolute inset-x-0 top-0 bg-black/55" style={{ height: hole.top }} />
       <div
         className="absolute bg-black/55"
@@ -280,11 +357,12 @@ export function CommunitySpotlightGuide() {
         }}
       />
       <div
+        ref={cardRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="community-guide-title"
-        className="absolute rounded-3xl bg-white p-4 shadow-2xl dark:bg-zinc-900"
-        style={{ top: cardTop, left: cardLeft, width: cardWidth }}
+        className="pointer-events-auto absolute rounded-3xl bg-white p-4 shadow-2xl dark:bg-zinc-900"
+        style={{ top: placed.top, left: placed.left, width: cardWidth }}
       >
         <p className="text-[11px] font-black uppercase tracking-[0.16em] text-muted-foreground">
           {step + 1} / {steps.filter((item) => item.target).length}

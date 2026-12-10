@@ -64,6 +64,7 @@ import {
   type InboxConversation,
 } from "@/hooks/data/useMessagesInbox";
 import { prefetchChatThread } from "@/hooks/data/useChatThread";
+import { prefetchChatLinkPreviews } from "@/lib/chatLinkPreviewApi";
 import { ChatSimpleHeader } from "@/components/messages/ChatSimpleHeader";
 import { SupportAiToggle } from "@/components/messages/SupportAiToggle";
 import {
@@ -652,8 +653,10 @@ export default function MessagesPage() {
     (convoId: string, otherUserId?: string) => {
       if (!user?.id) return;
       void prefetchChatThread(queryClient, convoId, user.id, otherUserId);
+      const row = conversations.find((item) => item.id === convoId);
+      prefetchChatLinkPreviews([row?.last_message?.body]);
     },
-    [queryClient, user?.id],
+    [conversations, queryClient, user?.id],
   );
 
   const handleConversationClick = (convoId: string, otherUserId?: string) => {

@@ -16,6 +16,8 @@ import {
   feedPostServiceCategoryMeta,
   feedPostTitle,
   feedPostTypeId,
+  globalFeedPostTypeBadgeLabel,
+  globalFeedPostTypeOutlineBadgeClass,
 } from "@/lib/globalFeedPostUi";
 import { parseGeneratedPostCopy } from "@/lib/generatedPostCopy";
 import { listingCityPart } from "@/lib/localizedListingCopy";
@@ -87,11 +89,13 @@ export function ProfileOfferRequestListRow({
               null,
           )[0] ?? null
         : null;
-  const authorPhoto = trimUrl(listing.author?.photo_url);
-  const thumbUrl =
-    trimUrl(postMedia) ||
-    authorPhoto ||
-    categoryIllustrationSrc(categoryId, customCategory);
+  const categoryArt = categoryIllustrationSrc(categoryId, customCategory);
+  const uploadedThumb = trimUrl(postMedia);
+  const thumbUrl = uploadedThumb || categoryArt;
+  const kindLabel = globalFeedPostTypeBadgeLabel(
+    t,
+    isOffer ? "offer_service" : "request_help",
+  );
 
   const freeText =
     (listing.source === "job_request"
@@ -142,6 +146,16 @@ export function ProfileOfferRequestListRow({
           loading="lazy"
           decoding="async"
         />
+        <span
+          className={cn(
+            globalFeedPostTypeOutlineBadgeClass(
+              isOffer ? "offer_service" : "request_help",
+            ),
+            "absolute start-2 top-2 z-[2] bg-white/90 shadow-sm backdrop-blur-md dark:bg-zinc-950/80",
+          )}
+        >
+          {kindLabel}
+        </span>
       </div>
 
       <div className="min-w-0 flex-1 md:px-4 md:pb-4 md:pt-3.5">

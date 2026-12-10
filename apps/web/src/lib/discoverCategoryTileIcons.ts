@@ -234,6 +234,15 @@ export function categoryIllustrationSrc(
   return `/category-icons/${file}.png?v=${CATEGORY_ILLUSTRATION_ASSET_VERSION}`;
 }
 
+/** 192px copy for small UI such as search rows. The full file is about 1.3MB. */
+export function categoryIllustrationThumbSrc(
+  categoryId?: string | null,
+  ...candidates: Array<string | null | undefined>
+): string {
+  const full = categoryIllustrationSrc(categoryId, ...candidates);
+  return full.replace("/category-icons/", "/category-icons/thumbs/");
+}
+
 /** Exact badge PNG background fills for category filter / picker boxes. */
 export const CATEGORY_BADGE_BOX_COLORS: Record<
   string,

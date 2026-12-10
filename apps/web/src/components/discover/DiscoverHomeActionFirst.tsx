@@ -13,11 +13,9 @@ import {
   CalendarDays,
   ChevronRight,
   Clock,
-  HeartHandshake,
   Plus,
   Radio,
   Search,
-  Users,
   UsersRound,
   Zap,
 } from "lucide-react";
@@ -38,8 +36,6 @@ import {
   mobileSheetSafePaddingBottom,
 } from "@/lib/mobileModalLayout";
 import { useAuth } from "@/context/AuthContext";
-import { AdminHeaderMenuButton } from "@/components/nav/AdminHeaderMenuButton";
-import { useGuestAuthPrompt } from "@/context/GuestAuthPromptContext";
 import { useKycGate } from "@/context/KycGateContext";
 import { trackEvent } from "@/lib/analytics";
 import {
@@ -52,7 +48,7 @@ import {
   navigateToWorkBrowseRequests,
 } from "@/lib/discoverBrowseNavigate";
 import type { DiscoverHomeCategoryFilter, DiscoverHomeListingSort } from "@/lib/discoverHomeCategoryFilter";
-import { isOtherHelpSubcategoryId, EMPTY_LISTING_FILTERS } from "@/lib/discoverHomeCategoryFilter";
+import { discoverCategoryBrowsePath, isOtherHelpSubcategoryId, EMPTY_LISTING_FILTERS } from "@/lib/discoverHomeCategoryFilter";
 import type { DiscoverHomeListingFilters } from "@/lib/discoverHomeCategoryFilter";
 import { DISCOVER_PRIMARY_HERO_IMAGES } from "@/components/discover/discoverHomeHeroImages";
 import { BRAND_LOGO_SRC } from "@/lib/brandLogo";
@@ -64,7 +60,6 @@ import { useDiscoverOpenHelpRequests } from "@/hooks/data/useDiscoverOpenHelpReq
 import { registerDiscoverHomeQuickMoreOpener } from "@/lib/discoverHomeQuickMoreBridge";
 import { useDiscoverHomeOverlayLock } from "@/hooks/useDiscoverHomeOverlayLock";
 import { writeDiscoverHomeIntent } from "@/lib/discoverHomeIntent";
-import { requestMobileSmartSearchOpen } from "@/lib/mobileSmartSearchBridge";
 import {
   ALL_HELP_CATEGORY_ID,
   DISCOVER_HOME_CATEGORIES,
@@ -101,10 +96,10 @@ const heroTopBlockClassName = "flex max-w-2xl flex-col gap-3.5 md:gap-4";
 const heroTitleBlockClassName = "max-w-[min(100%,28rem)] space-y-2.5 pr-1 sm:max-w-[34rem] md:space-y-3";
 
 const heroHeadlineClassName =
-  "text-[1.85rem] font-semibold leading-[1.12] tracking-[-0.025em] text-white text-balance sm:text-[2.35rem] md:text-[3rem] lg:text-[3.35rem]";
+  "text-[1.85rem] font-semibold leading-[1.12] tracking-[-0.025em] text-inherit text-balance sm:text-[2.35rem] md:text-[3rem] lg:text-[3.35rem]";
 
 const heroSubClassName =
-  "max-w-[28rem] text-[14px] font-normal leading-relaxed text-white/75 sm:text-[15px] md:text-[16px]";
+  "max-w-[28rem] text-[14px] font-normal leading-relaxed opacity-75 sm:text-[15px] md:text-[16px]";
 
 function DiscoverHeroBrandMark({
   className,
@@ -116,7 +111,7 @@ function DiscoverHeroBrandMark({
   return (
     <span
       className={cn(
-        "pointer-events-none inline-flex items-center gap-2",
+        "pointer-events-none inline-flex items-center gap-2 rounded-full border border-white/80 bg-white/95 py-1 pe-3.5 ps-1 text-zinc-950 shadow-[0_10px_24px_-14px_rgba(0,0,0,0.55)] backdrop-blur-md dark:border-white/12 dark:bg-zinc-950/80 dark:text-white dark:shadow-[0_12px_28px_-16px_rgba(0,0,0,0.85)]",
         className,
       )}
     >
@@ -124,33 +119,24 @@ function DiscoverHeroBrandMark({
         src={BRAND_LOGO_SRC}
         alt=""
         className={cn(
-          "h-10 w-10 shrink-0 rounded-full object-cover shadow-[0_8px_18px_-6px_rgba(0,0,0,0.5)]",
+          "h-8 w-8 shrink-0 rounded-full object-cover ring-2 ring-white shadow-sm dark:ring-white/15",
           logoClassName,
         )}
       />
-      <span className="text-[17px] font-black lowercase leading-none tracking-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)] md:text-[20px]">
+      <span className="pe-0.5 text-[15px] font-semibold lowercase leading-none tracking-[-0.045em]">
         tebnu
       </span>
     </span>
   );
 }
 
-/** Soft multi-stop fade so the photo melts into the solid color panel. */
-function heroColorFadeStyle(
-  tone: "hire" | "work",
-  rtl: boolean,
-): CSSProperties {
-  const solid = tone === "hire" ? "rgb(194 65 12)" : "rgb(6 95 70)"; // orange-700 / emerald-800
+/** Soften only the photo's inner edge. The picture itself stays full color. */
+function heroPhotoMaskStyle(rtl: boolean): CSSProperties {
   const dir = rtl ? "to left" : "to right";
+  const mask = `linear-gradient(${dir}, transparent 0%, #000 18%, #000 100%)`;
   return {
-    background: `linear-gradient(${dir},
-      ${solid} 0%,
-      ${solid} 36%,
-      rgba(${tone === "hire" ? "194 65 12" : "6 95 70"} / 0.92) 48%,
-      rgba(${tone === "hire" ? "194 65 12" : "6 95 70"} / 0.62) 60%,
-      rgba(${tone === "hire" ? "194 65 12" : "6 95 70"} / 0.28) 74%,
-      rgba(${tone === "hire" ? "194 65 12" : "6 95 70"} / 0.08) 86%,
-      transparent 100%)`,
+    WebkitMaskImage: mask,
+    maskImage: mask,
   };
 }
 
@@ -188,7 +174,6 @@ export function DiscoverHomeActionFirst({
   const [listingSort, setListingSort] = useState<DiscoverHomeListingSort>("newest");
   const [listingFilters, setListingFilters] = useState<DiscoverHomeListingFilters>(EMPTY_LISTING_FILTERS);
   const { user, profile } = useAuth();
-  const { openGuestAuthPrompt } = useGuestAuthPrompt();
   const { guardKycAction } = useKycGate();
   const isHire = homeMode === "hire";
   const isRtl = i18n.dir() === "rtl";
@@ -198,7 +183,8 @@ export function DiscoverHomeActionFirst({
 
   const pendingSubRef = useRef<string | null | undefined>(undefined);
 
-  const selectCategoryAndScroll = useCallback((id: DiscoverHomeCategoryFilter) => {
+  const openCategoryPage = useCallback((id: DiscoverHomeCategoryFilter) => {
+    if (id === "all") return;
     const sub =
       id === "other_help"
         ? pendingSubRef.current !== undefined
@@ -206,18 +192,8 @@ export function DiscoverHomeActionFirst({
           : null
         : null;
     pendingSubRef.current = undefined;
-    setPickedCategory({
-      search: window.location.search,
-      category: id,
-      sub,
-    });
-    window.requestAnimationFrame(() => {
-      const target = Array.from(
-        document.querySelectorAll<HTMLElement>("[data-discover-results]"),
-      ).find((el) => el.offsetParent !== null);
-      target?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-  }, []);
+    navigate(discoverCategoryBrowsePath(id, isHire ? "hire" : "work", sub));
+  }, [isHire, navigate]);
 
   const setOtherSubFilter = useCallback((sub: string | null) => {
     pendingSubRef.current = sub;
@@ -567,216 +543,13 @@ export function DiscoverHomeActionFirst({
     return <>{quickMoreSheet}</>;
   }
 
-  /** Get help mobile: Post request (orange +) and Find helpers (grey people). */
-  function renderMobileHireActionButtons() {
-    return (
-      <div className="flex gap-2 px-2.5 pt-1.5 pb-1">
-        <button
-          type="button"
-          data-guide="post-request"
-          onClick={() => {
-            trackEvent("discover_actions_post_request", {
-              mode: homeMode,
-              source: "mobile_hire_cta",
-            });
-            if (!user) {
-              openGuestAuthPrompt({ variant: "create" });
-              return;
-            }
-            writeDiscoverHomeIntent("hire");
-            guardKycAction("start_request", () => {
-              navigate(createRequestPath);
-              recordFirstMeaningfulAction("home_primary_create_request");
-            });
-          }}
-          className={cn(
-            "flex h-12 flex-1 items-center justify-center rounded-xl",
-            "bg-orange-600 text-white shadow-sm",
-            "transition-colors hover:bg-orange-700 active:scale-[0.98]",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-orange-600",
-          )}
-          aria-label={t("discover.postRequest")}
-        >
-          <Plus className="h-5 w-5" strokeWidth={2.25} aria-hidden />
-          <span className="ms-2 text-sm font-semibold">Request help</span>
-        </button>
-        <button
-          type="button"
-          data-guide="find-helpers"
-          onClick={() => {
-            trackEvent("discover_actions_browse_helpers", {
-              mode: homeMode,
-              source: "mobile_hire_cta",
-            });
-            navigateToHelpersBrowse(navigate);
-          }}
-          className={cn(
-            "flex h-12 flex-1 items-center justify-center rounded-xl border border-zinc-200/80",
-            "bg-white text-zinc-900 shadow-sm",
-            "transition-colors hover:bg-zinc-50 active:scale-[0.98]",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70",
-          )}
-          aria-label={t("nav.findHelpers")}
-        >
-          <Users className="h-5 w-5" strokeWidth={2} aria-hidden />
-          <span className="ms-2 text-sm font-semibold">Find helpers</span>
-        </button>
-      </div>
-    );
-  }
-
-  /** Help others mobile: Go live and Post offer. */
-  function renderMobileWorkActionButtons() {
-    return (
-      <div className="flex gap-2 px-2.5 pt-1.5 pb-1">
-        <button
-          type="button"
-          onClick={() => {
-            trackEvent("discover_actions_go_live", {
-              mode: homeMode,
-              source: "mobile_work_cta",
-            });
-            if (!user) {
-              openGuestAuthPrompt({ variant: "create" });
-              return;
-            }
-            writeDiscoverHomeIntent("work");
-            guardKycAction("go_live", () => {
-              navigate(workPrimaryPath);
-              recordFirstMeaningfulAction("home_primary_work");
-            });
-          }}
-          className={cn(
-            "flex h-12 flex-1 items-center justify-center rounded-xl",
-            "bg-emerald-600 text-white shadow-sm",
-            "transition-colors hover:bg-emerald-700 active:scale-[0.98]",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-emerald-700",
-          )}
-          aria-label={
-            isInActive24hGoLiveWindow
-              ? t("discoverHome.actions.live")
-              : t("nav.goLive")
-          }
-        >
-          <Radio className="h-5 w-5" strokeWidth={2.25} aria-hidden />
-          <span className="ms-2 text-sm font-semibold">Available now</span>
-        </button>
-        <button
-          type="button"
-          data-guide="post-offer"
-          onClick={() => {
-            trackEvent("discover_actions_post_offer", {
-              mode: homeMode,
-              source: "mobile_work_cta",
-            });
-            if (!user) {
-              openGuestAuthPrompt({ variant: "create" });
-              return;
-            }
-            guardKycAction("share_post", () => {
-              navigate(`${GLOBAL_POSTS_PATH}?compose=1&postType=offer_service`);
-            });
-          }}
-          className={cn(
-            "flex h-12 flex-1 items-center justify-center rounded-xl border border-zinc-200/80",
-            "bg-white text-zinc-900 shadow-sm",
-            "transition-colors hover:bg-zinc-50 active:scale-[0.98]",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70",
-          )}
-          aria-label={t("discoverHome.actions.postOffer")}
-        >
-          <Plus className="h-5 w-5" strokeWidth={2} aria-hidden />
-          <span className="ms-2 text-sm font-semibold">
-            {t("discoverHome.actions.postOffer")}
-          </span>
-        </button>
-      </div>
-    );
-  }
-
-  function renderHeroModeSwitch({ featured = false }: { featured?: boolean } = {}) {
-    const options = [
-      {
-        id: "hire" as const,
-        label: t("explore.getHelpQuestion").replace(/\?|\s\?/g, "").trim(),
-        Icon: HeartHandshake,
-      },
-      {
-        id: "work" as const,
-        label: t("explore.helpOthersQuestion").replace(/\?|\s\?/g, "").trim(),
-        Icon: UsersRound,
-      },
-    ];
-    return (
-      <div
-        role="tablist"
-        aria-label="Mode"
-        className={cn(
-          "pointer-events-auto inline-flex items-center",
-          featured
-            ? "h-11 rounded-full bg-black/55 p-[3px] backdrop-blur-xl"
-            : "rounded-full bg-black/40 p-0.5 backdrop-blur-md",
-        )}
-      >
-        {options.map((option) => {
-          const active = homeMode === option.id;
-          const Icon = option.Icon;
-          return (
-            <button
-              key={option.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => writeDiscoverHomeIntent(option.id)}
-              className={cn(
-                "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full transition-colors",
-                featured
-                  ? cn(
-                      "h-full px-5 text-[14.5px] tracking-[-0.01em]",
-                      active
-                        ? cn(
-                            "bg-white font-semibold shadow-sm",
-                            option.id === "hire" ? "text-orange-800" : "text-emerald-800",
-                          )
-                        : "font-semibold text-white hover:bg-white/15",
-                    )
-                  : cn(
-                      "h-7 px-2.5 text-[12.5px]",
-                      active
-                        ? "bg-white font-semibold text-zinc-900 shadow-sm"
-                        : "font-medium text-white hover:bg-white/15",
-                    ),
-              )}
-            >
-              <Icon
-                className={featured ? "h-6 w-6 shrink-0" : "h-4 w-4 shrink-0"}
-                strokeWidth={2.15}
-              />
-              {option.label}
-            </button>
-          );
-        })}
-      </div>
-    );
-  }
-
-  function renderDesktopHeroModeSwitch() {
-    return (
-      <div className="pointer-events-none absolute inset-x-0 bottom-5 z-[24] hidden h-11 items-center justify-center px-28 md:flex">
-        <div className="pointer-events-auto">
-          {renderHeroModeSwitch({ featured: true })}
-        </div>
-      </div>
-    );
-  }
-
   function renderDesktopWorkLiveBadge() {
     if (isHire) return null;
     if (!isInActive24hGoLiveWindow) return null;
     const liveUntil = freelancerLiveCountdownTarget(freelancerLiveMeta);
     return (
       <div className="pointer-events-none absolute end-24 top-[4.75rem] z-[21] hidden md:block">
-        <div className="inline-flex items-center gap-2 rounded-md border border-white/20 bg-black/35 px-2.5 py-1.5 text-[11px] font-medium tracking-wide text-white backdrop-blur-sm">
+        <div className="inline-flex items-center gap-2 rounded-md border border-black/10 bg-white/70 px-2.5 py-1.5 text-[11px] font-medium tracking-wide text-zinc-800 backdrop-blur-md dark:border-white/15 dark:bg-black/35 dark:text-white">
           <span className="relative flex h-2 w-2 shrink-0" aria-hidden>
             <span className="absolute inset-0 animate-ping rounded-full bg-emerald-400/70 motion-reduce:animate-none" />
             <span className="relative block h-2 w-2 rounded-full bg-emerald-400" />
@@ -941,67 +714,6 @@ export function DiscoverHomeActionFirst({
     >
       {renderQuickActionDockMobile()}
       <div className={cn("flex flex-1 md:hidden flex-col gap-0", "pb-24")}>
-        {profile?.is_admin ? (
-          <div className="flex items-center px-3 pt-3">
-            <AdminHeaderMenuButton className="h-11 w-11 rounded-full bg-white text-zinc-900 shadow-sm ring-1 ring-black/5 dark:bg-zinc-900 dark:text-zinc-100" />
-          </div>
-        ) : null}
-        <section
-          className={cn(
-            "relative mx-1.5 overflow-visible rounded-2xl bg-zinc-900 shadow-sm ring-1 ring-black/5",
-            profile?.is_admin ? "mt-2" : "mt-1.5",
-            isHire ? "h-[268px]" : "h-[280px]",
-          )}
-        >
-          <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl">
-          <img
-            src={
-              isHire
-                ? DISCOVER_PRIMARY_HERO_IMAGES.hire
-                : DISCOVER_PRIMARY_HERO_IMAGES.work
-            }
-            alt=""
-            className="absolute inset-0 h-full w-full object-cover object-center"
-            decoding="async"
-            {...{ fetchpriority: "high" }}
-          />
-          <div className="absolute inset-0 z-[5] bg-gradient-to-t from-black/55 via-black/15 to-transparent" />
-          <div className="absolute inset-x-0 top-0 z-[6] h-16 bg-gradient-to-b from-black/40 to-transparent" />
-          </div>
-          <div className="absolute inset-x-0 top-2.5 z-20 flex items-center justify-between gap-2 px-3">
-            {renderHeroModeSwitch()}
-            <div className="flex shrink-0 items-center gap-2">
-              <DiscoverHeroBrandMark />
-            {!isHire ? (
-              <button
-                type="button"
-                onClick={() => requestMobileSmartSearchOpen()}
-                className="flex h-10 w-10 items-center justify-center justify-self-end rounded-full bg-black/25 text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.35)] backdrop-blur-md"
-                aria-label={t("common.openSearch", { defaultValue: "Search" })}
-              >
-                <Search className="h-5 w-5" strokeWidth={2.25} aria-hidden />
-              </button>
-            ) : null}
-            </div>
-          </div>
-          <div className="absolute inset-x-0 bottom-2.5 z-10 flex flex-col gap-2">
-            <div className="px-4">
-              <h1
-                className={cn(
-                  "text-[1.55rem] font-semibold leading-[1.15] tracking-[-0.02em] text-white [text-shadow:0_1px_10px_rgba(0,0,0,0.35)]",
-                  isHire ? "max-w-[15.5rem]" : "max-w-none",
-                )}
-              >
-                {isHire
-                  ? t("discoverHome.heroHire.title")
-                  : t("discoverHome.heroWork.title")}
-              </h1>
-            </div>
-            {isHire
-              ? renderMobileHireActionButtons()
-              : renderMobileWorkActionButtons()}
-          </div>
-        </section>
         {isHire ? (
           <div className="px-4 pt-3">
             <UserSearch
@@ -1022,20 +734,21 @@ export function DiscoverHomeActionFirst({
               variant="hire"
               layout="pills"
               selected={categoryFilter}
-              onSelect={selectCategoryAndScroll}
+              onSelect={openCategoryPage}
               otherSubFilter={otherSubFilter}
               onOtherSubFilterChange={setOtherSubFilter}
               className="px-4 pt-3 pb-3"
             />
             <div data-discover-results="" className="w-full scroll-mt-24 px-4 pt-1 pb-2">
               <DiscoverHomeOffersForYou
-                categoryFilter={categoryFilter}
-                otherSubFilter={otherSubFilter}
+                categoryFilter="all"
                 viewerLocation={viewerLocation}
                 listingSort={listingSort}
                 onListingSortChange={setListingSort}
                 listingFilters={listingFilters}
                 onListingFiltersChange={setListingFilters}
+                groupByCategory
+                showSortButton={false}
               />
               {renderExplorePromoBanner()}
             </div>
@@ -1049,7 +762,7 @@ export function DiscoverHomeActionFirst({
             <DiscoverHomeCategoryFilterRow
               variant="work"
               selected={categoryFilter}
-              onSelect={selectCategoryAndScroll}
+              onSelect={openCategoryPage}
               otherSubFilter={otherSubFilter}
               onOtherSubFilterChange={setOtherSubFilter}
             />
@@ -1057,14 +770,12 @@ export function DiscoverHomeActionFirst({
             <div data-discover-results="" className="scroll-mt-24">
               <DiscoverHomePostedHelpRequests
                 enabled
-                categoryFilter={categoryFilter}
-                otherSubFilter={otherSubFilter}
+                categoryFilter="all"
                 viewerLocation={viewerLocation}
                 listingSort={listingSort}
-                onListingSortChange={setListingSort}
                 listingFilters={listingFilters}
-                onListingFiltersChange={setListingFilters}
                 className="w-full px-4 pt-3 pb-2"
+                groupByCategory
               />
             </div>
             <div className="px-4">{renderExplorePromoBanner()}</div>
@@ -1082,8 +793,8 @@ export function DiscoverHomeActionFirst({
           <div className={cn("flex min-h-0 min-w-0 flex-col gap-4 md:h-full", !isHire && "hidden")}>
             <section
               className={cn(
-                "relative mx-auto flex min-h-0 w-full max-w-full flex-1 flex-col overflow-hidden rounded-2xl text-left shadow-sm ring-1 ring-black/5 md:mx-0 md:max-w-none group md:min-h-0",
-                "bg-orange-700 transition-all duration-500",
+                "relative mx-auto flex min-h-0 w-full max-w-full flex-1 flex-col overflow-hidden rounded-2xl text-left text-orange-950 shadow-sm ring-1 ring-orange-200/80 md:mx-0 md:max-w-none group md:min-h-0",
+                "bg-orange-100 transition-all duration-500 dark:bg-[#5c301c] dark:text-orange-50 dark:ring-white/10",
               )}
             >
               {renderDesktopHeroQuickActions()}
@@ -1092,19 +803,11 @@ export function DiscoverHomeActionFirst({
                   src={DISCOVER_PRIMARY_HERO_IMAGES.hire}
                   alt=""
                   className="pointer-events-none absolute inset-y-0 end-0 h-full w-[58%] object-cover object-center transition-transform duration-700 group-hover:scale-[1.02]"
+                  style={heroPhotoMaskStyle(isRtl)}
                   decoding="async"
                   {...{ fetchpriority: "high" }}
                 />
-                <div
-                  className="absolute inset-y-0 start-0 z-[5] w-[70%]"
-                  style={heroColorFadeStyle("hire", isRtl)}
-                />
-                <DiscoverHeroBrandMark
-                  className="absolute end-5 top-5 z-[26]"
-                  logoClassName="h-12 w-12 md:h-14 md:w-14"
-                />
-                {renderDesktopHeroModeSwitch()}
-
+                <DiscoverHeroBrandMark className="absolute end-5 top-5 z-[26]" />
                 <div className={heroStackClassName}>
                   <div
                     className={cn(
@@ -1129,10 +832,10 @@ export function DiscoverHomeActionFirst({
             </section>
           </div>
           
-          <section
+            <section
             className={cn(
-              "relative mx-auto flex min-h-0 w-full max-w-full flex-col overflow-hidden rounded-2xl text-left shadow-sm ring-1 ring-black/5 md:mx-0 md:max-w-none group md:h-full md:min-h-0",
-              "bg-emerald-800 transition-all duration-500",
+              "relative mx-auto flex min-h-0 w-full max-w-full flex-col overflow-hidden rounded-2xl text-left text-emerald-950 shadow-sm ring-1 ring-emerald-200/80 md:mx-0 md:max-w-none group md:h-full md:min-h-0",
+              "bg-emerald-100 transition-all duration-500 dark:bg-[#124838] dark:text-emerald-50 dark:ring-white/10",
               isHire && "hidden"
             )}
           >
@@ -1143,19 +846,11 @@ export function DiscoverHomeActionFirst({
                   src={DISCOVER_PRIMARY_HERO_IMAGES.work}
                   alt=""
                   className="pointer-events-none absolute inset-y-0 end-0 h-full w-[58%] object-cover object-center transition-transform duration-700 group-hover:scale-[1.02]"
+                  style={heroPhotoMaskStyle(isRtl)}
                   decoding="async"
                   {...{ fetchpriority: "high" }}
                 />
-                <div
-                  className="absolute inset-y-0 start-0 z-[5] w-[70%]"
-                  style={heroColorFadeStyle("work", isRtl)}
-                />
-                <DiscoverHeroBrandMark
-                  className="absolute end-5 top-5 z-[26]"
-                  logoClassName="h-12 w-12 md:h-14 md:w-14"
-                />
-                {renderDesktopHeroModeSwitch()}
-
+                <DiscoverHeroBrandMark className="absolute end-5 top-5 z-[26]" />
                 <div className={heroStackClassName}>
                   <div
                     className={cn(
@@ -1180,78 +875,76 @@ export function DiscoverHomeActionFirst({
             </section>
         </div>
 
-        <div
-          className={cn(
-            "flex w-full flex-col gap-2 overflow-visible pt-2",
-          )}
-        >
-          <div className={cn("min-w-0 px-0.5 pt-3", !isHire && "hidden")}>
-            <DiscoverHomeCategoryFilterRow
-              variant="hire"
-              layout="pills"
-              selected={categoryFilter}
-              onSelect={selectCategoryAndScroll}
-              otherSubFilter={otherSubFilter}
-              onOtherSubFilterChange={setOtherSubFilter}
-              className="pb-3"
-              afterMore={
-                <UserSearch
-                  size="lg"
-                  guideId="search"
-                  placeholder={t("discoverHome.searchPlaceholder")}
-                  className="relative z-[30] mx-0 w-full max-w-none"
-                  endSlot={
-                    <HomeListingSortButton
-                      value={listingSort}
-                      onChange={setListingSort}
-                      filters={listingFilters}
-                      onFiltersChange={setListingFilters}
-                      tone="orange"
-                    />
-                  }
-                />
-              }
-            />
+        <div className={cn("flex items-start gap-6 pt-2", !isHire && "hidden")}>
+          <div className="min-w-0 flex-1 px-0.5 pt-3">
+            <div className="mb-5 flex justify-center">
+              <UserSearch
+                size="lg"
+                guideId="search"
+                placeholder={t("discoverHome.searchPlaceholder")}
+                className="relative z-[30] w-full max-w-xl"
+                endSlot={
+                  <HomeListingSortButton
+                    value={listingSort}
+                    onChange={setListingSort}
+                    filters={listingFilters}
+                    onFiltersChange={setListingFilters}
+                    tone="orange"
+                  />
+                }
+              />
+            </div>
             <div data-discover-results="" className="scroll-mt-24">
               <DiscoverHomeOffersForYou
-                categoryFilter={categoryFilter}
-                otherSubFilter={otherSubFilter}
+                categoryFilter="all"
                 viewerLocation={viewerLocation}
                 listingSort={listingSort}
                 onListingSortChange={setListingSort}
                 listingFilters={listingFilters}
                 onListingFiltersChange={setListingFilters}
                 showSortButton={false}
+                groupByCategory
               />
             </div>
             {renderExplorePromoBanner()}
           </div>
-        </div>
-
-        <div data-guide="find-requests" className={cn("min-w-0 px-0.5 pt-2", isHire && "hidden")}>
           <DiscoverHomeCategoryFilterRow
-            variant="work"
+            variant="hire"
+            layout="pills"
+            placement="rail"
             selected={categoryFilter}
-            onSelect={selectCategoryAndScroll}
+            onSelect={openCategoryPage}
             otherSubFilter={otherSubFilter}
             onOtherSubFilterChange={setOtherSubFilter}
-            className="pb-3"
+            className="sticky top-4 max-h-[calc(100dvh-8rem)] overflow-y-auto pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           />
         </div>
-        <div data-discover-results="" className={cn("scroll-mt-24", isHire && "hidden")}>
-          <DiscoverHomePostedHelpRequests
-            enabled
-            categoryFilter={categoryFilter}
+
+        <div className={cn("flex items-start gap-6 pt-2", isHire && "hidden")}>
+          <div className="min-w-0 flex-1">
+            <div data-guide="find-requests" className="min-w-0 px-0.5 pt-2">
+              <DiscoverHomePostedHelpRequests
+                enabled
+                categoryFilter="all"
+                viewerLocation={viewerLocation}
+                listingSort={listingSort}
+                listingFilters={listingFilters}
+                className="px-1 pt-2 pb-1"
+                groupByCategory
+              />
+            </div>
+            <div className="px-1">{renderExplorePromoBanner()}</div>
+          </div>
+          <DiscoverHomeCategoryFilterRow
+            variant="work"
+            placement="rail"
+            selected={categoryFilter}
+            onSelect={openCategoryPage}
             otherSubFilter={otherSubFilter}
-            viewerLocation={viewerLocation}
-            listingSort={listingSort}
-            onListingSortChange={setListingSort}
-            listingFilters={listingFilters}
-            onListingFiltersChange={setListingFilters}
-            className="px-1 pt-2 pb-1"
+            onOtherSubFilterChange={setOtherSubFilter}
+            className="sticky top-4 max-h-[calc(100dvh-8rem)] overflow-y-auto pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           />
         </div>
-        {!isHire ? <div className="px-1">{renderExplorePromoBanner()}</div> : null}
         <div className="mt-6 overflow-hidden rounded-2xl">
           <Footer />
         </div>

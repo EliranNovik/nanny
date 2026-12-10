@@ -330,6 +330,23 @@ export const REQUEST_HELP_CHIP_CATALOG: Record<string, ChipDef[]> = {
     { slug: "get_language_help" },
   ],
   event_help: [
+    {
+      slug: "plan_or_organize_event",
+      followUps: [
+        {
+          key: "event_kind",
+          multi: true,
+          options: [
+            "wedding",
+            "birthday_party",
+            "bar_bat_mitzvah",
+            "corporate_event",
+            "private_party",
+            "something_else",
+          ],
+        },
+      ],
+    },
     { slug: "set_up_the_space" },
     { slug: "food_and_drinks" },
     { slug: "welcome_guide_guests" },

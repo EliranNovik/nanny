@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, useMemo, useLayoutEffect, type DragEvent } from "react";
+import { Fragment, useState, useEffect, useCallback, useRef, useMemo, useLayoutEffect, type DragEvent } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -111,7 +111,14 @@ import {
   shareViaNativeSheet,
 } from "@/lib/profilePostShare";
 import { ShareLinkModal, type ShareLinkModalData } from "@/components/ShareLinkModal";
-import { fetchProfilePostById, preloadedProfilePostImageRatio } from "@/lib/fetchProfilePostById";
+import {
+  applyProfilePostExtras,
+  fetchProfilePostCore,
+  fetchProfilePostExtras,
+  preloadProfilePostImage,
+  preloadedProfilePostImageRatio,
+  type FetchedProfilePost,
+} from "@/lib/fetchProfilePostById";
 import { originalLanguageForUserText } from "@/lib/detectTextLocale";
 import {
   precomputedFromProfilePostOverlay,
@@ -1742,6 +1749,13 @@ export function ComposeModal({
         : selectedPostTypeId === "event"
           ? t("composePost.captionPlaceholder.event")
           : t("composePost.captionPlaceholder.community");
+  const composeTypeId = selectedPostTypeId ?? initialPostTypeId;
+  const composeTitle =
+    composeTypeId === "offer_service"
+      ? t("nav.startOffer", { defaultValue: "Start an offer" })
+      : composeTypeId === "request_help"
+        ? t("composePost.postTypes.request_help.title")
+        : t("composePost.createPost");
 
   useEffect(() => {
     async function loadPostTypes() {
@@ -3505,6 +3519,14 @@ export function ComposeModal({
     </>
   );
 
+  const offerCategoryMissing =
+    selectedPostTypeId === "offer_service" && !offerServiceCategory.trim();
+  const postActionDisabled =
+    submitting ||
+    !selectedPostTypeId ||
+    (!caption.trim() && composeMedia.length === 0) ||
+    offerCategoryMissing;
+
   return (
     <>
       {isMobileViewport && open ? (
@@ -3519,7 +3541,7 @@ export function ComposeModal({
           titleId="compose-sheet-title"
           heightMode="viewport"
           maxHeight="min(92dvh, 860px)"
-          ariaLabel={t("composePost.createPost")}
+          ariaLabel={composeTitle}
         >
           <div className="relative flex min-h-0 flex-col overflow-hidden bg-background text-foreground dark:bg-[#121212]">
             <div className="flex shrink-0 items-center justify-between px-3 py-3">
@@ -3528,21 +3550,15 @@ export function ComposeModal({
                 id="compose-sheet-title"
                 className="text-[17px] font-bold tracking-tight text-foreground"
               >
-                {t("composePost.createPost")}
+                {composeTitle}
               </h2>
               <button
                 type="button"
                 onClick={() => void handleSubmit()}
-                disabled={
-                  submitting ||
-                  !selectedPostTypeId ||
-                  (!caption.trim() && composeMedia.length === 0)
-                }
+                disabled={postActionDisabled}
                 className={cn(
                   "h-9 min-w-[72px] rounded-full px-4 text-sm font-bold transition-all",
-                  submitting ||
-                    !selectedPostTypeId ||
-                    (!caption.trim() && composeMedia.length === 0)
+                  postActionDisabled
                     ? "bg-muted text-muted-foreground/70"
                     : "bg-orange-600 text-white shadow-md shadow-orange-500/20 hover:bg-orange-700 active:scale-95",
                 )}
@@ -3569,11 +3585,13 @@ export function ComposeModal({
             </div>
 
             <input
+              id="compose-media-input-mobile"
               ref={mediaInputRef}
               type="file"
               accept="image/*,video/*"
               multiple
-              className="hidden"
+              className="sr-only"
+              aria-label={t("composePost.addPhotosVideos")}
               onChange={(e) => {
                 const files = e.target.files;
                 if (files?.length) handlePhotoVideoPick(files);
@@ -3614,15 +3632,15 @@ export function ComposeModal({
             <X className="h-5 w-5" strokeWidth={2.25} />
           </button>
           <DialogTitle className="text-[17px] font-bold tracking-tight text-foreground">
-            {t("composePost.createPost")}
+            {composeTitle}
           </DialogTitle>
           <button
             type="button"
             onClick={() => void handleSubmit()}
-            disabled={submitting || !selectedPostTypeId || (!caption.trim() && composeMedia.length === 0)}
+            disabled={postActionDisabled}
             className={cn(
               "h-9 min-w-[72px] rounded-full px-4 text-sm font-bold transition-all",
-              submitting || !selectedPostTypeId || (!caption.trim() && composeMedia.length === 0)
+              postActionDisabled
                 ? "bg-muted text-muted-foreground/70"
                 : "bg-orange-600 text-white shadow-md shadow-orange-500/20 hover:bg-orange-700 active:scale-95",
             )}
@@ -3660,13 +3678,14 @@ export function ComposeModal({
           ) : null}
         </div>
 
-        {/* Hidden file input — keeps media upload wired */}
         <input
+          id="compose-media-input"
           ref={mediaInputRef}
           type="file"
           accept="image/*,video/*"
           multiple
-          className="hidden"
+          className="sr-only"
+          aria-label={t("composePost.addPhotosVideos")}
           onChange={(e) => {
             const files = e.target.files;
             if (files?.length) handlePhotoVideoPick(files);
@@ -3684,6 +3703,18 @@ export function ComposeModal({
 
 const FEED_PAGE_SIZE = 6;
 
+function feedScrollRoot(el: HTMLElement | null): Element | null {
+  let node = el?.parentElement ?? null;
+  while (node && node !== document.body) {
+    const overflowY = window.getComputedStyle(node).overflowY;
+    if (overflowY === "auto" || overflowY === "scroll" || overflowY === "overlay") {
+      return node;
+    }
+    node = node.parentElement;
+  }
+  return null;
+}
+
 function FeedLoadMoreSentinel({
   disabled,
   onVisible,
@@ -3700,7 +3731,7 @@ function FeedLoadMoreSentinel({
       ([entry]) => {
         if (entry?.isIntersecting) onVisible();
       },
-      { root: null, rootMargin: "1100px 0px", threshold: 0 },
+      { root: feedScrollRoot(el), rootMargin: "720px 0px", threshold: 0 },
     );
     observer.observe(el);
     return () => observer.disconnect();
@@ -3754,7 +3785,7 @@ function FeedPostCardSkeleton({
           <Skeleton
             className={cn(
               "w-full rounded-[inherit]",
-              detailLayout ? "h-[220px] sm:h-[260px]" : "aspect-[2/3] md:aspect-[3/4]",
+              detailLayout ? "aspect-[4/5] max-h-[min(70vh,36rem)]" : "aspect-[2/3] md:aspect-[3/4]",
             )}
           />
           {detailLayout ? (
@@ -5816,6 +5847,9 @@ function PostCard({
   function openPostFromCard() {
     if (isolateFocusedPost) return;
     if (isGlobalFeed && canOpenPostDetail) {
+      if (post.source === "post") {
+        queryClient.setQueryData(queryKeys.profilePostCore(post.id), post);
+      }
       navigate(
         post.source === "job_request"
           ? isolatedOpenRequestPath(post.id)
@@ -8362,6 +8396,9 @@ interface ProfilePostsFeedProps {
   /** Stack comments below the centered post on isolated detail pages. */
   detailStackLayout?: boolean;
   rankingSort?: "most_liked" | "most_commented" | "most_shared" | "near_me" | null;
+  /** Increment to open the compose dialog once. Used by the own-profile checklist. */
+  openComposeNonce?: number;
+  onOwnPostPublished?: () => void;
 }
 
 export function ProfilePostsFeed({
@@ -8402,6 +8439,8 @@ export function ProfilePostsFeed({
   onFocusedPostResolved,
   detailStackLayout = false,
   rankingSort = null,
+  openComposeNonce = 0,
+  onOwnPostPublished,
 }: ProfilePostsFeedProps) {
   const { t, i18n } = useTranslation();
   const hideOwnJobRequests = excludeOwnJobRequests ?? discoverSidePanel === "favorites";
@@ -8427,6 +8466,13 @@ export function ProfilePostsFeed({
     }
     setComposeOpen(true);
   }, [openGuestAuthPrompt, user]);
+
+  const seenComposeNonceRef = useRef(0);
+  useEffect(() => {
+    if (!openComposeNonce || openComposeNonce === seenComposeNonceRef.current) return;
+    seenComposeNonceRef.current = openComposeNonce;
+    openCompose();
+  }, [openCompose, openComposeNonce]);
   const [reelsOpenPostId, setReelsOpenPostId] = useState<string | null>(null);
   const [reelCommentsPostId, setReelCommentsPostId] = useState<string | null>(null);
   const deepLinkHandledRef = useRef<string | null>(null);
@@ -9314,21 +9360,45 @@ export function ProfilePostsFeed({
       : undefined,
   });
 
-  const focusedPostQueryKey = useMemo(
-    () => queryKeys.profilePostById(normalizedFocusPostId, user?.id, i18n.language),
-    [normalizedFocusPostId, user?.id, i18n.language],
+  const focusedPostCoreKey = useMemo(
+    () => queryKeys.profilePostCore(normalizedFocusPostId),
+    [normalizedFocusPostId],
   );
 
   const {
-    data: focusedPost,
+    data: focusedPostCore,
     isPending: focusedPostPending,
   } = useQuery({
-    queryKey: focusedPostQueryKey,
+    queryKey: focusedPostCoreKey,
     enabled: Boolean(normalizedFocusPostId),
     staleTime: 60_000,
-    queryFn: () =>
-      fetchProfilePostById(normalizedFocusPostId!, user?.id ?? null, i18n.language),
+    queryFn: () => fetchProfilePostCore(normalizedFocusPostId!),
   });
+
+  const { data: focusedPostExtras } = useQuery({
+    queryKey: queryKeys.profilePostExtras(
+      normalizedFocusPostId,
+      user?.id,
+      i18n.language,
+    ),
+    enabled: Boolean(focusedPostCore?.id),
+    staleTime: 60_000,
+    queryFn: () =>
+      fetchProfilePostExtras(
+        focusedPostCore as FetchedProfilePost,
+        user?.id ?? null,
+        i18n.language,
+      ),
+  });
+
+  const focusedPost = useMemo(() => {
+    if (!focusedPostCore) return focusedPostCore;
+    if (!focusedPostExtras) return focusedPostCore;
+    return applyProfilePostExtras(
+      focusedPostCore as FetchedProfilePost,
+      focusedPostExtras,
+    );
+  }, [focusedPostCore, focusedPostExtras]);
 
   const allowRequestDeepLink =
     Boolean(normalizedFocusRequestId) &&
@@ -9498,8 +9568,15 @@ export function ProfilePostsFeed({
   ]);
 
   const renderedPosts = pagedFeed
-    ? displayPosts.slice(0, visibleCount)
+    ? displayPosts.slice(0, Math.min(displayPosts.length, visibleCount + FEED_PAGE_SIZE))
     : displayPosts;
+  const lookaheadSkeletonCount =
+    pagedFeed && feedFetching
+      ? Math.max(
+          0,
+          Math.min(FEED_PAGE_SIZE, visibleCount + FEED_PAGE_SIZE - displayPosts.length),
+        )
+      : 0;
   const fetchedAll = displayPosts.length < fetchCount;
   const canLoadMore =
     pagedFeed &&
@@ -9522,6 +9599,18 @@ export function ProfilePostsFeed({
     if (feedFetching) return;
     loadMoreLockRef.current = false;
   }, [feedFetching, visibleCount, fetchCount]);
+
+  useEffect(() => {
+    if (!pagedFeed) return;
+    const upcoming = renderedPosts.slice(Math.max(0, visibleCount));
+    for (const post of upcoming) {
+      if (post.media_type !== "image" || !post.storage_path) continue;
+      const href = optimizedMediaUrl.hero(
+        publicProfileMediaPublicUrl(post.storage_path),
+      );
+      if (href) preloadProfilePostImage(href);
+    }
+  }, [pagedFeed, renderedPosts, visibleCount]);
 
   useEffect(() => {
     if (!isolateFocusedPost || !onFocusedPostResolved) return;
@@ -9561,6 +9650,7 @@ export function ProfilePostsFeed({
 
   /** Deep link from shared URLs: scroll the matching post into view. */
   useEffect(() => {
+    if (isolateFocusedPost) return;
     if (!allowPostDeepLink || !normalizedFocusPostId) {
       deepLinkHandledRef.current = null;
       return;
@@ -9665,10 +9755,12 @@ export function ProfilePostsFeed({
     posts,
     focusedPost,
     appearance,
+    isolateFocusedPost,
   ]);
 
   /** Deep link from shared request URLs: scroll the matching request into view. */
   useEffect(() => {
+    if (isolateFocusedPost) return;
     if (!allowRequestDeepLink || !normalizedFocusRequestId) {
       requestDeepLinkHandledRef.current = null;
       return;
@@ -9706,6 +9798,7 @@ export function ProfilePostsFeed({
     focusedRequestFetching,
     displayPosts,
     appearance,
+    isolateFocusedPost,
   ]);
 
   /** Scroll to a post after navigating from Discover home (no pin-to-top). */
@@ -9820,9 +9913,11 @@ export function ProfilePostsFeed({
       <div
         className={cn(
           "flex flex-col",
-          globalFeedLayout
-            ? "max-md:space-y-0 space-y-10 max-md:pb-[110px] md:space-y-12"
-            : "gap-8 md:gap-7",
+          isolateFocusedPost
+            ? "min-h-[calc(100dvh-6rem)] w-full"
+            : globalFeedLayout
+              ? "max-md:space-y-0 space-y-10 max-md:pb-[110px] md:space-y-12"
+              : "gap-8 md:gap-7",
         )}
         role="status"
         aria-busy="true"
@@ -9852,12 +9947,31 @@ export function ProfilePostsFeed({
           <button
             type="button"
             onClick={openCompose}
-            className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-orange-300 dark:border-orange-800/60 bg-orange-50/60 dark:bg-orange-950/20 px-4 py-3.5 text-left transition-colors hover:bg-orange-100/60 dark:hover:bg-orange-950/40 group"
+            className={cn(
+              "group flex items-center gap-2.5 text-left transition",
+              appearance === "profile"
+                ? "w-fit max-w-full rounded-full border border-orange-200/90 bg-white py-1.5 pe-4 ps-1.5 shadow-sm shadow-orange-100/80 hover:-translate-y-px hover:border-orange-300 hover:shadow-md dark:border-orange-900/60 dark:bg-zinc-900 dark:shadow-none"
+                : "w-full gap-3 rounded-2xl border border-dashed border-orange-300 bg-orange-50/60 px-4 py-3.5 hover:bg-orange-100/60 dark:border-orange-800/60 dark:bg-orange-950/20 dark:hover:bg-orange-950/40",
+            )}
           >
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-orange-100 dark:bg-orange-900/50 group-hover:bg-orange-200 dark:group-hover:bg-orange-900 transition-colors">
-              <Plus className="h-5 w-5 text-orange-600 dark:text-orange-400" strokeWidth={2.5} />
+            <div
+              className={cn(
+                "flex shrink-0 items-center justify-center rounded-full transition-colors",
+                appearance === "profile"
+                  ? "h-8 w-8 bg-orange-600 text-white group-hover:bg-orange-500"
+                  : "h-9 w-9 bg-orange-100 text-orange-600 group-hover:bg-orange-200 dark:bg-orange-900/50 dark:text-orange-400 dark:group-hover:bg-orange-900",
+              )}
+            >
+              <Plus className="h-4 w-4" strokeWidth={2.5} />
             </div>
-            <span className="text-sm font-semibold text-orange-700 dark:text-orange-400">
+            <span
+              className={cn(
+                "text-sm font-semibold",
+                appearance === "profile"
+                  ? "text-slate-800 dark:text-zinc-100"
+                  : "text-orange-700 dark:text-orange-400",
+              )}
+            >
               {t("composePost.shareTrigger")}
             </span>
           </button>
@@ -9920,40 +10034,47 @@ export function ProfilePostsFeed({
               )}
             >
             {renderedPosts.map((post, index) => (
-              <FeedPostItem
-                key={post.id}
-                post={post}
-                currentUserId={user?.id ?? null}
-                onLikeToggle={handleLikeToggle}
-                isOwnFeed={isOwnProfile}
-                onDeleted={handleDeleted}
-                onListingStatusChange={handleListingStatusChange}
-                globalVideoUnmuted={globalVideoUnmuted}
-                onGlobalVideoUnmutedChange={setGlobalVideoUnmuted}
-                refreshPostShareStats={refreshPostShareStats}
-                onOpenMediaReels={setReelsOpenPostId}
-                hidePostLikeButton={Boolean(filterLikedByUserId)}
-                appearance={appearance}
-                isFocused={isFocusedFeedItem(post)}
-                plainCard={plainCards}
-                globalFeedLayout={globalFeedLayout}
-                guestDesktopLightLayout={guestDesktopLightLayout}
-                viewerLocation={viewerLocation}
-                isolateFocusedPost={isolateFocusedPost}
-                priority={index < 2}
-              />
-            ))}
-            {pagedFeed ? (
-              <>
-                <FeedLoadMoreSentinel
-                  disabled={!canLoadMore || (feedFetching && visibleCount >= displayPosts.length)}
-                  onVisible={loadMore}
-                />
-                {feedFetching && visibleCount >= FEED_PAGE_SIZE ? (
-                  <FeedPostCardSkeleton globalFeedLayout={globalFeedLayout} />
+              <Fragment key={post.id}>
+                {pagedFeed && index === visibleCount ? (
+                  <FeedLoadMoreSentinel
+                    disabled={!canLoadMore || (feedFetching && visibleCount >= displayPosts.length)}
+                    onVisible={loadMore}
+                  />
                 ) : null}
-              </>
+                <FeedPostItem
+                  post={post}
+                  currentUserId={user?.id ?? null}
+                  onLikeToggle={handleLikeToggle}
+                  isOwnFeed={isOwnProfile}
+                  onDeleted={handleDeleted}
+                  onListingStatusChange={handleListingStatusChange}
+                  globalVideoUnmuted={globalVideoUnmuted}
+                  onGlobalVideoUnmutedChange={setGlobalVideoUnmuted}
+                  refreshPostShareStats={refreshPostShareStats}
+                  onOpenMediaReels={setReelsOpenPostId}
+                  hidePostLikeButton={Boolean(filterLikedByUserId)}
+                  appearance={appearance}
+                  isFocused={isFocusedFeedItem(post)}
+                  plainCard={plainCards}
+                  globalFeedLayout={globalFeedLayout}
+                  guestDesktopLightLayout={guestDesktopLightLayout}
+                  viewerLocation={viewerLocation}
+                  isolateFocusedPost={isolateFocusedPost}
+                  priority={index < 2 || index >= visibleCount}
+                />
+              </Fragment>
+            ))}
+            {pagedFeed && visibleCount >= renderedPosts.length ? (
+              <FeedLoadMoreSentinel
+                disabled={!canLoadMore || (feedFetching && visibleCount >= displayPosts.length)}
+                onVisible={loadMore}
+              />
             ) : null}
+            {lookaheadSkeletonCount > 0
+              ? Array.from({ length: lookaheadSkeletonCount }, (_, index) => (
+                  <FeedPostCardSkeleton key={`feed-next-${index}`} globalFeedLayout={globalFeedLayout} />
+                ))
+              : null}
             </div>
           </div>
           {!externalFavoritesSidePanel ? (
@@ -9965,7 +10086,7 @@ export function ProfilePostsFeed({
           ) : null}
         </div>
       ) : (
-        <>
+        <div className="contents">
         {renderedPosts.map((post, index) => {
           const isDiscover = appearance === "discover";
           const isProfilePost = post.source === "post";
@@ -9979,10 +10100,19 @@ export function ProfilePostsFeed({
             detailStackLayout &&
             (listingTypeId === "offer_service" || listingTypeId === "request_help");
 
+          const loadMoreMarker =
+            pagedFeed && index === visibleCount ? (
+              <FeedLoadMoreSentinel
+                disabled={!canLoadMore || (feedFetching && visibleCount >= displayPosts.length)}
+                onVisible={loadMore}
+              />
+            ) : null;
+
           if (!shouldShowComments) {
             return (
+              <Fragment key={post.id}>
+              {loadMoreMarker}
               <FeedPostItem
-                key={post.id}
                 post={post}
                 currentUserId={user?.id ?? null}
                 onLikeToggle={handleLikeToggle}
@@ -10001,14 +10131,16 @@ export function ProfilePostsFeed({
                 globalFeedLayout={globalFeedLayout}
                 viewerLocation={viewerLocation}
                 isolateFocusedPost={isolateFocusedPost}
-                priority={index < 2}
+                priority={index < 2 || index >= visibleCount}
               />
+              </Fragment>
             );
           }
 
           return (
+            <Fragment key={post.id}>
+            {loadMoreMarker}
             <div
-              key={post.id}
               className={cn(
                 "md:flex md:items-start md:justify-start",
                 expandDiscoverLayout ? "md:gap-6 lg:gap-8 xl:gap-10" : "md:gap-10 md:pr-4 lg:pr-8",
@@ -10035,7 +10167,7 @@ export function ProfilePostsFeed({
                   globalFeedLayout={globalFeedLayout}
                   viewerLocation={viewerLocation}
                   isolateFocusedPost={isolateFocusedPost}
-                  priority={index < 2}
+                  priority={index < 2 || index >= visibleCount}
                 />
               </div>
 
@@ -10062,20 +10194,21 @@ export function ProfilePostsFeed({
                 />
               )}
             </div>
+            </Fragment>
           );
         })}
-        {pagedFeed ? (
-          <>
-            <FeedLoadMoreSentinel
-              disabled={!canLoadMore || (feedFetching && visibleCount >= displayPosts.length)}
-              onVisible={loadMore}
-            />
-            {feedFetching && visibleCount >= FEED_PAGE_SIZE ? (
-              <FeedPostCardSkeleton globalFeedLayout={globalFeedLayout} />
-            ) : null}
-          </>
+        {pagedFeed && visibleCount >= renderedPosts.length ? (
+          <FeedLoadMoreSentinel
+            disabled={!canLoadMore || (feedFetching && visibleCount >= displayPosts.length)}
+            onVisible={loadMore}
+          />
         ) : null}
-        </>
+        {lookaheadSkeletonCount > 0
+          ? Array.from({ length: lookaheadSkeletonCount }, (_, index) => (
+              <FeedPostCardSkeleton key={`feed-next-${index}`} globalFeedLayout={globalFeedLayout} />
+            ))
+          : null}
+        </div>
       )}
 
       {reelsOpenPostId !== null ? (
@@ -10106,7 +10239,10 @@ export function ProfilePostsFeed({
         <ComposeModal
           open={composeOpen}
           onClose={() => setComposeOpen(false)}
-          onPosted={() => void fetchPosts()}
+          onPosted={() => {
+            onOwnPostPublished?.();
+            void fetchPosts();
+          }}
           authorProfile={authorProfile}
         />
       )}

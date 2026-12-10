@@ -12,6 +12,7 @@ import {
 import { GLOBAL_POSTS_PATH } from "@/lib/profilePostShare";
 import { categoryIllustrationSrc } from "@/lib/discoverCategoryTileIcons";
 import { writeDiscoverHomeIntent } from "@/lib/discoverHomeIntent";
+import { discoverCategoryBrowsePath } from "@/lib/discoverHomeCategoryFilter";
 
 type Mode = "hire" | "work";
 
@@ -247,10 +248,14 @@ export function HeaderCategoryMenus({ mode, className }: { mode: Mode; className
                     onClick={() => {
                       setOpenId(null);
                       const sub = id === "other_help" ? otherSub : null;
-                      if (key === "find_offers" || key === "find_requests") {
-                        const intent = key === "find_offers" ? "hire" : "work";
-                        writeDiscoverHomeIntent(intent);
-                        navigate(discoverHomeCategoryPath(intent, id, sub, profile?.role));
+                      if (key === "find_offers") {
+                        writeDiscoverHomeIntent("hire");
+                        navigate(discoverCategoryBrowsePath(id, "hire", sub));
+                        return;
+                      }
+                      if (key === "find_requests") {
+                        writeDiscoverHomeIntent("work");
+                        navigate(discoverHomeCategoryPath("work", id, sub, profile?.role));
                         return;
                       }
                       navigate(to(id, sub));

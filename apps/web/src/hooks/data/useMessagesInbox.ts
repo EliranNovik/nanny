@@ -1,6 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
+import { prefetchChatLinkPreviews } from "@/lib/chatLinkPreviewApi";
 import { queryKeys } from "./keys";
 import {
   fetchMessagesInbox,
@@ -17,6 +18,7 @@ export function useMessagesInbox(
 ) {
   const queryClient = useQueryClient();
   const inboxKey = queryKeys.messagesInbox(userId, role);
+  const warmedConversationKey = useRef("");
 
   const query = useQuery({
     queryKey: inboxKey,
@@ -36,6 +38,27 @@ export function useMessagesInbox(
       return rows;
     },
   });
+
+  useEffect(() => {
+    const rows = query.data;
+    if (!rows?.length) return;
+    prefetchChatLinkPreviews(
+      rows.slice(0, 40).map((row) => row.last_message?.body),
+    );
+    const warmIds = rows.slice(0, 12).map((row) => row.id);
+    const warmKey = warmIds.join(",");
+    if (!warmKey || warmedConversationKey.current === warmKey) return;
+    warmedConversationKey.current = warmKey;
+    void supabase
+      .from("messages")
+      .select("body")
+      .in("conversation_id", warmIds)
+      .order("created_at", { ascending: false })
+      .limit(warmIds.length * 28)
+      .then(({ data }) => {
+        prefetchChatLinkPreviews((data ?? []).map((row) => row.body));
+      });
+  }, [query.data]);
 
   useEffect(() => {
     if (!userId || !role || !realtime) return;

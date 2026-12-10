@@ -12,6 +12,7 @@ import type { ClientProfileFormContext } from "@/hooks/useClientProfileForm";
 import { Save, Loader2, Camera, X, Pencil } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CreateJobCityAutocomplete } from "@/components/CreateJobCityAutocomplete";
+import { personInitials } from "@/lib/personInitials";
 
 const inputEdit =
   "w-full border border-border/60 bg-background/80 rounded-lg px-3 py-2.5 text-[15px] shadow-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25";
@@ -132,7 +133,7 @@ export default function ClientProfilePersonalPage() {
             <Avatar className="h-24 w-24 border border-border/50">
               <AvatarImage src={ctx.photoUrl || undefined} />
               <AvatarFallback className="bg-muted text-lg font-medium">
-                {ctx.fullName?.slice(0, 2).toUpperCase() || "?"}
+                {personInitials(ctx.fullName)}
               </AvatarFallback>
             </Avatar>
             {editing && ctx.photoUrl && (

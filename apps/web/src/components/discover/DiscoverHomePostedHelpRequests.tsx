@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  BadgeCheck,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -14,10 +13,10 @@ import {
   MessageCircle,
   MoreHorizontal,
   Share2,
-  Star,
 } from "lucide-react";
+import { CategorySparseActions } from "@/components/discover/CategorySparseActions";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { formatDistanceToNow } from "date-fns";
+import { format, formatDistanceToNow } from "date-fns";
 import { cn } from "@/lib/utils";
 import { trackEvent } from "@/lib/analytics";
 import { useAuth } from "@/context/AuthContext";
@@ -37,7 +36,7 @@ import { ShareLinkModal, type ShareLinkModalData } from "@/components/ShareLinkM
 import { toggleJobRequestFavorite } from "@/lib/jobRequestFavorites";
 import { useJobRequestFavoriteIds } from "@/hooks/data/useJobRequestFavoriteIds";
 import { useGuestAuthPrompt } from "@/context/GuestAuthPromptContext";
-import { ListingImageSaveButton } from "@/components/discover/ListingImageSaveButton";
+import { ListingImageCornerBadges, ListingImageSaveButton } from "@/components/discover/ListingImageSaveButton";
 import {
   loadDismissedOpenHelpRequestIds,
   rememberDismissedOpenHelpRequest,
@@ -66,11 +65,16 @@ import {
   listingWhenLabel,
   localizedListingTitle,
 } from "@/lib/localizedListingCopy";
-import { requestHelpSuggestionTitle } from "@/lib/requestHelpSuggestionDisplay";
+import {
+  isRequestHelpVolunteering,
+  requestHelpSuggestionTitle,
+} from "@/lib/requestHelpSuggestionDisplay";
 import { parseGeneratedPostCopy } from "@/lib/generatedPostCopy";
 import { bidirectionalTextProps } from "@/lib/textDirection";
 import { HomeListingSortButton } from "@/components/discover/HomeListingSortButton";
 import {
+  discoverCategoryBrowsePath,
+  discoverHomeCategoryGroups,
   filterOpenHelpRequestsByCategory,
   matchesListingFilters,
   EMPTY_LISTING_FILTERS,
@@ -105,17 +109,43 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { dateFnsLocaleFor } from "@/lib/dateFnsLocale";
 
-const REPORT_REASONS = [
-  ["spam", "Spam or misleading"],
-  ["harassment", "Harassment or bullying"],
-  ["hate_speech", "Hate speech"],
-  ["nudity", "Nudity or sexual content"],
-  ["violence", "Violence or threats"],
-  ["misinformation", "False information"],
-  ["scam", "Scam or fraud"],
-  ["copyright", "Copyright violation"],
-  ["other", "Other"],
+const REPORT_REASON_IDS = [
+  "spam",
+  "harassment",
+  "hate_speech",
+  "nudity",
+  "violence",
+  "misinformation",
+  "scam",
+  "copyright",
+  "other",
 ] as const;
+
+function localizedOpenRequestWhen(
+  t: (key: string) => string,
+  language: string,
+  row: DiscoverOpenHelpRequestRow,
+): string | null {
+  const timeframe = row.when_timeframe;
+  if (!timeframe) return null;
+  if (timeframe === "custom" && row.custom_when_at) {
+    const parsed = new Date(row.custom_when_at);
+    if (!Number.isNaN(parsed.getTime())) {
+      return format(parsed, "PPPp", { locale: dateFnsLocaleFor(language) });
+    }
+  }
+  if (
+    timeframe === "now" ||
+    timeframe === "today" ||
+    timeframe === "tomorrow" ||
+    timeframe === "this_week" ||
+    timeframe === "not_sure" ||
+    timeframe === "custom"
+  ) {
+    return t(`createJob.when.options.${timeframe}`);
+  }
+  return formatOpenHelpRequestWhen(row);
+}
 
 const MAX_VISIBLE = 8;
 
@@ -136,20 +166,45 @@ function canActAsHelper(
 }
 
 const HOME_LISTING_GRID_CLASS =
-  "grid grid-cols-1 gap-5 md:grid-cols-3 md:gap-x-5 md:gap-y-6 xl:grid-cols-4 min-[1440px]:grid-cols-5";
+  "grid grid-cols-1 items-stretch gap-4 md:grid-cols-4 md:gap-x-4 md:gap-y-5";
 
-function RequestCardSkeleton() {
+function RequestCardSkeleton({
+  stackOnMobile = false,
+  carousel = false,
+}: {
+  stackOnMobile?: boolean;
+  carousel?: boolean;
+}) {
   return (
-    <div className="flex h-[10rem] items-stretch gap-3 overflow-hidden rounded-[20px] bg-white pe-3 shadow-[0_5px_20px_rgba(15,23,42,0.08)] dark:bg-[#1d1f21] md:h-auto md:flex-col md:pe-0">
-      <div className="w-[9.25rem] shrink-0 self-stretch animate-pulse bg-zinc-200 dark:bg-zinc-800 md:aspect-[4/3] md:w-full md:self-auto" />
-      <div className="min-w-0 flex-1 space-y-2 py-1 md:px-4 md:pb-4 md:pt-3.5">
-        <div className="h-6 w-24 animate-pulse rounded-full bg-emerald-100 dark:bg-emerald-500/15" />
+    <div
+      className={cn(
+        "flex overflow-hidden rounded-[20px] bg-white shadow-[0_5px_20px_rgba(15,23,42,0.08)] dark:bg-[#1d1f21] dark:shadow-none",
+        carousel && stackOnMobile
+          ? "h-[10rem] w-full flex-row gap-2.5 pe-2 md:h-auto md:w-[calc((100%-3rem)/4)] md:shrink-0 md:snap-start md:flex-col md:gap-0 md:pe-0"
+          : carousel
+            ? "h-auto w-[19rem] shrink-0 snap-start flex-col md:w-[calc((100%-3rem)/4)]"
+            : "h-[10rem] w-full flex-row gap-2.5 pe-2 md:h-full md:flex-col md:gap-0 md:pe-0",
+      )}
+    >
+      <div
+        className={cn(
+          "shrink-0 animate-pulse bg-zinc-200 dark:bg-zinc-800",
+          carousel && !stackOnMobile
+            ? "aspect-[4/3] w-full"
+            : "w-[9.25rem] self-stretch md:aspect-[4/3] md:w-full md:self-auto",
+        )}
+      />
+      <div className="flex min-w-0 flex-1 flex-col gap-2 px-3.5 py-3">
+        <div className="flex items-center gap-1.5">
+          <div className="h-6 w-6 shrink-0 animate-pulse rounded-full bg-zinc-200 dark:bg-zinc-700 md:h-7 md:w-7" />
+          <div className="h-3 w-16 animate-pulse rounded bg-zinc-200 dark:bg-zinc-700" />
+          <div className="h-4 w-14 animate-pulse rounded-full bg-emerald-100 dark:bg-emerald-500/15" />
+        </div>
         <div className="h-4 w-4/5 animate-pulse rounded bg-zinc-200 dark:bg-zinc-700" />
-        <div className="h-4 w-3/5 animate-pulse rounded bg-zinc-200/80 dark:bg-zinc-700/80" />
-        <div className="h-3 w-1/2 animate-pulse rounded bg-zinc-100 dark:bg-zinc-700/60" />
-        <div className="hidden gap-2 pt-1 md:flex">
-          <div className="h-10 flex-[2] animate-pulse rounded-full bg-emerald-200/80 dark:bg-emerald-500/25" />
-          <div className="h-10 w-16 animate-pulse rounded-full bg-zinc-100 dark:bg-zinc-800" />
+        <div className="h-3.5 w-3/5 animate-pulse rounded bg-zinc-200/80 dark:bg-zinc-700/80" />
+        <div className="mt-auto flex items-center justify-between gap-2 pt-1">
+          <div className="h-3 w-1/2 animate-pulse rounded bg-zinc-100 dark:bg-zinc-700/60" />
+          <div className="h-9 w-9 shrink-0 animate-pulse rounded-full bg-zinc-100 dark:bg-zinc-800" />
         </div>
       </div>
     </div>
@@ -170,6 +225,7 @@ export function DiscoverNearbyRequestCard({
   onToggleSave,
   carouselCard = false,
   preview = false,
+  stackOnMobile = false,
 }: {
   row: DiscoverOpenHelpRequestRow;
   onOpen?: () => void;
@@ -185,6 +241,8 @@ export function DiscoverNearbyRequestCard({
   carouselCard?: boolean;
   /** Create-request live preview: same box as home, more of the description visible. */
   preview?: boolean;
+  /** Category page: row cards in a vertical list on phones, carousel from md up. */
+  stackOnMobile?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -277,8 +335,9 @@ export function DiscoverNearbyRequestCard({
       : "";
   const titleLayout = bidirectionalTextProps(title);
   const notesLayout = notesToShow ? bidirectionalTextProps(notesToShow) : null;
-  const whenLabel = formatOpenHelpRequestWhen(row);
-  const author = row.client_display_name?.trim() || "Member";
+  const whenLabel = localizedOpenRequestWhen(t, i18n.language, row);
+  const author = row.client_display_name?.trim() || t("categoryBrowse.member");
+  const locationLine = feedLocationDisplayLabel(t, listingCityPart(row.location_city));
   const timeAgo = preview
     ? t("createJob.preview.justNow", { defaultValue: "Just now" })
     : row.created_at
@@ -287,18 +346,22 @@ export function DiscoverNearbyRequestCard({
           locale: dateFnsLocaleFor(i18n.language),
         })
       : "";
+  const volunteering = isRequestHelpVolunteering(row.service_details, row.budget_rate_type);
   const budget = formatOpenHelpRequestBudget(row);
-  const budgetLabel = budget
-    ? row.budget_rate_type === "per_hour"
-      ? `${budget}/hr`
-      : budget
-    : null;
+  const budgetLabel = volunteering
+    ? t("categoryBrowse.volunteer")
+    : budget
+      ? row.budget_rate_type === "per_hour"
+        ? t("categoryBrowse.perHour", { amount: budget })
+        : budget
+      : null;
   const clientRating =
     row.client_average_rating != null && Number(row.client_average_rating) > 0
       ? Number(row.client_average_rating)
       : null;
 
   const isCarousel = carouselCard || preview;
+  const columnFromMd = Boolean(carouselCard && stackOnMobile && !preview);
 
   return (
     <div
@@ -321,18 +384,20 @@ export function DiscoverNearbyRequestCard({
           ? "h-auto flex-col gap-0 pe-0"
           : cn(
               "cursor-pointer transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_26px_rgba(15,23,42,0.12)] focus-visible:ring-2 focus-visible:ring-emerald-500/70 focus-visible:ring-offset-2",
-              isCarousel
+              columnFromMd
+                ? "h-[10rem] gap-2.5 pe-2 md:!h-auto md:!w-[calc((100%-3rem)/4)] md:shrink-0 md:snap-start md:flex-col md:gap-0 md:pe-0"
+                : isCarousel
                 ? "h-auto flex-col gap-0 pe-0"
-                : "h-[10rem] gap-2.5 pe-2 md:h-auto md:flex-col md:gap-0 md:pe-0",
+                : "h-[10rem] gap-2.5 pe-2 md:h-full md:flex-col md:gap-0 md:pe-0",
             ),
       )}
     >
       <div
         className={cn(
           "relative shrink-0 overflow-hidden bg-zinc-200 dark:bg-zinc-800",
-          isCarousel
-            ? "aspect-[4/3] w-full rounded-t-[20px]"
-            : "w-[9.25rem] self-stretch rounded-s-[20px] md:aspect-[4/3] md:w-full md:self-auto md:rounded-b-none md:rounded-t-[20px]",
+          columnFromMd || !isCarousel
+            ? "w-[9.25rem] self-stretch rounded-s-[20px] md:aspect-[4/3] md:w-full md:self-auto md:rounded-b-none md:rounded-t-[20px]"
+            : "aspect-[4/3] w-full rounded-t-[20px]",
         )}
       >
         <img
@@ -358,10 +423,15 @@ export function DiscoverNearbyRequestCard({
           <ListingImageSaveButton
             saved={saved}
             busy={saveBusy}
-            label={saved ? "Remove from saved" : "Save request"}
+            label={saved ? t("categoryBrowse.removeSaved") : t("categoryBrowse.saveRequest")}
             onToggle={onToggleSave ?? (() => undefined)}
           />
         )}
+        <ListingImageCornerBadges
+          verifiedLabel={row.is_verified === true ? t("feed.global.verified") : null}
+          rating={clientRating}
+          ratingCount={row.client_total_ratings}
+        />
         {whenLabel || budgetLabel ? (
           <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 z-[2] hidden items-center justify-end gap-1.5 md:flex">
             {whenLabel ? (
@@ -380,9 +450,9 @@ export function DiscoverNearbyRequestCard({
       <div
         className={cn(
           "flex min-w-0 flex-col",
-          isCarousel
+          isCarousel && !columnFromMd
             ? "w-full justify-start px-3.5 pb-3.5 pt-2.5"
-            : "w-0 flex-1 basis-0 justify-center py-3 md:w-auto md:justify-start md:px-4 md:py-0 md:pt-2.5",
+            : "w-0 flex-1 basis-0 justify-center py-3 md:h-auto md:w-full md:min-h-0 md:flex-1 md:justify-start md:px-4 md:py-0 md:pb-3 md:pt-2.5",
         )}
       >
         <span className="mb-1 flex min-w-0 items-center gap-1.5">
@@ -395,21 +465,9 @@ export function DiscoverNearbyRequestCard({
           <span className="min-w-0 truncate text-[12px] font-semibold text-zinc-800 dark:text-zinc-100 md:text-[13px]">
             {author}
           </span>
-          {row.is_verified === true ? (
-            <BadgeCheck
-              className="h-3.5 w-3.5 shrink-0"
-              fill="#0ea5e9"
-              color="#ffffff"
-              aria-label="Verified"
-            />
-          ) : null}
-          {clientRating != null ? (
-            <span className="ms-auto inline-flex shrink-0 items-center gap-0.5 text-[12px] font-bold leading-none text-zinc-900 dark:text-zinc-100 md:text-[13px]">
-              <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" aria-hidden />
-              {clientRating.toFixed(1)}
-              <span className="font-semibold text-zinc-500">
-                ({row.client_total_ratings ?? 0})
-              </span>
+          {category ? (
+            <span className="max-w-[46%] shrink-0 truncate rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+              {category}
             </span>
           ) : null}
         </span>
@@ -420,27 +478,21 @@ export function DiscoverNearbyRequestCard({
             preview
               ? "line-clamp-2 text-[15px] font-normal [overflow-wrap:anywhere] md:text-[16px]"
               : cn(
-                  "text-[15px] font-bold [overflow-wrap:normal] [word-break:normal] md:text-[16px]",
-                  notesToShow ? "line-clamp-1 md:line-clamp-2" : "line-clamp-2",
+                  "line-clamp-2 text-[15px] font-bold leading-tight [overflow-wrap:normal] [word-break:normal] md:text-[16px]",
                 ),
           )}
           dir={titleLayout.dir}
         >
           {title}
         </p>
-        {notesToShow ? (
-          <p
-            className={cn(
-              "mt-0.5 line-clamp-2 w-full break-normal text-[13px] font-medium leading-snug text-zinc-700 [overflow-wrap:normal] [word-break:normal] dark:text-zinc-300 md:text-[14px]",
-              notesLayout?.className,
-            )}
-            dir={notesLayout?.dir}
-          >
-            {notesToShow}
-          </p>
-        ) : null}
-        <p className="mt-1 truncate text-[12px] font-semibold text-zinc-600 dark:text-zinc-400 md:mt-1.5 md:w-fit md:max-w-full md:rounded-full md:bg-zinc-100 md:px-2.5 md:py-1 md:text-[12px] md:font-semibold md:text-zinc-700 dark:md:bg-zinc-800 dark:md:text-zinc-300">
-          {category}
+        <p
+          className={cn(
+            "mt-0.5 line-clamp-2 w-full break-normal text-[13px] font-medium leading-tight text-zinc-700 [overflow-wrap:normal] [word-break:normal] dark:text-zinc-300 md:text-[14px]",
+            notesLayout?.className,
+          )}
+          dir={notesLayout?.dir}
+        >
+          {notesToShow}
         </p>
         {timeAgo ? (
           <p className="mt-0.5 truncate text-[11px] font-normal text-zinc-900 dark:text-white md:hidden">
@@ -457,22 +509,18 @@ export function DiscoverNearbyRequestCard({
       ) : (
       <div
         ref={menuRef}
-        className="relative flex shrink-0 items-end self-end pb-2.5 pe-0.5 md:mx-4 md:mb-3.5 md:mt-2 md:items-center md:justify-between md:gap-2 md:self-stretch md:p-0"
+        className="relative mt-auto flex shrink-0 items-end self-end pb-2.5 pe-0.5 md:mx-4 md:mb-3.5 md:mt-auto md:items-center md:justify-between md:gap-2 md:self-stretch md:p-0 md:pb-3.5"
       >
-        {timeAgo ? (
-          <span className="hidden truncate text-[11px] font-normal text-zinc-900 dark:text-white md:inline">
-            {timeAgo}
-          </span>
-        ) : (
-          <span className="hidden md:inline" />
-        )}
+        <span className="hidden min-w-0 flex-1 truncate text-[12px] font-medium leading-none text-zinc-500 dark:text-zinc-400 md:inline md:text-[13px]">
+          {[locationLine, timeAgo].filter(Boolean).join(" · ")}
+        </span>
         <button
           type="button"
           onClick={(event) => {
             event.stopPropagation();
             setMenuOpen((prev) => !prev);
           }}
-          aria-label="Request options"
+          aria-label={t("categoryBrowse.requestOptions")}
           aria-expanded={menuOpen}
           className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-zinc-200/90 bg-zinc-50 text-zinc-700 transition hover:bg-zinc-100 active:scale-[0.96] dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
         >
@@ -503,7 +551,7 @@ export function DiscoverNearbyRequestCard({
               )}
             >
               <Check className="h-3.5 w-3.5 shrink-0" />
-              {accepted ? "Accepted" : "Accept"}
+              {accepted ? t("categoryBrowse.accepted") : t("categoryBrowse.accept")}
             </button>
             <button
               type="button"
@@ -514,7 +562,7 @@ export function DiscoverNearbyRequestCard({
               className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
             >
               <EyeOff className="h-3.5 w-3.5 shrink-0" />
-              Ignore
+              {t("categoryBrowse.ignore")}
             </button>
             <button
               type="button"
@@ -525,7 +573,7 @@ export function DiscoverNearbyRequestCard({
               className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
             >
               <Share2 className="h-3.5 w-3.5 shrink-0" />
-              Share
+              {t("categoryBrowse.share")}
             </button>
             <button
               type="button"
@@ -536,7 +584,7 @@ export function DiscoverNearbyRequestCard({
               className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/15"
             >
               <Flag className="h-3.5 w-3.5 shrink-0" />
-              Report post
+              {t("feed.report.menu")}
             </button>
           </div>
         ) : null}
@@ -557,6 +605,14 @@ type Props = {
   listingFilters?: DiscoverHomeListingFilters;
   onListingFiltersChange?: (next: DiscoverHomeListingFilters) => void;
   layout?: "grid" | "carousel";
+  searchQuery?: string;
+  /** Home tab: one horizontal row per category, with a More button. */
+  groupByCategory?: boolean;
+  hideHeading?: boolean;
+  /** Category page: fill leftover row space with actions when there are fewer than four posts. */
+  sparseActions?: { categoryId: string; otherSub: string | null } | null;
+  /** Phones: vertical list of row cards. md and up stay a horizontal carousel. */
+  stackOnMobile?: boolean;
 };
 
 export function DiscoverHomePostedHelpRequests({
@@ -570,6 +626,11 @@ export function DiscoverHomePostedHelpRequests({
   listingFilters = EMPTY_LISTING_FILTERS,
   onListingFiltersChange,
   layout = "grid",
+  searchQuery = "",
+  groupByCategory = false,
+  hideHeading = false,
+  sparseActions = null,
+  stackOnMobile = false,
 }: Props) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -579,6 +640,7 @@ export function DiscoverHomePostedHelpRequests({
   const { addToast } = useToast();
   const { openGuestAuthPrompt } = useGuestAuthPrompt();
   const carouselRef = useRef<HTMLDivElement>(null);
+  const categoryRowRefs = useRef(new Map<string, HTMLDivElement>());
   const [acceptingJobId, setAcceptingJobId] = useState<string | null>(null);
   const [savingJobId, setSavingJobId] = useState<string | null>(null);
   const [reportJobId, setReportJobId] = useState<string | null>(null);
@@ -728,6 +790,7 @@ export function DiscoverHomePostedHelpRequests({
   const sortedRequests = useMemo(() => {
     const lat = viewerLocation?.lat;
     const lng = viewerLocation?.lng;
+    const query = searchQuery.trim().toLowerCase();
     const rows = filteredRequests.filter((row) => {
       const distanceKm =
         row.location_lat != null &&
@@ -738,21 +801,36 @@ export function DiscoverHomePostedHelpRequests({
         Number.isFinite(lng)
           ? haversineDistanceKm(lat, lng, row.location_lat, row.location_lng)
           : null;
-      return matchesListingFilters(
-        {
-          createdAt: row.created_at,
-          when: row.when_timeframe ?? null,
-          categoryId: canonicalJobServiceType(
-            row.service_type,
-            row.service_details,
-          ),
-          customCategory: helpCategoryIdFromServiceDetails(row.service_details),
-          rating:
-            row.client_average_rating != null ? Number(row.client_average_rating) : null,
-          distanceKm,
-        },
-        listingFilters,
-      );
+      if (
+        !matchesListingFilters(
+          {
+            createdAt: row.created_at,
+            when: row.when_timeframe ?? null,
+            categoryId: canonicalJobServiceType(
+              row.service_type,
+              row.service_details,
+            ),
+            customCategory: helpCategoryIdFromServiceDetails(row.service_details),
+            rating:
+              row.client_average_rating != null ? Number(row.client_average_rating) : null,
+            distanceKm,
+          },
+          listingFilters,
+        )
+      ) {
+        return false;
+      }
+      if (!query) return true;
+      const haystack = [
+        openHelpRequestTitle(row, t),
+        row.notes,
+        row.client_display_name,
+        row.location_city,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(query);
     });
     const postedAt = (row: (typeof rows)[number]) =>
       new Date(row.created_at ?? 0).getTime();
@@ -809,13 +887,24 @@ export function DiscoverHomePostedHelpRequests({
       }
       return postedAt(b) - postedAt(a);
     });
-  }, [filteredRequests, listingFilters, listingSort, viewerLocation]);
+  }, [filteredRequests, listingFilters, listingSort, searchQuery, t, viewerLocation]);
 
   const visibleRows = useMemo(
     () => (isAdmin ? sortedRequests : sortedRequests.slice(0, MAX_VISIBLE)),
     [isAdmin, sortedRequests],
   );
   const hasMore = !isAdmin && sortedRequests.length > MAX_VISIBLE;
+  const categoryRows = useMemo(() => {
+    if (!groupByCategory) return [];
+    return discoverHomeCategoryGroups(sortedRequests, (row, categoryId) => {
+      if (categoryId === "other_help") {
+        return filterOpenHelpRequestsByCategory(sortedRequests, "other_help").includes(row);
+      }
+      const canonical = canonicalJobServiceType(row.service_type, row.service_details);
+      const sub = helpCategoryIdFromServiceDetails(row.service_details);
+      return canonical === categoryId || sub === categoryId;
+    }).map((row) => ({ ...row, rows: row.items }));
+  }, [groupByCategory, sortedRequests]);
   const visibleJobIdsKey = useMemo(
     () => visibleRows.map((row) => row.id).join(","),
     [visibleRows],
@@ -974,12 +1063,27 @@ export function DiscoverHomePostedHelpRequests({
   if (!enabled) return null;
 
   if (loading) {
+    const skeletonCount = layout === "carousel" ? 4 : 5;
     return (
       <section className={cn("w-full", className)} aria-label={t("discover.requestsNearYou")}>
-        <div className="mb-5 h-7 w-56 animate-pulse rounded bg-emerald-100 dark:bg-emerald-500/15" />
-        <div className={HOME_LISTING_GRID_CLASS}>
-          {Array.from({ length: 5 }, (_, i) => (
-            <RequestCardSkeleton key={i} />
+        {hideHeading ? null : (
+          <div className="mb-5 h-7 w-56 animate-pulse rounded bg-emerald-100 dark:bg-emerald-500/15" />
+        )}
+        <div
+          className={
+            layout === "carousel"
+              ? stackOnMobile
+                ? "flex flex-col gap-4 md:flex-row md:overflow-hidden"
+                : "flex gap-4 overflow-hidden"
+              : HOME_LISTING_GRID_CLASS
+          }
+        >
+          {Array.from({ length: skeletonCount }, (_, i) => (
+            <RequestCardSkeleton
+              key={i}
+              carousel={layout === "carousel"}
+              stackOnMobile={stackOnMobile}
+            />
           ))}
         </div>
       </section>
@@ -990,7 +1094,7 @@ export function DiscoverHomePostedHelpRequests({
 
   return (
     <section className={cn("w-full", className)} aria-label={t("discover.requestsNearYou")}>
-      <div data-guide="find-requests" data-guide-rank="primary" className="mb-5 flex items-center justify-between gap-3">
+      {groupByCategory || hideHeading ? null : <div data-guide="find-requests" data-guide-rank="primary" className="mb-5 flex items-center justify-between gap-3">
         <h2 className="min-w-0 text-[22px] font-black tracking-tight text-emerald-800 dark:text-emerald-400 sm:text-2xl">
           {t("discover.requestsNearYou")}
         </h2>
@@ -1056,9 +1160,10 @@ export function DiscoverHomePostedHelpRequests({
             />
           ) : null}
         </div>
-      </div>
+      </div>}
 
-      {sortedRequests.length === 0 ? (
+      {(!groupByCategory && sortedRequests.length === 0) ||
+      (groupByCategory && categoryRows.length === 0) ? (
         <div className="rounded-[18px] border border-dashed border-zinc-200/80 bg-zinc-50/60 px-4 py-8 text-center dark:border-zinc-700 dark:bg-zinc-800/60">
           <p className="text-sm font-semibold text-foreground">
             {t("discover.noSortMatch", {
@@ -1072,14 +1177,96 @@ export function DiscoverHomePostedHelpRequests({
             {t("discover.tryAnotherSort")}
           </p>
         </div>
+      ) : groupByCategory ? (
+        <div className="flex flex-col gap-7">
+          {categoryRows.map((row) => (
+            <div key={row.id}>
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <h3 className="min-w-0 truncate text-[22px] font-black tracking-tight text-zinc-900 dark:text-white">
+                  {row.label}
+                </h3>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      navigate(
+                        discoverCategoryBrowsePath(row.browseCategoryId, "work", row.browseSub),
+                      )
+                    }
+                    className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-emerald-50 px-3 py-1.5 text-sm font-bold text-emerald-800 transition hover:bg-emerald-100 active:scale-[0.98] dark:bg-emerald-500/15 dark:text-emerald-300"
+                  >
+                    Show more
+                    <ChevronRight className="h-4 w-4 rtl-flip-icon" aria-hidden />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Scroll left"
+                    onClick={() => {
+                      const el = categoryRowRefs.current.get(row.id);
+                      el?.scrollBy({ left: -el.clientWidth * 0.82, behavior: "smooth" });
+                    }}
+                    className="hidden h-9 w-9 items-center justify-center rounded-full border border-zinc-200/80 bg-white text-zinc-700 shadow-sm transition hover:bg-zinc-50 active:scale-[0.96] md:flex dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
+                  >
+                    <ChevronLeft className="h-4 w-4 rtl-flip-icon" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Scroll right"
+                    onClick={() => {
+                      const el = categoryRowRefs.current.get(row.id);
+                      el?.scrollBy({ left: el.clientWidth * 0.82, behavior: "smooth" });
+                    }}
+                    className="hidden h-9 w-9 items-center justify-center rounded-full border border-zinc-200/80 bg-white text-zinc-700 shadow-sm transition hover:bg-zinc-50 active:scale-[0.96] md:flex dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
+                  >
+                    <ChevronRight className="h-4 w-4 rtl-flip-icon" />
+                  </button>
+                </div>
+              </div>
+              <div
+                ref={(node) => {
+                  if (node) categoryRowRefs.current.set(row.id, node);
+                  else categoryRowRefs.current.delete(row.id);
+                }}
+                className="flex items-stretch gap-4 overflow-x-auto pb-1 scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:w-[19rem] [&>*]:shrink-0 [&>*]:snap-start md:[&>*]:w-[calc((100%-3rem)/4)]"
+              >
+                {row.rows.map((rowItem) => (
+                  <DiscoverNearbyRequestCard
+                    key={rowItem.id}
+                    row={rowItem}
+                    onOpen={() => handleOpenRequest(rowItem.id)}
+                    accepted={acceptedJobIds.has(rowItem.id)}
+                    accepting={acceptingJobId === rowItem.id}
+                    onAccept={() => void handleAccept(rowItem.id, rowItem.client_display_name)}
+                    onIgnore={() => handleIgnore(rowItem.id)}
+                    onReport={() => openReportDialog(rowItem.id)}
+                    onShare={() => void handleShare(rowItem)}
+                    saved={savedJobIds.has(rowItem.id)}
+                    saveBusy={savingJobId === rowItem.id}
+                    onToggleSave={() => void handleToggleSave(rowItem.id)}
+                    carouselCard
+                  />
+                ))}
+                {row.rows.length < 4 ? (
+                  <CategorySparseActions
+                    categoryId={row.browseCategoryId}
+                    otherSub={row.browseSub}
+                    kinds={(["request", "offer"] as const).slice(0, 4 - row.rows.length)}
+                  />
+                ) : null}
+              </div>
+            </div>
+          ))}
+        </div>
       ) : (
         <>
           <div
             ref={layout === "carousel" ? carouselRef : undefined}
             className={
               layout === "carousel"
-                ? "flex gap-4 overflow-x-auto pb-2 scroll-smooth snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:w-[230px] [&>*]:shrink-0 [&>*]:snap-start md:[&>*]:w-[calc((100%-32px)/3)] lg:[&>*]:w-[calc((100%-48px)/4)]"
-                : "grid grid-cols-1 gap-5 md:grid-cols-3 md:gap-x-5 md:gap-y-6 xl:grid-cols-4 min-[1440px]:grid-cols-5"
+                ? stackOnMobile
+                  ? "flex flex-col gap-4 md:flex-row md:items-stretch md:overflow-x-auto md:pb-2 md:scroll-smooth md:snap-x md:snap-mandatory md:[scrollbar-width:none] md:[&::-webkit-scrollbar]:hidden md:[&>*]:w-[calc((100%-3rem)/4)] md:[&>*]:shrink-0 md:[&>*]:snap-start"
+                  : "flex items-stretch gap-4 overflow-x-auto pb-2 scroll-smooth snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:w-[19rem] [&>*]:shrink-0 [&>*]:snap-start md:[&>*]:w-[calc((100%-3rem)/4)] lg:[&>*]:w-[calc((100%-3rem)/4)]"
+                : HOME_LISTING_GRID_CLASS
             }
           >
             {(layout === "carousel" ? sortedRequests : visibleRows).map((row) => (
@@ -1097,13 +1284,22 @@ export function DiscoverHomePostedHelpRequests({
                 saveBusy={savingJobId === row.id}
                 onToggleSave={() => void handleToggleSave(row.id)}
                 carouselCard={layout === "carousel"}
+                stackOnMobile={stackOnMobile}
               />
             ))}
+            {sparseActions && layout === "carousel" && sortedRequests.length < 4 ? (
+              <CategorySparseActions
+                categoryId={sparseActions.categoryId}
+                otherSub={sparseActions.otherSub}
+                kinds={["request"]}
+                stackOnMobile={stackOnMobile}
+              />
+            ) : null}
           </div>
         </>
       )}
 
-      {sortedRequests.length > 0 ? (
+      {!groupByCategory && !hideHeading && sortedRequests.length > 0 ? (
         <div className="mt-4 md:hidden">
           <DiscoverOpenHelpRequestsSeeMoreButton
             onClick={() => handleOpenGlobalRequestsFeed("discover_home")}
@@ -1114,14 +1310,14 @@ export function DiscoverHomePostedHelpRequests({
       <Dialog open={reportJobId != null} onOpenChange={(open) => { if (!open) setReportJobId(null); }}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Report request</DialogTitle>
+            <DialogTitle>{t("feed.report.titleRequest")}</DialogTitle>
             <DialogDescription>
-              Tell us why this help request should be reviewed.
+              {t("feed.report.descriptionRequest")}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="grid gap-2">
-              {REPORT_REASONS.map(([value, label]) => (
+              {REPORT_REASON_IDS.map((value) => (
                 <button
                   key={value}
                   type="button"
@@ -1133,27 +1329,27 @@ export function DiscoverHomePostedHelpRequests({
                       : "border-border hover:bg-muted",
                   )}
                 >
-                  {label}
+                  {t(`feed.report.reasons.${value}`)}
                 </button>
               ))}
             </div>
             <Textarea
               value={reportDetails}
               onChange={(event) => setReportDetails(event.target.value)}
-              placeholder="Additional details (optional)"
+              placeholder={t("feed.report.detailsPlaceholder")}
               className="min-h-20 resize-none"
             />
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setReportJobId(null)}>
-              Cancel
+              {t("feed.report.cancel")}
             </Button>
             <Button
               type="button"
               onClick={() => void handleReportSubmit()}
               disabled={!reportReason || reportSubmitting}
             >
-              {reportSubmitting ? "Sending…" : "Submit report"}
+              {reportSubmitting ? t("feed.report.sending") : t("feed.report.submit")}
             </Button>
           </DialogFooter>
         </DialogContent>

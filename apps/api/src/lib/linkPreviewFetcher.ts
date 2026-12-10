@@ -124,17 +124,145 @@ function resolveMaybeRelative(url: string | null | undefined, base: URL): string
   }
 }
 
+const BOT_WALL =
+  /cloudflare|captcha|just a moment|attention required|cf-browser|enable javascript|access denied/i;
+
+function previewHost(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+}
+
+export function youtubeVideoId(pageUrl: string): string | null {
+  try {
+    const u = new URL(pageUrl);
+    const host = u.hostname.replace(/^www\./, "").toLowerCase();
+    if (host === "youtu.be" || host.endsWith(".youtu.be")) {
+      const id = u.pathname.split("/").filter(Boolean)[0] || "";
+      return /^[\w-]{6,}$/.test(id) ? id : null;
+    }
+    if (
+      host === "youtube.com" ||
+      host === "m.youtube.com" ||
+      host === "music.youtube.com" ||
+      host === "youtube-nocookie.com" ||
+      host.endsWith(".youtube.com")
+    ) {
+      const fromQuery = u.searchParams.get("v") || "";
+      if (/^[\w-]{6,}$/.test(fromQuery)) return fromQuery;
+      const fromPath = u.pathname.match(
+        /\/(?:embed|shorts|live|v)\/([\w-]{6,})/,
+      );
+      return fromPath?.[1] ?? null;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+export function hasRealPreviewTitle(
+  preview: Pick<PreviewPayload, "url" | "title">,
+): boolean {
+  const title = (preview.title || "").trim();
+  if (!title || BOT_WALL.test(title)) return false;
+  const host = previewHost(preview.url).toLowerCase();
+  const lower = title.toLowerCase();
+  if (!lower || lower === host || lower === `www.${host}`) return false;
+  if (lower === "youtube") return false;
+  return true;
+}
+
+export function hasRealPreviewImage(image: string | null | undefined): boolean {
+  if (!image || !/^https?:\/\//i.test(image)) return false;
+  return !/google\.com\/s2\/favicons|gstatic\.com\/favicon|\/favicon\.ico(?:$|\?)/i.test(
+    image,
+  );
+}
+
+export function isRichLinkPreview(preview: PreviewPayload): boolean {
+  const blob = `${preview.title || ""} ${preview.description || ""}`;
+  if (BOT_WALL.test(blob)) return false;
+  return hasRealPreviewTitle(preview) || hasRealPreviewImage(preview.image);
+}
+
+/** Safe to skip the network and to write to the database. */
+export function isSettledLinkPreview(preview: PreviewPayload): boolean {
+  if (!isRichLinkPreview(preview)) return false;
+  if (youtubeVideoId(preview.url)) {
+    return hasRealPreviewTitle(preview) && hasRealPreviewImage(preview.image);
+  }
+  return true;
+}
+
 function cachePut(key: string, value: PreviewPayload) {
+  if (!isSettledLinkPreview(value)) return;
   if (previewCache.size >= CACHE_MAX) previewCache.clear();
   const exp = Date.now() + CACHE_TTL_MS;
   previewCache.set(key, { exp, value });
+}
+
+async function fetchYoutubePreview(
+  pageUrl: string,
+  id: string,
+): Promise<PreviewPayload> {
+  const image = `https://i.ytimg.com/vi/${encodeURIComponent(id)}/hqdefault.jpg`;
+  let title: string | null = null;
+  let author: string | null = null;
+  try {
+    const oembed = new URL("https://www.youtube.com/oembed");
+    oembed.searchParams.set("format", "json");
+    oembed.searchParams.set(
+      "url",
+      `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`,
+    );
+    const res = await fetch(oembed.href, {
+      headers: {
+        "User-Agent": LINK_PREVIEW_FETCH_UA,
+        Accept: "application/json",
+      },
+      signal: AbortSignal.timeout(3000),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as {
+        title?: unknown;
+        author_name?: unknown;
+      };
+      if (typeof data.title === "string" && data.title.trim()) {
+        title = data.title.trim();
+      }
+      if (typeof data.author_name === "string" && data.author_name.trim()) {
+        author = data.author_name.trim();
+      }
+    }
+  } catch {
+    // The thumbnail URL still paints. A later request can fill the title.
+  }
+  return {
+    url: pageUrl.split("#")[0],
+    title,
+    description: author,
+    image,
+    siteName: "YouTube",
+  };
 }
 
 export async function fetchLinkPreview(seedUrl: string): Promise<PreviewPayload> {
   assertSafeHttpUrl(seedUrl);
 
   const cached = previewCache.get(seedUrl);
-  if (cached && cached.exp > Date.now()) return cached.value;
+  if (cached && cached.exp > Date.now() && isSettledLinkPreview(cached.value)) {
+    return cached.value;
+  }
+
+  const youtubeId = youtubeVideoId(seedUrl);
+  if (youtubeId) {
+    const payload = await fetchYoutubePreview(seedUrl, youtubeId);
+    cachePut(seedUrl, payload);
+    return payload;
+  }
 
   const keys = new Set([
     "og:title",

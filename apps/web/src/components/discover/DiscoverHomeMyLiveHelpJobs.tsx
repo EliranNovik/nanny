@@ -195,13 +195,13 @@ export function DiscoverHomeMyLiveHelpJobs({
     const hidden = jobs.length - visible.length;
     return (
       <section className={cn("flex w-full flex-col gap-2", className)} aria-label={title}>
-        <p className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.1em] text-white [text-shadow:0_1px_6px_rgba(0,0,0,0.45)]">
+        <p className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.1em] text-current">
           <span className="relative flex h-2 w-2 shrink-0" aria-hidden>
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70 motion-reduce:animate-none" />
             <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
           </span>
           {title}
-          {hidden > 0 ? <span className="font-semibold text-white/80">· +{hidden}</span> : null}
+          {hidden > 0 ? <span className="font-semibold opacity-75">· +{hidden}</span> : null}
         </p>
         {visible.map((job) => (
           <button

@@ -1,47 +1,26 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Link2 } from "lucide-react";
 import {
+  chatLinkPreviewDefaultAspect,
+  chatLinkPreviewHasRealTitle,
   chatLinkPreviewImageUrl,
   fetchChatLinkPreview,
+  getCachedChatLinkPreview,
+  instantChatLinkStub,
+  isRichChatLinkPreview,
+  isSettledChatLinkPreview,
+  keepRicherChatLinkPreview,
   type ChatLinkPreviewApiPayload,
 } from "@/lib/chatLinkPreviewApi";
 
-const CACHE_KEY = "chatLinkPreviews:v7";
-const sessionPreviewCache = new Map<
-  string,
-  ChatLinkPreviewApiPayload | null
->();
-let cacheWriteTimer: number | null = null;
 const measuredImageAspects = new Map<string, number>();
 
-if (typeof window !== "undefined") {
-  try {
-    const saved = JSON.parse(localStorage.getItem(CACHE_KEY) || "[]") as Array<
-      [string, ChatLinkPreviewApiPayload | null]
-    >;
-    saved.slice(-300).forEach(([url, preview]) => {
-      if (preview) sessionPreviewCache.set(url, preview);
-    });
-  } catch {
-    // Ignore malformed or unavailable storage.
-  }
-}
-
-function persistPreviewCache() {
-  if (typeof window === "undefined") return;
-  if (cacheWriteTimer !== null) window.clearTimeout(cacheWriteTimer);
-  cacheWriteTimer = window.setTimeout(() => {
-    try {
-      localStorage.setItem(
-        CACHE_KEY,
-        JSON.stringify([...sessionPreviewCache.entries()].slice(-300)),
-      );
-    } catch {
-      // Cache persistence is an optional optimization.
-    }
-  }, 800);
+function seedPreview(url: string): ChatLinkPreviewApiPayload {
+  const cached = getCachedChatLinkPreview(url);
+  if (cached && isRichChatLinkPreview(cached)) return cached;
+  return instantChatLinkStub(url);
 }
 
 type Props = {
@@ -54,17 +33,17 @@ type Props = {
   embedded?: boolean;
 };
 
-/** Compact URL/host string for badge overlay without repeating entire href. */
+/** Host, plus the first path segment when it still fits. */
 function shortLinkBadge(href: string): string {
   try {
     const u = new URL(href);
     const host = u.hostname.replace(/^www\./, "");
-    const tail = `${u.pathname.replace(/\/$/, "")}${u.search}`;
-    const base = tail && tail !== "" ? `${host}${tail}` : host;
-    if (base.length <= 44) return base;
-    return `${base.slice(0, 18)}…${base.slice(-16)}`;
+    const segment = u.pathname.split("/").filter(Boolean)[0];
+    if (!segment) return host;
+    const withSegment = `${host}/${segment}`;
+    return withSegment.length <= 24 ? withSegment : host;
   } catch {
-    return href.length > 44 ? `${href.slice(0, 18)}…${href.slice(-16)}` : href;
+    return href.length > 24 ? `${href.slice(0, 20)}…` : href;
   }
 }
 
@@ -76,7 +55,13 @@ export function ChatLinkPreviewCards({
   if (urls.length === 0) return null;
 
   return (
-    <div className="flex min-w-0 w-full max-w-full flex-col gap-2">
+    <div
+      className={cn(
+        "flex min-w-0 max-w-full flex-col gap-2",
+        embedded ? "w-full items-stretch" : "w-full",
+        !embedded && (variant === "sent" ? "items-end" : "items-start"),
+      )}
+    >
       {urls.map((url) => (
         <ChatLinkPreviewTile
           key={url}
@@ -100,56 +85,54 @@ function ChatLinkPreviewTile({
 }) {
   const [hideImage, setHideImage] = useState(false);
   const [skipProxy, setSkipProxy] = useState(false);
-  const [imageLoaded, setImageLoaded] = useState(false);
-  const [imageAspect, setImageAspect] = useState(1.6);
-  const [data, setData] = useState<ChatLinkPreviewApiPayload | null>(
-    () => sessionPreviewCache.get(url) ?? null,
-  );
-  const [loading, setLoading] = useState(!sessionPreviewCache.has(url));
+  const [data, setData] = useState<ChatLinkPreviewApiPayload>(() => seedPreview(url));
+  const [imageAspect, setImageAspect] = useState(() => {
+    const seeded = seedPreview(url);
+    const src = seeded.imageToken
+      ? chatLinkPreviewImageUrl(seeded.imageToken)
+      : seeded.image;
+    return (src && measuredImageAspects.get(src)) || chatLinkPreviewDefaultAspect(url);
+  });
 
   useEffect(() => {
     setHideImage(false);
     setSkipProxy(false);
-    setImageLoaded(false);
+    const seeded = seedPreview(url);
+    setData(seeded);
+    const src = seeded.imageToken
+      ? chatLinkPreviewImageUrl(seeded.imageToken)
+      : seeded.image;
+    setImageAspect(
+      (src && measuredImageAspects.get(src)) || chatLinkPreviewDefaultAspect(url),
+    );
   }, [url]);
 
   useEffect(() => {
-    let cancelled = false;
-    const cached = sessionPreviewCache.get(url);
-    if (cached !== undefined) {
+    const cached = getCachedChatLinkPreview(url);
+    if (cached && isSettledChatLinkPreview(cached)) {
       setData(cached);
-      setLoading(false);
       return undefined;
     }
-
-    (async () => {
-      setLoading(true);
-      const res = await fetchChatLinkPreview(url);
-      if (cancelled) return;
-      if (res) {
-        sessionPreviewCache.set(url, res);
-        persistPreviewCache();
-        setData(res);
-      } else {
-        setData(null);
-      }
-      setLoading(false);
-    })();
-
+    let cancelled = false;
+    void fetchChatLinkPreview(url).then((next) => {
+      if (cancelled || !next) return;
+      setData((prev) => keepRicherChatLinkPreview(prev, next) ?? prev);
+    });
     return () => {
       cancelled = true;
     };
   }, [url]);
 
-  const title =
-    data?.title ||
-    (() => {
-      try {
-        return new URL(url).hostname.replace(/^www\./, "");
-      } catch {
-        return url;
-      }
-    })();
+  const realTitle = chatLinkPreviewHasRealTitle(data);
+  const title = realTitle
+    ? data.title || ""
+    : (() => {
+        try {
+          return new URL(url).hostname.replace(/^www\./, "");
+        } catch {
+          return url;
+        }
+      })();
   const site =
     data?.siteName ||
     (() => {
@@ -193,15 +176,15 @@ function ChatLinkPreviewTile({
     !imageSrc || imageSrc.includes("google.com/s2/favicons");
   const displayedImage = faviconOnly ? faviconUrl : imageSrc;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!displayedImage || faviconOnly) return;
-    setImageAspect(measuredImageAspects.get(displayedImage) ?? 1.6);
+    const next = measuredImageAspects.get(displayedImage);
+    if (next == null) return;
+    setImageAspect((prev) => (Math.abs(prev - next) < 0.02 ? prev : next));
   }, [displayedImage, faviconOnly]);
 
   const tileShell = embedded
-    ? variant === "sent"
-      ? "border border-white/20 bg-black/25 shadow-inner backdrop-blur-[2px]"
-      : "border border-slate-200/80 bg-white/95 shadow-inner backdrop-blur-[2px] dark:border-white/10 dark:bg-white/10"
+    ? "border-0 bg-transparent shadow-none"
     : "shadow-md ring-1 ring-black/10 dark:ring-white/10";
 
   const footerText = embedded
@@ -230,38 +213,27 @@ function ChatLinkPreviewTile({
         ? "border border-black/15 bg-black/50 text-[10px] font-medium text-white shadow backdrop-blur-sm dark:bg-zinc-950/85 dark:text-white"
         : "border border-black/15 bg-black/55 text-[10px] font-medium text-white backdrop-blur-sm";
 
-  if (loading) {
-    return (
-      <div className={cn("w-[min(100%,24rem)] min-w-0 max-w-full overflow-hidden rounded-2xl", tileShell)}>
-        <div className="h-[7rem] w-full animate-pulse bg-black/25 dark:bg-white/15 md:h-[6rem]" />
-        <div className="space-y-2 p-3">
-          <div className="h-2 w-16 animate-pulse rounded bg-black/25 dark:bg-white/20 md:h-1.5" />
-          <div className="h-4 w-[88%] animate-pulse rounded bg-black/20 dark:bg-white/15 md:h-3" />
-          <div className="h-3 w-full animate-pulse rounded bg-black/15 dark:bg-white/10 md:h-2.5" />
-        </div>
-      </div>
-    );
-  }
+  const linkBadge = (
+    <span
+      className={cn(
+        "pointer-events-none absolute left-2 top-2 z-10 inline-flex max-w-[78%] items-center gap-1 truncate rounded-full px-2 py-0.5",
+        badgeClass,
+      )}
+      title={href}
+    >
+      <Link2 className="h-3 w-3 shrink-0" aria-hidden />
+      <span className="truncate">{shortLinkBadge(href)}</span>
+    </span>
+  );
 
-  const overlayBar = (
-    <div className="pointer-events-none absolute left-2 right-2 top-2 z-10 flex items-start justify-between gap-2">
-      <span
-        className={cn(
-          "pointer-events-none max-w-[calc(100%-5.75rem)] truncate rounded-full px-2 py-0.5 tabular-nums",
-          badgeClass,
-        )}
-        title={href}
-      >
-        {shortLinkBadge(href)}
-      </span>
-      <span className="pointer-events-auto shrink-0 [&_a]:leading-none">
-        <Button size="sm" className={openButtonClass} asChild>
-          <a href={href} target="_blank" rel="noopener noreferrer">
-            Open link
-          </a>
-        </Button>
-      </span>
-    </div>
+  const openLinkButton = (
+    <span className="shrink-0 [&_a]:leading-none">
+      <Button size="sm" className={openButtonClass} asChild>
+        <a href={href} target="_blank" rel="noopener noreferrer">
+          Open link
+        </a>
+      </Button>
+    </span>
   );
 
   const noImageHeader = (
@@ -275,11 +247,6 @@ function ChatLinkPreviewTile({
       <span className={cn("min-w-0 flex-1 truncate text-xs font-semibold", footerText)}>
         {site}
       </span>
-      <Button size="sm" className={openButtonClass} asChild>
-        <a href={href} target="_blank" rel="noopener noreferrer">
-          Open link
-        </a>
-      </Button>
     </div>
   );
 
@@ -298,8 +265,14 @@ function ChatLinkPreviewTile({
         }
       }}
       className={cn(
-        "w-[min(100%,24rem)] min-w-0 max-w-full cursor-pointer overflow-hidden rounded-2xl bg-white shadow-sm transition-opacity hover:opacity-[0.88] active:opacity-[0.88] dark:bg-zinc-950",
-        embedded ? cn("bg-transparent", tileShell) : tileShell,
+        "min-w-0 max-w-full cursor-pointer overflow-hidden transition-opacity hover:opacity-[0.88] active:opacity-[0.88]",
+        embedded
+          ? "w-full rounded-none bg-transparent shadow-none"
+          : cn(
+              "w-[min(100%,24rem)] rounded-2xl bg-white shadow-sm dark:bg-zinc-950",
+              variant === "sent" ? "ml-auto" : "mr-auto",
+              tileShell,
+            ),
       )}
     >
       {displayedImage ? (
@@ -316,18 +289,6 @@ function ChatLinkPreviewTile({
           )}
           style={faviconOnly ? undefined : { aspectRatio: imageAspect }}
         >
-          {!imageLoaded ? (
-            <div className="absolute inset-0 z-10 flex items-center justify-center">
-              <span
-                className={cn(
-                  "h-5 w-5 animate-spin rounded-full border-2 border-transparent",
-                  variant === "sent"
-                    ? "border-t-white/85"
-                    : "border-t-orange-500",
-                )}
-              />
-            </div>
-          ) : null}
           <img
             src={displayedImage}
             alt=""
@@ -339,34 +300,34 @@ function ChatLinkPreviewTile({
                 : isTebnuPreview
                   ? "rounded-lg bg-white object-contain object-center"
                   : "object-cover",
-              imageLoaded ? "opacity-100" : "opacity-0",
             )}
-            loading="lazy"
+            loading="eager"
+            fetchPriority="high"
+            decoding="async"
             onLoad={(event) => {
-              setImageLoaded(true);
               if (!faviconOnly) {
                 const measured =
                   event.currentTarget.naturalWidth /
                   event.currentTarget.naturalHeight;
                 const clamped = Math.max(0.8, Math.min(2, measured || 1.6));
                 measuredImageAspects.set(displayedImage, clamped);
-                setImageAspect(clamped);
+                setImageAspect((prev) =>
+                  Math.abs(prev - clamped) < 0.04 ? prev : clamped,
+                );
               }
             }}
             onError={() => {
               if (proxiedImg && data?.image) {
                 setSkipProxy(true);
-                setImageLoaded(false);
                 return;
               }
               setHideImage(true);
-              setImageLoaded(false);
             }}
           />
-          {!faviconOnly && !isTebnuPreview ? (
+          {!faviconOnly ? (
             <>
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" />
-              {overlayBar}
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-12 bg-gradient-to-b from-black/50 to-transparent" />
+              {linkBadge}
             </>
           ) : null}
         </div>
@@ -375,16 +336,18 @@ function ChatLinkPreviewTile({
       )}
 
       <div className="min-w-0 max-w-full space-y-[5px] px-3.5 pb-3.5 pt-3">
-        <p
-          dir="auto"
-          className={cn(
-            "line-clamp-2 text-[15px] font-bold leading-5",
-            footerText,
-          )}
-        >
-          {title}
-        </p>
-        {description ? (
+        {realTitle ? (
+          <p
+            dir="auto"
+            className={cn(
+              "line-clamp-2 text-[15px] font-bold leading-5",
+              footerText,
+            )}
+          >
+            {title}
+          </p>
+        ) : null}
+        {realTitle && description ? (
           <p
             dir="auto"
             className={cn(
@@ -395,15 +358,18 @@ function ChatLinkPreviewTile({
             {description}
           </p>
         ) : null}
-        <p
-          className={cn(
-            "mt-0.5 truncate text-[12px] font-semibold lowercase",
-            mutedFooter,
-            titleIsRtl && "text-right",
-          )}
-        >
-          {hostname}
-        </p>
+        <div className="flex items-center justify-between gap-2 pt-0.5">
+          <p
+            className={cn(
+              "min-w-0 flex-1 truncate text-[12px] font-semibold lowercase",
+              mutedFooter,
+              titleIsRtl && "text-right",
+            )}
+          >
+            {hostname}
+          </p>
+          {openLinkButton}
+        </div>
       </div>
     </div>
   );

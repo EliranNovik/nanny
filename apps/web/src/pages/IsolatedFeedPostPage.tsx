@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, PanelRightOpen, Pencil, Users } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ArrowUp, Loader2, PanelRightOpen, Pencil, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
@@ -71,6 +71,45 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
   const [sidePanelOpen, setSidePanelOpen] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth >= 1280 : true,
   );
+  const scrollerRef = useRef<HTMLElement>(null);
+  const relatedRef = useRef<HTMLDivElement>(null);
+  const [showJumpTop, setShowJumpTop] = useState(false);
+
+  useLayoutEffect(() => {
+    const previousRestoration = window.history.scrollRestoration;
+    window.history.scrollRestoration = "manual";
+    const reset = () => {
+      window.scrollTo(0, 0);
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+      if (scrollerRef.current) scrollerRef.current.scrollTop = 0;
+    };
+    reset();
+    const frame = window.requestAnimationFrame(reset);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.history.scrollRestoration = previousRestoration;
+    };
+  }, [rawId]);
+
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+    const onScroll = () => {
+      const related = relatedRef.current;
+      if (!related) {
+        setShowJumpTop(false);
+        return;
+      }
+      const reachedOffers =
+        related.getBoundingClientRect().top <
+        scroller.getBoundingClientRect().top + 96;
+      setShowJumpTop(reachedOffers && scroller.scrollTop > 280);
+    };
+    onScroll();
+    scroller.addEventListener("scroll", onScroll, { passive: true });
+    return () => scroller.removeEventListener("scroll", onScroll);
+  }, [focusedPost, rawId]);
 
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
@@ -316,7 +355,7 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
         !user && "bg-white dark:bg-[#101214]",
       )}
     >
-      <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-white dark:bg-[#101214] md:flex-row">
+      <div className="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-white dark:bg-[#101214] md:flex-row">
         {!user ? (
           <GuestCommunityFeedAside
             expanded
@@ -325,7 +364,10 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
             onOfferHelp={() => openGuestAuthPrompt({ variant: "engage" })}
           />
         ) : null}
-        <main className="min-h-0 w-full flex-1 overflow-y-auto overscroll-y-contain [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <main
+          ref={scrollerRef}
+          className="min-h-0 w-full flex-1 overflow-y-auto overscroll-y-contain [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
           <div className={user ? "mx-auto w-full max-w-5xl px-1.5 pb-24 pt-4 md:px-6 md:pb-10" : "w-full px-4 pb-24 pt-4 md:px-8 md:pb-10"}>
             {isOwnOffer && focusedPost ? (
               <OfferOwnerNextSteps
@@ -416,28 +458,50 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
               onFocusedPostResolved={handleFocusedPostResolved}
               detailStackLayout
             />
-            <div className="mt-10 border-t border-zinc-200/75 pt-8 dark:border-zinc-800">
+          </div>
+          {focusedPost ? (
+            <div
+              ref={relatedRef}
+              className="mt-2 w-full border-t border-zinc-200/75 px-4 pt-8 dark:border-zinc-800 md:px-6"
+            >
               {kind === "request" ? (
                 <DiscoverHomePostedHelpRequests
                   viewerLocation={viewerLocation}
-                  layout="carousel"
+                  layout="grid"
                   listingSort="nearest"
                 />
               ) : (
                 <DiscoverHomeOffersForYou
                   viewerLocation={viewerLocation}
                   showSortButton={false}
-                  layout="carousel"
+                  layout="grid"
                   listingSort="newest"
                   preferredCategoryId={focusedOfferCategoryId}
                 />
               )}
             </div>
-          </div>
+          ) : null}
           <div className="mt-10 hidden md:block">
             <Footer />
           </div>
         </main>
+
+        {showJumpTop ? (
+          <button
+            type="button"
+            onClick={() => scrollerRef.current?.scrollTo({ top: 0, behavior: "smooth" })}
+            className={cn(
+              "absolute bottom-24 z-40 inline-flex h-11 items-center gap-1.5 rounded-full bg-zinc-950 px-4 text-sm font-bold text-white shadow-[0_10px_24px_rgba(15,23,42,0.28)] transition hover:-translate-y-0.5 active:scale-[0.98] md:bottom-5 dark:bg-white dark:text-zinc-950",
+              isTablet && sidePanelOpen
+                ? "end-[212px] lg:end-[244px] xl:end-[276px]"
+                : "end-5",
+            )}
+            aria-label="Back to top"
+          >
+            <ArrowUp className="h-4 w-4" strokeWidth={2.5} aria-hidden />
+            Top
+          </button>
+        ) : null}
 
         {isTablet && sidePanelOpen ? (
           focusedPost ? (

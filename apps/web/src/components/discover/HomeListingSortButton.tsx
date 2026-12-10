@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import * as SliderPrimitive from "@radix-ui/react-slider";
+import { useTranslation } from "react-i18next";
 import { Check, SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { OTHER_HELP_SUBCATEGORIES, SERVICE_CATEGORIES } from "@/lib/serviceCategories";
@@ -12,10 +13,19 @@ import {
   type DiscoverHomeWhenFilter,
 } from "@/lib/discoverHomeCategoryFilter";
 
-const WHEN_OPTIONS: { id: DiscoverHomeWhenFilter; label: string }[] = [
-  { id: "now", label: "Now" },
-  { id: "not_sure", label: "Flexible" },
+const WHEN_OPTIONS: { id: DiscoverHomeWhenFilter; labelKey: string }[] = [
+  { id: "now", labelKey: "categoryBrowse.now" },
+  { id: "not_sure", labelKey: "categoryBrowse.flexible" },
 ];
+
+const SORT_LABEL_KEYS: Record<DiscoverHomeListingSort, string> = {
+  newest: "categoryBrowse.datePosted",
+  oldest: "common.oldest",
+  when: "categoryBrowse.when",
+  reviews: "categoryBrowse.reviews",
+  category: "categoryBrowse.category",
+  nearest: "categoryBrowse.location",
+};
 
 const MAIN_FILTER_CATEGORIES: { id: string; label: string }[] = SERVICE_CATEGORIES.filter(
   (category) => category.id !== "other_help",
@@ -28,6 +38,7 @@ export function HomeListingSortButton({
   onFiltersChange,
   tone = "orange",
   className,
+  hideCategoryFilters = false,
 }: {
   value: DiscoverHomeListingSort;
   onChange: (next: DiscoverHomeListingSort) => void;
@@ -35,7 +46,9 @@ export function HomeListingSortButton({
   onFiltersChange?: (next: DiscoverHomeListingFilters) => void;
   tone?: "orange" | "emerald";
   className?: string;
+  hideCategoryFilters?: boolean;
 }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -81,7 +94,7 @@ export function HomeListingSortButton({
     <div ref={rootRef} className={cn("relative", className)}>
       <button
         type="button"
-        aria-label="Filter and sort"
+        aria-label={t("categoryBrowse.filterAndSort")}
         aria-expanded={open}
         aria-haspopup="dialog"
         onClick={() => setOpen((current) => !current)}
@@ -96,10 +109,10 @@ export function HomeListingSortButton({
       {open ? (
         <div
           role="dialog"
-          aria-label="Filter and sort"
+          aria-label={t("categoryBrowse.filterAndSort")}
           className="absolute end-0 top-[calc(100%+0.4rem)] z-[120] max-h-[min(70vh,34rem)] w-[20.5rem] overflow-y-auto rounded-2xl border border-zinc-200/80 bg-white p-3 shadow-lg dark:border-white/10 dark:bg-zinc-900"
         >
-          <p className="px-1 pb-1 text-[11px] font-bold uppercase tracking-wide text-zinc-400">Sort</p>
+          <p className="px-1 pb-1 text-[11px] font-bold uppercase tracking-wide text-zinc-400">{t("categoryBrowse.sort")}</p>
           {DISCOVER_HOME_LISTING_SORTS.map((option) => {
             const selected = value === option.id;
             return (
@@ -114,17 +127,17 @@ export function HomeListingSortButton({
                     : "text-zinc-800 hover:bg-zinc-50 dark:text-zinc-100 dark:hover:bg-zinc-800",
                 )}
               >
-                {option.label}
+                {t(SORT_LABEL_KEYS[option.id])}
                 {selected ? <Check className="h-4 w-4 shrink-0" aria-hidden /> : null}
               </button>
             );
           })}
 
           <div className="mt-3 border-t border-zinc-100 pt-3 dark:border-white/10">
-            <p className="px-1 pb-2 text-[11px] font-bold uppercase tracking-wide text-zinc-400">Date posted</p>
+            <p className="px-1 pb-2 text-[11px] font-bold uppercase tracking-wide text-zinc-400">{t("categoryBrowse.datePosted")}</p>
             <div className="grid grid-cols-2 gap-2">
               <label className="block text-[11px] font-semibold text-zinc-500">
-                From
+                {t("categoryBrowse.from")}
                 <input
                   type="date"
                   value={filters.dateFrom}
@@ -133,7 +146,7 @@ export function HomeListingSortButton({
                 />
               </label>
               <label className="block text-[11px] font-semibold text-zinc-500">
-                To
+                {t("categoryBrowse.to")}
                 <input
                   type="date"
                   value={filters.dateTo}
@@ -145,7 +158,7 @@ export function HomeListingSortButton({
           </div>
 
           <div className="mt-3">
-            <p className="px-1 pb-2 text-[11px] font-bold uppercase tracking-wide text-zinc-400">When</p>
+            <p className="px-1 pb-2 text-[11px] font-bold uppercase tracking-wide text-zinc-400">{t("categoryBrowse.when")}</p>
             <div className="flex flex-wrap gap-1.5">
               {WHEN_OPTIONS.map((option) => (
                 <button
@@ -161,14 +174,14 @@ export function HomeListingSortButton({
                       : "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200",
                   )}
                 >
-                  {option.label}
+                  {t(option.labelKey)}
                 </button>
               ))}
             </div>
           </div>
 
-          <div className="mt-3">
-            <p className="px-1 pb-2 text-[11px] font-bold uppercase tracking-wide text-zinc-400">Category</p>
+          {hideCategoryFilters ? null : <div className="mt-3">
+            <p className="px-1 pb-2 text-[11px] font-bold uppercase tracking-wide text-zinc-400">{t("categoryBrowse.category")}</p>
             <div className="flex flex-wrap gap-1.5">
               {MAIN_FILTER_CATEGORIES.map((category) => {
                 const selected = filters.categories.includes(category.id);
@@ -182,7 +195,7 @@ export function HomeListingSortButton({
                       selected ? chipOn : "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200",
                     )}
                   >
-                    {category.label}
+                    {t(`feed.categories.${category.id}`, { defaultValue: category.label })}
                   </button>
                 );
               })}
@@ -197,7 +210,7 @@ export function HomeListingSortButton({
                     : "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200",
                 )}
               >
-                More
+                {t("common.more")}
               </button>
               {moreOpen
                 ? OTHER_HELP_SUBCATEGORIES.map((category) => {
@@ -214,17 +227,17 @@ export function HomeListingSortButton({
                             : "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200",
                         )}
                       >
-                        {category.label}
+                        {t(`otherHelpSubcategories.${category.id}`, { defaultValue: category.label })}
                       </button>
                     );
                   })
                 : null}
             </div>
-          </div>
+          </div>}
 
           <div className="mt-3">
             <div className="flex items-center justify-between px-1 pb-1">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-zinc-400">Reviews</p>
+              <p className="text-[11px] font-bold uppercase tracking-wide text-zinc-400">{t("categoryBrowse.reviews")}</p>
               <p className="text-xs font-bold tabular-nums text-zinc-700 dark:text-zinc-200">
                 {(filters.reviewMin === "" ? 0 : Number(filters.reviewMin)).toFixed(1)}
                 {" – "}
@@ -248,7 +261,7 @@ export function HomeListingSortButton({
                   reviewMax: high >= 5 ? "" : String(high),
                 });
               }}
-              aria-label="Review range"
+              aria-label={t("categoryBrowse.reviewRange")}
             >
               <SliderPrimitive.Track className="relative h-1.5 w-full grow overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-700">
                 <SliderPrimitive.Range
@@ -263,23 +276,25 @@ export function HomeListingSortButton({
                   "block h-5 w-5 rounded-full bg-white shadow ring-2 focus-visible:outline-none",
                   tone === "emerald" ? "ring-emerald-500" : "ring-orange-500",
                 )}
-                aria-label="Minimum review"
+                aria-label={t("categoryBrowse.minReview")}
               />
               <SliderPrimitive.Thumb
                 className={cn(
                   "block h-5 w-5 rounded-full bg-white shadow ring-2 focus-visible:outline-none",
                   tone === "emerald" ? "ring-emerald-500" : "ring-orange-500",
                 )}
-                aria-label="Maximum review"
+                aria-label={t("categoryBrowse.maxReview")}
               />
             </SliderPrimitive.Root>
           </div>
 
           <div className="mt-3">
             <div className="flex items-center justify-between px-1 pb-1">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-zinc-400">Location</p>
+              <p className="text-[11px] font-bold uppercase tracking-wide text-zinc-400">{t("categoryBrowse.location")}</p>
               <p className="text-xs font-bold tabular-nums text-zinc-700 dark:text-zinc-200">
-                {filters.distanceMaxKm === "" ? "Any" : `${filters.distanceMaxKm} km`}
+                {filters.distanceMaxKm === ""
+                  ? t("categoryBrowse.any")
+                  : t("categoryBrowse.distanceKm", { km: filters.distanceMaxKm })}
               </p>
             </div>
             <SliderPrimitive.Root
@@ -292,7 +307,7 @@ export function HomeListingSortButton({
                 const next = km ?? 100;
                 patch({ distanceMaxKm: next >= 100 ? "" : String(next) });
               }}
-              aria-label="Maximum distance in kilometers"
+              aria-label={t("categoryBrowse.maxDistance")}
             >
               <SliderPrimitive.Track className="relative h-1.5 w-full grow overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-700">
                 <SliderPrimitive.Range
@@ -307,7 +322,7 @@ export function HomeListingSortButton({
                   "block h-5 w-5 rounded-full bg-white shadow ring-2 focus-visible:outline-none",
                   tone === "emerald" ? "ring-emerald-500" : "ring-orange-500",
                 )}
-                aria-label="Maximum kilometers"
+                aria-label={t("categoryBrowse.maxKilometers")}
               />
             </SliderPrimitive.Root>
           </div>
@@ -318,7 +333,7 @@ export function HomeListingSortButton({
               onClick={() => onFiltersChange?.(EMPTY_LISTING_FILTERS)}
               className="mt-3 w-full rounded-xl px-2 py-2 text-sm font-bold text-zinc-500 hover:bg-zinc-50 dark:hover:bg-zinc-800"
             >
-              Clear filters
+              {t("categoryBrowse.clearFilters")}
             </button>
           ) : null}
         </div>

@@ -1,6 +1,8 @@
 import {
   canonicalJobServiceType,
   OTHER_HELP_SUBCATEGORIES,
+  SERVICE_CATEGORIES,
+  serviceCategoryLabel,
   type ServiceCategoryId,
 } from "@/lib/serviceCategories";
 import { catalogKeyFromHint } from "@/lib/requestHelpSuggestionCatalog";
@@ -51,6 +53,74 @@ export const EMPTY_LISTING_FILTERS: DiscoverHomeListingFilters = {
   reviewMax: "",
   distanceMaxKm: "",
 };
+
+export type DiscoverHomeCategoryGroup<T> = {
+  id: string;
+  label: string;
+  browseCategoryId: string;
+  browseSub: string | null;
+  items: T[];
+};
+
+/**
+ * Home rows: main categories always first, even with no posts.
+ * Other-help subcategories follow, busiest first.
+ * Posts that are Other help but not a known subcategory stay in one Other help row at the end.
+ */
+export function discoverHomeCategoryGroups<T>(
+  items: T[],
+  matches: (item: T, categoryId: string) => boolean,
+): DiscoverHomeCategoryGroup<T>[] {
+  const mainRows = SERVICE_CATEGORIES.filter((category) => category.id !== "other_help").map(
+    (category) => ({
+      id: category.id,
+      label: serviceCategoryLabel(category.id),
+      browseCategoryId: category.id,
+      browseSub: null as string | null,
+      items: items.filter((item) => matches(item, category.id)),
+    }),
+  );
+
+  const subRows = OTHER_HELP_SUBCATEGORIES.map((sub) => ({
+    id: sub.id,
+    label: sub.label,
+    browseCategoryId: "other_help",
+    browseSub: sub.id,
+    items: items.filter((item) => matches(item, sub.id)),
+  }))
+    .filter((row) => row.items.length > 0)
+    .sort((a, b) => b.items.length - a.items.length);
+
+  const groupedIds = new Set(subRows.flatMap((row) => row.items));
+
+  const leftover = items.filter(
+    (item) => matches(item, "other_help") && !groupedIds.has(item),
+  );
+  const otherRow =
+    leftover.length > 0
+      ? [
+          {
+            id: "other_help",
+            label: serviceCategoryLabel("other_help"),
+            browseCategoryId: "other_help",
+            browseSub: null,
+            items: leftover,
+          },
+        ]
+      : [];
+
+  return [...mainRows, ...subRows, ...otherRow];
+}
+
+export function discoverCategoryBrowsePath(
+  categoryId: string,
+  mode: "hire" | "work",
+  sub?: string | null,
+): string {
+  const params = new URLSearchParams({ mode });
+  if (sub) params.set("sub", sub);
+  return `/browse/${encodeURIComponent(categoryId)}?${params.toString()}`;
+}
 
 export function listingFiltersAreActive(filters: DiscoverHomeListingFilters): boolean {
   return Boolean(

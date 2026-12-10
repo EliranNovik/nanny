@@ -150,8 +150,9 @@ export function DesktopSidePanel() {
     profile?.role === "freelancer"
       ? "/freelancer/profile"
       : "/client/profile";
-  const profileHref = profile?.id
-    ? `/profile/${profile.id}`
+  const profileUserId = profile?.id ?? user?.id ?? null;
+  const profileHref = profileUserId
+    ? `/profile/${profileUserId}`
     : profileHubHref;
   const savedHref = `${roleBase}/profile/saved`;
 
@@ -188,9 +189,9 @@ export function DesktopSidePanel() {
       href: profileHref,
       icon: User,
       activeMatch: (p) =>
-        profile?.id
-          ? p === `/profile/${profile.id}` ||
-            p.startsWith(`/profile/${profile.id}/`)
+        profileUserId
+          ? p === `/profile/${profileUserId}` ||
+            p.startsWith(`/profile/${profileUserId}/`)
           : p.startsWith(profileHubHref),
     },
   ];

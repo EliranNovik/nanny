@@ -100,6 +100,7 @@ import {
 } from "@/components/discover/discoverHomeIcons";
 import { discoverRequestPostedTimeBadgeBaseClass } from "@/components/discover/discoverRequestCarouselCardShared";
 import { globalProfilePostFeedPath, GLOBAL_POSTS_PATH, isolatedOfferPostPath } from "@/lib/profilePostShare";
+import { warmProfilePostDetail } from "@/lib/warmProfilePostDetail";
 import { globalCommunityFeedPath, COMMUNITY_FEED_HELP_TYPE_IDS } from "@/lib/communityFeedNav";
 import { feedLocationDisplayLabel } from "@/lib/globalFeedPostUi";
 import { StarRating } from "@/components/StarRating";
@@ -1785,6 +1786,7 @@ export function DiscoverHomeRealtimeStrip({
 }: Props) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { user, profile } = useAuth();
   const { openGuestAuthPrompt } = useGuestAuthPrompt();
   const { guardKycAction } = useKycGate();
@@ -1811,6 +1813,7 @@ export function DiscoverHomeRealtimeStrip({
   const handleComposePosted = (postId?: string, postTypeId?: string) => {
     setComposeOpen(false);
     if (postTypeId === "offer_service" && postId) {
+      warmProfilePostDetail(queryClient, postId);
       navigate(isolatedOfferPostPath(postId));
       return;
     }
