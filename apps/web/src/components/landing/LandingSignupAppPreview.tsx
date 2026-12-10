@@ -120,7 +120,7 @@ export function LandingSignupAppPreview({
       <div
         className={cn(
           "relative shrink-0",
-          badgesBeside ? "w-[11rem] sm:w-[12.5rem]" : "mx-auto w-[10.75rem]",
+          badgesBeside ? "w-[11rem] sm:w-[12.5rem]" : "mx-auto w-[9.5rem]",
         )}
       >
         <div

@@ -4,7 +4,7 @@ import { ShieldCheck, Instagram, Facebook, Twitter, Youtube, Linkedin } from "lu
 import { TelegramIcon, TikTokIcon, WhatsAppIcon } from "@/components/BrandIcons";
 import { useTranslation } from "react-i18next";
 
-export function Footer() {
+export function Footer({ showStoreQr = true }: { showStoreQr?: boolean }) {
   const { t } = useTranslation();
   const currentYear = new Date().getFullYear();
 
@@ -130,32 +130,34 @@ export function Footer() {
                 </span>
               </a>
             </div>
-            <div className="flex flex-wrap items-center gap-4 pt-1">
-              {[
-                {
-                  key: "apple",
-                  qr: "/images/landing-qr-apple.svg?v=2",
-                  label: t("landing.creamHero.appStoreName"),
-                },
-                {
-                  key: "google",
-                  qr: "/images/landing-qr-google.svg?v=2",
-                  label: t("landing.creamHero.playName"),
-                },
-              ].map((item) => (
-                <div key={item.key} className="flex flex-col items-center gap-1.5">
-                  <img
-                    src={item.qr}
-                    alt={item.label}
-                    className="h-20 w-20 rounded-xl bg-white p-1.5 shadow-sm"
-                    loading="lazy"
-                  />
-                  <span className="text-[11px] font-semibold text-slate-300">
-                    {item.label}
-                  </span>
-                </div>
-              ))}
-            </div>
+            {showStoreQr ? (
+              <div className="flex flex-wrap items-center gap-4 pt-1">
+                {[
+                  {
+                    key: "apple",
+                    qr: "/images/landing-qr-apple.svg?v=2",
+                    label: t("landing.creamHero.appStoreName"),
+                  },
+                  {
+                    key: "google",
+                    qr: "/images/landing-qr-google.svg?v=2",
+                    label: t("landing.creamHero.playName"),
+                  },
+                ].map((item) => (
+                  <div key={item.key} className="flex flex-col items-center gap-1.5">
+                    <img
+                      src={item.qr}
+                      alt={item.label}
+                      className="h-20 w-20 rounded-xl bg-white p-1.5 shadow-sm"
+                      loading="lazy"
+                    />
+                    <span className="text-[11px] font-semibold text-slate-300">
+                      {item.label}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : null}
           </div>
 
           {/* Quick Links */}

@@ -166,12 +166,6 @@ function StoryPersonCard({
           </div>
         </div>
       </div>
-
-      <figcaption className="mt-2.5 text-center text-[13px] font-bold tracking-tight text-zinc-950 sm:mt-3 sm:text-base dark:text-zinc-100">
-        {t(person.nameKey)}
-        <span className="mx-1.5 font-semibold text-zinc-400">·</span>
-        <span className="font-semibold text-zinc-700 dark:text-zinc-300">{t(person.roleKey)}</span>
-      </figcaption>
     </figure>
   );
 }
@@ -202,7 +196,7 @@ export function LandingCreamHero({ onFindHelp, onOfferHelp, ctaRef, className, s
         />
       </div>
 
-      <div className="relative z-10 flex min-h-[100svh] flex-col justify-between gap-6 px-4 pb-6 pt-20 sm:px-10 sm:pb-8 sm:pt-24 md:w-[calc(100%-min(400px,34vw))] md:px-[2.8vw] md:pt-[5.25rem]">
+      <div className="relative z-10 flex min-h-[100svh] flex-col justify-between gap-6 px-4 pb-6 pt-20 sm:px-10 sm:pb-8 sm:pt-24 md:px-[2.8vw] md:pt-[5.25rem]">
         <div className="flex flex-1 flex-col justify-center gap-8 xl:flex-row xl:items-center xl:justify-center xl:gap-10 2xl:gap-14">
           <div className="min-w-0 w-full max-w-2xl xl:max-w-[28rem] xl:shrink-0 2xl:max-w-[33rem]">
             <p
@@ -245,46 +239,6 @@ export function LandingCreamHero({ onFindHelp, onOfferHelp, ctaRef, className, s
               >
                 {t("landing.creamHero.offerHelp")}
               </button>
-            </div>
-
-            {/* Desktop QR codes for Apple & Google Play */}
-            <div className="mt-7 hidden items-center gap-10 xl:gap-12 md:flex">
-              {[
-                {
-                  key: "apple",
-                  qr: "/images/landing-qr-apple.svg?v=2",
-                  icon: "/app-store-apple.svg",
-                  iconClass: "rounded-md bg-black p-1",
-                  label: t("landing.creamHero.appStoreName"),
-                },
-                {
-                  key: "google",
-                  qr: "/images/landing-qr-google.svg?v=2",
-                  icon: "/google-play-logo.svg",
-                  iconClass: "",
-                  label: t("landing.creamHero.playName"),
-                },
-              ].map((item) => (
-                <div
-                  key={item.key}
-                  className="flex flex-col items-center gap-2"
-                >
-                  <img
-                    src={item.qr}
-                    alt={item.label}
-                    className="h-24 w-24 xl:h-28 xl:w-28 dark:rounded-xl dark:bg-white dark:p-1.5"
-                    loading="lazy"
-                  />
-                  <span className="flex items-center gap-2 text-xs font-semibold text-zinc-800 xl:text-sm dark:text-zinc-200">
-                    <img
-                      src={item.icon}
-                      alt=""
-                      className={cn("h-6 w-6 shrink-0 object-contain", item.iconClass)}
-                    />
-                    {item.label}
-                  </span>
-                </div>
-              ))}
             </div>
           </div>
 
@@ -344,7 +298,7 @@ export function LandingCreamHero({ onFindHelp, onOfferHelp, ctaRef, className, s
                 <img
                   src={cat.image}
                   alt={label}
-                  className="h-16 w-auto object-contain transition-transform duration-200 group-hover:scale-105 sm:h-20 lg:h-24 xl:h-28 2xl:h-32"
+                  className="h-14 w-auto object-contain transition-transform duration-200 group-hover:scale-105 sm:h-16 lg:h-20 xl:h-24 2xl:h-28"
                   loading="eager"
                 />
                 <span className="text-xs font-semibold tracking-tight text-zinc-900 sm:text-sm xl:text-base dark:text-zinc-100">

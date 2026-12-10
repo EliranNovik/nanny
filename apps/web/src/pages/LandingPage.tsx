@@ -741,22 +741,19 @@ export default function LandingPage() {
       <ContactUsButton />
 
       <main className="flex-1 overflow-hidden">
-        <section ref={heroRef} className="relative w-full">
+        <section
+          ref={heroRef}
+          className="relative w-full md:grid md:grid-cols-[minmax(0,1fr)_minmax(20rem,min(400px,34vw))] md:items-start"
+        >
           <LandingCreamHero
             onFindHelp={handleHiringHelper}
             onOfferHelp={handleSearchingForJob}
             showSignupForm={!isMdUp}
           />
           {isMdUp ? (
-            <>
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-y-12 z-40 w-px bg-gradient-to-b from-transparent via-zinc-300 to-transparent end-[min(400px,34vw)] dark:via-zinc-700"
-              />
-              <aside className="absolute inset-y-0 end-0 z-30 flex w-[min(400px,34vw)] flex-col overflow-y-auto border-s border-zinc-200/70 bg-[#FAF6EF] scrollbar-hide dark:border-zinc-800 dark:bg-[#09090b]">
-                <OnboardingPage embedded />
-              </aside>
-            </>
+            <aside className="relative z-30 flex w-full flex-col border-s border-zinc-200/70 bg-[#FAF6EF] pb-8 dark:border-zinc-800 dark:bg-[#09090b]">
+              <OnboardingPage embedded />
+            </aside>
           ) : null}
         </section>
 
@@ -1612,7 +1609,7 @@ export default function LandingPage() {
         </section>
       </main>
 
-      <Footer />
+      <Footer showStoreQr={false} />
     </div>
   );
 }
