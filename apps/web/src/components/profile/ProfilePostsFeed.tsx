@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/hooks/data/keys";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { GuestAwareProfileLink } from "@/components/GuestAwareProfileLink";
+import { GuestCategoryComposeDialog, type GuestComposeKind } from "@/components/header/GuestCategoryComposeDialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDistanceToNow, format, parseISO } from "date-fns";
 import { dateFnsLocaleFor } from "@/lib/dateFnsLocale";
@@ -4289,11 +4290,22 @@ function revokeComposeMediaUrls(items: ComposeMediaDraft[]) {
 }
 
 /** Auto-scrolling promo banner below the post detail contact box for verified users. */
-function PostDetailPromoCarousel() {
+function PostDetailPromoCarousel({
+  guest = false,
+  categoryId = null,
+  categoryLabel = null,
+}: {
+  guest?: boolean;
+  categoryId?: string | null;
+  categoryLabel?: string | null;
+} = {}) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [activeSlide, setActiveSlide] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [composeKind, setComposeKind] = useState<GuestComposeKind | null>(null);
+  const imageCategoryId = categoryId || "cleaning";
+  const previewLabel = categoryLabel || t("feed.categories.cleaning");
 
   useEffect(() => {
     if (paused) return;
@@ -4303,38 +4315,62 @@ function PostDetailPromoCarousel() {
     return () => window.clearInterval(id);
   }, [paused]);
 
-  const slides = [
-    {
-      key: "community",
-      bg: "bg-teal-800",
-      gradient: "from-teal-900 via-teal-800/95 to-teal-800/10",
-      image: "/images/tebnu-community-banner.jpg",
-      icon: UsersRound,
-      title: t("discover.communityBanner.title", {
-        defaultValue: "Discover your community",
-      }),
-      subtitle: t("discover.communityBanner.subtitle", {
-        defaultValue: "See stories and posts from people nearby",
-      }),
-      onClick: () => navigate(GLOBAL_POSTS_PATH),
-    },
-    {
-      key: "offer",
-      bg: "bg-orange-600",
-      gradient: "from-orange-700 via-orange-600/95 to-orange-500/15",
-      image: "/images/tebnu-offer-banner.jpg",
-      icon: Plus,
-      title: t("discover.offerBanner.title", {
-        defaultValue: "Create your offer",
-      }),
-      subtitle: t("discover.offerBanner.subtitle", {
-        defaultValue: "Share your skills and help people nearby",
-      }),
-      onClick: () => navigate(`${GLOBAL_POSTS_PATH}?compose=1&postType=offer_service`),
-    },
-  ];
+  const slides = guest
+    ? [
+        {
+          key: "request",
+          bg: "bg-orange-600",
+          gradient: "from-orange-700 via-orange-600/95 to-orange-500/15",
+          image: "/images/guest-preview-request.jpg",
+          icon: HelpCircle,
+          title: t("discoverHome.headerMenu.guest.requestTitle"),
+          subtitle: t("discoverHome.headerMenu.guest.startRequestHint"),
+          onClick: () => setComposeKind("request"),
+        },
+        {
+          key: "offer",
+          bg: "bg-emerald-700",
+          gradient: "from-emerald-900 via-emerald-800/95 to-emerald-700/10",
+          image: "/images/tebnu-offer-banner.jpg",
+          icon: Plus,
+          title: t("discoverHome.headerMenu.guest.offerTitle"),
+          subtitle: t("discoverHome.headerMenu.postOfferHint"),
+          onClick: () => setComposeKind("offer"),
+        },
+      ]
+    : [
+        {
+          key: "community",
+          bg: "bg-teal-800",
+          gradient: "from-teal-900 via-teal-800/95 to-teal-800/10",
+          image: "/images/tebnu-community-banner.jpg",
+          icon: UsersRound,
+          title: t("discover.communityBanner.title", {
+            defaultValue: "Discover your community",
+          }),
+          subtitle: t("discover.communityBanner.subtitle", {
+            defaultValue: "See stories and posts from people nearby",
+          }),
+          onClick: () => navigate(GLOBAL_POSTS_PATH),
+        },
+        {
+          key: "offer",
+          bg: "bg-orange-600",
+          gradient: "from-orange-700 via-orange-600/95 to-orange-500/15",
+          image: "/images/tebnu-offer-banner.jpg",
+          icon: Plus,
+          title: t("discover.offerBanner.title", {
+            defaultValue: "Create your offer",
+          }),
+          subtitle: t("discover.offerBanner.subtitle", {
+            defaultValue: "Share your skills and help people nearby",
+          }),
+          onClick: () => navigate(`${GLOBAL_POSTS_PATH}?compose=1&postType=offer_service`),
+        },
+      ];
 
   return (
+    <>
     <div
       className="mt-4"
       onMouseEnter={() => setPaused(true)}
@@ -4406,6 +4442,19 @@ function PostDetailPromoCarousel() {
         ))}
       </div>
     </div>
+    {guest ? (
+      <GuestCategoryComposeDialog
+        open={composeKind != null}
+        kind={composeKind ?? "request"}
+        categoryId={imageCategoryId}
+        imageCategoryId={imageCategoryId}
+        categoryLabel={previewLabel}
+        onOpenChange={(open) => {
+          if (!open) setComposeKind(null);
+        }}
+      />
+    ) : null}
+    </>
   );
 }
 
@@ -7548,7 +7597,13 @@ function PostCard({
                         })}
                       </p>
                     ) : null}
-                    {!isIdentityVerified(viewerProfile) ? (
+                    {!currentUserId ? (
+                      <PostDetailPromoCarousel
+                        guest
+                        categoryId={serviceCategoryMeta?.iconId ?? serviceCategoryMeta?.id ?? null}
+                        categoryLabel={serviceCategoryMeta?.label ?? null}
+                      />
+                    ) : !isIdentityVerified(viewerProfile) ? (
                       <section className="mt-4 overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-[0_8px_28px_-12px_rgba(15,23,42,0.12)] dark:border-zinc-800 dark:bg-zinc-900">
                         <div className="relative aspect-[16/9] w-full overflow-hidden bg-zinc-100 dark:bg-zinc-800">
                           <img

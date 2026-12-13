@@ -27,6 +27,7 @@ import {
   type ProfileReviewItem,
 } from "@/components/profile/ProfileReviewsSheet";
 
+import { AvailabilityCard } from "@/components/profile/PublicProfileAppFeatures";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { openCommunityContact } from "@/lib/communityContact";
@@ -42,6 +43,33 @@ import {
   otherHelpSubcategoryLabel,
   serviceCategoryLabel,
 } from "@/lib/serviceCategories";
+
+const CATEGORY_BADGE_CLASS: Record<string, string> = {
+  cleaning: "bg-sky-100 text-sky-800 dark:bg-sky-500/20 dark:text-sky-200",
+  cooking: "bg-orange-100 text-orange-800 dark:bg-orange-500/20 dark:text-orange-200",
+  pickup_delivery: "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200",
+  nanny: "bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-200",
+  home_maintenance: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200",
+  other_help: "bg-violet-100 text-violet-800 dark:bg-violet-500/20 dark:text-violet-200",
+  beauty_personal_care: "bg-pink-100 text-pink-800 dark:bg-pink-500/20 dark:text-pink-200",
+  heavy_lifting_moving: "bg-stone-200 text-stone-800 dark:bg-stone-500/25 dark:text-stone-200",
+  coaching_lessons: "bg-indigo-100 text-indigo-800 dark:bg-indigo-500/20 dark:text-indigo-200",
+  shopping_errands: "bg-lime-100 text-lime-800 dark:bg-lime-500/20 dark:text-lime-200",
+  pet_help: "bg-teal-100 text-teal-800 dark:bg-teal-500/20 dark:text-teal-200",
+  elderly_help: "bg-cyan-100 text-cyan-800 dark:bg-cyan-500/20 dark:text-cyan-200",
+  paperwork_bureaucracy: "bg-slate-200 text-slate-800 dark:bg-slate-500/25 dark:text-slate-200",
+  event_help: "bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-500/20 dark:text-fuchsia-200",
+  technical_help: "bg-blue-100 text-blue-800 dark:bg-blue-500/20 dark:text-blue-200",
+  digital_creative: "bg-purple-100 text-purple-800 dark:bg-purple-500/20 dark:text-purple-200",
+  religious_community: "bg-yellow-100 text-yellow-900 dark:bg-yellow-500/20 dark:text-yellow-200",
+};
+
+function categoryBadgeClass(id: string): string {
+  return (
+    CATEGORY_BADGE_CLASS[id] ??
+    "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+  );
+}
 
 /** Drop district and other middle place parts. Cards show city and country. */
 function cityCountryLabel(raw: string | null | undefined): string | null {
@@ -231,6 +259,8 @@ type HelperResultProfileCardProps = {
   liveHelpWeekCount?: number;
   onToggleFavorite: (userId: string, e: React.MouseEvent) => void;
   onOpenProfile: (userId: string) => void;
+  /** Guests: open the register dialog instead of starting a chat. */
+  onRequireAccount?: () => void;
   variant?: "grid" | "fullscreen" | "browse";
   /** Distance was computed from viewer’s saved coordinates (helpers page) vs search center. */
   distanceFromViewerPin?: boolean;
@@ -248,6 +278,7 @@ export function HelperResultProfileCard({
   liveHelpWeekCount,
   onToggleFavorite,
   onOpenProfile,
+  onRequireAccount,
   variant = "grid",
   distanceFromViewerPin = false,
 }: HelperResultProfileCardProps) {
@@ -451,11 +482,7 @@ export function HelperResultProfileCard({
     async (e: React.MouseEvent) => {
       e.stopPropagation();
       if (!currentUser?.id || !currentProfile) {
-        addToast({
-          title: "Sign in required",
-          description: "Log in to message helpers.",
-          variant: "default",
-        });
+        onRequireAccount?.();
         return;
       }
 
@@ -474,7 +501,15 @@ export function HelperResultProfileCard({
         setChatOpening(false);
       }
     },
-    [addToast, currentProfile, currentUser?.id, h.id, h.role, navigate],
+    [addToast, currentProfile, currentUser?.id, h.id, h.role, navigate, onRequireAccount],
+  );
+
+  const openHire = useCallback(
+    (e: React.MouseEvent) => {
+      e.stopPropagation();
+      onRequireAccount?.();
+    },
+    [onRequireAccount],
   );
 
   const openWhatsApp = useCallback(
@@ -617,6 +652,12 @@ export function HelperResultProfileCard({
   const profilePhotoSrc = h.photo_url?.trim() || "";
   const mediaSlides = slides.filter((slide) => slide.key !== "profile-photo");
   const coverProfile = mediaSlides.length === 0;
+  const verifiedBadge = h.is_verified ? (
+    <span className="pointer-events-none inline-flex shrink-0 items-center gap-0.5 rounded-full bg-white/95 px-2 py-1 text-[11px] font-bold leading-none text-sky-600 shadow-sm dark:bg-zinc-950/90 dark:text-sky-300">
+      <BadgeCheck className="h-4 w-4" fill="#0ea5e9" color="#ffffff" aria-hidden />
+      {t("feed.global.verified")}
+    </span>
+  ) : null;
   const favoriteButton = viewerId ? (
     <button
       type="button"
@@ -628,7 +669,7 @@ export function HelperResultProfileCard({
       className={cn(
         "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-zinc-700 dark:text-white",
         coverProfile
-          ? "absolute right-3 top-3 z-10 bg-white/90 shadow-sm dark:bg-zinc-900/80"
+          ? "bg-white/90 shadow-sm dark:bg-zinc-900/80"
           : "bg-zinc-100 dark:bg-zinc-700",
       )}
     >
@@ -656,7 +697,7 @@ export function HelperResultProfileCard({
           e.preventDefault();
           onOpenProfile(h.id);
         }}
-        className="flex h-full min-h-0 w-full cursor-pointer flex-col overflow-hidden rounded-t-[28px] rounded-b-none bg-white shadow-[0_10px_32px_rgba(15,23,42,0.12)] outline-none focus-visible:ring-2 focus-visible:ring-orange-500/70 dark:bg-zinc-800 dark:shadow-lg dark:shadow-black/30 md:h-auto md:self-stretch md:relative md:rounded-[28px] md:transition-[transform,box-shadow] md:duration-300 md:ease-out md:hover:z-10 md:hover:scale-[1.035] md:hover:shadow-[0_18px_44px_rgba(15,23,42,0.18)] dark:md:hover:shadow-2xl dark:md:hover:shadow-black/40"
+        className="relative flex h-full min-h-0 w-full cursor-pointer flex-col overflow-hidden rounded-t-[28px] rounded-b-none bg-white shadow-[0_10px_32px_rgba(15,23,42,0.12)] outline-none focus-visible:ring-2 focus-visible:ring-orange-500/70 dark:bg-zinc-800 dark:shadow-lg dark:shadow-black/30 md:h-auto md:self-stretch md:rounded-[28px] md:transition-[transform,box-shadow] md:duration-300 md:ease-out md:hover:z-10 md:hover:scale-[1.035] md:hover:shadow-[0_18px_44px_rgba(15,23,42,0.18)] dark:md:hover:shadow-2xl dark:md:hover:shadow-black/40"
       >
         {coverProfile ? (
           <div
@@ -676,7 +717,10 @@ export function HelperResultProfileCard({
                 {initialsFromName(h.full_name)}
               </span>
             )}
-            {favoriteButton}
+            <div className="absolute end-2.5 top-2.5 z-10 flex items-center gap-2">
+              {verifiedBadge}
+              {favoriteButton}
+            </div>
           </div>
         ) : null}
 
@@ -733,7 +777,12 @@ export function HelperResultProfileCard({
               </p>
             ) : null}
           </div>
-          {coverProfile ? null : favoriteButton}
+          {coverProfile ? null : (
+            <div className="flex shrink-0 items-center gap-2">
+              {verifiedBadge}
+              {favoriteButton}
+            </div>
+          )}
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col space-y-2 px-3.5 pb-3 pt-2">
@@ -748,7 +797,10 @@ export function HelperResultProfileCard({
                 <span
                   key={cat.id}
                   data-cat-badge=""
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide"
+                  className={cn(
+                    "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide",
+                    categoryBadgeClass(cat.id),
+                  )}
                 >
                   <CategoryIcon id={cat.id} className="h-3.5 w-3.5" />
                   {cat.label}
@@ -767,11 +819,12 @@ export function HelperResultProfileCard({
                 <span
                   key={cat.id}
                   className={cn(
-                    "inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide text-zinc-700 dark:bg-zinc-700/80 dark:text-white",
+                    "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide",
+                    categoryBadgeClass(cat.id),
                     index >= visibleCategoryCount && "md:hidden",
                   )}
                 >
-                  <CategoryIcon id={cat.id} className="h-3.5 w-3.5 text-emerald-400" />
+                  <CategoryIcon id={cat.id} className="h-3.5 w-3.5" />
                   {cat.label}
                 </span>
               ))}
@@ -798,9 +851,12 @@ export function HelperResultProfileCard({
                 {liveCategories.slice(visibleCategoryCount).map((cat) => (
                   <span
                     key={cat.id}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide text-zinc-700 dark:bg-zinc-700/80 dark:text-white"
+                    className={cn(
+                      "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide",
+                      categoryBadgeClass(cat.id),
+                    )}
                   >
-                    <CategoryIcon id={cat.id} className="h-3.5 w-3.5 text-emerald-400" />
+                    <CategoryIcon id={cat.id} className="h-3.5 w-3.5" />
                     {cat.label}
                   </span>
                 ))}
@@ -808,6 +864,10 @@ export function HelperResultProfileCard({
             ) : null}
           </div>
           ) : null}
+
+          <div className="empty:hidden" onClick={(e) => e.stopPropagation()}>
+            <AvailabilityCard value={h.availability} compact />
+          </div>
 
           {mediaSlides.length > 0 ? (
             <div
@@ -924,12 +984,15 @@ export function HelperResultProfileCard({
           </p>
         </div>
 
-          <div className="mt-auto px-3.5 pb-3 pt-2">
+          <div className="mt-auto flex gap-2 px-3.5 pb-3 pt-2">
             <button
               type="button"
               onClick={(e) => void openDirectChat(e)}
               disabled={chatOpening}
-              className="inline-flex h-10 w-full min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-orange-500 px-4 text-[13px] font-bold uppercase tracking-wide text-white transition-colors hover:bg-orange-400 active:bg-orange-600 disabled:pointer-events-none disabled:opacity-60"
+              className={cn(
+                "inline-flex h-10 min-w-0 items-center justify-center gap-2 rounded-full bg-orange-500 px-4 text-[13px] font-bold uppercase tracking-wide text-white transition-colors hover:bg-orange-400 active:bg-orange-600 disabled:pointer-events-none disabled:opacity-60",
+                currentUser ? "w-full flex-1" : "flex-[1.35]",
+              )}
             >
               {chatOpening ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
@@ -942,6 +1005,15 @@ export function HelperResultProfileCard({
               )}
               {t("findHelpersPage.message")}
             </button>
+            {!currentUser ? (
+              <button
+                type="button"
+                onClick={openHire}
+                className="inline-flex h-10 min-w-0 flex-1 items-center justify-center rounded-full border border-orange-500 bg-white px-2.5 text-[13px] font-bold text-orange-600 transition hover:bg-orange-50 active:bg-orange-100 dark:bg-transparent dark:text-orange-300 dark:hover:bg-orange-500/10"
+              >
+                {t("categoryBrowse.hire")}
+              </button>
+            ) : null}
           </div>
       </article>
       {reviewsSheet}
@@ -1170,12 +1242,12 @@ export function HelperResultProfileCard({
             </div>
           )}
 
-        {viewerId ? (
-          <>
-            <div
-              className="absolute right-2.5 top-2.5 z-[17]"
-              onClick={(e) => e.stopPropagation()}
-            >
+        <div
+          className="absolute end-2.5 top-2.5 z-[17] flex items-center gap-2"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {verifiedBadge}
+          {viewerId ? (
               <button
                 type="button"
                 title={
@@ -1205,11 +1277,8 @@ export function HelperResultProfileCard({
                   />
                 )}
               </button>
-            </div>
-
-
-          </>
-        ) : null}
+          ) : null}
+        </div>
 
         <div
           className={cn(
@@ -1223,13 +1292,6 @@ export function HelperResultProfileCard({
                 <p className="line-clamp-2 min-w-0">
                   {h.full_name || "Helper"}
                 </p>
-                {h.is_verified ? (
-                  <BadgeCheck
-                    className="h-[0.95em] w-[0.95em] shrink-0 translate-y-[0.06em] fill-emerald-500 text-white drop-shadow-[0_1px_6px_rgba(0,0,0,0.45)]"
-                    strokeWidth={2.25}
-                    aria-label="Certified verified helper"
-                  />
-                ) : null}
               </div>
               <span className="line-clamp-1 max-w-full shrink-0 text-[15px] font-semibold leading-tight text-white/90 [text-shadow:0_1px_12px_rgba(0,0,0,0.45)] sm:max-w-[min(100%,12rem)]">
                 {cityCountryLabel(h.city) || "—"}
@@ -1279,6 +1341,10 @@ export function HelperResultProfileCard({
             </p>
           ) : null}
 
+          <div className="pointer-events-auto text-white empty:hidden [&_p]:mt-0 [&_p]:text-white" onClick={(e) => e.stopPropagation()}>
+            <AvailabilityCard value={h.availability} compact />
+          </div>
+
           {liveCategories.length > 0 ? (
             <div
               className={cn(
@@ -1290,9 +1356,12 @@ export function HelperResultProfileCard({
               {liveCategories.map((cat, i) => (
                 <span
                   key={i}
-                  className="inline-flex shrink-0 snap-start items-center gap-1.5 rounded-xl border-0 bg-black/40 px-3.5 py-2 text-[12px] font-bold uppercase tracking-wide text-white shadow-none ring-0 backdrop-blur-md"
+                  className={cn(
+                    "inline-flex shrink-0 snap-start items-center gap-1.5 rounded-xl px-3.5 py-2 text-[12px] font-bold uppercase tracking-wide shadow-none ring-0",
+                    categoryBadgeClass(cat.id),
+                  )}
                 >
-                  <CategoryIcon id={cat.id} className="h-4 w-4 text-emerald-400" />
+                  <CategoryIcon id={cat.id} className="h-4 w-4" />
                   {cat.label}
                 </span>
               ))}
@@ -1323,6 +1392,16 @@ export function HelperResultProfileCard({
                 Contact now
               </span>
             </button>
+
+            {!currentUser ? (
+              <button
+                type="button"
+                onClick={openHire}
+                className="inline-flex h-12 min-w-0 flex-1 items-center justify-center rounded-2xl border border-white/80 bg-white/95 px-3 text-[13px] font-black uppercase tracking-[0.12em] text-orange-600 shadow-xl"
+              >
+                {t("categoryBrowse.hire")}
+              </button>
+            ) : null}
 
             {showWhatsAppButton ? (
               <button
@@ -1368,18 +1447,7 @@ export function HelperResultProfileCard({
           </div>
 
           <div className="flex min-h-[1.25rem] flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2">
-            <div className="min-w-0 shrink">
-              {h.is_verified ? (
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-[0.14em] text-emerald-400 drop-shadow-md">
-                  <BadgeCheck
-                    className="h-[1.2em] w-[1.2em] shrink-0 fill-emerald-500 text-white"
-                    strokeWidth={2.25}
-                    aria-hidden
-                  />
-                  Verified Helper
-                </span>
-              ) : null}
-            </div>
+            <div className="min-w-0 shrink" />
             {rateLabel ? (
               <p className="max-w-[55%] text-right text-[15px] font-black tabular-nums leading-tight text-orange-100 [text-shadow:0_1px_12px_rgba(0,0,0,0.45)]">
                 {rateLabel}

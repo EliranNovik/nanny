@@ -24,6 +24,7 @@ import {
   LayoutGrid,
   PenLine,
   Camera,
+  Clock3,
   Medal,
   Trophy,
   Crown,
@@ -97,6 +98,7 @@ import {
   type PublicRate,
 } from "@/components/profile/PublicProfileAppFeatures";
 import { FREELANCER_LANGUAGES } from "@/hooks/useFreelancerProfileForm";
+import { hasAnyAvailableDay, parseAvailability } from "@/lib/availability";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -587,16 +589,22 @@ function OwnProfileClickChecklist({
   hasBio,
   hasPhotos,
   hasPost,
+  showAvailability = false,
+  hasAvailability = false,
   onBio,
   onPhotos,
   onPost,
+  onAvailability,
 }: {
   hasBio: boolean;
   hasPhotos: boolean;
   hasPost: boolean;
+  showAvailability?: boolean;
+  hasAvailability?: boolean;
   onBio: () => void;
   onPhotos: () => void;
   onPost: () => void;
+  onAvailability?: () => void;
 }) {
   const { t } = useTranslation();
   const checklist = useMemo(
@@ -617,6 +625,22 @@ function OwnProfileClickChecklist({
         Icon: Camera,
         action: onPhotos,
       },
+      ...(showAvailability
+        ? [
+            {
+              id: "availability",
+              done: hasAvailability,
+              label: t("publicProfileChecklist.availability", {
+                defaultValue: "Add your hours",
+              }),
+              actionLabel: t("publicProfileChecklist.availabilityAction", {
+                defaultValue: "Add",
+              }),
+              Icon: Clock3,
+              action: onAvailability ?? (() => undefined),
+            },
+          ]
+        : []),
       {
         id: "post",
         done: hasPost,
@@ -626,7 +650,18 @@ function OwnProfileClickChecklist({
         action: onPost,
       },
     ],
-    [hasBio, hasPhotos, hasPost, onBio, onPhotos, onPost, t],
+    [
+      hasAvailability,
+      hasBio,
+      hasPhotos,
+      hasPost,
+      onAvailability,
+      onBio,
+      onPhotos,
+      onPost,
+      showAvailability,
+      t,
+    ],
   );
   const doneCount = checklist.filter((item) => item.done).length;
   if (doneCount === checklist.length) return null;
@@ -698,15 +733,18 @@ function OwnProfileBioActions({
   profileEditPath,
   editBioLabel,
   showAddBioIcon = false,
+  availabilityPath = null,
   className,
 }: {
   onEditBio: () => void;
   profileEditPath: string;
   editBioLabel: string;
   showAddBioIcon?: boolean;
+  availabilityPath?: string | null;
   className?: string;
 }) {
   const navigate = useNavigate();
+  const { t } = useTranslation();
 
   return (
     <div className={cn("flex flex-wrap items-center gap-2", className)}>
@@ -735,6 +773,19 @@ function OwnProfileBioActions({
       >
         Edit profile
       </Button>
+      {availabilityPath ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="rounded-full"
+          onClick={() => navigate(availabilityPath)}
+        >
+          {t("publicProfileChecklist.editAvailability", {
+            defaultValue: "Edit availability",
+          })}
+        </Button>
+      ) : null}
     </div>
   );
 }
@@ -767,6 +818,7 @@ function ProfileBioHeader({
   const isDesktop = variant === "desktop";
   const isPanel = variant === "panel";
   const hasBio = Boolean(profile.bio?.trim());
+  const availabilityPath = isOwnProfile ? "/freelancer/profile/availability" : null;
   if (hydrating && !hasBio && !editingBio) {
     return (
       <div
@@ -878,6 +930,7 @@ function ProfileBioHeader({
               onEditBio={() => setEditingBio(true)}
               profileEditPath={profileEditPath}
               editBioLabel="Edit bio"
+              availabilityPath={availabilityPath}
               className="mt-1"
             />
           ) : null}
@@ -914,6 +967,7 @@ function ProfileBioHeader({
             onEditBio={() => setEditingBio(true)}
             profileEditPath={profileEditPath}
             editBioLabel="Edit bio"
+            availabilityPath={availabilityPath}
             className="mt-1.5"
           />
         ) : null}
@@ -946,6 +1000,7 @@ function ProfileBioHeader({
             profileEditPath={profileEditPath}
             editBioLabel="Add bio"
             showAddBioIcon
+            availabilityPath={availabilityPath}
           />
         ) : (
           <Button
@@ -969,6 +1024,7 @@ function ProfileBioHeader({
         profileEditPath={profileEditPath}
         editBioLabel="Add bio"
         showAddBioIcon
+        availabilityPath={availabilityPath}
         className={cn(isDesktop ? "mt-2.5" : "mt-3")}
       />
     ) : (
@@ -1098,6 +1154,7 @@ export default function PublicProfilePage() {
   const [favoriteBusy, setFavoriteBusy] = useState(false);
   const [publicAvailability, setPublicAvailability] =
     useState<PublicAvailability | null>(null);
+  const [availabilityLoaded, setAvailabilityLoaded] = useState(false);
   const [publicRate, setPublicRate] = useState<PublicRate | null>(null);
   const [uploadingMedia, setUploadingMedia] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<{
@@ -1345,8 +1402,10 @@ export default function PublicProfilePage() {
     if (!userId) {
       setPublicAvailability(null);
       setPublicRate(null);
+      setAvailabilityLoaded(true);
       return;
     }
+    setAvailabilityLoaded(false);
     let cancelled = false;
     void Promise.all([
       supabase
@@ -1362,10 +1421,7 @@ export default function PublicProfilePage() {
     ]).then(([availabilityResult, rateResult]) => {
       if (cancelled) return;
       if (!availabilityResult.error) {
-        setPublicAvailability(
-          (availabilityResult.data?.availability as PublicAvailability | null) ??
-            null,
-        );
+        setPublicAvailability(parseAvailability(availabilityResult.data?.availability));
       } else {
         setPublicAvailability(null);
       }
@@ -1374,6 +1430,7 @@ export default function PublicProfilePage() {
       } else {
         setPublicRate(null);
       }
+      setAvailabilityLoaded(true);
     });
     return () => {
       cancelled = true;
@@ -2262,15 +2319,23 @@ export default function PublicProfilePage() {
     );
   }
 
+  const helperProfile = canActAsHelperOnPublicProfile(profile);
+  const hasPublicHours = Boolean(
+    publicAvailability &&
+      (hasAnyAvailableDay(publicAvailability) || publicAvailability.flexible),
+  );
   const renderOwnProfileChecklist = () =>
-    isOwnProfile && profileExtrasReady ? (
+    isOwnProfile && profileExtrasReady && (!helperProfile || availabilityLoaded) ? (
       <OwnProfileClickChecklist
         hasBio={Boolean(profile.bio?.trim())}
         hasPhotos={imageRows.length > 0}
         hasPost={serviceBoardPosts.length > 0 || publishedPostThisVisit}
+        showAvailability={helperProfile}
+        hasAvailability={hasPublicHours}
         onBio={startOwnProfileBio}
         onPhotos={startOwnProfilePhotos}
         onPost={startOwnProfilePost}
+        onAvailability={() => navigate("/freelancer/profile/availability")}
       />
     ) : null;
 

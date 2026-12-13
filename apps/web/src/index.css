@@ -70,6 +70,12 @@
     .app-main-card:has([data-discover-home-page]),
     .app-main-card:has([data-page-frame="isolated-feed-post"]) {
       margin-top: 5.5rem;
+      background: #ffffff;
+    }
+
+    .dark .app-main-card:has([data-discover-home-page]),
+    .dark .app-main-card:has([data-page-frame="isolated-feed-post"]) {
+      background: #09090b;
     }
 
     /* Home, explore, and post detail: the panel runs off the bottom of the screen.
@@ -116,7 +122,8 @@
     .app-main-scroll-pad:has(.app-main-card [data-confirmed-live-request-page]) > div > .app-side-panel-offset,
     .app-main-scroll-pad:has(.app-main-card [data-confirmed-live-request-page]) > div > .app-tablet-rail-offset,
     .app-main-scroll-pad:has(.app-main-card > div:not([aria-hidden="true"]) > [data-find-helpers-page]) > div > .app-side-panel-offset,
-    .app-main-scroll-pad:has(.app-main-card > div:not([aria-hidden="true"]) > [data-find-helpers-page]) > div > .app-tablet-rail-offset {
+    .app-main-scroll-pad:has(.app-main-card > div:not([aria-hidden="true"]) > [data-find-helpers-page]) > div > .app-tablet-rail-offset,
+    .app-main-scroll-pad:has(.app-main-card > div:not([aria-hidden="true"]) > [data-find-helpers-page]) > div > .app-mobile-scroll-top-clearance {
       display: flex;
       flex-direction: column;
       height: 100%;
@@ -1335,9 +1342,8 @@
     overscroll-behavior: auto;
   }
 
-  /* Guest post detail: no header or sidebar, so don't reserve their space. */
+  /* Guest post detail keeps the mobile header clearance. Desktop uses the card's top margin. */
   .app-main-scroll-pad:has([data-guest-post-detail]) {
-    padding-top: 0;
     padding-bottom: 0;
   }
 

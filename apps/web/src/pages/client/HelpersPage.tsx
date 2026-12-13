@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { GoogleMap, useJsApiLoader, Marker } from "@react-google-maps/api";
 import { useAuth } from "@/context/AuthContext";
+import { DiscoverHomeOffersForYou } from "@/components/discover/DiscoverHomeOffersForYou";
+import { LandingSignupDialog } from "@/components/landing/LandingSignupPopup";
 import { supabase } from "@/lib/supabase";
 import {
   GOOGLE_MAP_EMBED_OPTIONS,
@@ -12,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
+  ArrowUp,
   Loader2,
   Search,
   Navigation,
@@ -30,7 +33,7 @@ import {
   type FindHelpersMobilePanel,
   type FindHelpersQuickFilter,
 } from "@/components/helpers/FindHelpersMobileChrome";
-import { isFreelancerInActive24hLiveWindow, isFreelancerLiveWindowActive } from "@/lib/freelancerLiveWindow";
+import { isFreelancerInActive24hLiveWindow } from "@/lib/freelancerLiveWindow";
 import { useToast } from "@/components/ui/toast";
 import { browserLocationPromptAllowed } from "@/lib/location";
 import {
@@ -45,6 +48,7 @@ import {
   type ServiceCategoryId,
 } from "@/lib/serviceCategories";
 import { haversineDistanceKm } from "@/lib/geo";
+import type { ViewerLocation } from "@/lib/globalFeedPostUi";
 import { cityPlaceFromGeocoderResult } from "@/lib/cityPlace";
 import {
   HELPERS_FOCUS_HELPER_QUERY,
@@ -144,6 +148,93 @@ function helpersFetchErrorToast(e: unknown): { title: string; description: strin
   return { title: "Error fetching helpers", description: raw };
 }
 
+function isRpcPermissionError(e: unknown): boolean {
+  if (!e || typeof e !== "object") return false;
+  const code = "code" in e ? String((e as { code: unknown }).code) : "";
+  const message =
+    "message" in e ? String((e as { message: unknown }).message).toLowerCase() : "";
+  return (
+    code === "42501" ||
+    message.includes("permission denied") ||
+    message.includes("not authorized")
+  );
+}
+
+/** Public profile list used when the location RPC is not granted to guests yet. */
+async function fetchPublicHelpersFallback(opts: {
+  searchLat: number;
+  searchLng: number;
+  radiusKm: number;
+  nameQuery: string;
+}): Promise<HelperResult[]> {
+  const { data, error } = await supabase
+    .from("profiles")
+    .select(
+      "id, full_name, photo_url, city, location_lat, location_lng, service_radius, average_rating, total_ratings, role, is_available_for_jobs, is_verified, categories, availability",
+    )
+    .eq("role", "freelancer")
+    .order("average_rating", { ascending: false, nullsFirst: false })
+    .limit(500);
+  if (error) throw error;
+
+  const ids = (data ?? []).map((row) => row.id as string);
+  const fpById = new Map<string, FreelancerRow["freelancer_profiles"]>();
+  for (let i = 0; i < ids.length; i += 150) {
+    const chunk = ids.slice(i, i + 150);
+    const { data: fps, error: fpError } = await supabase
+      .from("freelancer_profiles")
+      .select(
+        "user_id, hourly_rate_min, hourly_rate_max, bio, available_now, live_until, live_categories, live_can_start_in",
+      )
+      .in("user_id", chunk);
+    if (fpError) break;
+    for (const fp of fps ?? []) {
+      fpById.set(fp.user_id as string, {
+        hourly_rate_min: fp.hourly_rate_min as number | null,
+        hourly_rate_max: fp.hourly_rate_max as number | null,
+        bio: fp.bio as string | null,
+        available_now: fp.available_now as boolean | null,
+        live_until: fp.live_until as string | null,
+        live_categories: fp.live_categories as string[] | null,
+        live_can_start_in: fp.live_can_start_in as string | null,
+      });
+    }
+  }
+
+  const q = opts.nameQuery.trim().toLowerCase();
+  const rows: HelperResult[] = [];
+  for (const row of data ?? []) {
+    const name = ((row.full_name as string | null) ?? "").trim();
+    if (q && !name.toLowerCase().includes(q)) continue;
+    const lat = row.location_lat == null ? null : Number(row.location_lat);
+    const lng = row.location_lng == null ? null : Number(row.location_lng);
+    let distanceKm: number | null = null;
+    if (lat != null && lng != null && Number.isFinite(lat) && Number.isFinite(lng)) {
+      distanceKm = haversineDistanceKm(opts.searchLat, opts.searchLng, lat, lng);
+      if (distanceKm > opts.radiusKm) continue;
+    }
+    rows.push({
+      id: row.id as string,
+      full_name: name || null,
+      photo_url: (row.photo_url as string | null) ?? null,
+      categories: (row.categories as string[] | null) ?? [],
+      city: (row.city as string | null) ?? null,
+      location_lat: lat,
+      location_lng: lng,
+      service_radius: row.service_radius == null ? null : Number(row.service_radius),
+      average_rating: row.average_rating == null ? null : Number(row.average_rating),
+      total_ratings: row.total_ratings == null ? null : Number(row.total_ratings),
+      role: (row.role as string | null) ?? "freelancer",
+      is_available_for_jobs: (row.is_available_for_jobs as boolean | null) ?? null,
+      is_verified: (row.is_verified as boolean | null) ?? null,
+      availability: row.availability ?? null,
+      freelancer_profiles: fpById.get(row.id as string) ?? null,
+      distanceKm,
+    });
+  }
+  return rows;
+}
+
 type FreelancerRow = {
   id: string;
   full_name: string | null;
@@ -163,6 +254,8 @@ type FreelancerRow = {
   telegram_contact_available?: boolean | null;
   /** From `get_helpers_near_location` when migration 068 applied. */
   is_verified?: boolean | null;
+  /** Weekly hours from `profiles.availability`. */
+  availability?: unknown;
   freelancer_profiles: {
     hourly_rate_min: number | null;
     hourly_rate_max: number | null;
@@ -572,6 +665,7 @@ function HelperRailAvatar({
   seed,
   label,
   ringClass,
+  online = false,
   onClick,
 }: {
   name: string | null;
@@ -579,8 +673,10 @@ function HelperRailAvatar({
   seed: string;
   label: string;
   ringClass: string;
+  online?: boolean;
   onClick: () => void;
 }) {
+  const { t } = useTranslation();
   const photo = photoUrl?.trim() || "";
   const displayName = name?.trim() || label;
   return (
@@ -591,20 +687,33 @@ function HelperRailAvatar({
       onClick={onClick}
       className="flex w-full flex-col items-center gap-1"
     >
-      <span
-        className={cn(
-          "flex h-11 w-11 items-center justify-center overflow-hidden rounded-full ring-2 ring-offset-2 ring-offset-white dark:ring-offset-zinc-900",
-          photo ? "bg-zinc-200 dark:bg-zinc-700" : railInitialColor(seed),
-          ringClass,
-        )}
-      >
-        {photo ? (
-          <img src={photo} alt="" className="h-full w-full object-cover" />
-        ) : (
-          <span className="text-[13px] font-black leading-none text-white">
-            {railInitials(name)}
+      <span className="relative">
+        <span
+          className={cn(
+            "flex h-11 w-11 items-center justify-center overflow-hidden rounded-full ring-2 ring-offset-2 ring-offset-white dark:ring-offset-zinc-900",
+            photo ? "bg-zinc-200 dark:bg-zinc-700" : railInitialColor(seed),
+            ringClass,
+          )}
+        >
+          {photo ? (
+            <img src={photo} alt="" className="h-full w-full object-cover" />
+          ) : (
+            <span className="text-[13px] font-black leading-none text-white">
+              {railInitials(name)}
+            </span>
+          )}
+        </span>
+        {online ? (
+          <span
+            className="pointer-events-none absolute bottom-0 end-0 z-10 flex h-3 w-3 items-center justify-center"
+            role="status"
+            aria-label={t("categoryBrowse.online")}
+          >
+            <span className="absolute -inset-1 rounded-full bg-emerald-400/35 blur-[3px]" />
+            <span className="absolute inset-[-2px] animate-ping rounded-full bg-emerald-400/45 motion-reduce:animate-none" />
+            <span className="relative h-2.5 w-2.5 rounded-full border-[1.5px] border-white bg-emerald-500 shadow-[0_0_8px_2px_rgba(16,185,129,0.85)] dark:border-zinc-950" />
           </span>
-        )}
+        ) : null}
       </span>
       <span className="line-clamp-2 w-full text-center text-[10px] font-semibold leading-tight text-zinc-800 dark:text-zinc-100">
         {displayName}
@@ -620,6 +729,7 @@ export default function HelpersPage() {
   const { t } = useTranslation();
   const { user, profile } = useAuth();
   const { addToast } = useToast();
+  const [signupOpen, setSignupOpen] = useState(false);
   const mapsApiKey = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "").trim();
   const { isLoaded, loadError } = useJsApiLoader({
     googleMapsApiKey: mapsApiKey,
@@ -735,7 +845,16 @@ export default function HelpersPage() {
   const clearCategoryFilters = useCallback(() => {
     setSelectedCategories(new Set());
     setSelectedOtherSubs(new Set());
-  }, []);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("category");
+        next.delete("sub");
+        return next;
+      },
+      { replace: true },
+    );
+  }, [setSearchParams]);
 
   const replaceCategoryFilters = useCallback(
     (categories: ServiceCategoryId[], otherSubs: string[]) => {
@@ -795,7 +914,11 @@ export default function HelpersPage() {
     async (favoriteUserId: string, e: React.MouseEvent) => {
       e.preventDefault();
       e.stopPropagation();
-      if (!user?.id || favoriteUserId === user.id) return;
+      if (!user?.id) {
+        setSignupOpen(true);
+        return;
+      }
+      if (favoriteUserId === user.id) return;
       setFavoriteBusyId(favoriteUserId);
       try {
         if (favoriteIds.has(favoriteUserId)) {
@@ -891,28 +1014,41 @@ export default function HelpersPage() {
           geocode_matched_place: geocodeMatchedPlace,
         });
 
-        if (error) throw error;
-
-        let rows = data as HelperResult[];
+        let rows: HelperResult[];
+        if (error) {
+          if (!isRpcPermissionError(error)) throw error;
+          rows = await fetchPublicHelpersFallback({
+            searchLat,
+            searchLng,
+            radiusKm: rk,
+            nameQuery: nameQuery.trim() || searchQuery.trim(),
+          });
+        } else {
+          rows = (data ?? []) as HelperResult[];
+        }
         if (user?.id) rows = rows.filter((r) => r.id !== user.id);
 
-        if (rows.length > 0) {
+        if (!error && rows.length > 0) {
           const { data: categoryRows } = await supabase
             .from("profiles")
-            .select("id, categories")
+            .select("id, categories, availability")
             .in(
               "id",
               rows.map((row) => row.id),
             );
-          const categoriesById = new Map(
+          const profileExtrasById = new Map(
             (categoryRows ?? []).map((row) => [
               row.id as string,
-              (row.categories as string[] | null) ?? [],
+              {
+                categories: (row.categories as string[] | null) ?? [],
+                availability: row.availability ?? null,
+              },
             ]),
           );
           rows = rows.map((row) => ({
             ...row,
-            categories: categoriesById.get(row.id) ?? [],
+            categories: profileExtrasById.get(row.id)?.categories ?? [],
+            availability: profileExtrasById.get(row.id)?.availability ?? null,
           }));
         }
 
@@ -1011,6 +1147,23 @@ export default function HelpersPage() {
       addToast,
     ],
   );
+
+  const locationFilterLabel = citySearchValue.trim();
+  const radiusFilterLabel =
+    radiusKm < RADIUS_MAX ? `${Math.round(radiusKm)} km` : null;
+  const clearShownFilters = useCallback(() => {
+    clearCategoryFilters();
+    const hasLocation =
+      citySearchValue.trim().length > 0 || radiusKm < RADIUS_MAX;
+    if (!hasLocation) return;
+    gpsLockRef.current = false;
+    setCitySearchValue("");
+    setGeocodeMatchedPlace(false);
+    setRadiusKm(RADIUS_MAX);
+    const nextCenter = profileCenterSnapshotRef.current ?? DEFAULT_CENTER;
+    setCenter(nextCenter);
+    void runSearch({ radiusKm: RADIUS_MAX, searchCenter: nextCenter });
+  }, [citySearchValue, clearCategoryFilters, radiusKm, runSearch]);
 
   const focusHelperIdFromUrl = (
     searchParams.get(HELPERS_FOCUS_HELPER_QUERY) ?? ""
@@ -1111,9 +1264,7 @@ export default function HelpersPage() {
       q ? (h.full_name ?? "").toLowerCase().includes(q) : true,
     );
     if (quickFilter === "available") {
-      list = list.filter((h) =>
-        isFreelancerInActive24hLiveWindow(h.freelancer_profiles),
-      );
+      list = list.filter((h) => isFreelancerInActive24hLiveWindow(h.freelancer_profiles));
     }
     if (quickFilter === "nearby") {
       list = list.filter((h) => helperIsNearbyForViewer(h, profile));
@@ -1133,10 +1284,8 @@ export default function HelpersPage() {
 
   const availableNowRail = useMemo(
     () =>
-      displayedHelpers.filter(
-        (h) =>
-          isFreelancerLiveWindowActive(h.freelancer_profiles) ||
-          h.is_available_for_jobs !== false,
+      displayedHelpers.filter((h) =>
+        isFreelancerInActive24hLiveWindow(h.freelancer_profiles),
       ),
     [displayedHelpers],
   );
@@ -1288,6 +1437,8 @@ export default function HelpersPage() {
   }, [hasSearched, runSearch]);
 
   const mobileSnapRef = useRef<HTMLDivElement | null>(null);
+  const pageScrollRef = useRef<HTMLDivElement | null>(null);
+  const [showJumpTop, setShowJumpTop] = useState(false);
   const [mobileSnapIndex, setMobileSnapIndex] = useState(0);
   const pendingRestoreScrollTopRef = useRef<number | null>(null);
   const restoringRef = useRef(false);
@@ -1558,10 +1709,29 @@ export default function HelpersPage() {
         liveHelpWeekCount={liveHelpWeekByHelperId[h.id]}
         onToggleFavorite={toggleFavorite}
         onOpenProfile={(id) => navigate(`/profile/${id}`)}
+        onRequireAccount={() => setSignupOpen(true)}
         variant="browse"
       />
     );
   };
+
+  const viewerLocation = useMemo<ViewerLocation | null>(() => {
+    if (!profile) return null;
+    return {
+      city: profile.city ?? null,
+      lat: profile.location_lat ?? null,
+      lng: profile.location_lng ?? null,
+    };
+  }, [profile]);
+
+  const renderAvailableOffers = () => (
+    <DiscoverHomeOffersForYou
+      viewerLocation={viewerLocation}
+      showSortButton={false}
+      layout="grid"
+      listingSort="newest"
+    />
+  );
 
   const favoriteRail = useMemo(() => {
     const byId = new Map<
@@ -1582,8 +1752,32 @@ export default function HelpersPage() {
     return [...byId.values()];
   }, [favoriteProfiles, favoriteIds, helpersMatchingCategories]);
 
+  useEffect(() => {
+    const page = pageScrollRef.current;
+    const mobile = mobileSnapRef.current;
+    const onScroll = () => {
+      const moved =
+        (page?.scrollTop ?? 0) > 280 || (mobile?.scrollTop ?? 0) > 280;
+      setShowJumpTop(moved);
+    };
+    onScroll();
+    page?.addEventListener("scroll", onScroll, { passive: true });
+    mobile?.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      page?.removeEventListener("scroll", onScroll);
+      mobile?.removeEventListener("scroll", onScroll);
+    };
+  }, [displayedHelpers.length, hasSearched, loadingFetch]);
+
+  const jumpToTop = () => {
+    pageScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+    mobileSnapRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+    setMobileSnapIndex(0);
+  };
+
   return (
     <div
+      ref={pageScrollRef}
       data-find-helpers-page=""
       data-find-helpers-cards-view=""
       className={cn(
@@ -1591,6 +1785,7 @@ export default function HelpersPage() {
         "max-md:h-[100dvh] max-md:overflow-hidden max-md:pb-0 md:pb-8",
       )}
     >
+      {availableNowRail.length > 0 ? (
       <aside
         className="fixed end-3 top-20 bottom-4 z-[220] hidden w-[6.5rem] flex-col items-center justify-center md:flex"
         aria-label={t("findHelpersPage.sideRail", {
@@ -1598,6 +1793,7 @@ export default function HelpersPage() {
         })}
       >
         <div className="flex max-h-full w-full flex-col items-center gap-4 overflow-y-auto rounded-[28px] bg-white/95 px-2 py-3 shadow-lg ring-1 ring-black/5 dark:bg-zinc-900/95 dark:ring-white/10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {availableNowRail.length > 0 ? (
           <div className="flex flex-col items-center gap-2">
             <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">
               {t("common.now")}
@@ -1610,10 +1806,12 @@ export default function HelpersPage() {
                     seed={h.id}
                     label={t("common.now")}
                     ringClass="ring-emerald-500"
+                    online
                     onClick={() => onProfileOpen(h.id)}
                   />
             ))}
           </div>
+          ) : null}
           <div className="flex flex-col items-center gap-2">
             <p className="text-[10px] font-bold uppercase tracking-wide text-orange-600 dark:text-orange-400">
               {t("common.saved")}
@@ -1626,16 +1824,21 @@ export default function HelpersPage() {
                     seed={person.id}
                     label={t("common.saved")}
                     ringClass="ring-orange-500"
+                    online={isFreelancerInActive24hLiveWindow(
+                      helpersMatchingCategories.find((h) => h.id === person.id)?.freelancer_profiles,
+                    )}
                     onClick={() => onProfileOpen(person.id)}
                   />
             ))}
           </div>
         </div>
       </aside>
+      ) : null}
       <div
         className={cn(
           "app-desktop-shell max-md:!px-0",
-          "max-md:h-full max-md:space-y-0 max-md:pt-0 md:space-y-0 md:pt-0 md:pe-32",
+          "max-md:h-full max-md:space-y-0 max-md:pt-0 md:space-y-0 md:pt-0",
+          availableNowRail.length > 0 && "md:pe-32",
         )}
       >
         <div
@@ -1661,7 +1864,14 @@ export default function HelpersPage() {
             onFilterMenuOpenChange={setFilterMenuOpen}
             panel={mobilePanel}
             onPanelChange={setMobilePanel}
+            locationLabel={locationFilterLabel}
+            radiusLabel={radiusFilterLabel}
+            onClearFilters={clearShownFilters}
             onBack={() => {
+              if (!user) {
+                navigate("/searchpage");
+                return;
+              }
               if (typeof window !== "undefined" && window.history.length > 1) {
                 navigate(-1);
               } else {
@@ -1746,12 +1956,16 @@ export default function HelpersPage() {
             }
           />
           {(!hasSearched || loadingFetch) && displayedHelpers.length === 0 ? (
-            <div className="flex min-h-0 flex-1 items-stretch px-3 pt-2 md:hidden">
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pt-2 md:hidden">
               <HelperBrowseCardSkeleton />
+              <div className="pb-6 pt-6">{renderAvailableOffers()}</div>
             </div>
           ) : displayedHelpers.length === 0 && hasSearched ? (
-            <div className="flex min-h-0 flex-1 items-center justify-center px-5 text-center text-sm font-medium text-zinc-400 md:hidden">
-              {t("findHelpersPage.noMatch")}
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:hidden">
+              <div className="flex items-center justify-center px-5 py-10 text-center text-sm font-medium text-zinc-400">
+                {t("findHelpersPage.noMatch")}
+              </div>
+              <div className="px-3 pb-6">{renderAvailableOffers()}</div>
             </div>
           ) : (
             <div
@@ -1774,6 +1988,11 @@ export default function HelpersPage() {
                   <div className="h-full w-full min-h-0">{renderBrowseCard(h)}</div>
                 </div>
               ))}
+              <div className="flex h-full w-full shrink-0 snap-start snap-always flex-col overflow-hidden pt-2">
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 pb-6">
+                  {renderAvailableOffers()}
+                </div>
+              </div>
             </div>
           )}
 
@@ -1807,9 +2026,31 @@ export default function HelpersPage() {
                 ))}
               </div>
             )}
+            <div className="mt-8 border-t border-zinc-200/75 px-[14px] pt-8 dark:border-zinc-800">
+              {renderAvailableOffers()}
+            </div>
           </div>
         </div>
       </div>
+      <LandingSignupDialog
+        open={signupOpen}
+        onOpenChange={setSignupOpen}
+        idPrefix="find-helpers-"
+      />
+      {showJumpTop ? (
+        <button
+          type="button"
+          onClick={jumpToTop}
+          className={cn(
+            "fixed bottom-24 end-4 z-[230] inline-flex h-11 items-center gap-1.5 rounded-full bg-zinc-950 px-4 text-sm font-bold text-white shadow-[0_10px_24px_rgba(15,23,42,0.28)] transition hover:-translate-y-0.5 active:scale-[0.98] md:bottom-6 dark:bg-white dark:text-zinc-950",
+            availableNowRail.length > 0 ? "md:end-36" : "md:end-6",
+          )}
+          aria-label="Back to top"
+        >
+          <ArrowUp className="h-4 w-4" strokeWidth={2.5} aria-hidden />
+          Top
+        </button>
+      ) : null}
     </div>
   );
 }

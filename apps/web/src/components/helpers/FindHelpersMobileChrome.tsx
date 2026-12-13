@@ -69,6 +69,11 @@ type FindHelpersMobileChromeProps = {
   onPanelChange: (panel: FindHelpersMobilePanel) => void;
   onBack: () => void;
   locationPanel: ReactNode;
+  /** City the visitor picked in the location filter. Empty when that filter is off. */
+  locationLabel?: string | null;
+  /** Radius label when the search radius is tighter than the default. */
+  radiusLabel?: string | null;
+  onClearFilters?: () => void;
 };
 
 const QUICK_FILTERS: FindHelpersQuickFilter[] = [
@@ -97,6 +102,9 @@ export function FindHelpersMobileChrome({
   onPanelChange,
   onBack,
   locationPanel,
+  locationLabel = null,
+  radiusLabel = null,
+  onClearFilters,
 }: FindHelpersMobileChromeProps) {
   const { t } = useTranslation();
   const { profile } = useAuth();
@@ -139,6 +147,29 @@ export function FindHelpersMobileChrome({
   useEffect(() => {
     if (searchOpen) searchRef.current?.focus();
   }, [searchOpen]);
+
+  const activeFilters: { key: string; label: string }[] = [];
+  for (const id of selectedCategories) {
+    if (id === "other_help" && selectedOtherSubs.size > 0) continue;
+    const cat = SERVICE_CATEGORIES.find((item) => item.id === id);
+    activeFilters.push({
+      key: id,
+      label: t(`feed.categories.${id}`, { defaultValue: cat?.label ?? id }),
+    });
+  }
+  for (const id of selectedOtherSubs) {
+    const sub = OTHER_HELP_SUBCATEGORIES.find((item) => item.id === id);
+    activeFilters.push({
+      key: id,
+      label: t(`otherHelpSubcategories.${id}`, { defaultValue: sub?.label ?? id }),
+    });
+  }
+  if (locationLabel?.trim()) {
+    activeFilters.push({ key: "location", label: locationLabel.trim() });
+  }
+  if (radiusLabel?.trim()) {
+    activeFilters.push({ key: "radius", label: radiusLabel.trim() });
+  }
 
   return (
     <>
@@ -209,6 +240,25 @@ export function FindHelpersMobileChrome({
                   </div>
                 ) : null}
               </div>
+              {activeFilters.length > 0 ? (
+                <div className="flex min-w-0 max-w-[9.5rem] items-center gap-1 overflow-x-auto sm:max-w-[16rem] md:max-w-[28rem] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+                  {activeFilters.map((filter) => (
+                    <span
+                      key={filter.key}
+                      className="inline-flex h-8 shrink-0 items-center rounded-full bg-orange-50 px-2.5 text-[12px] font-bold text-orange-800 dark:bg-orange-500/15 dark:text-orange-200"
+                    >
+                      {filter.label}
+                    </span>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={onClearFilters}
+                    className="inline-flex h-8 shrink-0 items-center rounded-full px-2 text-[12px] font-bold text-orange-600 hover:bg-orange-50 dark:text-orange-300 dark:hover:bg-orange-500/10"
+                  >
+                    {t("findHelpersPage.clear")}
+                  </button>
+                </div>
+              ) : null}
               <button
                 type="button"
                 aria-label={

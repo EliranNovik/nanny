@@ -51,7 +51,6 @@ function popupDelayMs(): number {
 }
 
 export function LandingSignupPopup() {
-  const { t } = useTranslation();
   const { user, profile, loading } = useAuth();
   const [open, setOpen] = useState(false);
 
@@ -84,16 +83,36 @@ export function LandingSignupPopup() {
   if (user || profile) return null;
 
   return (
-    <Dialog
+    <LandingSignupDialog
       open={open}
+      idPrefix="landing-popup-"
       onOpenChange={(next) => {
         setOpen(next);
         if (!next) markDismissed();
       }}
-    >
+    />
+  );
+}
+
+/** Same register dialog as the landing page, opened on demand. */
+export function LandingSignupDialog({
+  open,
+  onOpenChange,
+  idPrefix = "signup-dialog-",
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  idPrefix?: string;
+}) {
+  const { t } = useTranslation();
+  const { user, profile } = useAuth();
+  if (user || profile) return null;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        overlayClassName="bg-zinc-950/45 backdrop-blur-[3px]"
-        className="flex max-h-[min(92dvh,50rem)] w-[min(26.5rem,calc(100vw-1.25rem))] max-w-none flex-col gap-0 overflow-y-auto overflow-x-hidden rounded-[1.85rem] border-0 bg-white p-0 shadow-[0_32px_80px_-24px_rgba(24,24,27,0.55)]"
+        overlayClassName="z-[240] bg-zinc-950/45 backdrop-blur-[3px]"
+        className="z-[240] flex max-h-[min(92dvh,50rem)] w-[min(26.5rem,calc(100vw-1.25rem))] max-w-none flex-col gap-0 overflow-y-auto overflow-x-hidden rounded-[1.85rem] border-0 bg-white p-0 shadow-[0_32px_80px_-24px_rgba(24,24,27,0.55)]"
       >
         <div className="relative shrink-0 bg-[#efe8dc]">
           <img
@@ -128,7 +147,7 @@ export function LandingSignupPopup() {
             embedded
             hideAppPreview
             flush
-            idPrefix="landing-popup-"
+            idPrefix={idPrefix}
           />
         </div>
       </DialogContent>

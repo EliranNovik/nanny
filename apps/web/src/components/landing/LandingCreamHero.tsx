@@ -3,7 +3,9 @@ import { useTranslation } from "react-i18next";
 import { ArrowUpRight } from "lucide-react";
 import { BRAND_LOGO_SRC } from "@/lib/brandLogo";
 import { cn } from "@/lib/utils";
+import { LandingCategorySearchButton } from "@/components/landing/LandingCategorySearchButton";
 import { LandingSignupAppPreview } from "@/components/landing/LandingSignupAppPreview";
+import { UserSearch } from "@/components/UserSearch";
 import OnboardingPage from "@/pages/OnboardingPage";
 
 export const LANDING_CREAM_BG = "bg-[#FAF6EF] dark:bg-[#09090b]";
@@ -180,7 +182,7 @@ export function LandingCreamHero({ onFindHelp, onOfferHelp, ctaRef, className, s
       : { className: "opacity-0", style: undefined };
 
   return (
-    <div className={cn("relative overflow-hidden", LANDING_CREAM_BG, className)}>
+    <div className={cn("relative overflow-visible", LANDING_CREAM_BG, className)}>
       <div
         className="pointer-events-none absolute inset-0 overflow-hidden [mask-image:radial-gradient(ellipse_85%_80%_at_50%_45%,black_40%,transparent_100%)]"
         aria-hidden
@@ -219,6 +221,17 @@ export function LandingCreamHero({ onFindHelp, onOfferHelp, ctaRef, className, s
             <p className="mt-3 max-w-md text-base font-medium leading-snug text-zinc-600 sm:mt-4 sm:text-lg md:text-[clamp(1.05rem,1.25vw,1.45rem)]">
               {t("landing.creamHero.subtitle")}
             </p>
+
+            <div className="pointer-events-auto relative z-30 mt-5 w-full max-w-xl">
+              <UserSearch
+                size="lg"
+                activatePath="/searchpage"
+                placeholder={t("discoverHome.searchPlaceholder")}
+                className="mx-0 w-full max-w-none"
+                inputClassName="bg-white shadow-[0_10px_28px_-18px_rgba(24,24,27,0.4)] focus:bg-white dark:bg-white dark:text-zinc-900 dark:placeholder:text-zinc-400 dark:focus:bg-white"
+                endSlot={<LandingCategorySearchButton />}
+              />
+            </div>
 
             <div
               ref={ctaRef}

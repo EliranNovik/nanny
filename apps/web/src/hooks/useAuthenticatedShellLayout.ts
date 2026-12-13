@@ -34,6 +34,7 @@ export function useAuthenticatedShellLayout({
     pathname.startsWith("/open-requests/") ||
     /^\/requests\/[^/]+\/?$/.test(pathname);
   const isCategoryBrowse = pathname.startsWith("/browse/");
+  const isSearchPage = pathname === "/searchpage" || pathname.startsWith("/searchpage/");
   const isLiveRequest =
     /^\/client\/jobs\/[^/]+\/(live|confirmed)\/?$/.test(pathname) ||
     /^\/requests\/[^/]+\/live\/?$/.test(pathname) ||
@@ -56,6 +57,7 @@ export function useAuthenticatedShellLayout({
       isProfileSettings ||
       isIsolatedPostDetail ||
       isCategoryBrowse ||
+      isSearchPage ||
       isLiveRequest ||
       (isFeed && (!effectiveFeedPanelOpen || isLandscape)) ||
       (isProfile && (isLandscape || !effectiveProfilePanelOpen)) ||
@@ -73,6 +75,7 @@ export function useAuthenticatedShellLayout({
     isFindHelpers ||
     isIsolatedPostDetail ||
     isCategoryBrowse ||
+    isSearchPage ||
     isLiveRequest ||
     isPublicProfile ||
     isProfileSettings;

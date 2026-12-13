@@ -9,36 +9,23 @@ import { cn } from "@/lib/utils";
 import { avatarUrl } from "@/lib/imageTransform";
 import { initialsGradient } from "@/components/ui/avatar";
 import { personInitials } from "@/lib/personInitials";
+import {
+  availabilityStatus,
+  availabilityTodayIndex,
+  hasAnyAvailableDay,
+  parseAvailability,
+  summarizeSchedule,
+  type ProfileAvailability,
+} from "@/lib/availability";
 
-export type PublicAvailabilityDay = {
-  day: string;
-  on: boolean;
-  start: string;
-  end: string;
-};
-
-export type PublicAvailability = {
-  timezone?: string;
-  weeklySchedule?: PublicAvailabilityDay[];
-  flexible?: boolean;
-  minimumNoticeHours?: number;
-};
+export type PublicAvailability = ProfileAvailability;
+export type PublicAvailabilityDay = ProfileAvailability["weeklySchedule"][number];
 
 export type PublicRate = {
   hourly_rate_min: number | null;
   hourly_rate_max: number | null;
   show_rates: boolean | null;
 };
-
-const DAYS = [
-  "Sunday",
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-];
 
 function useDarkMode() {
   const [dark, setDark] = useState(() =>
@@ -248,31 +235,19 @@ export function MemberSinceBadge({
   );
 }
 
-function dayTimeInZone(timezone: string) {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: timezone,
-    weekday: "long",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(new Date());
-  const value = (type: Intl.DateTimeFormatPartTypes) =>
-    parts.find((part) => part.type === type)?.value ?? "";
-  return {
-    day: value("weekday"),
-    minutes: Number(value("hour")) * 60 + Number(value("minute")),
-  };
-}
-
-function timeMinutes(value: string) {
-  const [hour, minute] = value.split(":").map(Number);
-  return hour * 60 + minute;
+function weekdayLabel(index: number, language: string, weekday: "short" | "long") {
+  return new Intl.DateTimeFormat(language, { weekday }).format(
+    new Date(2023, 0, 1 + index),
+  );
 }
 
 export function AvailabilityCard({
-  value,
+  value: raw,
+  compact = false,
 }: {
-  value: PublicAvailability | null;
+  value: unknown;
+  /** Smaller box for a profile card. Same hours and status as the public profile. */
+  compact?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const [expanded, setExpanded] = useState(false);
@@ -282,91 +257,44 @@ export function AvailabilityCard({
     return () => window.clearInterval(timer);
   }, []);
 
-  const schedule = DAYS.map(
-    (day) =>
-      value?.weeklySchedule?.find((entry) => entry.day === day) ?? {
-        day,
-        on: false,
-        start: "09:00",
-        end: "17:00",
-      },
-  );
-  if (!value || (!value.flexible && !schedule.some((day) => day.on))) return null;
-  const timezone = value.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
-  let zoned: { day: string; minutes: number };
-  try {
-    zoned = dayTimeInZone(timezone);
-  } catch {
-    zoned = dayTimeInZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
-  }
-  const todayIndex = DAYS.indexOf(zoned.day);
-  const today = schedule[todayIndex];
-  const open =
-    today?.on &&
-    zoned.minutes >= timeMinutes(today.start) &&
-    zoned.minutes < timeMinutes(today.end);
-  let status = "";
+  const value = parseAvailability(raw);
+  if (!value || (!hasAnyAvailableDay(value) && !value.flexible)) return null;
+  const schedule = value.weeklySchedule;
+  const todayIndex = availabilityTodayIndex(value);
+  const statusResult = availabilityStatus(value);
+  let status = t("publicProfileFeatures.noHours");
   let statusTone = "bg-gray-400";
-  if (open) {
-    status = t("publicProfileFeatures.availableNowUntil", { time: today.end });
+  if (statusResult.kind === "open") {
+    status = t("publicProfileFeatures.availableNowUntil", { time: statusResult.end });
     statusTone = "bg-emerald-500";
-  } else {
-    let next: { offset: number; row: PublicAvailabilityDay } | null = null;
-    for (let offset = 0; offset < 7; offset += 1) {
-      const row = schedule[(todayIndex + offset) % 7];
-      if (!row.on) continue;
-      if (offset === 0 && timeMinutes(row.start) <= zoned.minutes) continue;
-      next = { offset, row };
-      break;
-    }
-    if (next) {
-      const when =
-        next.offset === 0
-          ? t("publicProfileFeatures.today")
-          : next.offset === 1
-            ? t("publicProfileFeatures.tomorrow")
-            : new Intl.DateTimeFormat(i18n.language, { weekday: "short" }).format(
-                new Date(2023, 0, 1 + DAYS.indexOf(next.row.day)),
-              );
-      status = t("publicProfileFeatures.availableAt", {
-        when,
-        time: next.row.start,
-      });
-      statusTone = "bg-amber-500";
-    } else {
-      status = value.flexible
-        ? t("publicProfileFeatures.byArrangement")
-        : t("publicProfileFeatures.noHours");
-    }
+  } else if (statusResult.kind === "next") {
+    const when =
+      statusResult.offset === 0
+        ? t("publicProfileFeatures.today")
+        : statusResult.offset === 1
+          ? t("publicProfileFeatures.tomorrow")
+          : weekdayLabel(schedule.findIndex((row) => row.day === statusResult.day), i18n.language, "short");
+    status = t("publicProfileFeatures.availableAt", {
+      when,
+      time: statusResult.start,
+    });
+    statusTone = "bg-amber-500";
+  } else if (statusResult.kind === "arrangement") {
+    status = t("publicProfileFeatures.byArrangement");
   }
-
-  const groups: string[] = [];
-  let start = 0;
-  while (start < schedule.length) {
-    if (!schedule[start].on) {
-      start += 1;
-      continue;
-    }
-    let end = start;
-    while (
-      end + 1 < schedule.length &&
-      schedule[end + 1].on &&
-      schedule[end + 1].start === schedule[start].start &&
-      schedule[end + 1].end === schedule[start].end
-    ) {
-      end += 1;
-    }
-    const dayLabel = (index: number) =>
-      new Intl.DateTimeFormat(i18n.language, { weekday: "short" }).format(
-        new Date(2023, 0, 1 + index),
-      );
-    groups.push(
-      `${dayLabel(start)}${end > start ? ` – ${dayLabel(end)}` : ""} ${schedule[start].start}–${schedule[start].end}`,
-    );
-    start = end + 1;
-  }
-
+  const groups = summarizeSchedule(value, (index) =>
+    weekdayLabel(index, i18n.language, "short"),
+  );
+  const timezone = value.timezone;
   const visitorTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (compact) {
+    return (
+      <p className="mt-2 flex min-w-0 items-center gap-1.5 text-[13px] font-semibold text-zinc-800 dark:text-zinc-100">
+        <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", statusTone)} aria-hidden />
+        <span className="min-w-0 truncate">{status}</span>
+      </p>
+    );
+  }
   return (
     <section className="rounded-[20px] bg-white p-4 shadow-[0_4px_12px_rgba(15,23,42,0.07)] dark:bg-[#1C1C1E] dark:shadow-none">
       <button
@@ -403,11 +331,7 @@ export function AvailabilityCard({
                 index === todayIndex && "font-bold",
               )}
             >
-              <span>
-                {new Intl.DateTimeFormat(i18n.language, {
-                  weekday: "long",
-                }).format(new Date(2023, 0, 1 + index))}
-              </span>
+              <span>{weekdayLabel(index, i18n.language, "long")}</span>
               <span className="text-muted-foreground">
                 {row.on
                   ? `${row.start}–${row.end}`

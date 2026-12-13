@@ -69,7 +69,7 @@ function HomeListingCardSkeleton({
   return (
     <div
       className={cn(
-        "flex overflow-hidden rounded-[20px] bg-white shadow-[0_5px_20px_rgba(15,23,42,0.08)] dark:bg-[#1d1f21] dark:shadow-none",
+        "flex overflow-hidden rounded-[20px] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.06),0_12px_28px_-8px_rgba(15,23,42,0.18)] dark:bg-[#1d1f21] dark:shadow-none",
         stacked
           ? "h-auto w-[18.5rem] shrink-0 snap-start flex-col sm:w-[20rem] md:w-[22rem] lg:w-[24rem]"
           : categoryRow
@@ -245,7 +245,7 @@ function DiscoverNearbyOfferCard({
             : "!h-auto !flex-col !gap-0 !pe-0 w-[19rem] shrink-0 snap-start md:w-[calc((100%-3rem)/4)] lg:w-[calc((100%-3rem)/4)]"),
         isLanding
           ? "bg-white shadow-[0_12px_32px_-18px_rgba(24,24,27,0.28)] outline-none transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_18px_40px_-20px_rgba(24,24,27,0.35)] active:opacity-90 dark:bg-[#1d1f21] dark:shadow-none"
-          : "bg-white shadow-[0_5px_20px_rgba(15,23,42,0.08)] outline-none transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_26px_rgba(15,23,42,0.12)] active:opacity-80 dark:bg-[#1d1f21] dark:shadow-none",
+          : "bg-white shadow-[0_1px_2px_rgba(15,23,42,0.06),0_12px_28px_-8px_rgba(15,23,42,0.18)] outline-none transition-all hover:-translate-y-0.5 hover:shadow-[0_2px_6px_rgba(15,23,42,0.07),0_18px_40px_-8px_rgba(15,23,42,0.22)] active:opacity-80 dark:bg-[#1d1f21] dark:shadow-none",
         "focus-visible:ring-2 focus-visible:ring-orange-500/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
       )}
     >

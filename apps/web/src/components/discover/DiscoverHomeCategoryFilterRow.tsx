@@ -82,6 +82,8 @@ type Props = {
   className?: string;
   /** Kept for callers; both layouts render badge boxes. */
   layout?: "circles" | "pills";
+  /** Other-help badges start collapsed when false. */
+  defaultMoreOpen?: boolean;
 };
 
 export function DiscoverHomeCategoryFilterRow({
@@ -93,10 +95,11 @@ export function DiscoverHomeCategoryFilterRow({
   afterMore,
   placement = "row",
   className,
+  defaultMoreOpen = true,
 }: Props) {
   const { t } = useTranslation();
   const filterAccent = accentFor(variant);
-  const [moreOpen, setMoreOpen] = useState(true);
+  const [moreOpen, setMoreOpen] = useState(defaultMoreOpen);
 
   useEffect(() => {
     if (otherSubFilter) setMoreOpen(true);
@@ -209,7 +212,7 @@ export function DiscoverHomeCategoryFilterRow({
             selected === "other_help" && otherSubFilter === sub.id,
             () => selectSub(sub.id),
             <CategoryBadgeBox categoryId={sub.id} />,
-            "md:hidden",
+            moreOpen ? "md:hidden" : "hidden",
           ),
         )}
         {afterMore ? (
@@ -219,7 +222,8 @@ export function DiscoverHomeCategoryFilterRow({
               aria-expanded={moreOpen}
               onClick={() => setMoreOpen((open) => !open)}
               className={cn(
-                "hidden w-[4rem] shrink-0 flex-col items-center gap-1 transition-transform active:scale-95 sm:w-[4.35rem] md:flex md:w-[4.6rem]",
+                moreOpen ? "hidden md:flex" : "flex",
+                "w-[4rem] shrink-0 flex-col items-center gap-1 transition-transform active:scale-95 sm:w-[4.35rem] md:w-[4.6rem]",
                 "focus-visible:outline-none focus-visible:rounded-full focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                 filterAccent.ring,
               )}
@@ -252,7 +256,8 @@ export function DiscoverHomeCategoryFilterRow({
             aria-expanded={moreOpen}
             onClick={() => setMoreOpen((open) => !open)}
             className={cn(
-              "hidden w-[4rem] shrink-0 flex-col items-center gap-1 transition-transform active:scale-95 sm:w-[4.35rem] md:flex md:w-[4.6rem]",
+              moreOpen ? "hidden md:flex" : "flex",
+              "w-[4rem] shrink-0 flex-col items-center gap-1 transition-transform active:scale-95 sm:w-[4.35rem] md:w-[4.6rem]",
               "focus-visible:outline-none focus-visible:rounded-full focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
               filterAccent.ring,
             )}

@@ -287,7 +287,7 @@ export function DiscoverHomeMyLiveHelpJobs({
               }}
               className={cn(
                 "flex w-full items-center gap-3 overflow-hidden rounded-[20px] p-0 pe-3 text-left",
-                "bg-white shadow-[0_5px_20px_rgba(15,23,42,0.08)] outline-none transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_26px_rgba(15,23,42,0.12)] active:opacity-80 dark:bg-[#1d1f21] dark:shadow-none",
+                "bg-white shadow-[0_1px_2px_rgba(15,23,42,0.06),0_12px_28px_-8px_rgba(15,23,42,0.18)] outline-none transition-all hover:-translate-y-0.5 hover:shadow-[0_2px_6px_rgba(15,23,42,0.07),0_18px_40px_-8px_rgba(15,23,42,0.22)] active:opacity-80 dark:bg-[#1d1f21] dark:shadow-none",
                 "focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                 ringClass,
               )}

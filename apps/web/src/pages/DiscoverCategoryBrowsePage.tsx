@@ -100,10 +100,10 @@ export default function DiscoverCategoryBrowsePage() {
     <PageFrame
       variant="fullBleed"
       frameName="isolated-feed-post"
-      className="flex min-h-0 flex-1 flex-col overflow-hidden bg-white dark:bg-[#101214] md:h-full"
+      className="flex min-h-0 flex-1 flex-col overflow-hidden bg-white dark:bg-[#09090b] md:h-full"
     >
-    <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-white dark:bg-[#101214] md:flex-row">
-    <main className="min-h-0 w-full flex-1 overflow-y-auto overscroll-y-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-white dark:bg-[#09090b] md:flex-row">
+    <main className="min-h-0 w-full flex-1 overflow-y-auto bg-white overscroll-y-contain [scrollbar-width:none] dark:bg-[#09090b] [&::-webkit-scrollbar]:hidden">
     <div className="flex min-h-full w-full flex-col px-4 pb-10 pt-4 md:px-5 md:pt-6">
       <div className="flex items-center gap-3">
         <img

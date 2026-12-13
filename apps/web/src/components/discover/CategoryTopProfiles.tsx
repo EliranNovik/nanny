@@ -43,7 +43,7 @@ function liveHelpTierFromCount(count: number | null): "medal" | "trophy" | "crow
 const OTHER_SUB_IDS = new Set(OTHER_HELP_SUBCATEGORIES.map((item) => item.id));
 
 const profileCardClass =
-  "flex w-[calc((100%-3rem)/4)] shrink-0 cursor-pointer snap-start flex-col self-stretch overflow-hidden rounded-[20px] bg-white text-left shadow-[0_5px_20px_rgba(15,23,42,0.08)] outline-none transition hover:-translate-y-0.5 hover:shadow-[0_8px_26px_rgba(15,23,42,0.12)] dark:bg-[#1d1f21] dark:shadow-none max-md:w-[17.5rem]";
+  "flex w-[calc((100%-3rem)/4)] shrink-0 cursor-pointer snap-start flex-col self-stretch overflow-hidden rounded-[20px] bg-white text-left shadow-[0_1px_2px_rgba(15,23,42,0.06),0_12px_28px_-8px_rgba(15,23,42,0.18)] outline-none transition hover:-translate-y-0.5 hover:shadow-[0_2px_6px_rgba(15,23,42,0.07),0_18px_40px_-8px_rgba(15,23,42,0.22)] dark:bg-[#1d1f21] dark:shadow-none max-md:w-[17.5rem]";
 
 function profileMatchesCategory(
   categories: string[],
@@ -205,7 +205,7 @@ export function CategoryTopProfiles({
       {isLoading ? (
         <div className="flex gap-4 overflow-hidden">
           {Array.from({ length: 4 }, (_, index) => (
-            <div key={index} className="flex w-[calc((100%-3rem)/4)] shrink-0 flex-col overflow-hidden rounded-[20px] bg-white shadow-[0_5px_20px_rgba(15,23,42,0.08)] dark:bg-[#1d1f21] dark:shadow-none max-md:w-[17.5rem]">
+            <div key={index} className="flex w-[calc((100%-3rem)/4)] shrink-0 flex-col overflow-hidden rounded-[20px] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.06),0_12px_28px_-8px_rgba(15,23,42,0.18)] dark:bg-[#1d1f21] dark:shadow-none max-md:w-[17.5rem]">
               <div className="aspect-[4/3] w-full animate-pulse bg-zinc-200 dark:bg-zinc-800" />
               <div className="flex flex-col gap-2 px-3.5 py-3">
                 <div className="h-4 w-2/3 animate-pulse rounded bg-zinc-200 dark:bg-zinc-700" />

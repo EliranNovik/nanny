@@ -43,7 +43,7 @@ export type SmartResult = {
 };
 
 export function useSmartSearch(query: string) {
-  const { profile } = useAuth();
+  const { user, profile } = useAuth();
   const userRole = profile?.role as "client" | "freelancer" | undefined;
   const { recentItems, addRecent } = useRecentSearchStore();
   
@@ -69,7 +69,10 @@ export function useSmartSearch(query: string) {
     
     // 1. Idle state -> Return recents and role-based shortcuts
     if (!trimmed) {
-      const topSuggestions = suggestionsForRole(userRole).slice(0, 3).map(s => ({
+      const topSuggestions = suggestionsForRole(userRole)
+        .filter((item) => user || (item.id !== "inbox" && item.id !== "notifications"))
+        .slice(0, 3)
+        .map(s => ({
         id: s.id,
         kind: s.kind,
         title: s.title,
@@ -94,7 +97,9 @@ export function useSmartSearch(query: string) {
     const isPhoneQuery = /^[0-9+-\s]+$/.test(trimmed) && trimmed.length >= 3;
     
     // a. Static suggestions scores
-    const suggestionMatches = filterPageSuggestions(query, userRole).map(s => ({
+    const suggestionMatches = filterPageSuggestions(query, userRole)
+      .filter((item) => user || (item.id !== "inbox" && item.id !== "notifications"))
+      .map(s => ({
       id: s.id,
       kind: s.kind,
       title: s.title,
@@ -193,7 +198,7 @@ export function useSmartSearch(query: string) {
       return scoreB - scoreA;
     }).slice(0, 16);
 
-  }, [query, profilesForQuery, listingsForQuery, userRole, recentItems, nearMe.nearMe, nearMe.text]);
+  }, [query, profilesForQuery, listingsForQuery, user, userRole, recentItems, nearMe.nearMe, nearMe.text]);
 
   return { results, loading: profilesLoading || listingsLoading, addRecent };
 }

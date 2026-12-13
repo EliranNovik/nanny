@@ -15,6 +15,7 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import { writeDiscoverHomeIntent } from "@/lib/discoverHomeIntent";
 import { useSmartSearch, type SmartResult } from "@/hooks/useSmartSearch";
+import { SearchDropdownCategoryProfiles } from "@/components/discover/SearchDropdownCategoryProfiles";
 import { SearchResultItem } from "./SearchResultItem";
 
 interface UserSearchProps {
@@ -22,6 +23,8 @@ interface UserSearchProps {
   /** Minimal underline-style field (e.g. mobile header next to icon) — no filled rounded box */
   variant?: "default" | "inline";
   autoFocus?: boolean;
+  /** When focusing on mount, leave the results panel closed. */
+  openOnAutoFocus?: boolean;
   onResultSelect?: () => void;
   inputClassName?: string;
   size?: "default" | "lg";
@@ -32,6 +35,14 @@ interface UserSearchProps {
   endSlot?: ReactNode;
   /** Marks this field for the first-run page guide. */
   guideId?: string;
+  /** Clicking or focusing the field opens this path instead of the results panel. */
+  activatePath?: string;
+  /** Fired as the typed query changes. */
+  onQueryChange?: (query: string) => void;
+  /** Keep the field, and do not open the results panel. */
+  hideResults?: boolean;
+  /** Under the usual results, show helper cards for a category named in the query. */
+  categoryProfiles?: boolean;
 }
 
 export function UserSearch({
@@ -39,12 +50,17 @@ export function UserSearch({
   inputClassName,
   variant = "default",
   autoFocus = false,
+  openOnAutoFocus = true,
   onResultSelect,
   size = "default",
   placeholder = "Search anything...",
   resultsBeside = false,
   endSlot,
   guideId,
+  activatePath,
+  onQueryChange,
+  hideResults = false,
+  categoryProfiles = false,
 }: UserSearchProps) {
   const isLarge = size === "lg";
   const { t } = useTranslation();
@@ -54,8 +70,34 @@ export function UserSearch({
   const navigate = useNavigate();
   const searchRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const suppressOpenOnFocus = useRef(false);
+  const resultsPanelRef = useRef<HTMLDivElement>(null);
 
   const { results, loading, addRecent } = useSmartSearch(query);
+  const showPanel = isOpen;
+  const hasQuery = query.trim().length > 0;
+
+  useEffect(() => {
+    const panel = resultsPanelRef.current;
+    if (!panel) return;
+    const stopPageScroll = (event: WheelEvent) => {
+      const scroller = panel.querySelector<HTMLElement>("[data-search-results-scroll]");
+      const target = event.target;
+      const list =
+        scroller && target instanceof Node && scroller.contains(target) ? scroller : null;
+      if (!list) {
+        event.preventDefault();
+        return;
+      }
+      const atTop = list.scrollTop <= 0;
+      const atBottom = list.scrollTop + list.clientHeight >= list.scrollHeight - 1;
+      if ((event.deltaY < 0 && atTop) || (event.deltaY > 0 && atBottom)) {
+        event.preventDefault();
+      }
+    };
+    panel.addEventListener("wheel", stopPageScroll, { passive: false });
+    return () => panel.removeEventListener("wheel", stopPageScroll);
+  }, [showPanel, hideResults, activatePath, hasQuery, results.length]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -72,9 +114,12 @@ export function UserSearch({
 
   useEffect(() => {
     if (!autoFocus) return;
-    const t = setTimeout(() => inputRef.current?.focus(), 30);
+    const t = setTimeout(() => {
+      if (!openOnAutoFocus) suppressOpenOnFocus.current = true;
+      inputRef.current?.focus();
+    }, 30);
     return () => clearTimeout(t);
-  }, [autoFocus]);
+  }, [autoFocus, openOnAutoFocus]);
 
   const isInline = variant === "inline";
 
@@ -101,8 +146,6 @@ export function UserSearch({
     }
   };
 
-  const showPanel = isOpen; // Show even when empty for "Recents"
-  const hasQuery = query.trim().length > 0;
 
   const goShortcut = (to: string, intent?: "hire" | "work") => {
     if (intent) writeDiscoverHomeIntent(intent);
@@ -176,10 +219,26 @@ export function UserSearch({
           type="text"
           value={query}
           onChange={(e) => {
-            setQuery(e.target.value);
-            setIsOpen(true);
+            const next = e.target.value;
+            setQuery(next);
+            onQueryChange?.(next);
+            if (!hideResults && !activatePath) setIsOpen(true);
           }}
-          onFocus={() => setIsOpen(true)}
+          onClick={() => {
+            if (activatePath) navigate(activatePath);
+          }}
+          onFocus={() => {
+            if (activatePath) {
+              navigate(activatePath);
+              return;
+            }
+            if (suppressOpenOnFocus.current) {
+              suppressOpenOnFocus.current = false;
+              return;
+            }
+            if (!hideResults) setIsOpen(true);
+          }}
+          readOnly={Boolean(activatePath)}
           placeholder={placeholder}
           autoComplete="off"
           className={cn(
@@ -189,7 +248,8 @@ export function UserSearch({
               : isInline
               ? "h-9 border-0 border-b-2 border-slate-400/45 bg-transparent py-1 pl-8 text-slate-900 focus:border-orange-500 dark:border-white/35 dark:text-white dark:focus:border-orange-400"
               : "h-11 rounded-2xl border-0 bg-zinc-100 pl-10 shadow-none text-zinc-900 placeholder:text-zinc-500 focus:bg-zinc-50 dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder:text-zinc-400 dark:focus:bg-zinc-700",
-            endSlot ? (isLarge ? "pr-16" : "pr-14") : isLarge ? "pr-12" : "pr-10",
+            endSlot ? (isLarge ? "pr-[5.75rem]" : "pr-14") : isLarge ? "pr-12" : "pr-10",
+            activatePath && "cursor-pointer",
             inputClassName,
           )}
         />
@@ -207,24 +267,36 @@ export function UserSearch({
                 <X className="h-3.5 w-3.5 text-slate-400" />
               </button>
             ) : null}
-            {endSlot}
+            {endSlot ? (
+              <div
+                className="flex items-center"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => setIsOpen(false)}
+              >
+                {endSlot}
+              </div>
+            ) : null}
           </div>
         ) : null}
       </div>
 
-      {showPanel && (
+      {showPanel && !hideResults && !activatePath && (
         <div
+          ref={resultsPanelRef}
           className={cn(
             resultsBeside
               ? "absolute start-full top-0 z-[100] ms-3 w-[min(36rem,calc(100vw-22rem))] rounded-2xl shadow-lg animate-in fade-in slide-in-from-left-2 duration-200"
               : isLarge
                 ? "absolute inset-x-0 top-full z-[100] mt-2 rounded-3xl shadow-lg"
                 : "absolute end-0 top-full z-[100] mt-2 w-[min(36rem,calc(100vw-8rem))] rounded-3xl shadow-[0_20px_60px_rgba(0,0,0,0.18)]",
-            "overflow-hidden border border-zinc-200 bg-white dark:border-white/10 dark:bg-zinc-950",
-            "max-h-[min(70vh,28rem)] overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            "flex flex-col overflow-hidden overscroll-contain border border-zinc-200 bg-white dark:border-white/10 dark:bg-zinc-950",
+            categoryProfiles ? "max-h-[min(80vh,40rem)]" : "max-h-[min(70vh,28rem)]"
           )}
         >
-          <div className="p-2.5">
+          <div
+            data-search-results-scroll
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
             {loading && results.length === 0 ? (
               <div className="flex flex-col items-center justify-center gap-3 py-12">
                 <Loader2 className="h-8 w-8 animate-spin text-orange-500" />
@@ -317,6 +389,18 @@ export function UserSearch({
               </div>
             )}
           </div>
+          {categoryProfiles && hasQuery ? (
+            <div className="shrink-0 px-2.5 pb-2.5">
+              <SearchDropdownCategoryProfiles
+                query={query}
+                onOpen={() => {
+                  setIsOpen(false);
+                  setQuery("");
+                  onQueryChange?.("");
+                }}
+              />
+            </div>
+          ) : null}
         </div>
       )}
     </div>

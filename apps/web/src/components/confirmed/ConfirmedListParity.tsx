@@ -45,6 +45,7 @@ import {
   MemberSinceBadge,
   type PublicAvailability,
 } from "@/components/profile/PublicProfileAppFeatures";
+import { parseAvailability } from "@/lib/availability";
 import { bidirectionalTextProps } from "@/lib/textDirection";
 import { useToast } from "@/components/ui/toast";
 import { DiscoverHomeOffersForYou } from "@/components/discover/DiscoverHomeOffersForYou";
@@ -681,7 +682,7 @@ export default function ConfirmedListParity() {
         created_at: data?.created_at || null,
         categories: Array.isArray(data?.categories) ? data.categories : [],
         languages: Array.isArray(data?.languages) ? data.languages : selected.freelancer_profiles.languages || [],
-        availability: (data?.availability as PublicAvailability | null) || null,
+        availability: parseAvailability(data?.availability),
         media: gallery[selected.id] || [],
         reviews: (reviewsResult.data || []) as unknown as Review[],
       });

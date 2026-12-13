@@ -359,7 +359,6 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
         {!user ? (
           <GuestCommunityFeedAside
             expanded
-            flushTop
             onFindHelp={() => openGuestAuthPrompt({ variant: "create" })}
             onOfferHelp={() => openGuestAuthPrompt({ variant: "engage" })}
           />

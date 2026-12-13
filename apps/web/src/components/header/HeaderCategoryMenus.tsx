@@ -13,6 +13,10 @@ import { GLOBAL_POSTS_PATH } from "@/lib/profilePostShare";
 import { categoryIllustrationSrc } from "@/lib/discoverCategoryTileIcons";
 import { writeDiscoverHomeIntent } from "@/lib/discoverHomeIntent";
 import { discoverCategoryBrowsePath } from "@/lib/discoverHomeCategoryFilter";
+import {
+  GuestCategoryComposeDialog,
+  type GuestComposeKind,
+} from "@/components/header/GuestCategoryComposeDialog";
 
 type Mode = "hire" | "work";
 
@@ -96,13 +100,26 @@ function discoverHomeCategoryPath(
   return `${path}?${params.toString()}`;
 }
 
+const GUEST_ACTION_KEYS = ["find_helpers", "post_offer", "post_request"] as const;
+
 export function HeaderCategoryMenus({ mode, className }: { mode: Mode; className?: string }) {
-  const actions = ACTIONS.filter((a) => a.modes.includes(mode));
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { profile } = useAuth();
+  const { profile, user } = useAuth();
+  const guest = !user;
+  const actions = guest
+    ? GUEST_ACTION_KEYS.map((key) => ACTIONS.find((action) => action.key === key)).filter(
+        (action): action is Action => Boolean(action),
+      )
+    : ACTIONS.filter((a) => a.modes.includes(mode));
   const [openId, setOpenId] = useState<ServiceCategoryId | null>(null);
   const [otherSub, setOtherSub] = useState<string | null>(null);
+  const [compose, setCompose] = useState<{
+    kind: GuestComposeKind;
+    categoryId: ServiceCategoryId;
+    imageCategoryId: string;
+    categoryLabel: string;
+  } | null>(null);
 
   useEffect(() => {
     if (openId !== "other_help") setOtherSub(null);
@@ -240,6 +257,14 @@ export function HeaderCategoryMenus({ mode, className }: { mode: Mode; className
                 ) : null}
                 {actions.map(({ key, icon: Icon, to }) => {
                   const copy = ACTION_COPY[key];
+                  const labelKey =
+                    guest && key === "post_request"
+                      ? "discoverHome.headerMenu.guest.startRequest"
+                      : copy.label;
+                  const hintKey =
+                    guest && key === "post_request"
+                      ? "discoverHome.headerMenu.guest.startRequestHint"
+                      : copy.hint;
                   return (
                   <button
                     key={key}
@@ -248,6 +273,23 @@ export function HeaderCategoryMenus({ mode, className }: { mode: Mode; className
                     onClick={() => {
                       setOpenId(null);
                       const sub = id === "other_help" ? otherSub : null;
+                      if (guest && (key === "post_offer" || key === "post_request")) {
+                        const categoryLabel =
+                          id === "other_help" && sub
+                            ? t(`otherHelpSubcategories.${sub}`)
+                            : t(`feed.categories.${id}`, { defaultValue: cat.label });
+                        setCompose({
+                          kind: key === "post_offer" ? "offer" : "request",
+                          categoryId: id,
+                          imageCategoryId: sub || id,
+                          categoryLabel,
+                        });
+                        return;
+                      }
+                      if (key === "find_helpers") {
+                        navigate(to(id, sub));
+                        return;
+                      }
                       if (key === "find_offers") {
                         writeDiscoverHomeIntent("hire");
                         navigate(discoverCategoryBrowsePath(id, "hire", sub));
@@ -286,10 +328,10 @@ export function HeaderCategoryMenus({ mode, className }: { mode: Mode; className
                             : "group-hover:text-orange-700 dark:group-hover:text-orange-300",
                         )}
                       >
-                        {t(copy.label)}
+                        {t(labelKey)}
                       </span>
                       <span className="block truncate text-[12px] text-muted-foreground">
-                        {t(copy.hint)}
+                        {t(hintKey)}
                       </span>
                     </span>
                     <ChevronRight
@@ -307,6 +349,16 @@ export function HeaderCategoryMenus({ mode, className }: { mode: Mode; className
           </div>
         );
       })}
+      <GuestCategoryComposeDialog
+        open={compose !== null}
+        kind={compose?.kind ?? "request"}
+        categoryId={compose?.categoryId ?? "cleaning"}
+        imageCategoryId={compose?.imageCategoryId ?? compose?.categoryId ?? "cleaning"}
+        categoryLabel={compose?.categoryLabel ?? ""}
+        onOpenChange={(next) => {
+          if (!next) setCompose(null);
+        }}
+      />
     </nav>
   );
 }

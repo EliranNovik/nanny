@@ -133,7 +133,7 @@ export function ListingCardSkeleton({
     return (
       <div
         className={cn(
-          "flex h-[10rem] items-stretch gap-2.5 overflow-hidden rounded-[20px] bg-white pe-2 shadow-[0_5px_20px_rgba(15,23,42,0.08)] dark:bg-[#1d1f21] md:h-auto md:flex-col md:pe-0",
+          "flex h-[10rem] items-stretch gap-2.5 overflow-hidden rounded-[20px] bg-white pe-2 shadow-[0_1px_2px_rgba(15,23,42,0.06),0_12px_28px_-8px_rgba(15,23,42,0.18)] dark:bg-[#1d1f21] md:h-auto md:flex-col md:pe-0",
           className,
         )}
       >

@@ -99,6 +99,7 @@ import {
   signedInHeaderIconBtnClass,
 } from "@/lib/discoverHomeHeaderChrome";
 import { BRAND_LOGO_SRC } from "@/lib/brandLogo";
+import { LandingSignupDialog } from "@/components/landing/LandingSignupPopup";
 import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
 import { useTranslation } from "react-i18next";
 import { useDesktopSidePanel } from "@/context/DesktopSidePanelContext";
@@ -242,6 +243,7 @@ export function BottomNav() {
   const [appMenuHelpOthersOpen, setAppMenuHelpOthersOpen] = useState(false);
   const [appMenuNeedHelpOpen, setAppMenuNeedHelpOpen] = useState(false);
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
+  const [guestSignupOpen, setGuestSignupOpen] = useState(false);
   const [composeOpen, setComposeOpen] = useState(false);
   const [composeInitialPostTypeId, setComposeInitialPostTypeId] = useState<string | null>(null);
   const queryClient = useQueryClient();
@@ -605,6 +607,18 @@ export function BottomNav() {
 
   // Nothing on landing, marketing pages, or standalone legacy chat routes
   const path = location.pathname;
+  const isGuestPublicBrowse =
+    !user &&
+    (path === "/searchpage" ||
+      path.startsWith("/searchpage/") ||
+      path.startsWith("/browse/") ||
+      path.startsWith("/offers/") ||
+      path.startsWith("/open-requests/") ||
+      path.startsWith("/posts/") ||
+      path.startsWith("/requests/") ||
+      path.startsWith("/p/") ||
+      path.startsWith("/r/") ||
+      path === "/client/helpers");
   if (
     path === "/" ||
     path === "/about" ||
@@ -1090,7 +1104,13 @@ export function BottomNav() {
       <CreateActionButton
         label={t("common.create")}
         expanded={plusMenuOpen}
-        onClick={() => setPlusMenuOpen((v) => !v)}
+        onClick={() => {
+          if (!user) {
+            setGuestSignupOpen(true);
+            return;
+          }
+          setPlusMenuOpen((v) => !v);
+        }}
       />
       {plusMenuOpen ? (
         <div
@@ -1307,6 +1327,24 @@ export function BottomNav() {
             />
           </div>
         ) : null}
+        {!user && !isAdminPage ? (
+          <div className="flex shrink-0 items-center gap-2 ps-5">
+            <button
+              type="button"
+              onClick={() => navigate("/login")}
+              className="inline-flex h-11 items-center rounded-full border border-zinc-200 bg-zinc-50 px-4 text-[15px] font-semibold text-zinc-900 shadow-sm transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:hover:bg-zinc-800"
+            >
+              {t("siteNav.signIn")}
+            </button>
+            <button
+              type="button"
+              onClick={() => setGuestSignupOpen(true)}
+              className="inline-flex h-11 items-center rounded-full bg-orange-600 px-4 text-[15px] font-semibold text-white shadow-sm transition-colors hover:bg-orange-700"
+            >
+              {t("siteNav.register")}
+            </button>
+          </div>
+        ) : null}
         {showDesktopBrandChrome && !isAdminPage ? (
           <div
             className={cn(
@@ -1407,7 +1445,7 @@ export function BottomNav() {
             ) : (
               <button
                 type="button"
-                onClick={() => setNotificationsOpen(true)}
+                onClick={() => (user ? setNotificationsOpen(true) : setGuestSignupOpen(true))}
                 className={cn("relative", signedInHeaderIconBtnClass)}
                 aria-label={t("common.notifications")}
               >
@@ -1586,6 +1624,24 @@ export function BottomNav() {
         )}
 
         <div className="flex shrink-0 items-center gap-0.5">
+          {!user ? (
+            <span className="me-1 inline-flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => navigate("/login")}
+                className="inline-flex h-9 items-center rounded-full border border-zinc-200 bg-zinc-50 px-3 text-sm font-semibold text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+              >
+                {t("siteNav.signIn")}
+              </button>
+              <button
+                type="button"
+                onClick={() => setGuestSignupOpen(true)}
+                className="inline-flex h-9 items-center rounded-full bg-orange-600 px-3 text-sm font-semibold text-white"
+              >
+                {t("siteNav.register")}
+              </button>
+            </span>
+          ) : null}
           {discoverHomeFixedChrome ? (
             <>
               {discoverHomeMode === "hire" ? null : (
@@ -1600,7 +1656,7 @@ export function BottomNav() {
               )}
               <button
                 type="button"
-                onClick={() => setNotificationsOpen(true)}
+                onClick={() => (user ? setNotificationsOpen(true) : setGuestSignupOpen(true))}
                 className={cn("relative", signedInHeaderIconBtnClass)}
                 aria-label={t("common.notifications")}
               >
@@ -1636,7 +1692,7 @@ export function BottomNav() {
                 ) : (
                   <button
                     type="button"
-                    onClick={() => setNotificationsOpen(true)}
+                    onClick={() => (user ? setNotificationsOpen(true) : setGuestSignupOpen(true))}
                     className={cn("relative", mobileHeaderIconClass)}
                     aria-label="Notifications"
                   >
@@ -1767,6 +1823,25 @@ export function BottomNav() {
 
   // Show loading state only if actively loading AND no user yet
   // If we have a user but profile fetch failed, still show nav on known pages
+  if (isGuestPublicBrowse) {
+    return (
+      <>
+        {DesktopHeader}
+        {MobileSignedInHeader}
+        <MobileSmartSearchOverlay
+          open={mobileSearchOpen}
+          onClose={() => setMobileSearchOpen(false)}
+          onOpenNotifications={() => setGuestSignupOpen(true)}
+        />
+        <LandingSignupDialog
+          open={guestSignupOpen}
+          onOpenChange={setGuestSignupOpen}
+          idPrefix="guest-browse-header-"
+        />
+      </>
+    );
+  }
+
   if (loading && !user) {
     return null;
   }

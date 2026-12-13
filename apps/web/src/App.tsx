@@ -118,6 +118,7 @@ import PublicProfilePage from "@/pages/PublicProfilePage";
 import GlobalPostsPage from "@/pages/GlobalPostsPage";
 import IsolatedFeedPostPage from "@/pages/IsolatedFeedPostPage";
 import DiscoverCategoryBrowsePage from "@/pages/DiscoverCategoryBrowsePage";
+import SearchPage from "@/pages/SearchPage";
 import EditFeedPostPage from "@/pages/EditFeedPostPage";
 import {
   LegacySharedPostRedirect,
@@ -271,12 +272,13 @@ const KEEP_ALIVE_ROUTES = [
 function KeepAlivePages() {
   const { pathname } = useLocation();
   const { user } = useAuth();
-
-  if (!user) return null;
+  const onGuestHelpers = !user && pathname === "/client/helpers";
+  const routes = user ? KEEP_ALIVE_ROUTES : onGuestHelpers ? ["/client/helpers"] : [];
+  if (routes.length === 0) return null;
 
   return (
     <>
-      {KEEP_ALIVE_ROUTES.map((route) => {
+      {routes.map((route) => {
         const isActive = pathname === route ||
           pathname.startsWith(route + "?") ||
           // Match /messages/:conversationId sub-routes under the /messages keep-alive slot
@@ -348,12 +350,29 @@ function PageLayoutWithHeader() {
     pathname.startsWith("/posts/") ||
     pathname.startsWith("/requests/") ||
     pathname.startsWith("/browse/") ||
+    pathname === "/searchpage" ||
+    pathname.startsWith("/searchpage/") ||
     pathname.startsWith("/p/") ||
     pathname.startsWith("/r/");
   const isHomePath =
     pathname === "/client/home" || pathname === "/freelancer/home";
+  const isSearchPage = pathname === "/searchpage" || pathname.startsWith("/searchpage/");
+  const isCategoryBrowse = pathname.startsWith("/browse/");
+  /** Search, category browse, and guest post detail stay public, with the same framed card as signed-in pages. */
+  const guestBrowseShell =
+    isSearchPage ||
+    isCategoryBrowse ||
+    (!user &&
+      (pathname === "/client/helpers" ||
+        pathname.startsWith("/offers/") ||
+        pathname.startsWith("/open-requests/") ||
+        pathname.startsWith("/posts/") ||
+        pathname.startsWith("/requests/") ||
+        pathname.startsWith("/p/") ||
+        pathname.startsWith("/r/")));
   /** Guests have no app header or sidebar, so post detail should use the full viewport. */
-  const guestPostDetail = !user && isPostDetailPath;
+  const guestPostDetail = !user && isPostDetailPath && !guestBrowseShell;
+  const signedInAppCard = !!user && showRail && !guestPostDetail && !isMessagesPath && !isAdminPath;
   const shouldHideDesktopFooter =
     isMessagesPath ||
     isExplorePath ||
@@ -373,7 +392,7 @@ function PageLayoutWithHeader() {
   const shouldShowMobileFooter = isProfileSettingsPath;
 
   // When on a keep-alive route, render the persistent page instead of the Outlet
-  const isKeepAliveRoute = KEEP_ALIVE_ROUTES.some(
+  const isKeepAliveRoute = (user ? KEEP_ALIVE_ROUTES : ["/client/helpers"]).some(
     (r) => pathname === r ||
       pathname.startsWith(r + "?") ||
       (r === "/messages" && pathname.startsWith("/messages/")),
@@ -385,10 +404,7 @@ function PageLayoutWithHeader() {
       isAdminPath && "app-admin-shell",
       /* Canvas matches the sidebar so the main card's margins read as one frame. */
       guestPostDetail && "bg-white dark:bg-[#101214]",
-      showRail &&
-        !guestPostDetail &&
-        !!user &&
-        "bg-[#F4F4F5] dark:bg-[#0c0a09]",
+      (signedInAppCard || guestBrowseShell) && "bg-[#F4F4F5] dark:bg-[#0c0a09]",
       isAdminPath
         ? "min-h-[100dvh] md:h-[100dvh] md:min-h-0 md:overflow-hidden"
         : "min-h-[100dvh] min-h-[-webkit-fill-available]",
@@ -399,7 +415,7 @@ function PageLayoutWithHeader() {
           className={cn(
             "min-w-0 app-mobile-scroll-top-clearance",
             isAdminPath && "md:h-full md:min-h-0 md:overflow-hidden",
-            !isAdminPath && showRail && !guestPostDetail
+            !isAdminPath && showRail && !guestPostDetail && !!user
               ? railNarrow
                 ? "app-tablet-rail-offset"
                 : "app-side-panel-offset"
@@ -410,12 +426,7 @@ function PageLayoutWithHeader() {
         >
           <div
             className={cn(
-              !!user &&
-                showRail &&
-                !guestPostDetail &&
-                !isMessagesPath &&
-                !isAdminPath &&
-                "app-main-card",
+              (signedInAppCard || guestBrowseShell) && "app-main-card",
             )}
           >
             {/* Always-mounted keep-alive pages */}
@@ -547,14 +558,8 @@ function AppRoutes() {
             </ProtectedRoute>
           }
         />
-        <Route
-          path="/browse/:categoryId"
-          element={
-            <ProtectedRoute>
-              <DiscoverCategoryBrowsePage />
-            </ProtectedRoute>
-          }
-        />
+        <Route path="/browse/:categoryId" element={<DiscoverCategoryBrowsePage />} />
+        <Route path="/searchpage" element={<SearchPage />} />
         <Route
           path="/dashboard"
           element={
@@ -587,14 +592,7 @@ function AppRoutes() {
             </ProtectedRoute>
           }
         />
-        <Route
-          path="/client/helpers"
-          element={
-            <ProtectedRoute>
-              <HelpersPage />
-            </ProtectedRoute>
-          }
-        />
+        <Route path="/client/helpers" element={<HelpersPage />} />
         <Route
           path="/client/helpers/match"
           element={

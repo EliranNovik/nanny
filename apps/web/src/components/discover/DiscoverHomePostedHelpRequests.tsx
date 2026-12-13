@@ -178,7 +178,7 @@ function RequestCardSkeleton({
   return (
     <div
       className={cn(
-        "flex overflow-hidden rounded-[20px] bg-white shadow-[0_5px_20px_rgba(15,23,42,0.08)] dark:bg-[#1d1f21] dark:shadow-none",
+        "flex overflow-hidden rounded-[20px] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.06),0_12px_28px_-8px_rgba(15,23,42,0.18)] dark:bg-[#1d1f21] dark:shadow-none",
         carousel && stackOnMobile
           ? "h-[10rem] w-full flex-row gap-2.5 pe-2 md:h-auto md:w-[calc((100%-3rem)/4)] md:shrink-0 md:snap-start md:flex-col md:gap-0 md:pe-0"
           : carousel
@@ -379,11 +379,11 @@ export function DiscoverNearbyRequestCard({
             }
       }
       className={cn(
-        "group relative flex w-full items-stretch overflow-visible rounded-[20px] bg-white p-0 text-left shadow-[0_5px_20px_rgba(15,23,42,0.08)] outline-none dark:bg-[#1d1f21] dark:shadow-none",
+        "group relative flex w-full items-stretch overflow-visible rounded-[20px] bg-white p-0 text-left shadow-[0_1px_2px_rgba(15,23,42,0.06),0_12px_28px_-8px_rgba(15,23,42,0.18)] outline-none dark:bg-[#1d1f21] dark:shadow-none",
         preview
           ? "h-auto flex-col gap-0 pe-0"
           : cn(
-              "cursor-pointer transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_26px_rgba(15,23,42,0.12)] focus-visible:ring-2 focus-visible:ring-emerald-500/70 focus-visible:ring-offset-2",
+              "cursor-pointer transition-all hover:-translate-y-0.5 hover:shadow-[0_2px_6px_rgba(15,23,42,0.07),0_18px_40px_-8px_rgba(15,23,42,0.22)] focus-visible:ring-2 focus-visible:ring-emerald-500/70 focus-visible:ring-offset-2",
               columnFromMd
                 ? "h-[10rem] gap-2.5 pe-2 md:!h-auto md:!w-[calc((100%-3rem)/4)] md:shrink-0 md:snap-start md:flex-col md:gap-0 md:pe-0"
                 : isCarousel

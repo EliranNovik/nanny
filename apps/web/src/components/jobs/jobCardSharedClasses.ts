@@ -87,8 +87,8 @@ export const NEARBY_LISTING_GRID =
 export const NEARBY_LISTING_CARD = cn(
   "group flex h-[10rem] w-full cursor-pointer items-stretch gap-2.5 overflow-hidden rounded-[20px] p-0 pe-2 text-left",
   "md:h-full md:flex-col md:gap-0 md:self-stretch md:pe-0",
-  "bg-white shadow-[0_5px_20px_rgba(15,23,42,0.08)] outline-none transition-all",
-  "hover:-translate-y-0.5 hover:shadow-[0_8px_26px_rgba(15,23,42,0.12)] active:opacity-80",
+  "bg-white shadow-[0_1px_2px_rgba(15,23,42,0.06),0_12px_28px_-8px_rgba(15,23,42,0.18)] outline-none transition-all",
+  "hover:-translate-y-0.5 hover:shadow-[0_2px_6px_rgba(15,23,42,0.07),0_18px_40px_-8px_rgba(15,23,42,0.22)] active:opacity-80",
   "dark:bg-[#1d1f21] dark:shadow-none",
 );
 
