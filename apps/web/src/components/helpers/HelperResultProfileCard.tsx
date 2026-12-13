@@ -239,6 +239,10 @@ function getTelegramLink(username: string) {
 export type HelperOfferPreview = {
   id: string;
   title: string;
+  /** Offer caption, separate from the category name. */
+  caption?: string | null;
+  categoryId?: string | null;
+  customCategory?: string | null;
   imageUrl: string;
   /** Real offer photo. Category art stays fully visible instead. */
   photo?: boolean;

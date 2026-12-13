@@ -2191,6 +2191,51 @@ input[type="range"].slider::-moz-range-thumb:hover {
   box-shadow: 0 3px 6px rgba(0, 0, 0, 0.3);
 }
 
+input[type="range"].filter-range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  pointer-events: none;
+  height: 22px;
+  margin: 0;
+}
+
+input[type="range"].filter-range::-webkit-slider-runnable-track {
+  height: 6px;
+  background: transparent;
+}
+
+input[type="range"].filter-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  pointer-events: auto;
+  height: 18px;
+  width: 18px;
+  margin-top: -6px;
+  border-radius: 999px;
+  background: #fff;
+  border: 3px solid #f97316;
+  box-shadow: 0 2px 8px rgba(249, 115, 22, 0.4);
+  cursor: pointer;
+}
+
+input[type="range"].filter-range::-moz-range-track {
+  height: 6px;
+  background: transparent;
+  border: none;
+}
+
+input[type="range"].filter-range::-moz-range-thumb {
+  pointer-events: auto;
+  height: 18px;
+  width: 18px;
+  border-radius: 999px;
+  background: #fff;
+  border: 3px solid #f97316;
+  box-shadow: 0 2px 8px rgba(249, 115, 22, 0.4);
+  cursor: pointer;
+}
+
 /* Animations */
 @keyframes boot-spin {
   to { transform: rotate(360deg); }

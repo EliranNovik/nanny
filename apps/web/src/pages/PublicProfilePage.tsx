@@ -30,6 +30,7 @@ import {
   Crown,
   MoreHorizontal,
   Share2,
+  Phone,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/toast";
@@ -57,6 +58,7 @@ import { ImageLightboxModal } from "@/components/ImageLightboxModal";
 import { VideoLightboxModal } from "@/components/VideoLightboxModal";
 import type { PublicProfileServiceBoardPost } from "@/components/profile/PublicProfileServiceBoard";
 import { LandingSiteHeader, guestSiteHeaderChromeProps } from "@/components/LandingSiteHeader";
+import { LandingSignupDialog } from "@/components/landing/LandingSignupPopup";
 import { WhatIsTebnuDialog } from "@/components/WhatIsTebnuDialog";
 import {
   getServiceCategoryImage,
@@ -178,6 +180,8 @@ interface PublicProfile {
   categories?: string[];
   whatsapp_number?: string | null;
   telegram_username?: string | null;
+  share_whatsapp?: boolean | null;
+  share_telegram?: boolean | null;
   average_rating?: number;
   total_ratings?: number;
   languages?: string[];
@@ -186,6 +190,60 @@ interface PublicProfile {
 }
 
 /** Mirrors HelpersPage / `get_helpers_near_location` — freelancer or active client-helper. */
+function GuestProfileContactTeaser({
+  phoneLabel,
+  telegramLabel,
+  onOpen,
+}: {
+  phoneLabel: string;
+  telegramLabel: string;
+  onOpen: () => void;
+}) {
+  const blurred =
+    "select-none text-center text-[13px] font-semibold tracking-wide text-zinc-600 blur-[5px] dark:text-zinc-300";
+  const pill =
+    "inline-flex h-11 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-bold sm:gap-2 sm:px-4 sm:text-sm";
+  return (
+    <div className="mt-4 flex w-full max-w-3xl flex-row items-start gap-2">
+      <button
+        type="button"
+        onClick={onOpen}
+        className={`${pill} min-w-0 flex-1 border-0 bg-gradient-to-r from-orange-500 via-orange-500 to-rose-500 text-white shadow-md shadow-orange-500/25`}
+      >
+        <MessageSquare className="h-4 w-4 shrink-0" fill="currentColor" strokeWidth={1.75} />
+        <span>Message</span>
+      </button>
+      <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 flex-col items-stretch gap-1">
+        <span className={`${pill} border border-emerald-500/70 bg-transparent text-emerald-700 dark:border-emerald-500/60 dark:text-emerald-300`}>
+          <WhatsAppIcon className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" />
+          <span>WhatsApp</span>
+        </span>
+        <span className={blurred} aria-hidden>
+          {phoneLabel}
+        </span>
+      </button>
+      <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 flex-col items-stretch gap-1">
+        <span className={`${pill} border border-zinc-200 bg-white text-zinc-900 shadow-sm dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100`}>
+          <Phone className="h-4 w-4 shrink-0" />
+          <span>Call</span>
+        </span>
+        <span className={blurred} aria-hidden>
+          {phoneLabel}
+        </span>
+      </button>
+      <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 flex-col items-stretch gap-1">
+        <span className={`${pill} border border-sky-500/70 bg-transparent text-sky-700 dark:border-sky-500/60 dark:text-sky-300`}>
+          <TelegramIcon className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" />
+          <span>Telegram</span>
+        </span>
+        <span className={blurred} aria-hidden>
+          {telegramLabel}
+        </span>
+      </button>
+    </div>
+  );
+}
+
 function canActAsHelperOnPublicProfile(
   p: PublicProfile | null,
 ): boolean {
@@ -1150,6 +1208,7 @@ export default function PublicProfilePage() {
   const [loading, setLoading] = useState(true);
   const [detailsHydrating, setDetailsHydrating] = useState(true);
   const [openingChat, setOpeningChat] = useState(false);
+  const [contactSignupOpen, setContactSignupOpen] = useState(false);
   const [profileFavorited, setProfileFavorited] = useState(false);
   const [favoriteBusy, setFavoriteBusy] = useState(false);
   const [publicAvailability, setPublicAvailability] =
@@ -1485,7 +1544,7 @@ export default function PublicProfilePage() {
             supabase
               .from("profiles")
               .select(
-                "id, full_name, photo_url, role, is_available_for_jobs, is_verified, city, categories, bio, languages, whatsapp_number_e164, telegram_username, average_rating, total_ratings, created_at, is_admin",
+                "id, full_name, photo_url, role, is_available_for_jobs, is_verified, city, categories, bio, languages, whatsapp_number_e164, telegram_username, share_whatsapp, share_telegram, average_rating, total_ratings, created_at, is_admin",
               )
               .eq("id", userId)
               .single(),
@@ -2324,6 +2383,17 @@ export default function PublicProfilePage() {
     publicAvailability &&
       (hasAnyAvailableDay(publicAvailability) || publicAvailability.flexible),
   );
+  const guestContactTeaser = !currentUser && !isOwnProfile;
+  const guestPhoneLabel =
+    profile.share_whatsapp && profile.whatsapp_number?.trim()
+      ? profile.whatsapp_number.trim()
+      : "+972 •• ••• ••••";
+  const guestTelegramLabel =
+    profile.share_telegram && profile.telegram_username?.trim()
+      ? `@${profile.telegram_username.trim().replace(/^@/, "")}`
+      : "@••••••";
+  const openGuestContactSignup = () => setContactSignupOpen(true);
+
   const renderOwnProfileChecklist = () =>
     isOwnProfile && profileExtrasReady && (!helperProfile || availabilityLoaded) ? (
       <OwnProfileClickChecklist
@@ -2430,7 +2500,7 @@ export default function PublicProfilePage() {
 
                 {/* Action buttons */}
                 <div className="absolute end-0 top-0 z-20 flex items-center gap-2">
-                  {!isOwnProfile && (
+                  {!isOwnProfile && currentUser ? (
                     <>
                       <button
                         type="button"
@@ -2447,7 +2517,7 @@ export default function PublicProfilePage() {
                         )}
                         Message
                       </button>
-                      {profile.whatsapp_number ? (
+                      {currentUser && profile.whatsapp_number ? (
                         <button
                           type="button"
                           onClick={() =>
@@ -2467,7 +2537,7 @@ export default function PublicProfilePage() {
                           <WhatsAppIcon size={22} className="text-white" />
                         </button>
                       ) : null}
-                      {profile.telegram_username ? (
+                      {currentUser && profile.telegram_username ? (
                         <button
                           type="button"
                           onClick={() =>
@@ -2488,7 +2558,7 @@ export default function PublicProfilePage() {
                         </button>
                       ) : null}
                     </>
-                  )}
+                  ) : null}
                   {!isOwnProfile && currentUser && (
                     <button
                       type="button"
@@ -2530,6 +2600,13 @@ export default function PublicProfilePage() {
                   </details>
                 </div>
               </div>
+              {guestContactTeaser ? (
+                <GuestProfileContactTeaser
+                  phoneLabel={guestPhoneLabel}
+                  telegramLabel={guestTelegramLabel}
+                  onOpen={openGuestContactSignup}
+                />
+              ) : null}
             </div>
           </div>
 
@@ -2858,6 +2935,8 @@ export default function PublicProfilePage() {
 
           {/* Connect Actions */}
           {!isOwnProfile && (
+            <>
+            {currentUser ? (
             <div className="flex items-center gap-3 mt-8">
               <button
                 type="button"
@@ -2868,7 +2947,7 @@ export default function PublicProfilePage() {
                 {openingChat ? <Loader2 className="h-4 w-4 animate-spin" /> : <MessageSquare className="h-6 w-6 shrink-0" fill="currentColor" strokeWidth={1.75} />}
                 Message
               </button>
-              {profile.whatsapp_number ? (
+              {currentUser && profile.whatsapp_number ? (
                 <button
                   type="button"
                   onClick={() =>
@@ -2885,7 +2964,7 @@ export default function PublicProfilePage() {
                   <WhatsAppIcon size={22} className="text-white" />
                 </button>
               ) : null}
-              {profile.telegram_username ? (
+              {currentUser && profile.telegram_username ? (
                 <button
                   type="button"
                   onClick={() =>
@@ -2916,6 +2995,15 @@ export default function PublicProfilePage() {
                 </button>
               ) : null}
             </div>
+            ) : null}
+            {guestContactTeaser ? (
+              <GuestProfileContactTeaser
+                phoneLabel={guestPhoneLabel}
+                telegramLabel={guestTelegramLabel}
+                onOpen={openGuestContactSignup}
+              />
+            ) : null}
+            </>
           )}
         </div>
         </div>
@@ -3500,6 +3588,13 @@ export default function PublicProfilePage() {
         averageRating={profile.average_rating || 0}
         totalRatings={profile.total_ratings || 0}
       />
+      {guestContactTeaser ? (
+        <LandingSignupDialog
+          open={contactSignupOpen}
+          onOpenChange={setContactSignupOpen}
+          idPrefix="public-profile-contact-"
+        />
+      ) : null}
     </div>
   );
 }

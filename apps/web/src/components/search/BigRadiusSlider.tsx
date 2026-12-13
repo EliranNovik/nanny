@@ -15,6 +15,7 @@ type BigRadiusSliderProps = {
   orientation?: "horizontal" | "vertical";
   /** Frosted glass track — for vertical slider overlaid on the map. */
   variant?: "default" | "glass";
+  max?: number;
 };
 
 /** See-through glass shell for the map overlay radius slider. */
@@ -58,6 +59,7 @@ export function BigRadiusSlider({
   theme = "orange",
   orientation = "horizontal",
   variant = "default",
+  max = RADIUS_MAX,
 }: BigRadiusSliderProps) {
   const isVertical = orientation === "vertical";
   const isGlass = variant === "glass";
@@ -77,13 +79,13 @@ export function BigRadiusSlider({
         const next = v[0] ?? value;
         onChange(
           Math.min(
-            RADIUS_MAX,
+            max,
             Math.max(RADIUS_MIN, Math.round(next / RADIUS_STEP) * RADIUS_STEP),
           ),
         );
       }}
       min={RADIUS_MIN}
-      max={RADIUS_MAX}
+      max={max}
       step={RADIUS_STEP}
       aria-label="Search radius in kilometers"
     >

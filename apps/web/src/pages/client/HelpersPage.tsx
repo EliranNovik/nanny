@@ -24,10 +24,16 @@ import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { publicProfileMediaUrl } from "@/lib/publicProfileMedia";
 import {
-  HelperResultProfileCard,
   type HelperOfferPreview,
   type PublicProfileGalleryRow,
 } from "@/components/helpers/HelperResultProfileCard";
+import {
+  DEFAULT_DESKTOP_HELPER_FILTERS,
+  HelperDesktopProfileRow,
+  HelperDesktopTabRail,
+  helperMatchesDesktopFilters,
+  type DesktopHelperFilters,
+} from "@/components/helpers/HelperDesktopProfileRow";
 import {
   FindHelpersMobileChrome,
   type FindHelpersMobilePanel,
@@ -36,10 +42,6 @@ import {
 import { isFreelancerInActive24hLiveWindow } from "@/lib/freelancerLiveWindow";
 import { useToast } from "@/components/ui/toast";
 import { browserLocationPromptAllowed } from "@/lib/location";
-import {
-  canStartInCardLabel,
-  respondsWithinCardLabel,
-} from "@/lib/liveCanStart";
 import {
   getServiceCategoryImage,
   isServiceCategoryId,
@@ -57,33 +59,39 @@ import {
 } from "@/lib/clientAppPaths";
 import {
   BigRadiusSlider,
-  RADIUS_MAX,
 } from "@/components/search/BigRadiusSlider";
 import { setMatchSearchChromeVisible } from "@/lib/matchSearchHeaderState";
 
 const DEFAULT_CENTER = { lat: 32.0853, lng: 34.7818 };
 const MAP_CONTAINER_STYLE = { width: "100%", height: "100%" };
 
-function HelperBrowseCardSkeleton() {
+function HelperDesktopProfileSkeleton() {
   return (
-    <div className="flex min-h-[22rem] w-full flex-col overflow-hidden rounded-[28px] bg-white shadow-[0_10px_32px_rgba(15,23,42,0.12)] dark:bg-zinc-800">
-      <div className="aspect-video w-full shrink-0 animate-pulse bg-zinc-200 dark:bg-zinc-700" />
-      <div className="flex flex-1 flex-col gap-2.5 px-3.5 py-3">
-        <div className="h-5 w-2/3 animate-pulse rounded bg-zinc-200 dark:bg-zinc-700" />
-        <div className="h-3 w-1/2 animate-pulse rounded bg-zinc-100 dark:bg-zinc-700/70" />
-        <div className="flex gap-2 pt-1">
-          <div className="h-7 w-24 animate-pulse rounded-full bg-emerald-50 dark:bg-zinc-700" />
-          <div className="h-7 w-16 animate-pulse rounded-full bg-emerald-50 dark:bg-zinc-700" />
+    <div className="overflow-hidden rounded-[28px] bg-white shadow-[0_10px_32px_rgba(15,23,42,0.08)] ring-1 ring-black/[0.04] dark:bg-zinc-900 dark:ring-white/10">
+      <div className="flex flex-col items-center px-6 pb-5 pt-6">
+        <div className="h-[5.25rem] w-[5.25rem] animate-pulse rounded-full bg-orange-100 dark:bg-zinc-800" />
+        <div className="mt-3 h-6 w-36 animate-pulse rounded-full bg-zinc-200 dark:bg-zinc-700" />
+        <div className="mt-2 h-4 w-28 animate-pulse rounded-full bg-zinc-100 dark:bg-zinc-800" />
+        <div className="mt-3 flex gap-1.5">
+          <div className="h-6 w-16 animate-pulse rounded-full bg-sky-100 dark:bg-zinc-800" />
+          <div className="h-6 w-14 animate-pulse rounded-full bg-rose-100 dark:bg-zinc-800" />
         </div>
-        <div className="mt-auto h-10 w-full animate-pulse rounded-full bg-orange-200/90 dark:bg-orange-500/25" />
+        <div className="mt-4 h-11 w-28 animate-pulse rounded-full bg-orange-200 dark:bg-orange-500/25" />
+        <div className="mt-4 h-3 w-4/5 max-w-md animate-pulse rounded-full bg-zinc-100 dark:bg-zinc-800" />
+        <div className="mt-2 h-3 w-3/5 max-w-sm animate-pulse rounded-full bg-zinc-100 dark:bg-zinc-800" />
+      </div>
+      <div className="grid grid-cols-3 gap-2 px-6 pb-6">
+        <div className="aspect-[4/3] animate-pulse rounded-2xl bg-zinc-100 dark:bg-zinc-800" />
+        <div className="aspect-[4/3] animate-pulse rounded-2xl bg-zinc-100 dark:bg-zinc-800" />
+        <div className="aspect-[4/3] animate-pulse rounded-2xl bg-zinc-100 dark:bg-zinc-800" />
       </div>
     </div>
   );
 }
 
 /**
- * Prefer great-circle km from the logged-in user’s saved map pin when both have coords;
- * otherwise keep the RPC `distance_km` from the search radius / listing rules.
+ * Prefer km from the viewer’s own pin (saved profile, or a guest’s browser location).
+ * Otherwise keep the search-center distance.
  */
 function resolveHelperDistanceKmForViewer(
   h: HelperResult,
@@ -115,6 +123,8 @@ function resolveHelperDistanceKmForViewer(
   }
   return { km: h.distanceKm ?? null, fromViewerPin: false };
 }
+
+const LOCATION_RADIUS_MAX = 300;
 
 const SEARCH_CIRCLE_STYLE: google.maps.CircleOptions = {
   fillColor: "#f97316",
@@ -315,28 +325,33 @@ function helperIsNearbyForViewer(
   return false;
 }
 
+function helperCategoryIds(h: HelperResult): Set<string> {
+  return new Set(
+    [...(h.categories ?? []), ...(h.freelancer_profiles?.live_categories ?? [])]
+      .map((id) => String(id ?? "").trim())
+      .filter(Boolean),
+  );
+}
+
 function helperMatchesSelectedCategories(
   h: HelperResult,
   selected: ReadonlySet<ServiceCategoryId>,
   selectedOtherSubs: ReadonlySet<string> = new Set(),
 ): boolean {
   if (selected.size === 0) return true;
-  const lc = h.freelancer_profiles?.live_categories;
-  if (!lc?.length) return false;
-  const live = new Set(lc);
-  const otherSubIds = OTHER_HELP_SUBCATEGORIES.map((s) => s.id);
+  const ids = helperCategoryIds(h);
+  if (ids.size === 0) return false;
+  const otherSubIds = new Set(OTHER_HELP_SUBCATEGORIES.map((item) => item.id));
   for (const id of selected) {
     if (id === "other_help") {
-      const helperSubs = otherSubIds.filter((sub) => live.has(sub));
       if (selectedOtherSubs.size > 0) {
-        if (helperSubs.some((sub) => selectedOtherSubs.has(sub))) return true;
-        if (helperSubs.length === 0 && live.has("other_help")) return true;
-      } else if (live.has("other_help") || helperSubs.length > 0) {
-        return true;
+        if ([...selectedOtherSubs].some((sub) => ids.has(sub))) return true;
+        continue;
       }
+      if (ids.has("other_help") || [...ids].some((item) => otherSubIds.has(item))) return true;
       continue;
     }
-    if (live.has(id)) return true;
+    if (ids.has(id)) return true;
   }
   return false;
 }
@@ -420,7 +435,7 @@ function LocationCitySearchBar({
 
   if (!isLoaded) {
     return (
-      <div className="flex h-11 items-center gap-2 rounded-2xl bg-zinc-800 px-3">
+      <div className="flex h-11 items-center gap-2 rounded-2xl bg-zinc-100 px-3 dark:bg-zinc-800">
         <Loader2 className="h-4 w-4 animate-spin text-zinc-400" />
       </div>
     );
@@ -441,13 +456,13 @@ function LocationCitySearchBar({
         placeholder={placeholder}
         autoComplete="off"
         className={cn(
-          "h-11 rounded-2xl border-0 bg-zinc-800 pl-10 pr-3 text-[15px] text-white shadow-none",
-          "placeholder:text-zinc-400",
+          "h-11 rounded-2xl border-0 bg-zinc-100 pl-10 pr-3 text-[15px] text-zinc-900 shadow-none",
+          "placeholder:text-zinc-400 dark:bg-zinc-800 dark:text-white",
           "focus-visible:ring-2 focus-visible:ring-orange-400/70 focus-visible:ring-offset-0",
         )}
       />
       {predictions.length > 0 ? (
-        <ul className="absolute inset-x-0 top-[calc(100%+0.4rem)] z-50 overflow-hidden rounded-2xl bg-zinc-800 py-1 shadow-xl shadow-black/40">
+        <ul className="absolute inset-x-0 top-[calc(100%+0.4rem)] z-50 overflow-hidden rounded-2xl bg-zinc-100 py-1 shadow-xl shadow-black/10 dark:bg-zinc-800 dark:shadow-black/40">
           {predictions.map((prediction) => (
             <li key={prediction.place_id}>
               <button
@@ -456,7 +471,7 @@ function LocationCitySearchBar({
                   e.preventDefault();
                   pickPrediction(prediction);
                 }}
-                className="flex w-full items-start gap-2 px-3.5 py-3 text-left text-[15px] font-medium text-white"
+                className="flex w-full items-start gap-2 px-3.5 py-3 text-left text-[15px] font-medium text-zinc-900 dark:text-white"
               >
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400" aria-hidden />
                 <span>
@@ -486,7 +501,6 @@ function LocationCitySearchBar({
 type HelpersMapBlockProps = {
   center: { lat: number; lng: number };
   radiusKm: number;
-  hasSearched: boolean;
   results: HelperResult[];
   isLoaded: boolean;
   loadError: Error | undefined;
@@ -498,7 +512,6 @@ type HelpersMapBlockProps = {
 function HelpersMapBlock({
   center,
   radiusKm,
-  hasSearched,
   results,
   isLoaded,
   loadError,
@@ -608,23 +621,31 @@ function HelpersMapBlock({
           strokeWeight: 2,
         }}
       />
-      {hasSearched &&
-        results.map((h) => {
-          const lat = Number(h.location_lat);
-          const lng = Number(h.location_lng);
-          if (Number.isNaN(lat) || Number.isNaN(lng)) return null;
-          return (
-            <Marker
-              key={h.id}
-              position={{ lat, lng }}
-              title={h.full_name || "Helper"}
-              onClick={(e) => {
-                e.stop();
-                onProfileOpen(h.id);
-              }}
-            />
-          );
-        })}
+      {results.map((h) => {
+        const lat = Number(h.location_lat);
+        const lng = Number(h.location_lng);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+        return (
+          <Marker
+            key={h.id}
+            position={{ lat, lng }}
+            title={h.full_name || "Helper"}
+            zIndex={3}
+            icon={{
+              path: google.maps.SymbolPath.CIRCLE,
+              scale: 9,
+              fillColor: "#f97316",
+              fillOpacity: 1,
+              strokeColor: "#ffffff",
+              strokeWeight: 2,
+            }}
+            onClick={(e) => {
+              e.stop();
+              onProfileOpen(h.id);
+            }}
+          />
+        );
+      })}
     </GoogleMap>
   );
 }
@@ -730,6 +751,9 @@ export default function HelpersPage() {
   const { user, profile } = useAuth();
   const { addToast } = useToast();
   const [signupOpen, setSignupOpen] = useState(false);
+  const [desktopFilters, setDesktopFilters] = useState<DesktopHelperFilters>(
+    DEFAULT_DESKTOP_HELPER_FILTERS,
+  );
   const mapsApiKey = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "").trim();
   const { isLoaded, loadError } = useJsApiLoader({
     googleMapsApiKey: mapsApiKey,
@@ -740,18 +764,14 @@ export default function HelpersPage() {
   const [center, setCenter] = useState<{ lat: number; lng: number }>(
     DEFAULT_CENTER,
   );
-  const [radiusKm, setRadiusKm] = useState(RADIUS_MAX);
+  /** Browser location for guests, used by the area distance filter. */
+  const [guestPin, setGuestPin] = useState<{ lat: number; lng: number } | null>(null);
+  const guestSearchFromPinRef = useRef(false);
+  const [radiusKm, setRadiusKm] = useState(LOCATION_RADIUS_MAX);
   const [searchQuery, setSearchQuery] = useState("");
   /** Debounced value used for API fetch + geocode (avoids hammering while typing). */
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [results, setResults] = useState<HelperResult[]>([]);
-  const [helperReplyStatsByHelperId, setHelperReplyStatsByHelperId] = useState<
-    Record<string, { avg_seconds: number; sample_count: number }>
-  >({});
-  /** Completed live help gigs in trailing 7 days (from `get_helpers_live_help_week_counts`). */
-  const [liveHelpWeekByHelperId, setLiveHelpWeekByHelperId] = useState<
-    Record<string, number>
-  >({});
   const [loadingFetch, setLoadingFetch] = useState(false);
   /** True after the user runs a search — helpers list and map pins appear only then. */
   const [hasSearched, setHasSearched] = useState(false);
@@ -985,6 +1005,30 @@ export default function HelpersPage() {
     }
   }, [profile?.location_lat, profile?.location_lng]);
 
+  useEffect(() => {
+    if (user) return;
+    if (!browserLocationPromptAllowed() || !navigator.geolocation) return;
+    let cancelled = false;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        if (cancelled) return;
+        const pin = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        setGuestPin(pin);
+        if (gpsLockRef.current) return;
+        gpsLockRef.current = true;
+        profileCenterSnapshotRef.current = pin;
+        guestSearchFromPinRef.current = true;
+        setCenter(pin);
+        setGeocodeMatchedPlace(false);
+      },
+      () => {},
+      { enableHighAccuracy: false, timeout: 12000, maximumAge: 300_000 },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
   /** Debounce search text for geocoding (does not fetch helpers until Search). */
   useEffect(() => {
     const id = window.setTimeout(() => setDebouncedSearch(searchQuery), 400);
@@ -1002,8 +1046,6 @@ export default function HelpersPage() {
       const searchLng = opts?.searchCenter?.lng ?? center.lng;
       setLoadingFetch(true);
       try {
-        setHelperReplyStatsByHelperId({});
-        setLiveHelpWeekByHelperId({});
         const viewerCityNorm = normalizeCityLabel(profile?.city);
         const { data, error } = await supabase.rpc("get_helpers_near_location", {
           search_lat: searchLat,
@@ -1054,77 +1096,11 @@ export default function HelpersPage() {
 
         setResults(rows);
 
-        // Badges: helper avg response time (client msg -> helper reply)
-        const helperIds = Array.from(new Set(rows.map((r) => r.id).filter(Boolean)));
-        if (helperIds.length > 0) {
-          const [statRpc, weekRpc] = await Promise.all([
-            supabase.rpc("get_helper_chat_response_stats", {
-              p_helper_ids: helperIds,
-            }),
-            supabase.rpc("get_helpers_live_help_week_counts", {
-              p_helper_ids: helperIds,
-            }),
-          ]);
-          const { data: statRows, error: statErr } = statRpc;
-          const { data: weekRows, error: weekErr } = weekRpc;
-
-          if (statErr && import.meta.env.DEV) {
-            console.warn(
-              "[HelpersPage] get_helper_chat_response_stats failed:",
-              statErr,
-            );
-          }
-          if (weekErr && import.meta.env.DEV) {
-            console.warn(
-              "[HelpersPage] get_helpers_live_help_week_counts failed:",
-              weekErr,
-            );
-          }
-          if (import.meta.env.DEV) {
-            console.debug(
-              "[HelpersPage] helper reply stats rows:",
-              Array.isArray(statRows) ? statRows.length : "not-array",
-              statRows,
-            );
-          }
-          if (!statErr && Array.isArray(statRows)) {
-            const next: Record<string, { avg_seconds: number; sample_count: number }> = {};
-            for (const sr of statRows as {
-              helper_id: string;
-              avg_seconds: number | null;
-              sample_count: number | null;
-            }[]) {
-              if (!sr.helper_id || sr.avg_seconds == null || sr.sample_count == null)
-                continue;
-              next[sr.helper_id] = {
-                avg_seconds: Number(sr.avg_seconds),
-                sample_count: Number(sr.sample_count),
-              };
-            }
-            setHelperReplyStatsByHelperId(next);
-          }
-          if (!weekErr && Array.isArray(weekRows)) {
-            const weekNext: Record<string, number> = {};
-            for (const wr of weekRows as {
-              helper_id: string;
-              live_help_week_count: number | string | null;
-            }[]) {
-              if (!wr.helper_id || wr.live_help_week_count == null) continue;
-              const n = Number(wr.live_help_week_count);
-              if (!Number.isFinite(n) || n <= 0) continue;
-              weekNext[wr.helper_id] = Math.floor(n);
-            }
-            setLiveHelpWeekByHelperId(weekNext);
-          }
-        }
-
         setHasSearched(true);
         setSearchChromeCollapsed(true);
       } catch (e: unknown) {
         console.error("HelpersPage fetch:", e);
         setResults([]);
-        setHelperReplyStatsByHelperId({});
-        setLiveHelpWeekByHelperId({});
         const toast = helpersFetchErrorToast(e);
         addToast({
           title: toast.title,
@@ -1150,19 +1126,19 @@ export default function HelpersPage() {
 
   const locationFilterLabel = citySearchValue.trim();
   const radiusFilterLabel =
-    radiusKm < RADIUS_MAX ? `${Math.round(radiusKm)} km` : null;
+    radiusKm < LOCATION_RADIUS_MAX ? `${Math.round(radiusKm)} km` : null;
   const clearShownFilters = useCallback(() => {
     clearCategoryFilters();
     const hasLocation =
-      citySearchValue.trim().length > 0 || radiusKm < RADIUS_MAX;
+      citySearchValue.trim().length > 0 || radiusKm < LOCATION_RADIUS_MAX;
     if (!hasLocation) return;
     gpsLockRef.current = false;
     setCitySearchValue("");
     setGeocodeMatchedPlace(false);
-    setRadiusKm(RADIUS_MAX);
+    setRadiusKm(LOCATION_RADIUS_MAX);
     const nextCenter = profileCenterSnapshotRef.current ?? DEFAULT_CENTER;
     setCenter(nextCenter);
-    void runSearch({ radiusKm: RADIUS_MAX, searchCenter: nextCenter });
+    void runSearch({ radiusKm: LOCATION_RADIUS_MAX, searchCenter: nextCenter });
   }, [citySearchValue, clearCategoryFilters, radiusKm, runSearch]);
 
   const focusHelperIdFromUrl = (
@@ -1258,6 +1234,12 @@ export default function HelpersPage() {
     [allFilteredHelpers, selectedCategories, selectedOtherSubs],
   );
 
+  const distanceViewer = useMemo(() => {
+    if (profile?.location_lat != null && profile?.location_lng != null) return profile;
+    if (guestPin) return { location_lat: guestPin.lat, location_lng: guestPin.lng };
+    return profile;
+  }, [guestPin, profile]);
+
   const displayedHelpers = useMemo(() => {
     const q = nameQuery.trim().toLowerCase();
     let list = helpersMatchingCategories.filter((h) =>
@@ -1269,8 +1251,8 @@ export default function HelpersPage() {
     if (quickFilter === "nearby") {
       list = list.filter((h) => helperIsNearbyForViewer(h, profile));
       list = [...list].sort((a, b) => {
-        const da = resolveHelperDistanceKmForViewer(a, profile).km ?? 9999;
-        const db = resolveHelperDistanceKmForViewer(b, profile).km ?? 9999;
+        const da = resolveHelperDistanceKmForViewer(a, distanceViewer).km ?? 9999;
+        const db = resolveHelperDistanceKmForViewer(b, distanceViewer).km ?? 9999;
         return da - db;
       });
     } else if (quickFilter === "high_rated") {
@@ -1280,7 +1262,7 @@ export default function HelpersPage() {
       );
     }
     return list;
-  }, [helpersMatchingCategories, nameQuery, quickFilter, profile]);
+  }, [distanceViewer, helpersMatchingCategories, nameQuery, quickFilter, profile]);
 
   const availableNowRail = useMemo(
     () =>
@@ -1289,6 +1271,13 @@ export default function HelpersPage() {
       ),
     [displayedHelpers],
   );
+
+  const desktopHelpers = useMemo(() => {
+    return displayedHelpers.filter((h) => {
+      const { km } = resolveHelperDistanceKmForViewer(h, distanceViewer);
+      return helperMatchesDesktopFilters({ ...h, distanceKm: km }, desktopFilters);
+    });
+  }, [desktopFilters, displayedHelpers, distanceViewer]);
 
   const galleryFetchKey = useMemo(
     () =>
@@ -1388,9 +1377,9 @@ export default function HelpersPage() {
           (typeof meta?.custom_category === "string" && meta.custom_category.trim()) ||
           (typeof row.custom_category === "string" && row.custom_category.trim()) ||
           null;
-        const title =
-          (typeof row.caption === "string" && row.caption.trim()) ||
-          postServiceCategoryLabel(categoryId, custom);
+        const caption =
+          (typeof row.caption === "string" && row.caption.trim()) || "";
+        const title = caption || postServiceCategoryLabel(categoryId, custom);
         const hasImage =
           row.media_type === "image" &&
           typeof row.storage_path === "string" &&
@@ -1407,6 +1396,9 @@ export default function HelpersPage() {
         list.push({
           id: row.id as string,
           title,
+          caption: caption || null,
+          categoryId,
+          customCategory: custom,
           imageUrl,
           photo: hasImage,
         });
@@ -1435,6 +1427,12 @@ export default function HelpersPage() {
     }, 500);
     return () => window.clearTimeout(t);
   }, [hasSearched, runSearch]);
+
+  useEffect(() => {
+    if (!guestPin || !guestSearchFromPinRef.current) return;
+    guestSearchFromPinRef.current = false;
+    void runSearch({ searchCenter: guestPin });
+  }, [guestPin, runSearch]);
 
   const mobileSnapRef = useRef<HTMLDivElement | null>(null);
   const pageScrollRef = useRef<HTMLDivElement | null>(null);
@@ -1689,9 +1687,9 @@ export default function HelpersPage() {
   ]);
 
   const renderBrowseCard = (h: HelperResult) => {
-    const { km, fromViewerPin } = resolveHelperDistanceKmForViewer(h, profile);
+    const { km, fromViewerPin } = resolveHelperDistanceKmForViewer(h, distanceViewer);
     return (
-      <HelperResultProfileCard
+      <HelperDesktopProfileRow
         helper={{ ...h, distanceKm: km }}
         distanceFromViewerPin={fromViewerPin}
         gallery={galleryByUserId[h.id] ?? []}
@@ -1699,18 +1697,9 @@ export default function HelpersPage() {
         viewerId={user?.id}
         favoriteIds={favoriteIds}
         favoriteBusyId={favoriteBusyId}
-        respondsWithinLabel={respondsWithinCardLabel(
-          helperReplyStatsByHelperId[h.id]?.avg_seconds,
-          helperReplyStatsByHelperId[h.id]?.sample_count,
-        )}
-        canStartInLabel={canStartInCardLabel(
-          h.freelancer_profiles?.live_can_start_in,
-        )}
-        liveHelpWeekCount={liveHelpWeekByHelperId[h.id]}
         onToggleFavorite={toggleFavorite}
         onOpenProfile={(id) => navigate(`/profile/${id}`)}
         onRequireAccount={() => setSignupOpen(true)}
-        variant="browse"
       />
     );
   };
@@ -1904,7 +1893,6 @@ export default function HelpersPage() {
                   <HelpersMapBlock
                     center={center}
                     radiusKm={radiusKm}
-                    hasSearched={hasSearched}
                     results={helpersMatchingCategories}
                     isLoaded={isLoaded}
                     loadError={loadError}
@@ -1933,6 +1921,7 @@ export default function HelpersPage() {
                   <BigRadiusSlider
                     id="helpers-radius-mobile-overlay"
                     value={radiusKm}
+                    max={LOCATION_RADIUS_MAX}
                     onChange={setRadiusKm}
                     orientation="horizontal"
                   />
@@ -1957,7 +1946,7 @@ export default function HelpersPage() {
           />
           {(!hasSearched || loadingFetch) && displayedHelpers.length === 0 ? (
             <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pt-2 md:hidden">
-              <HelperBrowseCardSkeleton />
+              <HelperDesktopProfileSkeleton />
               <div className="pb-6 pt-6">{renderAvailableOffers()}</div>
             </div>
           ) : displayedHelpers.length === 0 && hasSearched ? (
@@ -1983,9 +1972,11 @@ export default function HelpersPage() {
                 <div
                   key={h.id}
                   id={`helper-result-mobile-${h.id}`}
-                  className="flex h-full w-full shrink-0 snap-start snap-always items-stretch pt-2 pb-0"
+                  className="flex h-full w-full shrink-0 snap-start snap-always px-3 pb-2 pt-2"
                 >
-                  <div className="h-full w-full min-h-0">{renderBrowseCard(h)}</div>
+                  <div className="h-full w-full overflow-y-auto overscroll-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    {renderBrowseCard(h)}
+                  </div>
                 </div>
               ))}
               <div className="flex h-full w-full shrink-0 snap-start snap-always flex-col overflow-hidden pt-2">
@@ -1996,38 +1987,60 @@ export default function HelpersPage() {
             </div>
           )}
 
-          <div className="hidden md:block md:pb-8">
-            {(!hasSearched || loadingFetch) && displayedHelpers.length === 0 ? (
-              <div className="grid grid-cols-3 items-stretch gap-[14px] px-[14px] lg:gap-5 min-[1680px]:grid-cols-4">
-                {Array.from({ length: 6 }, (_, i) => (
-                  <HelperBrowseCardSkeleton key={i} />
-                ))}
+          <div className="hidden md:flex md:items-start md:gap-4 md:pb-8">
+            <HelperDesktopTabRail
+              filters={desktopFilters}
+              onChange={setDesktopFilters}
+              selectedCategories={selectedCategories}
+              onToggleCategory={toggleCategory}
+              selectedOtherSubs={selectedOtherSubs}
+              onToggleOtherSub={toggleOtherSub}
+              onClear={() => {
+                setDesktopFilters(DEFAULT_DESKTOP_HELPER_FILTERS);
+                clearCategoryFilters();
+              }}
+              onShowOnMap={() => setMobilePanel("location")}
+            />
+            <div className="min-w-0 flex-1">
+              {(!hasSearched || loadingFetch) && desktopHelpers.length === 0 ? (
+                <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+                  {Array.from({ length: 3 }, (_, i) => (
+                    <HelperDesktopProfileSkeleton key={i} />
+                  ))}
+                </div>
+              ) : desktopHelpers.length === 0 && hasSearched ? (
+                <div
+                  ref={resultsAnchorRef}
+                  className="flex min-h-[40vh] items-center justify-center px-5 text-center text-sm font-medium text-zinc-400"
+                >
+                  {t("findHelpersPage.noMatch")}
+                </div>
+              ) : (
+                <div ref={resultsAnchorRef} className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+                  {desktopHelpers.map((h) => {
+                    const { km, fromViewerPin } = resolveHelperDistanceKmForViewer(h, distanceViewer);
+                    return (
+                      <div key={h.id} id={`helper-result-${h.id}`}>
+                        <HelperDesktopProfileRow
+                          helper={{ ...h, distanceKm: km }}
+                          distanceFromViewerPin={fromViewerPin}
+                          gallery={galleryByUserId[h.id] ?? []}
+                          offerPreviews={offerPreviewsByUserId[h.id] ?? []}
+                          viewerId={user?.id}
+                          favoriteIds={favoriteIds}
+                          favoriteBusyId={favoriteBusyId}
+                          onToggleFavorite={toggleFavorite}
+                          onOpenProfile={(id) => navigate(`/profile/${id}`)}
+                          onRequireAccount={() => setSignupOpen(true)}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              <div className="mt-8 border-t border-zinc-200/75 pt-8 dark:border-zinc-800">
+                {renderAvailableOffers()}
               </div>
-            ) : displayedHelpers.length === 0 && hasSearched ? (
-              <div
-                ref={resultsAnchorRef}
-                className="flex min-h-[40vh] items-center justify-center px-5 text-center text-sm font-medium text-zinc-400"
-              >
-                {t("findHelpersPage.noMatch")}
-              </div>
-            ) : (
-              <div
-                ref={resultsAnchorRef}
-                className="grid grid-cols-3 items-stretch gap-[14px] px-[14px] lg:gap-5 min-[1680px]:grid-cols-4"
-              >
-                {displayedHelpers.map((h) => (
-                  <div
-                    key={h.id}
-                    id={`helper-result-${h.id}`}
-                    className="contents"
-                  >
-                    {renderBrowseCard(h)}
-                  </div>
-                ))}
-              </div>
-            )}
-            <div className="mt-8 border-t border-zinc-200/75 px-[14px] pt-8 dark:border-zinc-800">
-              {renderAvailableOffers()}
             </div>
           </div>
         </div>

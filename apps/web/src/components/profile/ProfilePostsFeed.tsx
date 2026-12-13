@@ -1,4 +1,4 @@
-import { Fragment, useState, useEffect, useCallback, useRef, useMemo, useLayoutEffect, type DragEvent } from "react";
+import { Fragment, useState, useEffect, useCallback, useRef, useMemo, useLayoutEffect, type DragEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -7,6 +7,7 @@ import { queryKeys } from "@/hooks/data/keys";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { GuestAwareProfileLink } from "@/components/GuestAwareProfileLink";
 import { GuestCategoryComposeDialog, type GuestComposeKind } from "@/components/header/GuestCategoryComposeDialog";
+import { LandingSignupDialog } from "@/components/landing/LandingSignupPopup";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDistanceToNow, format, parseISO } from "date-fns";
 import { dateFnsLocaleFor } from "@/lib/dateFnsLocale";
@@ -4536,6 +4537,7 @@ function PostCard({
   const navigate = useNavigate();
   const isJobRequest = post.source === "job_request";
   const [chatOpening, setChatOpening] = useState(false);
+  const [contactSignupOpen, setContactSignupOpen] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [authorSaved, setAuthorSaved] = useState(false);
   const [favoriteBusy, setFavoriteBusy] = useState(false);
@@ -7414,6 +7416,18 @@ function PostCard({
                   showWa && authorPhone
                     ? `tel:${authorPhone.replace(/[^\d+]/g, "")}`
                     : null;
+                const guestContactTeaser = !currentUserId && !hideOwnContact;
+                const guestPhoneLabel =
+                  showWa && authorPhone ? authorPhone : "+972 •• ••• ••••";
+                const guestTelegramLabel =
+                  showTg && post.author?.telegram_username?.trim()
+                    ? `@${post.author.telegram_username.trim().replace(/^@/, "")}`
+                    : "@••••••";
+                const openGuestContactSignup = (e: ReactMouseEvent) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setContactSignupOpen(true);
+                };
                 const boxRatingRaw =
                   post.author?.average_rating ??
                   (post.source === "job_request" ? post.row.client_average_rating : null);
@@ -7437,6 +7451,7 @@ function PostCard({
                   .trim();
 
                 return (
+                  <>
                   <aside className="mt-6 w-full shrink-0 md:mt-0 md:w-[260px] lg:w-[290px] xl:w-[320px]">
                     <div className="rounded-2xl bg-white p-4 shadow-lg shadow-zinc-900/[0.07] dark:bg-zinc-800/90 dark:shadow-none">
                       {postStatusBadgesRow ? (
@@ -7505,7 +7520,7 @@ function PostCard({
                         </p>
                       ) : null}
 
-                      {ownerOfferActions || globalFeedCtaButton || waHref || tgHref || callHref ? (
+                      {ownerOfferActions || globalFeedCtaButton || waHref || tgHref || callHref || guestContactTeaser ? (
                         <>
                           <div className="my-3.5 border-t border-zinc-200/80 dark:border-zinc-700/80" />
                           <div className="flex flex-col gap-2">
@@ -7516,7 +7531,7 @@ function PostCard({
                             ) : globalFeedCtaButton || callHref ? (
                               <div className="flex w-full items-center gap-2 [&>button]:h-11 [&>button]:min-w-0 [&>button]:flex-1 [&>button]:max-w-none [&>button]:rounded-full [&>button]:px-4 [&>button]:text-[14px]">
                                 {isEventPost && !hasMedia ? null : globalFeedCtaButton}
-                                {callHref ? (
+                                {callHref && !guestContactTeaser ? (
                                   <a
                                     href={callHref}
                                     onClick={(e) => e.stopPropagation()}
@@ -7549,6 +7564,50 @@ function PostCard({
                                 })}
                               </p>
                             ) : null}
+                            {guestContactTeaser ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={openGuestContactSignup}
+                                  className="flex w-full flex-col items-stretch gap-1"
+                                >
+                                  <span className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-full border border-emerald-500/70 bg-transparent px-4 text-sm font-bold text-emerald-700 md:h-11 dark:border-emerald-500/60 dark:text-emerald-300">
+                                    <WhatsAppIcon className="h-5 w-5 shrink-0" />
+                                    <span>WhatsApp</span>
+                                  </span>
+                                  <span className="select-none text-center text-[13px] font-semibold tracking-wide text-zinc-600 blur-[5px] dark:text-zinc-300" aria-hidden>
+                                    {guestPhoneLabel}
+                                  </span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={openGuestContactSignup}
+                                  className="flex w-full flex-col items-stretch gap-1"
+                                >
+                                  <span className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-zinc-200 bg-white px-5 text-[14px] font-bold text-zinc-900 shadow-sm dark:border-zinc-600 dark:bg-zinc-700/90 dark:text-zinc-100">
+                                    <Phone className="h-4 w-4 shrink-0" />
+                                    <span>Call</span>
+                                  </span>
+                                  <span className="select-none text-center text-[13px] font-semibold tracking-wide text-zinc-600 blur-[5px] dark:text-zinc-300" aria-hidden>
+                                    {guestPhoneLabel}
+                                  </span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={openGuestContactSignup}
+                                  className="flex w-full flex-col items-stretch gap-1"
+                                >
+                                  <span className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-full border border-sky-500/70 bg-transparent px-4 text-sm font-bold text-sky-700 md:h-11 dark:border-sky-500/60 dark:text-sky-300">
+                                    <TelegramIcon className="h-5 w-5 shrink-0" />
+                                    <span>Telegram</span>
+                                  </span>
+                                  <span className="select-none text-center text-[13px] font-semibold tracking-wide text-zinc-600 blur-[5px] dark:text-zinc-300" aria-hidden>
+                                    {guestTelegramLabel}
+                                  </span>
+                                </button>
+                              </>
+                            ) : (
+                              <>
                             {waHref ? (
                               <a
                                 href={waHref}
@@ -7573,6 +7632,8 @@ function PostCard({
                                 <span>Telegram</span>
                               </a>
                             ) : null}
+                              </>
+                            )}
                           </div>
                         </>
                       ) : null}
@@ -7649,6 +7710,14 @@ function PostCard({
                       <PostDetailPromoCarousel />
                     )}
                   </aside>
+                  {guestContactTeaser ? (
+                    <LandingSignupDialog
+                      open={contactSignupOpen}
+                      onOpenChange={setContactSignupOpen}
+                      idPrefix="post-contact-"
+                    />
+                  ) : null}
+                  </>
                 );
               })()
             : null;

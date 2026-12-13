@@ -40,6 +40,7 @@ type ProfileReviewPreviewCardProps = {
   index: number;
   onClick?: () => void;
   className?: string;
+  compact?: boolean;
 };
 
 export function ProfileReviewPreviewCard({
@@ -47,6 +48,7 @@ export function ProfileReviewPreviewCard({
   index,
   onClick,
   className,
+  compact = false,
 }: ProfileReviewPreviewCardProps) {
   const gradient = reviewGradient(index);
   const CardTag = onClick ? "button" : "div";
@@ -57,7 +59,8 @@ export function ProfileReviewPreviewCard({
       onClick={onClick}
       role={onClick ? undefined : "listitem"}
       className={cn(
-        "group relative flex w-[min(19rem,calc(100vw-2.5rem))] max-w-sm shrink-0 snap-start snap-always flex-col rounded-3xl bg-[#FAFAFB] p-6 pt-12 text-left shadow-sm transition-all duration-500 dark:bg-zinc-900 dark:shadow-black/20",
+        "group relative flex w-[min(19rem,calc(100vw-2.5rem))] max-w-sm shrink-0 snap-start snap-always flex-col bg-[#FAFAFB] text-left shadow-sm transition-all duration-500 dark:bg-zinc-900 dark:shadow-black/20",
+        compact ? "rounded-2xl p-4 pt-9" : "rounded-3xl p-6 pt-12",
         onClick &&
           "cursor-pointer outline-none hover:shadow-lg active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-orange-500/50",
         className,
@@ -65,7 +68,8 @@ export function ProfileReviewPreviewCard({
     >
       <div
         className={cn(
-          "absolute -top-10 left-6 h-20 w-20 rounded-full bg-gradient-to-br p-1.5 shadow-xl transition-transform duration-500 group-hover:scale-110",
+          "absolute rounded-full bg-gradient-to-br shadow-xl transition-transform duration-500 group-hover:scale-110",
+          compact ? "-top-7 left-4 h-14 w-14 p-1" : "-top-10 left-6 h-20 w-20 p-1.5",
           gradient,
         )}
       >
@@ -74,7 +78,7 @@ export function ProfileReviewPreviewCard({
             src={avatarUrl.xs(review.reviewer.photo_url)}
             className="object-cover"
           />
-          <AvatarFallback className="bg-transparent text-2xl font-bold text-white">
+          <AvatarFallback className={cn("bg-transparent font-bold text-white", compact ? "text-sm" : "text-2xl")}>
             {review.reviewer.full_name?.slice(0, 2).toUpperCase() || "??"}
           </AvatarFallback>
         </Avatar>
@@ -82,7 +86,7 @@ export function ProfileReviewPreviewCard({
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
           <div className="min-w-0 pr-2">
-            <h4 className="truncate text-lg font-bold text-gray-900 transition-colors group-hover:text-primary dark:text-white">
+            <h4 className={cn("truncate font-bold text-gray-900 transition-colors group-hover:text-primary dark:text-white", compact ? "text-sm" : "text-lg")}>
               {review.reviewer.full_name}
             </h4>
             <p className="mt-0.5 text-[11px] font-medium text-slate-400">
@@ -96,11 +100,11 @@ export function ProfileReviewPreviewCard({
             </span>
           </div>
         </div>
-        <p className="line-clamp-4 flex-1 text-base italic leading-relaxed text-gray-700 dark:text-slate-300">
+        <p className={cn("flex-1 italic leading-relaxed text-gray-700 dark:text-slate-300", compact ? "line-clamp-3 text-sm" : "line-clamp-4 text-base")}>
           {reviewQuote(review.review_text)}
         </p>
         {review.categoryLabel ? (
-          <p className="mt-4 truncate text-[13px] font-semibold text-slate-500 dark:text-slate-400">
+          <p className={cn("truncate font-semibold text-slate-500 dark:text-slate-400", compact ? "mt-2 text-xs" : "mt-4 text-[13px]")}>
             {review.categoryLabel}
           </p>
         ) : null}
@@ -114,12 +118,15 @@ export function ProfileReviewCarousel({
   onSelect,
   className,
   fill = false,
+  compact = false,
 }: {
   reviews: ProfileReviewItem[];
   onSelect?: () => void;
   className?: string;
   /** Stretch cards across the row so a visible card is never sliced in half. */
   fill?: boolean;
+  /** Smaller cards for a profile summary, such as Find Helpers. */
+  compact?: boolean;
 }) {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [canPrev, setCanPrev] = useState(false);
@@ -158,7 +165,10 @@ export function ProfileReviewCarousel({
             aria-label="Previous review"
             disabled={!canPrev}
             onClick={() => scrollByCard(-1)}
-            className="absolute start-1 top-[4.75rem] z-10 flex h-8 w-8 items-center justify-center rounded-full border border-black/10 bg-white text-zinc-700 shadow-sm transition hover:bg-zinc-50 disabled:pointer-events-none disabled:opacity-35 dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+            className={cn(
+              "absolute start-1 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-black/10 bg-white text-zinc-700 shadow-sm transition hover:bg-zinc-50 disabled:pointer-events-none disabled:opacity-35 dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700",
+              compact ? "top-[3.25rem]" : "top-[4.75rem]",
+            )}
           >
             <ChevronLeft className="h-4 w-4 rtl-flip-icon" aria-hidden />
           </button>
@@ -167,7 +177,10 @@ export function ProfileReviewCarousel({
             aria-label="Next review"
             disabled={!canNext}
             onClick={() => scrollByCard(1)}
-            className="absolute end-1 top-[4.75rem] z-10 flex h-8 w-8 items-center justify-center rounded-full border border-black/10 bg-white text-zinc-700 shadow-sm transition hover:bg-zinc-50 disabled:pointer-events-none disabled:opacity-35 dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+            className={cn(
+              "absolute end-1 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-black/10 bg-white text-zinc-700 shadow-sm transition hover:bg-zinc-50 disabled:pointer-events-none disabled:opacity-35 dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700",
+              compact ? "top-[3.25rem]" : "top-[4.75rem]",
+            )}
           >
             <ChevronRight className="h-4 w-4 rtl-flip-icon" aria-hidden />
           </button>
@@ -177,7 +190,8 @@ export function ProfileReviewCarousel({
         ref={scrollerRef}
         onScroll={syncEnds}
         className={cn(
-          "flex snap-x snap-mandatory items-stretch gap-4 overflow-x-auto scroll-smooth pb-3 pt-16 [scrollbar-width:none] [-webkit-overflow-scrolling:touch] [&::-webkit-scrollbar]:hidden",
+          "flex snap-x snap-mandatory items-stretch overflow-x-auto scroll-smooth pb-3 [scrollbar-width:none] [-webkit-overflow-scrolling:touch] [&::-webkit-scrollbar]:hidden",
+          compact ? "gap-3 pt-10" : "gap-4 pt-16",
           className,
         )}
         role="list"
@@ -200,7 +214,15 @@ export function ProfileReviewCarousel({
               review={review}
               index={idx}
               onClick={onSelect}
-              className={fill ? "h-full min-h-[240px] w-full max-w-none min-w-0 shrink" : undefined}
+              compact={compact}
+              className={
+                fill
+                  ? cn(
+                      "h-full w-full max-w-none min-w-0 shrink",
+                      compact ? "min-h-[168px]" : "min-h-[240px]",
+                    )
+                  : undefined
+              }
             />
           </div>
         ))}

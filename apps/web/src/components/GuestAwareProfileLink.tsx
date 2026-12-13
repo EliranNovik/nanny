@@ -13,7 +13,19 @@ type GuestAwareProfileLinkProps = {
   "aria-label"?: string;
 };
 
-/** Profile link for signed-in users; join-community modal for guests. */
+function guestCanOpenProfile(pathname: string) {
+  return (
+    pathname === "/community/feed" ||
+    pathname.startsWith("/offers/") ||
+    pathname.startsWith("/open-requests/") ||
+    pathname.startsWith("/posts/") ||
+    pathname.startsWith("/requests/") ||
+    pathname.startsWith("/p/") ||
+    pathname.startsWith("/r/")
+  );
+}
+
+/** Profile link for signed-in users. Guests on a post can open the public profile too. */
 export function GuestAwareProfileLink({
   userId,
   children,
@@ -26,29 +38,17 @@ export function GuestAwareProfileLink({
   const { openGuestAuthPrompt } = useGuestAuthPrompt();
   const location = useLocation();
 
-  if (user) {
+  if (user || guestCanOpenProfile(location.pathname)) {
     return (
       <Link
         to={`/profile/${userId}`}
         className={className}
-        onClick={onClick}
+        onClick={(e) => {
+          if (!user) e.stopPropagation();
+          onClick?.(e);
+        }}
         title={title}
-        aria-label={ariaLabel}
-      >
-        {children}
-      </Link>
-    );
-  }
-
-  // On the global community feed, guests can open public profiles.
-  if (location.pathname === "/community/feed") {
-    return (
-      <Link
-        to={`/profile/${userId}`}
-        className={className}
-        onClick={onClick}
-        title={title}
-        aria-label={ariaLabel ?? "View profile"}
+        aria-label={ariaLabel ?? (user ? undefined : "View profile")}
       >
         {children}
       </Link>
