@@ -13,6 +13,7 @@ import {
 import { canonicalJobServiceType } from "@/lib/serviceCategories";
 import { jobRequestImageUrls } from "@/lib/openHelpRequestFeedPost";
 import { publicProfileMediaPublicUrl } from "@/lib/publicProfileMedia";
+import { useVideoPoster } from "@/lib/videoPoster";
 import { linkedJobRequestIdFromPost } from "@/lib/createJobFromRequestHelpCompose";
 import { isolatedOpenRequestPath } from "@/lib/jobRequestShare";
 import { supabase } from "@/lib/supabase";
@@ -29,6 +30,36 @@ type PanelItem = {
   isCategoryImage: boolean;
   linkedJobRequestId?: string | null;
 };
+
+function PanelThumb({ item, selected }: { item: PanelItem; selected: boolean }) {
+  const poster = useVideoPoster(item.mediaType === "video" ? item.thumbUrl : null);
+  const imageSrc =
+    item.mediaType === "video"
+      ? poster
+      : item.thumbUrl || categoryIllustrationSrc("other_help");
+
+  return (
+    <span
+      className={cn(
+        "relative block h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-zinc-100 ring-1 ring-black/[0.06] dark:bg-zinc-800 dark:ring-white/[0.08]",
+        selected && "ring-2 ring-orange-500 dark:ring-orange-500",
+      )}
+    >
+      {imageSrc ? (
+        <img src={imageSrc} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+      ) : (
+        <span className="flex h-full w-full items-center justify-center text-zinc-400">
+          <PlayCircle className="h-5 w-5" aria-hidden />
+        </span>
+      )}
+      {item.mediaType === "video" && imageSrc ? (
+        <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/20">
+          <PlayCircle className="h-4 w-4 text-white" strokeWidth={2.1} aria-hidden />
+        </span>
+      ) : null}
+    </span>
+  );
+}
 
 function firstName(name: string) {
   return name.trim().split(/\s+/)[0] || "Member";
@@ -60,7 +91,14 @@ export function AuthorPostsSidePanelSkeleton({
           ) : null}
         </header>
         {Array.from({ length: 4 }, (_, index) => (
-          <Skeleton key={index} className="aspect-[16/10] w-full rounded-2xl" />
+          <div key={index} className="flex items-center gap-2.5">
+            <Skeleton className="h-14 w-14 shrink-0 rounded-lg" />
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <Skeleton className="h-3 w-14" />
+              <Skeleton className="h-3.5 w-full" />
+              <Skeleton className="h-3 w-10" />
+            </div>
+          </div>
         ))}
       </div>
     </aside>
@@ -320,7 +358,7 @@ export function AuthorPostsSidePanel({
             {t("postDetailPanel.empty", { defaultValue: "No posts yet" })}
           </p>
         ) : (
-          <div className="space-y-3 xl:space-y-4">
+          <div className="space-y-1">
             {otherItems.map((item) => {
               const selected = currentKey === `${item.source}:${item.id}`;
               return (
@@ -335,93 +373,31 @@ export function AuthorPostsSidePanel({
                         : `/offers/${item.id}`,
                     )
                   }
-                  className="group flex w-full flex-col bg-transparent p-0 text-start"
+                  className={cn(
+                    "group flex w-full items-start gap-2.5 rounded-xl px-1 py-1.5 text-start transition hover:bg-zinc-100 dark:hover:bg-zinc-800/70",
+                    selected && "bg-orange-50 dark:bg-orange-500/10",
+                  )}
                 >
-                  <span
-                    className={cn(
-                      "relative block aspect-[16/10] w-full shrink-0 overflow-hidden rounded-2xl bg-zinc-100 shadow-sm ring-1 ring-black/[0.06] dark:bg-zinc-800 dark:ring-white/[0.08]",
-                      selected && "ring-2 ring-orange-500 dark:ring-orange-500",
-                    )}
-                  >
-                    {item.mediaType === "video" && item.thumbUrl ? (
-                      <>
-                        <video
-                          src={item.thumbUrl}
-                          className="absolute inset-0 h-full w-full bg-zinc-900 object-contain"
-                          muted
-                          playsInline
-                          preload="metadata"
-                        />
-                        <span className="pointer-events-none absolute inset-0 z-[2] flex items-center justify-center bg-black/20 pb-8">
-                          <PlayCircle
-                            className="h-7 w-7 text-white drop-shadow"
-                            strokeWidth={2.1}
-                            aria-hidden
-                          />
-                        </span>
-                      </>
-                    ) : item.isCategoryImage ? (
-                      <img
-                        src={
-                          item.thumbUrl ||
-                          categoryIllustrationSrc("other_help")
-                        }
-                        alt=""
-                        loading="lazy"
-                        decoding="async"
-                        className="absolute inset-0 h-full w-full object-cover"
-                      />
-                    ) : (
-                      <>
-                        <img
-                          src={
-                            item.thumbUrl ||
-                            categoryIllustrationSrc("other_help")
-                          }
-                          alt=""
-                          aria-hidden
-                          loading="lazy"
-                          decoding="async"
-                          className="absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-md"
-                        />
-                        <img
-                          src={
-                            item.thumbUrl ||
-                            categoryIllustrationSrc("other_help")
-                          }
-                          alt=""
-                          loading="lazy"
-                          decoding="async"
-                          className="relative z-[1] h-full w-full object-contain"
-                        />
-                      </>
-                    )}
-                    <span
-                      aria-hidden
-                      className="pointer-events-none absolute inset-x-0 bottom-0 z-[3] h-[44%] bg-gradient-to-t from-black/75 via-black/30 to-transparent"
-                    />
-                    <span className="absolute end-2.5 top-2.5 z-10 flex max-w-[calc(100%-1.25rem)] items-center gap-1">
-                      {selected ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-orange-500 px-2 py-0.5 text-[10.5px] font-bold text-white shadow-sm">
-                          <Eye className="h-3 w-3" />{" "}
-                          {t("postDetailPanel.viewing", { defaultValue: "Viewing" })}
-                        </span>
-                      ) : null}
-                      <span className="rounded-full bg-black/45 px-2.5 py-0.5 text-[10.5px] font-semibold text-white ring-1 ring-white/20 backdrop-blur-md shadow-sm">
+                  <PanelThumb item={item} selected={selected} />
+                  <span className="min-w-0 flex-1 pt-0.5">
+                    <span className="flex items-center gap-1.5">
+                      <span className="truncate text-[10px] font-bold uppercase tracking-[0.08em] text-zinc-400">
                         {t(`feed.postType.${item.postTypeId}`, {
                           defaultValue: item.postTypeId,
                         })}
                       </span>
-                    </span>
-                    <span className="absolute inset-x-0 bottom-0 z-10 flex min-w-0 flex-col gap-0.5 px-3 pb-1.5 pt-2">
-                      <span className="line-clamp-2 text-[12.5px] xl:text-[13.5px] font-bold leading-[1.2] text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)]">
-                        {item.title}
-                      </span>
-                      {selected ? null : (
-                        <span className="text-[11px] font-medium leading-none text-white/85 drop-shadow-[0_1px_1px_rgba(0,0,0,0.6)]">
-                          {relativeDate(item.createdAt, i18n.language)}
+                      {selected ? (
+                        <span className="inline-flex shrink-0 items-center gap-0.5 text-[10px] font-bold text-orange-600">
+                          <Eye className="h-3 w-3" />
+                          {t("postDetailPanel.viewing", { defaultValue: "Viewing" })}
                         </span>
-                      )}
+                      ) : null}
+                    </span>
+                    <span className="mt-0.5 line-clamp-2 text-[12.5px] font-semibold leading-snug text-zinc-800 dark:text-zinc-100">
+                      {item.title}
+                    </span>
+                    <span className="mt-1 block text-[11px] font-medium text-zinc-500">
+                      {relativeDate(item.createdAt, i18n.language)}
                     </span>
                   </span>
                 </button>

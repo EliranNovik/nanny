@@ -32,6 +32,8 @@ import { useToast } from "@/components/ui/toast";
 import { useGuestAuthPrompt } from "@/context/GuestAuthPromptContext";
 import { useRealtimeSubscription } from "@/hooks/useRealtimeSubscription";
 import { publicProfileMediaPublicUrl } from "@/lib/publicProfileMedia";
+import { mediaUrl as optimizedMediaUrl } from "@/lib/imageTransform";
+import { PosterVideo } from "@/lib/videoPoster";
 import { shareProfilePost } from "@/lib/profilePostShare";
 import { isFreelancerInActive24hLiveWindow } from "@/lib/freelancerLiveWindow";
 import {
@@ -587,20 +589,22 @@ function DesktopSlideMedia({
     <div className="relative flex h-full w-full items-center justify-center bg-black">
       {slide.mediaType === "image" && slide.mediaUrl ? (
         <img
-          src={slide.mediaUrl}
+          src={optimizedMediaUrl.hero(slide.mediaUrl)}
           alt=""
           className="h-full max-h-full w-auto max-w-full object-contain"
           draggable={false}
+          loading="eager"
+          decoding="async"
         />
       ) : slide.mediaUrl ? (
-        <video
+        <PosterVideo
           ref={videoRef}
           src={slide.mediaUrl}
           className="h-full max-h-full w-auto max-w-full object-contain"
           playsInline
           controls
           loop
-          preload="metadata"
+          preload="auto"
         />
       ) : null}
     </div>

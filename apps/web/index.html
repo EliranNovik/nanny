@@ -249,6 +249,9 @@
             if (splash) splash.remove();
             return;
           }
+          document.documentElement.classList.add("landing-force-light");
+          document.documentElement.style.backgroundColor = "#FAF6EF";
+          document.body.style.backgroundColor = "#FAF6EF";
           if (splash) splash.className = "is-home";
         })();
       </script>

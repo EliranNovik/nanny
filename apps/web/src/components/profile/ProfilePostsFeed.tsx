@@ -100,6 +100,7 @@ import {
   publicProfileMediaPublicUrl,
 } from "@/lib/publicProfileMedia";
 import { mediaUrl as optimizedMediaUrl } from "@/lib/imageTransform";
+import { PosterVideo } from "@/lib/videoPoster";
 import { FeedPostImage } from "@/components/profile/FeedPostImage";
 import { compressImageFile } from "@/lib/compressImageFile";
 import {
@@ -4028,6 +4029,7 @@ function PostMediaCarousel({
   onOpenReels,
   videoUnmuted = false,
   eagerFirst = false,
+  fillBlur = true,
 }: {
   items: ProfilePostMediaItem[];
   portraitMediaObjectClass: string;
@@ -4038,6 +4040,8 @@ function PostMediaCarousel({
   onOpenReels: () => void;
   videoUnmuted?: boolean;
   eagerFirst?: boolean;
+  /** Detail pages skip the blurred backdrop so the photo doesn't pop from a soft crop into its real frame. */
+  fillBlur?: boolean;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -4173,7 +4177,7 @@ function PostMediaCarousel({
               : rawUrl;
           const isActive = index === activeIndex;
 
-          const isSlidePortrait = slideOrientations[index] !== "landscape";
+          const isSlidePortrait = fillBlur && slideOrientations[index] === "portrait";
 
           return (
             <div
@@ -4183,7 +4187,7 @@ function PostMediaCarousel({
               {isSlidePortrait ? (
                 item.media_type === "image" ? (
                   <img
-                    src={optimizedMediaUrl.thumb(rawUrl) || url}
+                    src={url}
                     alt=""
                     aria-hidden
                     className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-2xl dark:opacity-45"
@@ -4211,7 +4215,7 @@ function PostMediaCarousel({
                 >
                   <FeedPostImage
                     src={url}
-                    placeholderSrc={optimizedMediaUrl.thumb(rawUrl)}
+                    placeholderSrc={eagerFirst ? null : optimizedMediaUrl.thumb(rawUrl)}
                     className={cn(mediaObjectClass(index), "h-full w-full object-contain")}
                     eager={eagerFirst && index === 0}
                     onLoad={(e) => {
@@ -4236,7 +4240,7 @@ function PostMediaCarousel({
                   />
                 </button>
               ) : (
-                <video
+                <PosterVideo
                   ref={(el) => {
                     if (isActive) onActiveVideoRef?.(el);
                   }}
@@ -4244,7 +4248,7 @@ function PostMediaCarousel({
                   playsInline
                   loop
                   muted={!videoUnmuted}
-                  preload={index <= activeIndex + 1 ? "metadata" : "none"}
+                  preload={index <= activeIndex + 1 ? "auto" : "metadata"}
                   className={cn("relative z-[1] cursor-pointer", mediaObjectClass(index))}
                   onLoadedMetadata={(e) => {
                     const el = e.currentTarget;
@@ -4728,13 +4732,55 @@ function PostCard({
   const hasMedia = Boolean(mediaUrl);
   // Detail page keeps a real media slot before the file arrives, so the title
   // and body are already sitting under it instead of jumping down later.
+  // Detail pages wait for the real ratio. A guessed 4/3 frame plus the square
+  // thumbnail blur is what made the photo appear soft and then jump.
   const frameRatio =
     mediaAspectRatio ??
-    (hasMedia
-      ? effectiveMediaType === "video"
-        ? 16 / 9
-        : 4 / 3
-      : null);
+    (isolateFocusedPost
+      ? null
+      : hasMedia
+        ? effectiveMediaType === "video"
+          ? 16 / 9
+          : 4 / 3
+        : null);
+  const [detailProbeFailed, setDetailProbeFailed] = useState(false);
+  const detailMediaSizing =
+    isolateFocusedPost &&
+    !fallbackCategoryMediaUrl &&
+    !mediaAspectRatio &&
+    !detailProbeFailed &&
+    Boolean(mediaUrl);
+
+  useEffect(() => {
+    setDetailProbeFailed(false);
+  }, [post.id]);
+
+  useLayoutEffect(() => {
+    if (!detailMediaSizing || effectiveMediaType !== "image" || !rawMediaUrl) return;
+    const probeSrc = optimizedMediaUrl.probe(rawMediaUrl);
+    if (!probeSrc) return;
+    let cancelled = false;
+    const img = new Image();
+    const apply = () => {
+      if (cancelled) return;
+      const width = img.naturalWidth;
+      const height = img.naturalHeight;
+      if (!width || !height) return;
+      const ratio = width / height;
+      setMediaAspectRatio(ratio);
+      setMediaOrientation(ratio >= 1.05 ? "landscape" : "portrait");
+    };
+    img.onload = apply;
+    img.onerror = () => {
+      if (!cancelled) setDetailProbeFailed(true);
+    };
+    img.src = probeSrc;
+    if (img.complete && img.naturalWidth > 0) apply();
+    if (mediaUrl) preloadProfilePostImage(mediaUrl);
+    return () => {
+      cancelled = true;
+    };
+  }, [detailMediaSizing, effectiveMediaType, rawMediaUrl, mediaUrl]);
 
   const postMediaItems = useMemo(
     () =>
@@ -4745,6 +4791,16 @@ function PostCard({
   );
   const hasMultipleMedia = postMediaItems.length > 1;
   const activeCarouselItem = hasMultipleMedia ? postMediaItems[mediaCarouselIndex] : null;
+
+  useEffect(() => {
+    if (!isolateFocusedPost) return;
+    for (const item of postMediaItems) {
+      if (item.media_type !== "image") continue;
+      const img = new Image();
+      img.decoding = "async";
+      img.src = optimizedMediaUrl.hero(publicProfileMediaPublicUrl(item.storage_path));
+    }
+  }, [isolateFocusedPost, postMediaItems]);
 
   useEffect(() => {
     setMediaCarouselIndex(0);
@@ -4907,12 +4963,12 @@ function PostCard({
     mobileMediaInsetClass,
     "flex w-full items-center justify-center",
     // Placeholder frame only until natural ratio is known (then box shrink-wraps the media).
-    !mediaAspectRatio && "aspect-[2/3]",
+    !mediaAspectRatio && !isolateFocusedPost && "aspect-[2/3]",
   );
 
   const desktopMediaBoxClass = cn(
     "md:flex md:w-full md:items-center md:justify-center md:overflow-hidden md:rounded-xl",
-    !mediaAspectRatio && "md:aspect-[3/4]",
+    !mediaAspectRatio && !isolateFocusedPost && "md:aspect-[3/4]",
   );
   // Multi-image carousel needs a definite height; single media shrink-wraps via the img max-height.
   const mediaBoxStyle: React.CSSProperties | undefined =
@@ -6868,17 +6924,17 @@ function PostCard({
                   aria-label={`View media ${idx + 1} of ${postMediaItems.length}`}
                 >
                   {item.media_type === "video" ? (
-                    <video
+                    <PosterVideo
                       src={url}
                       muted
                       playsInline
-                      preload="metadata"
+                      preload="auto"
                       className="h-full w-full object-cover transition-transform duration-300 group-hover/tile:scale-[1.03]"
                     />
                   ) : (
                     <FeedPostImage
                       src={imageUrl}
-                      placeholderSrc={optimizedMediaUrl.thumb(url)}
+                      placeholderSrc={null}
                       eager={idx === 0}
                       className="h-full w-full object-cover transition-transform duration-300 group-hover/tile:scale-[1.03]"
                     />
@@ -6913,6 +6969,7 @@ function PostCard({
             landscapeMediaObjectClass={landscapeMediaObjectClass}
             videoUnmuted={videoUnmutedByUser}
             eagerFirst={priority || isolateFocusedPost}
+            fillBlur={!isolateFocusedPost}
             onFirstSlideAspectRatio={(ratio, orientation) => {
               setMediaAspectRatio(ratio);
               setMediaOrientation(orientation);
@@ -7077,9 +7134,16 @@ function PostCard({
           className={singleMediaShellClass}
           data-media-cap={fallbackCategoryMediaUrl ? undefined : mediaCap}
         >
-          {fallbackCategoryMediaUrl || !mediaAspectRatio || !isLandscape ? (
+          {detailMediaSizing ? (
+            <div
+              className="post-media-frame animate-pulse rounded-2xl bg-zinc-200 dark:bg-zinc-800"
+              style={{ ["--post-media-ratio" as string]: "4 / 5" }}
+              aria-hidden
+            />
+          ) : null}
+          {!isolateFocusedPost && !detailMediaSizing && (fallbackCategoryMediaUrl || !mediaAspectRatio || !isLandscape) ? (
             <img
-              src={mediaPlaceholderUrl || mediaUrl}
+              src={isolateFocusedPost ? mediaUrl : mediaPlaceholderUrl || mediaUrl}
               alt=""
               aria-hidden
               className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-2xl dark:opacity-45"
@@ -7093,6 +7157,7 @@ function PostCard({
                   ? "post-media-frame relative z-[1]"
                   : "relative z-[1] w-full",
               isolateFocusedPost && "overflow-hidden rounded-2xl",
+              detailMediaSizing && "hidden",
             )}
             style={singleMediaFrameStyle}
           >
@@ -7108,9 +7173,10 @@ function PostCard({
             )}
             aria-label={isGlobalFeed ? "View post" : "View image full screen"}
           >
+            {!detailMediaSizing ? (
             <FeedPostImage
               src={mediaUrl}
-              placeholderSrc={mediaPlaceholderUrl}
+              placeholderSrc={isolateFocusedPost ? null : mediaPlaceholderUrl}
               className={cn(singleMediaFillClass, isolateFocusedPost && "rounded-2xl")}
               eager={priority || isolateFocusedPost}
               onLoad={(e) => {
@@ -7123,6 +7189,7 @@ function PostCard({
                 setMediaOrientation(ratio >= 1.05 ? "landscape" : "portrait");
               }}
             />
+            ) : null}
           </button>
 
           <div className={cn(isVideoHeaderOverlay && "hidden")}>
@@ -7179,7 +7246,14 @@ function PostCard({
       )}
       {hasMedia && !hasMultipleMedia && mediaUrl && effectiveMediaType === "video" && (
         <div className={singleMediaShellClass} data-media-cap={mediaCap}>
-          {!mediaAspectRatio || !isLandscape ? (
+          {detailMediaSizing ? (
+            <div
+              className="post-media-frame animate-pulse rounded-2xl bg-zinc-200 dark:bg-zinc-800"
+              style={{ ["--post-media-ratio" as string]: "4 / 5" }}
+              aria-hidden
+            />
+          ) : null}
+          {!isolateFocusedPost && !detailMediaSizing && (!mediaAspectRatio || !isLandscape) ? (
             <video
               src={mediaUrl}
               muted
@@ -7196,7 +7270,7 @@ function PostCard({
             )}
             style={singleMediaFrameStyle}
           >
-          <video
+          <PosterVideo
             ref={videoRef}
             src={mediaUrl}
             // Remove native browser controls bar (we provide our own mute + fullscreen).
@@ -7208,6 +7282,7 @@ function PostCard({
               singleMediaFillClass,
               frameRatio && "absolute inset-0",
               isolateFocusedPost && "rounded-2xl",
+              detailMediaSizing && "pointer-events-none absolute h-px w-px opacity-0",
             )}
             onLoadedMetadata={(e) => {
               const el = e.currentTarget;

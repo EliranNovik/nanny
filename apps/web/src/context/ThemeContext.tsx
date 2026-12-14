@@ -77,12 +77,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const root = document.documentElement;
-    if (theme === "dark") {
+    const landingLight = root.classList.contains("landing-force-light");
+    if (theme === "dark" && !landingLight) {
       root.classList.add("dark");
     } else {
       root.classList.remove("dark");
     }
-    root.style.colorScheme = forcedLightCount > 0 ? "light" : "";
+    root.style.colorScheme = forcedLightCount > 0 || landingLight ? "light" : "";
   }, [theme, forcedLightCount]);
 
   const persistThemePreference = (preference: ThemePreference) => {

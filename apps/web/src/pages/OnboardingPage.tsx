@@ -31,7 +31,6 @@ import {
 import { needsKycVerification, roleHomePath } from "@/lib/kyc";
 import { writeDiscoverHomeIntent } from "@/lib/discoverHomeIntent";
 import { apiPost } from "@/lib/api";
-import { LandingSignupAppPreview } from "@/components/landing/LandingSignupAppPreview";
 import {
   AI_FEATURES_POPUP_ID,
   closeAnnouncement,
@@ -180,6 +179,9 @@ export default function OnboardingPage({
   }, [searchParams]);
 
   useEffect(() => {
+    // The landing page embeds this form below the fold on a phone. Focusing
+    // the email field on mount scrolls the visitor straight to it.
+    if (embedded) return;
     if (authLoading || completingSignup || checkingProfile) return;
     const target =
       step === "account"
@@ -201,7 +203,7 @@ export default function OnboardingPage({
       focusRegisterField(target);
     }, 80);
     return () => window.clearTimeout(id);
-  }, [authLoading, completingSignup, checkingProfile, step]);
+  }, [authLoading, completingSignup, checkingProfile, embedded, step]);
 
   useEffect(() => {
     if (!user) {
@@ -398,11 +400,10 @@ export default function OnboardingPage({
 
   // Keep the boot splash up for existing-account sign-in so the onboarding
   // form never paints before we know this user already has a profile.
-  if (
-    authLoading ||
+  const holdEmbeddedForKnownAccount =
     waitingForExistingAccount ||
-    (oauthReturnPending && (!user || !profileResolved))
-  ) {
+    (oauthReturnPending && (!user || !profileResolved));
+  if ((!embedded && authLoading) || holdEmbeddedForKnownAccount) {
     return embedded ? (
       <div className="flex min-h-full items-center justify-center bg-[#FAF6EF] dark:bg-[#09090b]">
         <AppBootSplashLogo />
@@ -1350,7 +1351,7 @@ export default function OnboardingPage({
                   autoCapitalize="none"
                   autoCorrect="off"
                   spellCheck={false}
-                  autoFocus
+                  autoFocus={!embedded}
                   enterKeyHint="next"
                   inputMode="email"
                   value={email}
@@ -1467,11 +1468,7 @@ export default function OnboardingPage({
         </div>
         </main>
 
-        {embedded && step === "account" ? (
-          !hideAppPreview ? (
-            <LandingSignupAppPreview className="mx-auto mt-4 w-full max-w-[460px] px-5 pb-4" />
-          ) : null
-        ) : (
+        {embedded && step === "account" ? null : (
         <div
           className={cn(
             embedded

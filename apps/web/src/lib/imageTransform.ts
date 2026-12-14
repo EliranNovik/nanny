@@ -139,6 +139,10 @@ export const mediaUrl = {
   thumb: (url: string | null | undefined) =>
     storageImageUrl(url, { width: 240, height: 240, quality: 75 }),
 
+  /** Tiny contain render used only to read the real aspect before the hero paints. */
+  probe: (url: string | null | undefined) =>
+    storageImageUrl(url, { width: 64, quality: 30, resize: "contain" }),
+
   /** 480px — grid cards, post previews */
   card: (url: string | null | undefined) =>
     storageImageUrl(url, { width: 480, quality: 80 }),

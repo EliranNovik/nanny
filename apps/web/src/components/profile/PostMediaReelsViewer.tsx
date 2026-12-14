@@ -23,6 +23,8 @@ import { supabase } from "@/lib/supabase";
 import { useToast } from "@/components/ui/toast";
 import { useGuestAuthPrompt } from "@/context/GuestAuthPromptContext";
 import { publicProfileMediaPublicUrl } from "@/lib/publicProfileMedia";
+import { mediaUrl as optimizedMediaUrl } from "@/lib/imageTransform";
+import { PosterVideo } from "@/lib/videoPoster";
 import { shareProfilePost } from "@/lib/profilePostShare";
 import { isFreelancerInActive24hLiveWindow } from "@/lib/freelancerLiveWindow";
 import { useAuth } from "@/context/AuthContext";
@@ -746,6 +748,17 @@ export function PostMediaReelsViewer({
       return next;
     });
   }, [open, slides]);
+
+  useEffect(() => {
+    if (!open) return;
+    const nearby = slides.slice(Math.max(0, activeIndex - 1), activeIndex + 3);
+    for (const slide of nearby) {
+      if (slide.mediaType !== "image" || !slide.mediaUrl) continue;
+      const img = new Image();
+      img.decoding = "async";
+      img.src = optimizedMediaUrl.hero(slide.mediaUrl);
+    }
+  }, [open, activeIndex, slides]);
 
   const syncActiveFromScroll = useCallback(() => {
     const el = scrollerRef.current;
@@ -1722,24 +1735,26 @@ function ReelSlide({
       <div className={mediaContainerClass}>
         {slide.mediaType === "image" && slide.mediaUrl ? (
           <img
-            src={slide.mediaUrl}
+            src={optimizedMediaUrl.hero(slide.mediaUrl)}
             alt=""
             className={mediaObjectClass}
             draggable={false}
+            loading="eager"
+            decoding="async"
             onLoad={(e) => {
               const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
               if (w > 0 && h > 0) setIsLandscapeMedia(w > h);
             }}
           />
         ) : slide.mediaUrl ? (
-          <video
+          <PosterVideo
             ref={videoRef}
             src={slide.mediaUrl}
             className={mediaObjectClass}
             playsInline
             muted={false}
             loop
-            preload="metadata"
+            preload="auto"
             onLoadedMetadata={(e) => {
               const v = e.currentTarget;
               v.muted = false;

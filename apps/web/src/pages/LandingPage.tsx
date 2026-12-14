@@ -152,24 +152,24 @@ function landingActivityDetailValue(
 const HOW_IT_WORKS_STEPS = [
   {
     step: 1,
-    image: "/images/how-it-works/screen-categories-v2.png",
+    image: "/images/landing-app-home.webp",
     tone: "orange",
   },
   {
     step: 2,
-    image: "/images/how-it-works/screen-offer-help.webp",
+    image: "/images/how-it-works/screen-search.webp?v=2",
     tone: "mint",
   },
   {
     step: 3,
-    image: "/images/how-it-works/screen-profiles.webp",
+    image: "/images/how-it-works/screen-profiles.webp?v=2",
     tone: "orange",
   },
 ] as const;
 
 const SUPPORTING_FEATURES = [
-  { id: "browse", image: "/images/how-it-works/screen-find-help.webp", icon: Users },
-  { id: "community", image: "/images/how-it-works/screen-community.webp", icon: CalendarDays },
+  { id: "browse", image: "/images/how-it-works/screen-find-help.webp?v=2", icon: Users },
+  { id: "community", image: "/images/how-it-works/screen-community.webp?v=2", icon: CalendarDays },
   { id: "messages", image: "/images/how-it-works/screen-messages-v3.webp", icon: MessageCircle },
 ] as const;
 
@@ -553,14 +553,16 @@ export default function LandingPage() {
   useForceLightTheme();
   useEffect(() => {
     const root = document.documentElement;
-    root.classList.add("landing-cream");
+    root.classList.add("landing-cream", "landing-force-light");
     root.style.backgroundColor = "#FAF6EF";
+    document.body.style.backgroundColor = "#FAF6EF";
     const metas = Array.from(document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'));
     const previous = metas.map((el) => el.getAttribute("content"));
     metas.forEach((el) => el.setAttribute("content", "#FAF6EF"));
     return () => {
-      root.classList.remove("landing-cream");
+      root.classList.remove("landing-cream", "landing-force-light");
       root.style.backgroundColor = "";
+      document.body.style.backgroundColor = "";
       metas.forEach((el, index) => {
         const content = previous[index];
         if (content) el.setAttribute("content", content);
@@ -743,7 +745,7 @@ export default function LandingPage() {
       <main className="flex-1 overflow-hidden">
         <section
           ref={heroRef}
-          className="relative w-full md:grid md:grid-cols-[minmax(0,1fr)_minmax(20rem,min(400px,34vw))] md:items-start"
+          className="relative w-full md:grid md:grid-cols-[minmax(0,1fr)_minmax(18rem,min(22rem,32vw))] md:items-start lg:grid-cols-[minmax(0,1fr)_minmax(20rem,min(24rem,30vw))]"
         >
           <LandingCreamHero
             onFindHelp={handleHiringHelper}
@@ -911,7 +913,7 @@ export default function LandingPage() {
               <div className="absolute right-[-5rem] top-[-5rem] h-72 w-72 rounded-full border border-emerald-300/20" aria-hidden />
               <div className="absolute right-[-1rem] top-[-1rem] h-52 w-52 rounded-full border border-emerald-300/15" aria-hidden />
               <IphoneMockupFrame
-                image="/images/how-it-works/screen-offer-help.webp"
+                image="/images/how-it-works/screen-offer-help.webp?v=2"
                 alt={t("landing.helperJourney.imageAlt")}
                 className="w-[15.75rem] translate-y-8"
               />
