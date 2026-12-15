@@ -79,6 +79,8 @@ adminEngagementRouter.get("/overview", async (_req, res: Response) => {
       logs,
       settings,
       behaviour,
+      jobsStatusRows,
+      logStatusRows,
     ] = await Promise.all([
       supabaseAdmin
         .from("engagement_enrollments")
@@ -104,7 +106,46 @@ adminEngagementRouter.get("/overview", async (_req, res: Response) => {
         .select("activation_status, behaviour_tags")
         .gte("registered_at", fourteenDaysAgo)
         .limit(2000),
+      supabaseAdmin
+        .from("communication_jobs")
+        .select("status")
+        .gte("created_at", fourteenDaysAgo)
+        .limit(5000),
+      supabaseAdmin
+        .from("communication_logs")
+        .select("status, opened_at, clicked_at, bounced_at")
+        .gte("created_at", fourteenDaysAgo)
+        .limit(5000),
     ]);
+
+    const deliveryStats = {
+      sent: 0,
+      delivered: 0,
+      opened: 0,
+      clicked: 0,
+      bounced: 0,
+      pending: 0,
+      postponed: 0,
+      skipped: 0,
+      blocked: 0,
+      failed: 0,
+    };
+    for (const row of jobsStatusRows.data ?? []) {
+      const s = String((row as { status?: string }).status || "");
+      if (s === "sent") deliveryStats.sent += 1;
+      else if (s === "pending") deliveryStats.pending += 1;
+      else if (s === "postponed") deliveryStats.postponed += 1;
+      else if (s === "skipped") deliveryStats.skipped += 1;
+      else if (s === "blocked") deliveryStats.blocked += 1;
+      else if (s === "failed") deliveryStats.failed += 1;
+    }
+    for (const row of logStatusRows.data ?? []) {
+      const r = row as { status?: string; opened_at?: string | null; clicked_at?: string | null; bounced_at?: string | null };
+      if (r.status === "delivered" || r.opened_at || r.clicked_at) deliveryStats.delivered += 1;
+      if (r.opened_at || r.status === "opened") deliveryStats.opened += 1;
+      if (r.clicked_at || r.status === "clicked") deliveryStats.clicked += 1;
+      if (r.bounced_at || r.status === "bounced") deliveryStats.bounced += 1;
+    }
 
     const registered = await supabaseAdmin
       .from("profiles")
@@ -142,6 +183,7 @@ adminEngagementRouter.get("/overview", async (_req, res: Response) => {
         activatedLast14d: activatedCount,
         decisionCounts,
         logsCount: logs.count ?? 0,
+        deliveryStats,
         emergencyPause: settings.emergency_pause,
         behaviourDistribution: behaviourDist,
       },
@@ -732,6 +774,35 @@ adminEngagementRouter.post("/jobs/:jobId/send", async (req, res: Response) => {
     console.error("[AdminEngagement] force send failed:", err);
     res.status(500).json({
       error: err instanceof Error ? err.message : "Send failed",
+    });
+  }
+});
+
+/** Re-queue recent skipped jobs so they can be evaluated and sent immediately. */
+adminEngagementRouter.post("/jobs/retry-skipped", async (_req, res: Response) => {
+  try {
+    const fourteenDaysAgo = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
+    const nowIso = new Date().toISOString();
+    const { data: updated, error: updateErr } = await supabaseAdmin
+      .from("communication_jobs")
+      .update({
+        status: "pending",
+        scheduled_for: nowIso,
+        last_error: null,
+        updated_at: nowIso,
+      })
+      .eq("status", "skipped")
+      .gte("created_at", fourteenDaysAgo)
+      .select("id");
+
+    if (updateErr) throw updateErr;
+    const retriedCount = updated?.length ?? 0;
+    const processed = retriedCount > 0 ? await runEngagementWorker() : null;
+    res.json({ ok: true, retried: retriedCount, processed });
+  } catch (err) {
+    console.error("[AdminEngagement] retry-skipped failed:", err);
+    res.status(500).json({
+      error: err instanceof Error ? err.message : "Retry failed",
     });
   }
 });

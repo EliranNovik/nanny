@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import {
   BrowserRouter,
   Routes,
@@ -18,6 +19,7 @@ import {
 } from "@/context/DesktopSidePanelContext";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { ReportIssueProvider } from "@/context/ReportIssueContext";
+import { trackEvent } from "@/lib/analytics";
 import { ConfigCheck } from "@/components/ConfigCheck";
 import { BottomNav } from "@/components/BottomNav";
 import { ToastProvider } from "@/components/ui/toast";
@@ -313,6 +315,10 @@ function PageLayoutWithHeader() {
   const { user } = useAuth();
   const { collapsed: desktopSidePanelCollapsed } = useDesktopSidePanel();
   const isAdminPath = pathname === "/admin" || pathname.startsWith("/admin/");
+  useEffect(() => {
+    if (!user?.id || isAdminPath) return;
+    trackEvent("page.view", { path: pathname });
+  }, [user?.id, pathname, isAdminPath]);
   const { showRail } = useAuthenticatedShellLayout({
     pathname,
     search,

@@ -29,6 +29,8 @@ import {
   readPendingProfile,
 } from "@/lib/pendingProfile";
 import { needsKycVerification, roleHomePath } from "@/lib/kyc";
+import { detectRegistrationDevice } from "@/lib/registrationDevice";
+import { trackEvent } from "@/lib/analytics";
 import { writeDiscoverHomeIntent } from "@/lib/discoverHomeIntent";
 import { apiPost } from "@/lib/api";
 import {
@@ -93,6 +95,9 @@ export default function OnboardingPage({
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [step, setStep] = useState<FlowStep>("account");
+  useEffect(() => {
+    trackEvent("onboarding.step_viewed", { step });
+  }, [step]);
   const appLocale = normalizeAppLocale(i18n.language ?? "en");
   /** Default: family / hire flow. Use `?role=freelancer` for helpers. */
   const roleParam = searchParams.get("role");
@@ -611,6 +616,11 @@ export default function OnboardingPage({
     const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
       email: email.trim(),
       password: password,
+      options: {
+        data: {
+          registration_device: detectRegistrationDevice(),
+        },
+      },
     });
 
     if (signUpError) {
@@ -733,6 +743,12 @@ export default function OnboardingPage({
       city_place_id: cityFields.city_place_id,
     });
 
+    if (!currentUser.user_metadata?.registration_device) {
+      await supabase.auth.updateUser({
+        data: { registration_device: detectRegistrationDevice() },
+      }).catch(() => {});
+    }
+
     // Upsert profile
     console.log("[OnboardingPage] Upserting profile to database...", {
       id: currentUser.id,
@@ -793,6 +809,7 @@ export default function OnboardingPage({
       "[OnboardingPage] Profile created successfully!",
       profileData[0],
     );
+    trackEvent("onboarding.completed", { role });
 
     void apiPost("/api/engagement/enroll-onboarding", {}).catch((enrollErr) => {
       console.warn("[OnboardingPage] Engagement enroll skipped:", enrollErr);

@@ -2,6 +2,8 @@ import { Router, Request, Response } from "express";
 import { supabaseAdmin } from "../supabase";
 import { requireAdmin, type AuthenticatedRequest } from "../middleware/auth";
 import { followUpSupportChat } from "../lib/supportBot/supportBotWorker";
+import { getFcmInitError, isFcmConfigured, sendFcmToTokens } from "../lib/push/fcm";
+import { getApnsConfigError, isApnsConfigured, sendApnsToTokens } from "../lib/push/apns";
 
 export const adminRouter = Router();
 
@@ -46,20 +48,68 @@ adminRouter.get("/dashboard", async (_req: Request, res: Response): Promise<void
     });
 
     // 2. Fetch Users
-    const { data: users, error: usersErr } = await supabaseAdmin
-      .from("profiles")
-      .select("*")
-      .order("created_at", { ascending: false });
+    const [usersResult, stateResult, pushResult] = await Promise.all([
+      supabaseAdmin
+        .from("profiles")
+        .select("*")
+        .order("created_at", { ascending: false }),
+      supabaseAdmin
+        .from("engagement_user_state")
+        .select("user_id, activation_status, last_active_at, total_sessions"),
+      supabaseAdmin
+        .from("push_device_tokens")
+        .select("user_id, platform, last_seen_at"),
+    ]);
 
-    if (usersErr) throw usersErr;
+    if (usersResult.error) throw usersResult.error;
+    const users = usersResult.data;
 
-    const authContacts = new Map<string, { email: string | null; phone: string | null }>();
+    const engagementByUser = new Map<
+      string,
+      { activation_status: string | null; last_active_at: string | null; total_sessions: number | null }
+    >();
+    if (!stateResult.error) {
+      for (const row of stateResult.data ?? []) {
+        if (typeof row.user_id === "string") {
+          engagementByUser.set(row.user_id, {
+            activation_status: typeof row.activation_status === "string" ? row.activation_status : null,
+            last_active_at: typeof row.last_active_at === "string" ? row.last_active_at : null,
+            total_sessions: typeof row.total_sessions === "number" ? row.total_sessions : null,
+          });
+        }
+      }
+    }
+
+    const pushPlatformsByUser = new Map<string, Set<string>>();
+    if (!pushResult.error) {
+      for (const row of pushResult.data ?? []) {
+        if (typeof row.user_id === "string" && typeof row.platform === "string" && row.platform.trim()) {
+          const set = pushPlatformsByUser.get(row.user_id) ?? new Set<string>();
+          set.add(row.platform.trim().toLowerCase());
+          pushPlatformsByUser.set(row.user_id, set);
+        }
+      }
+    }
+
+    const authContacts = new Map<string, { email: string | null; phone: string | null; registration_device: string | null }>();
     try {
       for (let page = 1; page <= 20; page += 1) {
         const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 1000 });
         if (error || !data.users.length) break;
         for (const account of data.users) {
-          authContacts.set(account.id, { email: account.email ?? null, phone: account.phone ?? null });
+          const rawDevice =
+            typeof account.user_metadata?.registration_device === "string"
+              ? account.user_metadata.registration_device.trim().toLowerCase()
+              : "";
+          const registration_device =
+            rawDevice === "ios" || rawDevice === "android" || rawDevice === "web"
+              ? rawDevice
+              : null;
+          authContacts.set(account.id, {
+            email: account.email ?? null,
+            phone: account.phone ?? null,
+            registration_device,
+          });
         }
         if (data.users.length < 1000) break;
       }
@@ -67,11 +117,24 @@ adminRouter.get("/dashboard", async (_req: Request, res: Response): Promise<void
       console.warn("[AdminRouter] Could not load login emails:", err);
     }
     const usersWithContact = (users || []).map((user) => {
-      const contact = authContacts.get(user.id as string);
+      const uid = user.id as string;
+      const contact = authContacts.get(uid);
+      const eng = engagementByUser.get(uid);
+      const pushPlatforms = Array.from(pushPlatformsByUser.get(uid) ?? []);
       return {
         ...user,
         email: contact?.email ?? null,
         login_phone: contact?.phone ?? null,
+        activation_status: eng?.activation_status ?? null,
+        last_active_at: eng?.last_active_at ?? null,
+        total_sessions: eng?.total_sessions ?? 0,
+        push_platforms: pushPlatforms,
+        registration_device:
+          (typeof (user as { registration_device?: unknown }).registration_device === "string"
+            ? (user as { registration_device?: string }).registration_device
+            : null) ??
+          contact?.registration_device ??
+          null,
       };
     });
 
@@ -1024,7 +1087,7 @@ adminRouter.get("/users/:id", async (req: Request, res: Response): Promise<void>
         .order("sort_order", { ascending: true });
       if (!images.error) communityImages = (images.data ?? []) as typeof communityImages;
     }
-    const [sentMessages, conversationRows, postFlagRows, chatFlagRows, profileFlagRows] = await Promise.all([
+    const [sentMessages, conversationRows, postFlagRows, chatFlagRows, profileFlagRows, engStateRow, engEventsRows, pushTokensRows, pushPrefsRow, recentPushesRows, recentEmailRows] = await Promise.all([
       supabaseAdmin.from("messages").select("id", { count: "exact", head: true }).eq("sender_id", id),
       supabaseAdmin.from("conversations").select("id").or(`client_id.eq.${id},freelancer_id.eq.${id}`),
       supabaseAdmin.from("quality_post_flags").select("outcome").eq("author_id", id),
@@ -1033,6 +1096,39 @@ adminRouter.get("/users/:id", async (req: Request, res: Response): Promise<void>
         .from("quality_profile_flags")
         .select("kind, user_id")
         .or(`user_id.eq.${id},about_user_id.eq.${id}`),
+      supabaseAdmin
+        .from("engagement_user_state")
+        .select("activation_status, behaviour_tags, discovered_features, total_sessions, last_active_at, last_meaningful_activity_at, engagement_emails_sent_7d")
+        .eq("user_id", id)
+        .maybeSingle(),
+      supabaseAdmin
+        .from("engagement_events")
+        .select("id, event_name, props, occurred_at")
+        .eq("user_id", id)
+        .order("occurred_at", { ascending: false })
+        .limit(35),
+      supabaseAdmin
+        .from("push_device_tokens")
+        .select("id, platform, device_id, app_version, last_seen_at, created_at")
+        .eq("user_id", id)
+        .order("last_seen_at", { ascending: false }),
+      supabaseAdmin
+        .from("push_notification_preferences")
+        .select("push_enabled, messages_enabled, quiet_hours_enabled, timezone, updated_at")
+        .eq("user_id", id)
+        .maybeSingle(),
+      supabaseAdmin
+        .from("push_notification_queue")
+        .select("id, title, body, notification_type, status, last_error, sent_at, created_at")
+        .eq("user_id", id)
+        .order("created_at", { ascending: false })
+        .limit(12),
+      supabaseAdmin
+        .from("communication_jobs")
+        .select("id, communication_type_id, status, scheduled_for, sent_at, created_at, last_error")
+        .eq("user_id", id)
+        .order("created_at", { ascending: false })
+        .limit(15),
     ]);
     const conversationIds = (conversationRows.error ? [] : (conversationRows.data ?? [])).map(
       (row) => row.id as string,
@@ -1050,6 +1146,18 @@ adminRouter.get("/users/:id", async (req: Request, res: Response): Promise<void>
     const postFlags = postFlagRows.error ? [] : (postFlagRows.data ?? []);
     const chatFlags = chatFlagRows.error ? [] : (chatFlagRows.data ?? []);
     const profileFlags = profileFlagRows.error ? [] : (profileFlagRows.data ?? []);
+    const normalizeDevice = (value: unknown): "ios" | "android" | "web" | null => {
+      const normalized = typeof value === "string" ? value.trim().toLowerCase() : "";
+      return normalized === "ios" || normalized === "android" || normalized === "web"
+        ? normalized
+        : null;
+    };
+    const registrationDevice =
+      normalizeDevice((profile as { registration_device?: unknown }).registration_device) ??
+      normalizeDevice(authUser?.user_metadata?.registration_device);
+    const lastActiveDevice =
+      normalizeDevice(authUser?.user_metadata?.last_active_device) ??
+      registrationDevice;
     res.json({
       profile,
       completedAsClient: list.filter((job) => job.status === "completed" && job.client_id === id).length,
@@ -1082,6 +1190,14 @@ adminRouter.get("/users/:id", async (req: Request, res: Response): Promise<void>
       })),
       online,
       lastActiveAt,
+      registrationDevice,
+      lastActiveDevice,
+      engagementState: engStateRow.error ? null : (engStateRow.data ?? null),
+      recentEvents: engEventsRows.error ? [] : (engEventsRows.data ?? []),
+      pushTokens: pushTokensRows.error ? [] : (pushTokensRows.data ?? []),
+      pushPreferences: pushPrefsRow.error ? null : (pushPrefsRow.data ?? null),
+      recentPushes: recentPushesRows.error ? [] : (recentPushesRows.data ?? []),
+      recentEmails: recentEmailRows.error ? [] : (recentEmailRows.data ?? []),
       account: authUser
         ? {
             email: authUser.email ?? null,
@@ -1565,6 +1681,185 @@ adminRouter.post("/users/:id/message", async (req: Request, res: Response): Prom
     res.json({ success: true, conversationId });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Could not send the message";
+    res.status(500).json({ error: message });
+  }
+});
+
+adminRouter.post("/users/:id/push", async (req: Request, res: Response): Promise<void> => {
+  const { id } = req.params;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) {
+    res.status(400).json({ error: "Unknown member." });
+    return;
+  }
+
+  const title = typeof req.body?.title === "string" ? req.body.title.trim() : "";
+  const body = typeof req.body?.body === "string" ? req.body.body.trim() : "";
+  const linkRaw = typeof req.body?.link === "string" ? req.body.link.trim() : "";
+  const link = linkRaw.startsWith("/") ? linkRaw : "/messages";
+  const targetPlatform =
+    req.body?.targetPlatform === "ios" ||
+    req.body?.targetPlatform === "android" ||
+    req.body?.targetPlatform === "web"
+      ? req.body.targetPlatform
+      : "all";
+  const bypassPreferences = req.body?.bypassPreferences === true;
+
+  if (title.length < 1 || title.length > 120) {
+    res.status(400).json({ error: "Push title must be between 1 and 120 characters." });
+    return;
+  }
+  if (body.length < 2 || body.length > 500) {
+    res.status(400).json({ error: "Push body must be between 2 and 500 characters." });
+    return;
+  }
+
+  try {
+    const [{ data: prefs }, { data: tokenRows, error: tokenErr }] = await Promise.all([
+      supabaseAdmin
+        .from("push_notification_preferences")
+        .select("push_enabled, messages_enabled, quiet_hours_enabled")
+        .eq("user_id", id)
+        .maybeSingle(),
+      supabaseAdmin
+        .from("push_device_tokens")
+        .select("id, token, platform, device_id, last_seen_at")
+        .eq("user_id", id)
+        .order("last_seen_at", { ascending: false }),
+    ]);
+
+    if (tokenErr) {
+      res.status(500).json({ error: tokenErr.message });
+      return;
+    }
+
+    if (prefs && prefs.push_enabled === false && !bypassPreferences) {
+      res.status(400).json({
+        error: "Member has push notifications disabled. Enable 'Override muted prefs' to send anyway.",
+      });
+      return;
+    }
+
+    const filteredTokens = (tokenRows ?? []).filter((row) =>
+      targetPlatform === "all" ? true : String(row.platform ?? "").toLowerCase() === targetPlatform,
+    );
+
+    if (filteredTokens.length === 0) {
+      res.status(400).json({
+        error:
+          targetPlatform === "all"
+            ? "This member has no registered push device tokens yet."
+            : `No registered ${targetPlatform.toUpperCase()} push tokens for this member.`,
+      });
+      return;
+    }
+
+    const iosTokens = Array.from(
+      new Set(
+        filteredTokens
+          .filter((t) => String(t.platform ?? "").toLowerCase() === "ios" && t.token)
+          .map((t) => String(t.token).replace(/[<>\s]/g, "").toLowerCase())
+          .filter(Boolean),
+      ),
+    );
+    const fcmTokens = Array.from(
+      new Set(
+        filteredTokens
+          .filter((t) => String(t.platform ?? "").toLowerCase() !== "ios" && t.token)
+          .map((t) => String(t.token).trim())
+          .filter((t) => t.length >= 20 && !/^[0-9a-f]{64}$/i.test(t)),
+      ),
+    );
+
+    if (iosTokens.length === 0 && fcmTokens.length === 0) {
+      res.status(400).json({ error: "No valid APNs or FCM device tokens found for this member." });
+      return;
+    }
+
+    const payload = {
+      title,
+      body,
+      data: {
+        type: "admin_push",
+        notification_type: "admin_push",
+        link,
+      },
+      badge: null,
+      silent: false,
+      muteSound: false,
+      threadId: null,
+    };
+
+    let successCount = 0;
+    const invalidTokens: string[] = [];
+    const errorParts: string[] = [];
+    const platformsAttempted: string[] = [];
+
+    if (fcmTokens.length > 0) {
+      platformsAttempted.push("fcm");
+      if (!isFcmConfigured()) {
+        errorParts.push(`FCM not configured: ${getFcmInitError() ?? "missing credentials"}`);
+      } else {
+        const fcmRes = await sendFcmToTokens(fcmTokens, payload, null);
+        successCount += fcmRes.successCount;
+        invalidTokens.push(...fcmRes.invalidTokens);
+        if (fcmRes.failureCount > 0) {
+          errorParts.push(
+            `FCM: ${fcmRes.failureCount} failed${fcmRes.errors[0] ? ` (${fcmRes.errors[0]})` : ""}`,
+          );
+        }
+      }
+    }
+
+    if (iosTokens.length > 0) {
+      platformsAttempted.push("ios");
+      if (!isApnsConfigured()) {
+        errorParts.push(`APNs not configured: ${getApnsConfigError() ?? "missing credentials"}`);
+      } else {
+        const apnsRes = await sendApnsToTokens(iosTokens, payload, null);
+        successCount += apnsRes.successCount;
+        invalidTokens.push(...apnsRes.invalidTokens);
+        if (apnsRes.failureCount > 0) {
+          errorParts.push(
+            `APNs: ${apnsRes.errors[0] || `${apnsRes.failureCount} failed`}`,
+          );
+        }
+      }
+    }
+
+    if (invalidTokens.length > 0) {
+      await supabaseAdmin.from("push_device_tokens").delete().in("token", invalidTokens);
+    }
+
+    const lastError = errorParts.length > 0 ? errorParts.join(" | ") : null;
+    await supabaseAdmin.from("push_notification_queue").insert({
+      user_id: id,
+      title,
+      body,
+      notification_type: "admin_push",
+      data: payload.data,
+      status: successCount > 0 ? "sent" : "failed",
+      attempts: 1,
+      sent_at: successCount > 0 ? new Date().toISOString() : null,
+      last_error: lastError,
+    });
+
+    if (successCount === 0) {
+      res.status(502).json({
+        error: lastError || "Push delivery failed for all registered devices.",
+        platformsAttempted,
+      });
+      return;
+    }
+
+    res.json({
+      ok: true,
+      sentCount: successCount,
+      totalTokens: iosTokens.length + fcmTokens.length,
+      platformsAttempted,
+      errors: errorParts,
+    });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Could not send push notification";
     res.status(500).json({ error: message });
   }
 });

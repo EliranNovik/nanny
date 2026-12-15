@@ -788,7 +788,7 @@
 
   .admin-users-grid {
     grid-template-columns:
-      220px 110px 130px 160px 150px 130px 145px 165px
+      220px 110px 95px 115px 125px 130px 160px 150px 130px 145px 165px
       120px 135px 64px;
   }
 

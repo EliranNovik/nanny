@@ -8,6 +8,7 @@ import React, {
 import { User, Session } from "@supabase/supabase-js";
 import { getSupabaseSession, supabase } from "@/lib/supabase";
 import { setSkipBrowserLocationPrompt } from "@/lib/location";
+import { detectRegistrationDevice } from "@/lib/registrationDevice";
 
 interface Profile {
   id: string;
@@ -1194,6 +1195,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       console.warn("[AuthContext] Failed to clear localStorage during sign out", e);
     }
   }
+
+  const lastSyncedDeviceRef = React.useRef<string>("");
+
+  useEffect(() => {
+    if (!user?.id) {
+      lastSyncedDeviceRef.current = "";
+      return;
+    }
+    const device = detectRegistrationDevice();
+    const syncKey = `${user.id}:${device}`;
+    if (lastSyncedDeviceRef.current === syncKey) return;
+    lastSyncedDeviceRef.current = syncKey;
+    if (user.user_metadata?.last_active_device === device) return;
+    void supabase.auth
+      .updateUser({ data: { last_active_device: device } })
+      .catch(() => {});
+  }, [user?.id, user?.user_metadata?.last_active_device]);
 
   return (
     <AuthContext.Provider

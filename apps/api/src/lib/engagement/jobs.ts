@@ -139,7 +139,7 @@ async function loadSendableTemplate(typeId: string): Promise<{
   return { subject, html, text: data.text_body };
 }
 
-const FORCE_SENDABLE = new Set(["blocked", "skipped", "cancelled", "failed"]);
+const FORCE_SENDABLE = new Set(["blocked", "skipped", "cancelled", "failed", "postponed", "pending"]);
 
 /**
  * Admin override: send a blocked / skipped / failed job immediately,
@@ -314,6 +314,7 @@ export async function processClaimedJob(job: {
     origin: job.origin || "job_recheck",
     enrollmentId: job.enrollment_id,
     stepId: job.step_id,
+    excludeJobId: job.id,
     payload: job.payload ?? {},
     priority: job.priority,
     dedupeKey: job.dedupe_key ?? undefined,

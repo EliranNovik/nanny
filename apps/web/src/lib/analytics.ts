@@ -2,8 +2,14 @@
  * Lightweight product analytics — batches to Engagement Center when authenticated.
  */
 import { apiPost } from "./api";
+import { detectRegistrationDevice } from "./registrationDevice";
 
 type AnalyticsProps = Record<string, string | number | boolean | null | undefined>;
+
+const SESSION_ID =
+  typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
 const queue: Array<{ name: string; props?: AnalyticsProps; occurredAt: string }> = [];
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -42,14 +48,19 @@ export function trackEvent(
   name: string,
   props?: AnalyticsProps,
 ): void {
+  const enrichedProps: AnalyticsProps = {
+    platform: detectRegistrationDevice(),
+    session_id: SESSION_ID,
+    ...(props ?? {}),
+  };
   if (import.meta.env.DEV) {
     // eslint-disable-next-line no-console
-    console.debug("[analytics]", name, props ?? {});
+    console.debug("[analytics]", name, enrichedProps);
   }
   try {
     window.dispatchEvent(
       new CustomEvent("app-analytics", {
-        detail: { name, props: props ?? {}, t: Date.now() },
+        detail: { name, props: enrichedProps, t: Date.now() },
       }),
     );
   } catch {
@@ -58,7 +69,7 @@ export function trackEvent(
 
   queue.push({
     name,
-    props,
+    props: enrichedProps,
     occurredAt: new Date().toISOString(),
   });
   if (queue.length >= 20) {
@@ -75,7 +86,9 @@ export async function trackEngagementHeartbeat(): Promise<void> {
   if (now - lastHeartbeat < 60_000) return;
   lastHeartbeat = now;
   try {
-    await apiPost("/api/engagement/heartbeat", {});
+    await apiPost("/api/engagement/heartbeat", {
+      platform: detectRegistrationDevice(),
+    });
   } catch {
     /* ignore when logged out */
   }

@@ -5,6 +5,8 @@ import {
   Activity,
   BadgeCheck,
   Ban,
+  Bell,
+  BellOff,
   ChevronDown,
   Briefcase,
   Clock,
@@ -18,8 +20,10 @@ import {
   MessageSquare,
   Newspaper,
   Search,
+  Send,
   Shield,
   ShieldCheck,
+  Smartphone,
   Star,
   Trash2,
   UserRound,
@@ -140,9 +144,9 @@ type MemberReview = {
   review_text: string | null;
   created_at: string;
   reviewer:
-    | { full_name: string | null; photo_url: string | null }
-    | Array<{ full_name: string | null; photo_url: string | null }>
-    | null;
+  | { full_name: string | null; photo_url: string | null }
+  | Array<{ full_name: string | null; photo_url: string | null }>
+  | null;
 };
 
 type MatchTally = { active: number; completed: number; cancelled: number };
@@ -173,6 +177,57 @@ type Dossier = {
   ban: ActiveBan | null;
   online?: boolean;
   lastActiveAt?: string | null;
+  registrationDevice?: "ios" | "android" | "web" | null;
+  lastActiveDevice?: "ios" | "android" | "web" | null;
+  engagementState?: {
+    activation_status?: string | null;
+    behaviour_tags?: string[] | null;
+    discovered_features?: string[] | null;
+    total_sessions?: number | null;
+    last_active_at?: string | null;
+    last_meaningful_activity_at?: string | null;
+    engagement_emails_sent_7d?: number | null;
+  } | null;
+  recentEvents?: Array<{
+    id: string;
+    event_name: string;
+    props?: Record<string, unknown> | null;
+    occurred_at: string;
+  }>;
+  pushTokens?: Array<{
+    id: string;
+    platform?: string | null;
+    device_id?: string | null;
+    app_version?: string | null;
+    last_seen_at?: string | null;
+    created_at?: string | null;
+  }>;
+  pushPreferences?: {
+    push_enabled?: boolean | null;
+    messages_enabled?: boolean | null;
+    quiet_hours_enabled?: boolean | null;
+    timezone?: string | null;
+    updated_at?: string | null;
+  } | null;
+  recentPushes?: Array<{
+    id: string;
+    title: string;
+    body: string;
+    notification_type?: string | null;
+    status: string;
+    last_error?: string | null;
+    sent_at?: string | null;
+    created_at: string;
+  }>;
+  recentEmails?: Array<{
+    id: string;
+    communication_type_id: string;
+    status: string;
+    scheduled_for?: string | null;
+    sent_at?: string | null;
+    created_at: string;
+    last_error?: string | null;
+  }>;
   media: ProfileMedia[];
   posts: MemberPost[];
   communityPosts: CommunityPost[];
@@ -396,6 +451,11 @@ export default function AdminMemberPage() {
   const actionsRef = useRef<HTMLDivElement>(null);
   const [message, setMessage] = useState(TEMPLATES[0].body);
   const [sending, setSending] = useState(false);
+  const [messageChannel, setMessageChannel] = useState<"chat" | "push" | "both">("chat");
+  const [pushTitle, setPushTitle] = useState("Tebnu");
+  const [pushLink, setPushLink] = useState("/messages");
+  const [pushTargetPlatform, setPushTargetPlatform] = useState<"all" | "ios" | "android" | "web">("all");
+  const [bypassPushPrefs, setBypassPushPrefs] = useState(false);
   const [acting, setActing] = useState<"delete" | "disconnect" | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [photoDeleteOpen, setPhotoDeleteOpen] = useState(false);
@@ -414,7 +474,7 @@ export default function AdminMemberPage() {
       .then((data) => {
         if (!cancelled) setDirectory(data.users ?? []);
       })
-      .catch(() => {});
+      .catch(() => { });
     supabase
       .from("user_bans")
       .select("user_id, expires_at")
@@ -625,21 +685,21 @@ export default function AdminMemberPage() {
       banLength === "forever"
         ? null
         : new Date(
-            Date.now() +
-              (banLength === "2d" ? 2 : banLength === "1w" ? 7 : 30) * 24 * 60 * 60 * 1000,
-          ).toISOString();
+          Date.now() +
+          (banLength === "2d" ? 2 : banLength === "1w" ? 7 : 30) * 24 * 60 * 60 * 1000,
+        ).toISOString();
     setDossier((current) =>
       current
         ? {
-            ...current,
-            ban: {
-              user_id: profile.id,
-              reason,
-              duration: banLength,
-              expires_at: expiresAt,
-              created_at: new Date().toISOString(),
-            },
-          }
+          ...current,
+          ban: {
+            user_id: profile.id,
+            reason,
+            duration: banLength,
+            expires_at: expiresAt,
+            created_at: new Date().toISOString(),
+          },
+        }
         : current,
     );
     addToast({ title: banLength === "forever" ? "Banned forever" : "Banned", variant: "success" });
@@ -664,11 +724,53 @@ export default function AdminMemberPage() {
   async function sendMessage() {
     if (!profile || sending) return;
     const body = message.trim();
+    const title = pushTitle.trim() || "Tebnu";
     if (body.length < 2) return;
+    if ((messageChannel === "push" || messageChannel === "both") && title.length < 1) {
+      addToast({ title: "Enter a push notification title", variant: "error" });
+      return;
+    }
     setSending(true);
     try {
-      await apiPost(`/api/admin/users/${profile.id}/message`, { body });
-      addToast({ title: "Message sent", description: "It landed in their chat.", variant: "success" });
+      let chatOk = false;
+      let pushRes: { sentCount?: number; totalTokens?: number; errors?: string[] } | null = null;
+
+      if (messageChannel === "chat" || messageChannel === "both") {
+        await apiPost(`/api/admin/users/${profile.id}/message`, { body });
+        chatOk = true;
+      }
+
+      if (messageChannel === "push" || messageChannel === "both") {
+        pushRes = await apiPost<{ sentCount?: number; totalTokens?: number; errors?: string[] }>(
+          `/api/admin/users/${profile.id}/push`,
+          {
+            title,
+            body: body.slice(0, 500),
+            link: pushLink.trim() || "/messages",
+            targetPlatform: pushTargetPlatform,
+            bypassPreferences: bypassPushPrefs,
+          },
+        );
+        // Refresh dossier so recentPushes updates immediately
+        const refreshed = await apiGet<Dossier>(`/api/admin/users/${profile.id}/dossier`);
+        setDossier(refreshed);
+      }
+
+      if (messageChannel === "both") {
+        addToast({
+          title: "Chat & Push sent",
+          description: `Delivered push to ${pushRes?.sentCount ?? 0} device(s) and posted in chat.`,
+          variant: "success",
+        });
+      } else if (messageChannel === "push") {
+        addToast({
+          title: "Push notification sent",
+          description: `Delivered to ${pushRes?.sentCount ?? 0} of ${pushRes?.totalTokens ?? 0} device(s).`,
+          variant: "success",
+        });
+      } else if (chatOk) {
+        addToast({ title: "Message sent", description: "It landed in their chat.", variant: "success" });
+      }
     } catch (err) {
       addToast({
         title: "Could not send",
@@ -807,6 +909,11 @@ export default function AdminMemberPage() {
                     )}
                     {dossier.online ? "Online" : lastActiveLabel(dossier.lastActiveAt)}
                   </span>
+                  {(dossier.lastActiveDevice ?? dossier.registrationDevice) ? (
+                    <span className="rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-zinc-700 shadow-sm">
+                      {dossier.lastActiveDevice ?? dossier.registrationDevice}
+                    </span>
+                  ) : null}
                   {ban ? (
                     <span className="rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-red-600">
                       Banned
@@ -944,6 +1051,11 @@ export default function AdminMemberPage() {
                     </span>
                   ) : null}
                   <span>Member since {when(profile.created_at)}</span>
+                  {dossier.registrationDevice ? (
+                    <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
+                      Registered on {dossier.registrationDevice}
+                    </span>
+                  ) : null}
                 </p>
                 {ban ? (
                   <p className="mt-5 rounded-2xl bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">
@@ -954,266 +1066,764 @@ export default function AdminMemberPage() {
             </section>
 
             <div className="min-w-0 space-y-5">
-            {rubric === "overview" ? (
-            <div className="space-y-8">
-            <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
-              <Stat
-                label="Done as client"
-                value={String(dossier.completedAsClient)}
-                icon={Briefcase}
-                tone="orange"
-                onClick={() => navigate(`/admin/members/${profile.id}/jobs/client`)}
-              />
-              <Stat
-                label="Done as helper"
-                value={String(dossier.completedAsFreelancer)}
-                icon={HelpingHand}
-                tone="sky"
-                onClick={() => navigate(`/admin/members/${profile.id}/jobs/helper`)}
-              />
-              <Stat
-                label="Rating"
-                value={
-                  typeof profile.average_rating === "number" && profile.average_rating > 0
-                    ? profile.average_rating.toFixed(1)
-                    : "—"
-                }
-                hint={
-                  (dossier.reviews?.length ?? profile.total_ratings)
-                    ? `${dossier.reviews?.length || profile.total_ratings} review${(dossier.reviews?.length || profile.total_ratings) === 1 ? "" : "s"}`
-                    : "No reviews"
-                }
-                icon={Star}
-                tone="amber"
-                onClick={() => setReviewsOpen(true)}
-              />
-              <Stat
-                label="KYC"
-                value={profile.kyc_status ? profile.kyc_status.replace(/_/g, " ") : "None"}
-                icon={ShieldCheck}
-                tone="emerald"
-              />
-            </div>
-            <div className="grid gap-8 lg:grid-cols-2">
-              <CountBoard
-                title="Posts"
-                hint="How many of each post type this member published."
-                rows={[
-                  { label: "Request help", value: dossier.postCounts?.request_help ?? 0, bar: "bg-orange-500" },
-                  { label: "Offer service", value: dossier.postCounts?.offer_service ?? 0, bar: "bg-emerald-500" },
-                  { label: "Community", value: dossier.postCounts?.community ?? 0, bar: "bg-blue-500" },
-                  { label: "Event", value: dossier.postCounts?.event ?? 0, bar: "bg-violet-500" },
-                ]}
-              />
-              <CountBoard
-                title="Job matches"
-                hint="Jobs they posted or were chosen for."
-                rows={[
-                  { label: "Active as client", value: dossier.jobMatches?.client.active ?? 0, bar: "bg-sky-500" },
-                  { label: "Completed as client", value: dossier.jobMatches?.client.completed ?? 0, bar: "bg-emerald-500" },
-                  { label: "Cancelled as client", value: dossier.jobMatches?.client.cancelled ?? 0, bar: "bg-zinc-400" },
-                  { label: "Active as helper", value: dossier.jobMatches?.helper.active ?? 0, bar: "bg-sky-500" },
-                  { label: "Completed as helper", value: dossier.jobMatches?.helper.completed ?? 0, bar: "bg-emerald-500" },
-                  { label: "Cancelled as helper", value: dossier.jobMatches?.helper.cancelled ?? 0, bar: "bg-zinc-400" },
-                ]}
-              />
-              <CountBoard
-                title="Messages"
-                hint="Chat messages this member sent and received."
-                rows={[
-                  { label: "Sent", value: dossier.messages?.sent ?? 0, bar: "bg-orange-500" },
-                  { label: "Received", value: dossier.messages?.received ?? 0, bar: "bg-sky-500" },
-                ]}
-              />
-              <CountBoard
-                title="Moderation"
-                hint="What the quality manager caught, and any admin ban."
-                rows={[
-                  { label: "Flagged in chat", value: dossier.moderation?.flaggedChats ?? 0, bar: "bg-amber-500" },
-                  { label: "Flagged messages", value: dossier.moderation?.flaggedMessages ?? 0, bar: "bg-orange-500" },
-                  { label: "Flagged bio", value: dossier.moderation?.flaggedBios ?? 0, bar: "bg-fuchsia-500" },
-                  { label: "Flagged reviews", value: dossier.moderation?.flaggedReviews ?? 0, bar: "bg-rose-500" },
-                  { label: "Flagged posts", value: dossier.moderation?.flaggedPosts ?? 0, bar: "bg-violet-500" },
-                  { label: "Blocked posts", value: dossier.moderation?.blockedPosts ?? 0, bar: "bg-red-600" },
-                ]}
-                total={
-                  (dossier.moderation?.flaggedChats ?? 0) +
-                  (dossier.moderation?.flaggedBios ?? 0) +
-                  (dossier.moderation?.flaggedReviews ?? 0) +
-                  (dossier.moderation?.flaggedPosts ?? 0) +
-                  (dossier.moderation?.blockedPosts ?? 0)
-                }
-                note={banNote(dossier.ban)}
-                action={{ to: `/admin/members/${profile.id}/flags`, label: "Open table" }}
-              />
-            </div>
-            </div>
-            ) : null}
-
-            {rubric === "dossier" ? (
-              <div className="grid gap-4 lg:grid-cols-2">
-                <DossierBox title="Account" className="lg:col-span-2">
-                  <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-3">
-                    <Field label="Account type" value={accountTypeLabel(profile.role, isAdmin)} />
-                    <Field label="Email" value={dossier.account?.email || "—"} />
-                    <Field label="Email confirmed" value={when(dossier.account?.emailConfirmedAt)} />
-                    <Field label="Sign-in" value={providerLabel(dossier.account?.providers ?? [])} />
-                    <Field label="Last sign-in" value={when(dossier.account?.lastSignInAt)} />
-                    <Field label="Language" value={localeLabel(profile.app_locale)} />
-                    <Field label="Phone on login" value={dossier.account?.phone || "—"} />
-                    <Field label="Phone on profile" value={profile.phone || "—"} />
-                    <Field label="Area" value={areaLabel(profile.address, profile.service_radius)} />
-                    <Field label="Legal name" value={profile.kyc_legal_name || "—"} />
-                    <Field label="Identity checked" value={when(profile.kyc_verified_at)} />
-                    <Field label="Member id" value={profile.id} mono />
-                  </dl>
-                </DossierBox>
-                <DossierBox title="Get help" hint="Categories they use when they need someone.">
-                  <CategoryList ids={getHelpCategories(profile, dossier.askedCategories ?? [])} />
-                </DossierBox>
-                <DossierBox title="Help others" hint="Categories they offer as a helper.">
-                  <CategoryList ids={helpOthersCategories(profile, dossier.helper)} />
-                </DossierBox>
-                <DossierBox title="Contact">
-                  <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-                    <Field label="WhatsApp" value={profile.whatsapp_number_e164 || "—"} />
-                    <Field label="WhatsApp shared" value={profile.share_whatsapp ? "Yes" : "No"} />
-                    <Field label="Telegram" value={profile.telegram_username ? `@${profile.telegram_username.replace(/^@/, "")}` : "—"} />
-                    <Field label="Telegram shared" value={profile.share_telegram ? "Yes" : "No"} />
-                    <Field label="Available for jobs" value={profile.is_available_for_jobs ? "Yes" : "No"} />
-                    <Field label="Live now" value={dossier.helper?.available_now ? "Yes" : "No"} />
-                    <Field label="Rate" value={rateLabel(dossier.helper)} />
-                  </dl>
-                </DossierBox>
-                <DossierBox title="Agreements">
-                  <dl className="grid gap-x-6 gap-y-4">
-                    <Field label="Terms accepted" value={when(profile.legal_terms_accepted_at)} />
-                    <Field label="Privacy accepted" value={when(profile.privacy_accepted_at)} />
-                    <Field label="Age confirmed" value={when(profile.age_18_confirmed_at)} />
-                  </dl>
-                </DossierBox>
-                <DossierBox title="About" className="lg:col-span-2">
-                  {profile.bio ? (
-                    <p className="text-sm leading-6 text-zinc-700 dark:text-zinc-300">{profile.bio}</p>
-                  ) : (
-                    <p className="text-sm font-semibold text-zinc-400">No bio yet.</p>
-                  )}
-                  {uniqueIds([...(profile.languages ?? []), ...(dossier.helper?.languages ?? [])]).length > 0 ? (
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      {uniqueIds([...(profile.languages ?? []), ...(dossier.helper?.languages ?? [])]).map((item) => (
-                        <Chip key={`l-${item}`}>{item}</Chip>
-                      ))}
-                    </div>
-                  ) : null}
-                </DossierBox>
-              </div>
-            ) : null}
-
-            {rubric === "media" ? (
-              <MediaRubric
-                photoUrl={profile.photo_url}
-                gallery={gallery}
-                postMedia={postMedia}
-                boardImages={boardImages}
-                onDelete={deleteMedia}
-              />
-            ) : null}
-
-            {rubric === "posts" ? (
-              <PostsRubric feedPosts={feedPosts} boardPosts={boardPosts} onDelete={deletePost} />
-            ) : null}
-
-            {rubric === "activity" ? <ActivityRubric userId={profile.id} /> : null}
-
-            {rubric === "message" ? (
-                <section className="rounded-3xl bg-white p-5 shadow-sm dark:bg-zinc-900 sm:p-6">
-                  <div className="flex items-center gap-2">
-                    <MessageSquare className="h-4 w-4 text-zinc-400" />
-                    <h2 className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-400">Message</h2>
+              {rubric === "overview" ? (
+                <div className="space-y-8">
+                  <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
+                    <Stat
+                      label="Done as client"
+                      value={String(dossier.completedAsClient)}
+                      icon={Briefcase}
+                      tone="orange"
+                      onClick={() => navigate(`/admin/members/${profile.id}/jobs/client`)}
+                    />
+                    <Stat
+                      label="Done as helper"
+                      value={String(dossier.completedAsFreelancer)}
+                      icon={HelpingHand}
+                      tone="sky"
+                      onClick={() => navigate(`/admin/members/${profile.id}/jobs/helper`)}
+                    />
+                    <Stat
+                      label="Rating"
+                      value={
+                        typeof profile.average_rating === "number" && profile.average_rating > 0
+                          ? profile.average_rating.toFixed(1)
+                          : "—"
+                      }
+                      hint={
+                        (dossier.reviews?.length ?? profile.total_ratings)
+                          ? `${dossier.reviews?.length || profile.total_ratings} review${(dossier.reviews?.length || profile.total_ratings) === 1 ? "" : "s"}`
+                          : "No reviews"
+                      }
+                      icon={Star}
+                      tone="amber"
+                      onClick={() => setReviewsOpen(true)}
+                    />
+                    <Stat
+                      label="KYC"
+                      value={profile.kyc_status ? profile.kyc_status.replace(/_/g, " ") : "None"}
+                      icon={ShieldCheck}
+                      tone="emerald"
+                    />
                   </div>
-                  <div ref={templatesRef} className="relative mt-4">
-                    <button
-                      type="button"
-                      aria-expanded={templatesOpen}
-                      aria-haspopup="listbox"
-                      onClick={() => setTemplatesOpen((open) => !open)}
-                      className="flex w-full items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-left transition hover:border-zinc-300 dark:border-zinc-700 dark:bg-zinc-950 dark:hover:border-zinc-600"
-                    >
-                      <span className="min-w-0">
-                        <span className="block text-[11px] font-bold uppercase tracking-[0.14em] text-zinc-400">
-                          Template
+                  <div className="grid gap-8 lg:grid-cols-2">
+                    <CountBoard
+                      title="Posts"
+                      hint="How many of each post type this member published."
+                      rows={[
+                        { label: "Request help", value: dossier.postCounts?.request_help ?? 0, bar: "bg-orange-500" },
+                        { label: "Offer service", value: dossier.postCounts?.offer_service ?? 0, bar: "bg-emerald-500" },
+                        { label: "Community", value: dossier.postCounts?.community ?? 0, bar: "bg-blue-500" },
+                        { label: "Event", value: dossier.postCounts?.event ?? 0, bar: "bg-violet-500" },
+                      ]}
+                    />
+                    <CountBoard
+                      title="Job matches"
+                      hint="Jobs they posted or were chosen for."
+                      rows={[
+                        { label: "Active as client", value: dossier.jobMatches?.client.active ?? 0, bar: "bg-sky-500" },
+                        { label: "Completed as client", value: dossier.jobMatches?.client.completed ?? 0, bar: "bg-emerald-500" },
+                        { label: "Cancelled as client", value: dossier.jobMatches?.client.cancelled ?? 0, bar: "bg-zinc-400" },
+                        { label: "Active as helper", value: dossier.jobMatches?.helper.active ?? 0, bar: "bg-sky-500" },
+                        { label: "Completed as helper", value: dossier.jobMatches?.helper.completed ?? 0, bar: "bg-emerald-500" },
+                        { label: "Cancelled as helper", value: dossier.jobMatches?.helper.cancelled ?? 0, bar: "bg-zinc-400" },
+                      ]}
+                    />
+                    <CountBoard
+                      title="Messages"
+                      hint="Chat messages this member sent and received."
+                      rows={[
+                        { label: "Sent", value: dossier.messages?.sent ?? 0, bar: "bg-orange-500" },
+                        { label: "Received", value: dossier.messages?.received ?? 0, bar: "bg-sky-500" },
+                      ]}
+                    />
+                    <CountBoard
+                      title="Moderation"
+                      hint="What the quality manager caught, and any admin ban."
+                      rows={[
+                        { label: "Flagged in chat", value: dossier.moderation?.flaggedChats ?? 0, bar: "bg-amber-500" },
+                        { label: "Flagged messages", value: dossier.moderation?.flaggedMessages ?? 0, bar: "bg-orange-500" },
+                        { label: "Flagged bio", value: dossier.moderation?.flaggedBios ?? 0, bar: "bg-fuchsia-500" },
+                        { label: "Flagged reviews", value: dossier.moderation?.flaggedReviews ?? 0, bar: "bg-rose-500" },
+                        { label: "Flagged posts", value: dossier.moderation?.flaggedPosts ?? 0, bar: "bg-violet-500" },
+                        { label: "Blocked posts", value: dossier.moderation?.blockedPosts ?? 0, bar: "bg-red-600" },
+                      ]}
+                      total={
+                        (dossier.moderation?.flaggedChats ?? 0) +
+                        (dossier.moderation?.flaggedBios ?? 0) +
+                        (dossier.moderation?.flaggedReviews ?? 0) +
+                        (dossier.moderation?.flaggedPosts ?? 0) +
+                        (dossier.moderation?.blockedPosts ?? 0)
+                      }
+                      note={banNote(dossier.ban)}
+                      action={{ to: `/admin/members/${profile.id}/flags`, label: "Open table" }}
+                    />
+                  </div>
+
+                  <div className="grid gap-6 md:grid-cols-2">
+                    <div className="rounded-3xl bg-white p-5 shadow-sm dark:bg-zinc-900 sm:p-6">
+                      <p className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-400">
+                        Behaviour & Activation
+                      </p>
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                        <span className="rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-bold capitalize text-emerald-700 dark:text-emerald-300">
+                          {(dossier.engagementState?.activation_status || "unactivated").replace(/_/g, " ")}
                         </span>
-                        <span className="mt-0.5 block truncate text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                          {TEMPLATES.find((template) => template.id === templateId)?.label}
+                        <span className="text-xs font-semibold text-zinc-500">
+                          Sessions: {dossier.engagementState?.total_sessions ?? 0}
                         </span>
-                      </span>
-                      <ChevronDown
-                        className={cn("h-4 w-4 shrink-0 text-zinc-400 transition", templatesOpen && "rotate-180")}
-                      />
-                    </button>
-                    {templatesOpen ? (
-                      <div
-                        role="listbox"
-                        className="absolute bottom-full z-30 mb-2 max-h-80 w-full overflow-y-auto rounded-2xl bg-white p-2 shadow-xl ring-1 ring-black/10 dark:bg-zinc-900 dark:ring-white/10"
-                      >
-                        {TEMPLATE_GROUPS.map((group) => (
-                          <div key={group} className="py-1">
-                            <p className="px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-[0.16em] text-zinc-400">
-                              {group}
-                            </p>
-                            {TEMPLATES.filter((template) => template.group === group).map((template) => {
-                              const selected = template.id === templateId;
-                              return (
-                                <button
-                                  key={template.id}
-                                  type="button"
-                                  role="option"
-                                  aria-selected={selected}
-                                  onClick={() => {
-                                    setTemplateId(template.id);
-                                    setMessage(template.body);
-                                    setTemplatesOpen(false);
-                                  }}
-                                  className={cn(
-                                    "flex w-full flex-col rounded-xl px-3 py-2 text-left",
-                                    selected
-                                      ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
-                                      : "text-zinc-800 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-zinc-800",
-                                  )}
-                                >
-                                  <span className="text-sm font-bold">{template.label}</span>
-                                  <span className={cn("text-xs", selected ? "text-white/70 dark:text-zinc-500" : "text-zinc-500")}>
-                                    {template.hint}
-                                  </span>
-                                </button>
-                              );
-                            })}
-                          </div>
+                        <span className="text-xs font-semibold text-zinc-500">
+                          Emails (7d): {dossier.engagementState?.engagement_emails_sent_7d ?? 0}
+                        </span>
+                      </div>
+                      {dossier.engagementState?.behaviour_tags?.length ? (
+                        <div className="mt-3 flex flex-wrap gap-1.5">
+                          {dossier.engagementState.behaviour_tags.map((tag) => (
+                            <span
+                              key={tag}
+                              className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-[11px] font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+                            >
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="mt-3 text-xs text-zinc-400">No behaviour tags yet.</p>
+                      )}
+                    </div>
+
+                    <div className="rounded-3xl bg-white p-5 shadow-sm dark:bg-zinc-900 sm:p-6">
+                      <p className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-400">
+                        Push Devices & Reachability
+                      </p>
+                      {dossier.pushTokens && dossier.pushTokens.length > 0 ? (
+                        <div className="mt-3 space-y-2">
+                          {dossier.pushTokens.map((tok) => (
+                            <div
+                              key={tok.id}
+                              className="flex items-center justify-between rounded-xl bg-zinc-50 px-3 py-2 text-xs dark:bg-zinc-800/60"
+                            >
+                              <span className="font-bold uppercase text-zinc-800 dark:text-zinc-200">
+                                {tok.platform || "unknown"}
+                              </span>
+                              <span className="text-zinc-500">
+                                Last seen {tok.last_seen_at ? when(tok.last_seen_at) : "—"}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="mt-3 text-xs text-zinc-400">No push device tokens registered.</p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+
+              {rubric === "dossier" ? (
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <DossierBox title="Account" className="lg:col-span-2">
+                    <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-3">
+                      <Field label="Account type" value={accountTypeLabel(profile.role, isAdmin)} />
+                      <Field label="Email" value={dossier.account?.email || "—"} />
+                      <Field label="Email confirmed" value={when(dossier.account?.emailConfirmedAt)} />
+                      <Field label="Sign-in" value={providerLabel(dossier.account?.providers ?? [])} />
+                      <Field label="Last sign-in" value={when(dossier.account?.lastSignInAt)} />
+                      <Field label="Language" value={localeLabel(profile.app_locale)} />
+                      <Field label="Phone on login" value={dossier.account?.phone || "—"} />
+                      <Field label="Phone on profile" value={profile.phone || "—"} />
+                      <Field label="Area" value={areaLabel(profile.address, profile.service_radius)} />
+                      <Field label="Legal name" value={profile.kyc_legal_name || "—"} />
+                      <Field label="Identity checked" value={when(profile.kyc_verified_at)} />
+                      <Field label="Member id" value={profile.id} mono />
+                    </dl>
+                  </DossierBox>
+                  <DossierBox title="Get help" hint="Categories they use when they need someone.">
+                    <CategoryList ids={getHelpCategories(profile, dossier.askedCategories ?? [])} />
+                  </DossierBox>
+                  <DossierBox title="Help others" hint="Categories they offer as a helper.">
+                    <CategoryList ids={helpOthersCategories(profile, dossier.helper)} />
+                  </DossierBox>
+                  <DossierBox title="Contact">
+                    <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+                      <Field label="WhatsApp" value={profile.whatsapp_number_e164 || "—"} />
+                      <Field label="WhatsApp shared" value={profile.share_whatsapp ? "Yes" : "No"} />
+                      <Field label="Telegram" value={profile.telegram_username ? `@${profile.telegram_username.replace(/^@/, "")}` : "—"} />
+                      <Field label="Telegram shared" value={profile.share_telegram ? "Yes" : "No"} />
+                      <Field label="Available for jobs" value={profile.is_available_for_jobs ? "Yes" : "No"} />
+                      <Field label="Live now" value={dossier.helper?.available_now ? "Yes" : "No"} />
+                      <Field label="Rate" value={rateLabel(dossier.helper)} />
+                    </dl>
+                  </DossierBox>
+                  <DossierBox title="Agreements">
+                    <dl className="grid gap-x-6 gap-y-4">
+                      <Field label="Terms accepted" value={when(profile.legal_terms_accepted_at)} />
+                      <Field label="Privacy accepted" value={when(profile.privacy_accepted_at)} />
+                      <Field label="Age confirmed" value={when(profile.age_18_confirmed_at)} />
+                    </dl>
+                  </DossierBox>
+                  <DossierBox title="About" className="lg:col-span-2">
+                    {profile.bio ? (
+                      <p className="text-sm leading-6 text-zinc-700 dark:text-zinc-300">{profile.bio}</p>
+                    ) : (
+                      <p className="text-sm font-semibold text-zinc-400">No bio yet.</p>
+                    )}
+                    {uniqueIds([...(profile.languages ?? []), ...(dossier.helper?.languages ?? [])]).length > 0 ? (
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        {uniqueIds([...(profile.languages ?? []), ...(dossier.helper?.languages ?? [])]).map((item) => (
+                          <Chip key={`l-${item}`}>{item}</Chip>
                         ))}
                       </div>
                     ) : null}
-                  </div>
-                  <textarea
-                    value={message}
-                    onChange={(event) => setMessage(event.target.value.slice(0, 2000))}
-                    rows={5}
-                    placeholder="Write the note, or pick a template above."
-                    className="mt-4 w-full rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm leading-6 text-zinc-900 focus:border-zinc-400 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
-                  />
-                  <div className="mt-3 flex items-center justify-between">
-                    <span className="text-xs text-zinc-400">{message.trim().length}/2000</span>
-                    <button
-                      type="button"
-                      onClick={() => void sendMessage()}
-                      disabled={sending || message.trim().length < 2}
-                      className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
-                    >
-                      {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                      Send in chat
-                    </button>
-                  </div>
-                </section>
-            ) : null}
+                  </DossierBox>
+                </div>
+              ) : null}
+
+              {rubric === "media" ? (
+                <MediaRubric
+                  photoUrl={profile.photo_url}
+                  gallery={gallery}
+                  postMedia={postMedia}
+                  boardImages={boardImages}
+                  onDelete={deleteMedia}
+                />
+              ) : null}
+
+              {rubric === "posts" ? (
+                <PostsRubric feedPosts={feedPosts} boardPosts={boardPosts} onDelete={deletePost} />
+              ) : null}
+
+              {rubric === "activity" ? (
+                <ActivityRubric
+                  userId={profile.id}
+                  recentEvents={dossier.recentEvents ?? []}
+                  recentEmails={dossier.recentEmails ?? []}
+                />
+              ) : null}
+
+              {rubric === "message" ? (() => {
+                const tokens = dossier.pushTokens ?? [];
+                const prefs = dossier.pushPreferences ?? null;
+                const pushEnabled = prefs ? prefs.push_enabled !== false : tokens.length > 0;
+                const hasTokens = tokens.length > 0;
+                const distinctPlatforms = Array.from(
+                  new Set(tokens.map((t) => (t.platform || "unknown").toLowerCase())),
+                );
+                const latestToken = tokens[0] ?? null;
+                const inferredLastDevice =
+                  dossier.lastActiveDevice ??
+                  dossier.registrationDevice ??
+                  (latestToken?.platform ? latestToken.platform.toLowerCase() : null);
+                const recentPushes = dossier.recentPushes ?? [];
+                const isPushMode = messageChannel === "push" || messageChannel === "both";
+                const routePresets = [
+                  { path: "/messages", label: "Messages" },
+                  { path: "/discover", label: "Discover" },
+                  { path: "/profile", label: "Profile" },
+                  { path: "/onboarding", label: "Onboarding" },
+                ];
+                return (
+                  <div className="space-y-4">
+                    {/* Platform & Push Notification Status */}
+                    <section className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-zinc-950/[0.04] dark:bg-zinc-900 dark:ring-white/[0.06] sm:p-6">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5">
+                          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                            <Smartphone className="h-4 w-4" />
+                          </div>
+                          <div>
+                            <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                              Device & Push Reachability
+                            </h2>
+                            <p className="text-xs text-zinc-500">
+                              Platform presence and notification permissions for {name}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {hasTokens ? (
+                            pushEnabled ? (
+                              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-600/15 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/20">
+                                <Bell className="h-3.5 w-3.5" />
+                                Notifications ON
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700 ring-1 ring-rose-600/15 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-400/20">
+                                <BellOff className="h-3.5 w-3.5" />
+                                No push token registered
+                              </span>
+                            )
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-3 py-1 text-xs font-semibold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                              <BellOff className="h-3.5 w-3.5" />
+                              No push token
+                            </span>
+                          )}
+                          {prefs?.quiet_hours_enabled ? (
+                            <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 ring-1 ring-amber-600/15 dark:bg-amber-500/10 dark:text-amber-300">
+                              Quiet hours{prefs.timezone ? ` · ${prefs.timezone}` : ""}
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+
+                      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                        <div className="rounded-2xl bg-zinc-50/90 px-4 py-3 dark:bg-zinc-950/70">
+                          <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                            Active Platform
+                          </p>
+                          <p className="mt-1 text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                            {inferredLastDevice ? inferredLastDevice.toUpperCase() : "Not recorded"}
+                            {dossier.registrationDevice &&
+                              inferredLastDevice &&
+                              dossier.registrationDevice !== inferredLastDevice ? (
+                              <span className="ml-1.5 text-xs font-medium text-zinc-500">
+                                (joined {dossier.registrationDevice.toUpperCase()})
+                              </span>
+                            ) : null}
+                          </p>
+                        </div>
+                        <div className="rounded-2xl bg-zinc-50/90 px-4 py-3 dark:bg-zinc-950/70">
+                          <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                            Registered Devices ({tokens.length})
+                          </p>
+                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            {distinctPlatforms.length > 0 ? (
+                              distinctPlatforms.map((plat) => (
+                                <span
+                                  key={plat}
+                                  className="rounded-lg bg-white px-2 py-0.5 text-[11px] font-bold uppercase text-zinc-800 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:text-zinc-100 dark:ring-zinc-700"
+                                >
+                                  {plat}
+                                </span>
+                              ))
+                            ) : (
+                              <span className="text-xs text-zinc-500">None yet</span>
+                            )}
+                            {prefs?.quiet_hours_enabled ? (
+                              <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
+                                Quiet hours ON{prefs.timezone ? ` · ${prefs.timezone}` : ""}
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
+                        <div className="rounded-2xl bg-zinc-50/90 px-4 py-3 dark:bg-zinc-950/70">
+                          <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                            Chat Push Alerts
+                          </p>
+                          <p className="mt-1 text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                            {prefs
+                              ? prefs.messages_enabled !== false
+                                ? "Enabled"
+                                : "Muted by user"
+                              : hasTokens
+                                ? "Default ON"
+                                : "Not configured"}
+                          </p>
+                        </div>
+                      </div>
+
+                      {tokens.length > 0 ? (
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          {tokens.map((t) => (
+                            <span
+                              key={t.id}
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-50 px-2.5 py-1 text-[11px] text-zinc-600 ring-1 ring-zinc-200/80 dark:bg-zinc-950 dark:text-zinc-300 dark:ring-zinc-800"
+                            >
+                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                              <span className="font-bold uppercase">{t.platform || "device"}</span>
+                              {t.app_version ? <span className="text-zinc-500">v{t.app_version}</span> : null}
+                              {t.last_seen_at ? (
+                                <span className="text-zinc-400">
+                                  · {format(new Date(t.last_seen_at), "MMM d, HH:mm")}
+                                </span>
+                              ) : null}
+                            </span>
+                          ))}
+                        </div>
+                      ) : null}
+                    </section>
+
+                    {/* Composer + Live Preview */}
+                    <section className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-zinc-950/[0.04] dark:bg-zinc-900 dark:ring-white/[0.06] sm:p-6">
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 pb-4 dark:border-zinc-800">
+                        <div className="flex items-center gap-2.5">
+                          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-orange-50 text-orange-600 dark:bg-orange-500/10 dark:text-orange-400">
+                            <MessageSquare className="h-4 w-4" />
+                          </div>
+                          <div>
+                            <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                              Composer
+                            </h2>
+                            <p className="text-xs text-zinc-500">
+                              Send an in-app support message, push notification, or both
+                            </p>
+                          </div>
+                        </div>
+                        <div className="inline-flex rounded-2xl bg-zinc-100 p-1 dark:bg-zinc-800">
+                          {(
+                            [
+                              { id: "chat", label: "In-app Chat" },
+                              { id: "push", label: "Push Notification" },
+                              { id: "both", label: "Chat + Push" },
+                            ] as const
+                          ).map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => setMessageChannel(opt.id)}
+                              className={cn(
+                                "rounded-xl px-3.5 py-1.5 text-xs font-bold transition",
+                                messageChannel === opt.id
+                                  ? "bg-white text-zinc-900 shadow-sm dark:bg-zinc-900 dark:text-white"
+                                  : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-white",
+                              )}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div
+                        className={cn(
+                          "mt-5 grid gap-6",
+                          isPushMode ? "lg:grid-cols-[1.25fr_0.75fr]" : "grid-cols-1",
+                        )}
+                      >
+                        {/* Left: Form Controls */}
+                        <div className="space-y-4">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <div ref={templatesRef} className="relative min-w-[220px] flex-1">
+                              <button
+                                type="button"
+                                aria-expanded={templatesOpen}
+                                aria-haspopup="listbox"
+                                onClick={() => setTemplatesOpen((open) => !open)}
+                                className="flex w-full items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-zinc-50/80 px-3.5 py-2.5 text-left transition hover:border-zinc-300 dark:border-zinc-700 dark:bg-zinc-950 dark:hover:border-zinc-600"
+                              >
+                                <span className="min-w-0">
+                                  <span className="block text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-400">
+                                    Template
+                                  </span>
+                                  <span className="block truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                                    {TEMPLATES.find((template) => template.id === templateId)?.label ??
+                                      "Custom message"}
+                                  </span>
+                                </span>
+                                <ChevronDown
+                                  className={cn(
+                                    "h-4 w-4 shrink-0 text-zinc-400 transition",
+                                    templatesOpen && "rotate-180",
+                                  )}
+                                />
+                              </button>
+                              {templatesOpen ? (
+                                <div
+                                  role="listbox"
+                                  className="absolute left-0 top-full z-30 mt-2 max-h-80 w-full overflow-y-auto rounded-2xl bg-white p-2 shadow-xl ring-1 ring-black/10 dark:bg-zinc-900 dark:ring-white/10"
+                                >
+                                  {TEMPLATE_GROUPS.map((group) => (
+                                    <div key={group} className="py-1">
+                                      <p className="px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-[0.16em] text-zinc-400">
+                                        {group}
+                                      </p>
+                                      {TEMPLATES.filter((template) => template.group === group).map((template) => {
+                                        const selected = template.id === templateId;
+                                        return (
+                                          <button
+                                            key={template.id}
+                                            type="button"
+                                            role="option"
+                                            aria-selected={selected}
+                                            onClick={() => {
+                                              setTemplateId(template.id);
+                                              setMessage(template.body);
+                                              setPushTitle(template.label);
+                                              setTemplatesOpen(false);
+                                            }}
+                                            className={cn(
+                                              "flex w-full flex-col rounded-xl px-3 py-2 text-left",
+                                              selected
+                                                ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
+                                                : "text-zinc-800 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-zinc-800",
+                                            )}
+                                          >
+                                            <span className="text-sm font-bold">{template.label}</span>
+                                            <span
+                                              className={cn(
+                                                "text-xs",
+                                                selected ? "text-white/70 dark:text-zinc-500" : "text-zinc-500",
+                                              )}
+                                            >
+                                              {template.hint}
+                                            </span>
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  ))}
+                                </div>
+                              ) : null}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setTemplateId("custom");
+                                setPushTitle("Tebnu");
+                                setMessage("");
+                              }}
+                              className="rounded-2xl border border-zinc-200 bg-white px-3.5 py-3 text-xs font-semibold text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                            >
+                              Write new
+                            </button>
+                          </div>
+
+                          {isPushMode ? (
+                            <div className="space-y-3 rounded-2xl bg-zinc-50/80 p-4 ring-1 ring-zinc-200/70 dark:bg-zinc-950/60 dark:ring-zinc-800">
+                              <div className="grid gap-3 sm:grid-cols-2">
+                                <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-300">
+                                  <span className="flex items-center justify-between">
+                                    <span>Notification Title</span>
+                                    <span className="text-[11px] font-normal text-zinc-400">
+                                      {pushTitle.trim().length}/120
+                                    </span>
+                                  </span>
+                                  <input
+                                    type="text"
+                                    maxLength={120}
+                                    value={pushTitle}
+                                    onChange={(e) => setPushTitle(e.target.value)}
+                                    placeholder="e.g. Tebnu Update"
+                                    className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-medium text-zinc-900 focus:border-zinc-400 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                                  />
+                                </label>
+                                <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-300">
+                                  <span>Opens on Tap (App Route)</span>
+                                  <input
+                                    type="text"
+                                    value={pushLink}
+                                    onChange={(e) => setPushLink(e.target.value)}
+                                    placeholder="/messages"
+                                    className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-medium text-zinc-900 focus:border-zinc-400 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                                  />
+                                </label>
+                              </div>
+
+                              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="mr-1 text-[11px] font-semibold text-zinc-400">Route:</span>
+                                  {routePresets.map((route) => (
+                                    <button
+                                      key={route.path}
+                                      type="button"
+                                      onClick={() => setPushLink(route.path)}
+                                      className={cn(
+                                        "rounded-lg px-2.5 py-1 text-[11px] font-semibold transition",
+                                        pushLink === route.path
+                                          ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
+                                          : "bg-white text-zinc-600 ring-1 ring-zinc-200 hover:bg-zinc-100 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700",
+                                      )}
+                                    >
+                                      {route.label}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+
+                              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200/70 pt-3 dark:border-zinc-800">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="mr-1 text-[11px] font-semibold text-zinc-400">Devices:</span>
+                                  {(
+                                    [
+                                      { id: "all", label: `All (${tokens.length})` },
+                                      { id: "ios", label: "iOS" },
+                                      { id: "android", label: "Android" },
+                                      { id: "web", label: "Web" },
+                                    ] as const
+                                  ).map((plat) => {
+                                    const count =
+                                      plat.id === "all"
+                                        ? tokens.length
+                                        : tokens.filter(
+                                          (t) => (t.platform || "").toLowerCase() === plat.id,
+                                        ).length;
+                                    const selected = pushTargetPlatform === plat.id;
+                                    return (
+                                      <button
+                                        key={plat.id}
+                                        type="button"
+                                        disabled={plat.id !== "all" && count === 0}
+                                        onClick={() => setPushTargetPlatform(plat.id)}
+                                        className={cn(
+                                          "rounded-lg px-2.5 py-1 text-[11px] font-semibold transition disabled:opacity-40",
+                                          selected
+                                            ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
+                                            : "bg-white text-zinc-600 ring-1 ring-zinc-200 hover:bg-zinc-100 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700",
+                                        )}
+                                      >
+                                        {plat.label}
+                                        {plat.id !== "all" && count > 0 ? ` (${count})` : ""}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                                {!pushEnabled && hasTokens ? (
+                                  <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-rose-700 dark:text-rose-300">
+                                    <input
+                                      type="checkbox"
+                                      checked={bypassPushPrefs}
+                                      onChange={(e) => setBypassPushPrefs(e.target.checked)}
+                                      className="rounded border-zinc-300"
+                                    />
+                                    Override muted prefs
+                                  </label>
+                                ) : null}
+                              </div>
+                            </div>
+                          ) : null}
+
+                          <div>
+                            <label className="mb-1.5 flex items-center justify-between text-xs font-semibold text-zinc-600 dark:text-zinc-300">
+                              <span>{isPushMode ? "Notification Body" : "Message"}</span>
+                              <span className="font-normal text-zinc-400">
+                                {message.trim().length}/{messageChannel === "chat" ? 2000 : 500}
+                                {messageChannel !== "chat" && message.trim().length > 500
+                                  ? " (push trimmed to 500)"
+                                  : ""}
+                              </span>
+                            </label>
+                            <textarea
+                              value={message}
+                              onChange={(event) => setMessage(event.target.value.slice(0, 2000))}
+                              rows={5}
+                              placeholder="Write custom content here, or pick a template above."
+                              className="w-full rounded-2xl border border-zinc-200 bg-zinc-50/70 px-4 py-3 text-sm leading-6 text-zinc-900 focus:border-zinc-400 focus:bg-white focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                            />
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
+                            {isPushMode && !hasTokens ? (
+                              <span className="text-xs font-medium text-amber-600 dark:text-amber-400">
+                                This member has no registered push device yet.
+                              </span>
+                            ) : null}
+                            <button
+                              type="button"
+                              onClick={() => void sendMessage()}
+                              disabled={
+                                sending ||
+                                message.trim().length < 2 ||
+                                (isPushMode && !hasTokens)
+                              }
+                              className="inline-flex items-center gap-2 rounded-2xl bg-zinc-900 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-zinc-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
+                            >
+                              {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                              {messageChannel === "both"
+                                ? "Send chat + push"
+                                : messageChannel === "push"
+                                  ? "Send push notification"
+                                  : "Send in chat"}
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Right: Live Lock-Screen Preview */}
+                        {isPushMode ? (
+                          <div className="flex flex-col justify-between rounded-3xl bg-gradient-to-br from-zinc-900 via-zinc-800 to-zinc-900 p-5 text-white shadow-inner">
+                            <div>
+                              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-zinc-400">
+                                Live Device Preview
+                              </p>
+                              <div className="mt-4 rounded-2xl bg-white/15 p-3.5 backdrop-blur-md ring-1 ring-white/15">
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="flex items-center gap-2">
+                                    <img
+                                      src={BRAND_LOGO_SRC}
+                                      alt="Tebnu"
+                                      className="h-5 w-5 rounded-md object-cover"
+                                    />
+                                    <span className="text-[11px] font-bold uppercase tracking-wide text-white/90">
+                                      TEBNU
+                                    </span>
+                                  </div>
+                                  <span className="text-[11px] text-white/60">now</span>
+                                </div>
+                                <p className="mt-2 text-sm font-bold leading-snug text-white">
+                                  {pushTitle.trim() || "Tebnu"}
+                                </p>
+                                <p className="mt-0.5 line-clamp-3 text-xs leading-relaxed text-white/85">
+                                  {message.trim() || "Your push notification message will appear here..."}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-3 text-[11px] text-zinc-400">
+                              <span>
+                                Target:{" "}
+                                <strong className="text-zinc-200">
+                                  {pushTargetPlatform === "all"
+                                    ? "All devices"
+                                    : pushTargetPlatform.toUpperCase()}
+                                </strong>
+                              </span>
+                              <span>
+                                Opens: <strong className="text-zinc-200">{pushLink || "/messages"}</strong>
+                              </span>
+                            </div>
+                          </div>
+                        ) : null}
+                      </div>
+                    </section>
+
+                    {/* Recent Push Delivery Log */}
+                    <section className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-zinc-950/[0.04] dark:bg-zinc-900 dark:ring-white/[0.06] sm:p-6">
+                      <h3 className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-400">
+                        Recent push notifications
+                      </h3>
+                      {recentPushes.length === 0 ? (
+                        <p className="mt-3 text-sm text-zinc-500">No push notifications queued for this member yet.</p>
+                      ) : (
+                        <div className="mt-3 divide-y divide-zinc-100 dark:divide-zinc-800">
+                          {recentPushes.map((item) => (
+                            <div key={item.id} className="flex flex-wrap items-start justify-between gap-2 py-2.5">
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                                  {item.title}
+                                </p>
+                                <p className="line-clamp-2 text-xs text-zinc-600 dark:text-zinc-400">
+                                  {item.body}
+                                </p>
+                                {item.last_error ? (
+                                  <p className="mt-0.5 text-[11px] text-rose-600 dark:text-rose-400">
+                                    {item.last_error}
+                                  </p>
+                                ) : null}
+                              </div>
+                              <div className="text-right">
+                                <span
+                                  className={cn(
+                                    "inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase",
+                                    item.status === "sent"
+                                      ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
+                                      : item.status === "failed"
+                                        ? "bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300"
+                                        : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300",
+                                  )}
+                                >
+                                  {item.status}
+                                </span>
+                                <p className="mt-1 text-[11px] text-zinc-400">
+                                  {format(new Date(item.sent_at || item.created_at), "MMM d, HH:mm")}
+                                </p>
+                              </div>
+                            </div>
+                          ))}
+                      </div>
+                    )}
+                  </section>
+                </div>
+              );
+            })() : null}
             </div>
           </div>
         )}
@@ -1379,7 +1989,7 @@ export default function AdminMemberPage() {
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+    </div >
   );
 }
 
@@ -1760,7 +2370,15 @@ const ACTIVITY_TYPES = [
 
 type ActivityType = (typeof ACTIVITY_TYPES)[number]["id"];
 
-function ActivityRubric({ userId }: { userId: string }) {
+function ActivityRubric({
+  userId,
+  recentEvents,
+  recentEmails,
+}: {
+  userId: string;
+  recentEvents: NonNullable<Dossier["recentEvents"]>;
+  recentEmails: NonNullable<Dossier["recentEmails"]>;
+}) {
   const [days, setDays] = useState<ActivityDay[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -1803,97 +2421,176 @@ function ActivityRubric({ userId }: { userId: string }) {
         <p className="text-2xl font-black tabular-nums tracking-tight text-zinc-950 dark:text-zinc-50">{total}</p>
       </div>
       <div className="mt-3 rounded-3xl bg-white p-5 shadow-sm dark:bg-zinc-900 sm:p-6">
-      {loading ? (
-        <div className="flex justify-center py-16">
-          <Loader2 className="h-6 w-6 animate-spin text-zinc-400" />
-        </div>
-      ) : error ? (
-        <p className="mt-4 text-sm text-zinc-600">{error}</p>
-      ) : days.length === 0 ? (
-        <p className="mt-4 text-sm text-zinc-500">No activity yet.</p>
-      ) : (
-        <>
-          <ActivityChart days={days} />
-          <div className="mt-6 flex flex-wrap items-end gap-3">
-            <label className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
-              From
-              <input
-                type="date"
-                value={from}
-                max={to || undefined}
-                onChange={(event) => setFrom(event.target.value)}
-                className="mt-1 block rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-semibold normal-case tracking-normal text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
-              />
-            </label>
-            <label className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
-              To
-              <input
-                type="date"
-                value={to}
-                min={from || undefined}
-                onChange={(event) => setTo(event.target.value)}
-                className="mt-1 block rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-semibold normal-case tracking-normal text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
-              />
-            </label>
-            <div className="flex flex-wrap gap-1.5">
-              {ACTIVITY_TYPES.map((item) => {
-                const selected = activityType === item.id;
+        {loading ? (
+          <div className="flex justify-center py-16">
+            <Loader2 className="h-6 w-6 animate-spin text-zinc-400" />
+          </div>
+        ) : error ? (
+          <p className="mt-4 text-sm text-zinc-600">{error}</p>
+        ) : days.length === 0 ? (
+          <p className="mt-4 text-sm text-zinc-500">No activity yet.</p>
+        ) : (
+          <>
+            <ActivityChart days={days} />
+            <div className="mt-6 flex flex-wrap items-end gap-3">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                From
+                <input
+                  type="date"
+                  value={from}
+                  max={to || undefined}
+                  onChange={(event) => setFrom(event.target.value)}
+                  className="mt-1 block rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-semibold normal-case tracking-normal text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                />
+              </label>
+              <label className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                To
+                <input
+                  type="date"
+                  value={to}
+                  min={from || undefined}
+                  onChange={(event) => setTo(event.target.value)}
+                  className="mt-1 block rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-semibold normal-case tracking-normal text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                />
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {ACTIVITY_TYPES.map((item) => {
+                  const selected = activityType === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setActivityType(item.id)}
+                      className={cn(
+                        "rounded-full px-3 py-1.5 text-sm font-bold transition",
+                        selected
+                          ? "bg-orange-500 text-white"
+                          : "text-zinc-600 hover:bg-orange-500/10 hover:text-orange-600 dark:text-zinc-300",
+                      )}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            {filtered.length === 0 ? (
+              <p className="mt-4 text-sm text-zinc-500">No activity matches these filters.</p>
+            ) : (
+              <div className="mt-4 overflow-x-auto">
+                <table className="w-full min-w-[720px] text-left text-sm">
+                  <thead className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                    <tr>
+                      <th className="py-2 pr-3">Date</th>
+                      <th className="py-2 pr-3">Posts</th>
+                      <th className="py-2 pr-3">Media</th>
+                      <th className="py-2 pr-3">Messages</th>
+                      <th className="py-2 pr-3">Jobs</th>
+                      <th className="py-2 pr-3">Reviews</th>
+                      <th className="py-2 pr-3">Notes</th>
+                      <th className="py-2 text-right">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                    {filtered.map((day) => (
+                      <tr key={day.date}>
+                        <td className="whitespace-nowrap py-2.5 pr-3 font-semibold text-zinc-900 dark:text-zinc-100">
+                          {activityDayLabel(day.date)}
+                        </td>
+                        <td className="py-2.5 pr-3 tabular-nums text-zinc-600 dark:text-zinc-300">{day.posts}</td>
+                        <td className="py-2.5 pr-3 tabular-nums text-zinc-600 dark:text-zinc-300">{day.media}</td>
+                        <td className="py-2.5 pr-3 tabular-nums text-zinc-600 dark:text-zinc-300">{day.messages}</td>
+                        <td className="py-2.5 pr-3 tabular-nums text-zinc-600 dark:text-zinc-300">{day.jobs}</td>
+                        <td className="py-2.5 pr-3 tabular-nums text-zinc-600 dark:text-zinc-300">{day.reviews}</td>
+                        <td className="py-2.5 pr-3 text-zinc-600 dark:text-zinc-300">{day.notes.join(", ") || "—"}</td>
+                        <td className="py-2.5 text-right font-bold tabular-nums text-zinc-900 dark:text-zinc-100">{day.total}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <div className="rounded-3xl bg-white p-5 shadow-sm dark:bg-zinc-900 sm:p-6">
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-400">
+            Cross-Platform Events
+          </p>
+          {recentEvents.length === 0 ? (
+            <p className="mt-3 text-sm text-zinc-500">No tracked events yet.</p>
+          ) : (
+            <div className="mt-3 max-h-80 space-y-2 overflow-y-auto pr-1">
+              {recentEvents.map((ev) => {
+                const platform =
+                  typeof ev.props?.platform === "string" ? ev.props.platform : null;
+                const detail =
+                  typeof ev.props?.path === "string"
+                    ? ev.props.path
+                    : typeof ev.props?.step === "string"
+                      ? `step: ${ev.props.step}`
+                      : null;
                 return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setActivityType(item.id)}
-                    className={cn(
-                      "rounded-full px-3 py-1.5 text-sm font-bold transition",
-                      selected
-                        ? "bg-orange-500 text-white"
-                        : "text-zinc-600 hover:bg-orange-500/10 hover:text-orange-600 dark:text-zinc-300",
-                    )}
+                  <div
+                    key={ev.id}
+                    className="flex items-center justify-between gap-2 rounded-xl bg-zinc-50 px-3 py-2 text-xs dark:bg-zinc-800/60"
                   >
-                    {item.label}
-                  </button>
+                    <div className="min-w-0 truncate">
+                      <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                        {ev.event_name}
+                      </span>
+                      {detail ? (
+                        <span className="ms-1.5 text-zinc-500 dark:text-zinc-400">
+                          {detail}
+                        </span>
+                      ) : null}
+                      {platform ? (
+                        <span className="ms-2 rounded-full bg-zinc-200 px-2 py-0.5 text-[10px] font-bold uppercase text-zinc-700 dark:bg-zinc-700 dark:text-zinc-200">
+                          {platform}
+                        </span>
+                      ) : null}
+                    </div>
+                    <span className="shrink-0 text-zinc-400">
+                      {format(new Date(ev.occurred_at), "MMM d, HH:mm")}
+                    </span>
+                  </div>
                 );
               })}
             </div>
-          </div>
-          {filtered.length === 0 ? (
-            <p className="mt-4 text-sm text-zinc-500">No activity matches these filters.</p>
+          )}
+        </div>
+
+        <div className="rounded-3xl bg-white p-5 shadow-sm dark:bg-zinc-900 sm:p-6">
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-400">
+            Lifecycle Emails
+          </p>
+          {recentEmails.length === 0 ? (
+            <p className="mt-3 text-sm text-zinc-500">No lifecycle emails queued yet.</p>
           ) : (
-            <div className="mt-4 overflow-x-auto">
-              <table className="w-full min-w-[720px] text-left text-sm">
-                <thead className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
-                  <tr>
-                    <th className="py-2 pr-3">Date</th>
-                    <th className="py-2 pr-3">Posts</th>
-                    <th className="py-2 pr-3">Media</th>
-                    <th className="py-2 pr-3">Messages</th>
-                    <th className="py-2 pr-3">Jobs</th>
-                    <th className="py-2 pr-3">Reviews</th>
-                    <th className="py-2 pr-3">Notes</th>
-                    <th className="py-2 text-right">Total</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
-                  {filtered.map((day) => (
-                    <tr key={day.date}>
-                      <td className="whitespace-nowrap py-2.5 pr-3 font-semibold text-zinc-900 dark:text-zinc-100">
-                        {activityDayLabel(day.date)}
-                      </td>
-                      <td className="py-2.5 pr-3 tabular-nums text-zinc-600 dark:text-zinc-300">{day.posts}</td>
-                      <td className="py-2.5 pr-3 tabular-nums text-zinc-600 dark:text-zinc-300">{day.media}</td>
-                      <td className="py-2.5 pr-3 tabular-nums text-zinc-600 dark:text-zinc-300">{day.messages}</td>
-                      <td className="py-2.5 pr-3 tabular-nums text-zinc-600 dark:text-zinc-300">{day.jobs}</td>
-                      <td className="py-2.5 pr-3 tabular-nums text-zinc-600 dark:text-zinc-300">{day.reviews}</td>
-                      <td className="py-2.5 pr-3 text-zinc-600 dark:text-zinc-300">{day.notes.join(", ") || "—"}</td>
-                      <td className="py-2.5 text-right font-bold tabular-nums text-zinc-900 dark:text-zinc-100">{day.total}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="mt-3 max-h-80 space-y-2 overflow-y-auto pr-1">
+              {recentEmails.map((em) => (
+                <div
+                  key={em.id}
+                  className="flex items-center justify-between gap-2 rounded-xl bg-zinc-50 px-3 py-2 text-xs dark:bg-zinc-800/60"
+                >
+                  <div className="min-w-0">
+                    <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                      {em.communication_type_id}
+                    </span>
+                    <span className="ms-2 rounded-full bg-zinc-200 px-2 py-0.5 text-[10px] font-bold uppercase text-zinc-700 dark:bg-zinc-700 dark:text-zinc-200">
+                      {em.status}
+                    </span>
+                  </div>
+                  <span className="shrink-0 text-zinc-400">
+                    {format(new Date(em.sent_at || em.scheduled_for || em.created_at), "MMM d, HH:mm")}
+                  </span>
+                </div>
+              ))}
             </div>
           )}
-        </>
-      )}
+        </div>
       </div>
     </section>
   );
@@ -2168,32 +2865,32 @@ function CountBoard({
       <h2 className="text-2xl font-black tracking-tight text-zinc-950 dark:text-zinc-50">{title}</h2>
       <p className="mt-1 text-sm text-zinc-500">{hint}</p>
       <div className="mt-3 rounded-3xl bg-white p-5 shadow-sm dark:bg-zinc-900 sm:p-6">
-      <p className="text-right text-3xl font-black tabular-nums tracking-tight text-zinc-950 dark:text-zinc-50">{shown}</p>
-      <ul className="mt-4 space-y-3.5">
-        {rows.map((row) => (
-          <li key={row.label}>
-            <div className="mb-1.5 flex items-center justify-between gap-3 text-sm">
-              <span className="font-semibold text-zinc-800 dark:text-zinc-100">{row.label}</span>
-              <span className="font-bold tabular-nums text-zinc-500">{row.value}</span>
-            </div>
-            <div className="h-2.5 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
-              <div
-                className={cn("h-full rounded-full", row.bar)}
-                style={{ width: row.value === 0 ? "0%" : `${Math.max(6, (row.value / max) * 100)}%` }}
-              />
-            </div>
-          </li>
-        ))}
-      </ul>
-      {note ? <p className="mt-4 text-sm font-semibold leading-6 text-zinc-700 dark:text-zinc-200">{note}</p> : null}
-      {action ? (
-        <Link
-          to={action.to}
-          className="mt-5 inline-flex items-center rounded-full px-3 py-1.5 text-sm font-bold text-orange-500 transition hover:bg-orange-500/10"
-        >
-          {action.label}
-        </Link>
-      ) : null}
+        <p className="text-right text-3xl font-black tabular-nums tracking-tight text-zinc-950 dark:text-zinc-50">{shown}</p>
+        <ul className="mt-4 space-y-3.5">
+          {rows.map((row) => (
+            <li key={row.label}>
+              <div className="mb-1.5 flex items-center justify-between gap-3 text-sm">
+                <span className="font-semibold text-zinc-800 dark:text-zinc-100">{row.label}</span>
+                <span className="font-bold tabular-nums text-zinc-500">{row.value}</span>
+              </div>
+              <div className="h-2.5 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
+                <div
+                  className={cn("h-full rounded-full", row.bar)}
+                  style={{ width: row.value === 0 ? "0%" : `${Math.max(6, (row.value / max) * 100)}%` }}
+                />
+              </div>
+            </li>
+          ))}
+        </ul>
+        {note ? <p className="mt-4 text-sm font-semibold leading-6 text-zinc-700 dark:text-zinc-200">{note}</p> : null}
+        {action ? (
+          <Link
+            to={action.to}
+            className="mt-5 inline-flex items-center rounded-full px-3 py-1.5 text-sm font-bold text-orange-500 transition hover:bg-orange-500/10"
+          >
+            {action.label}
+          </Link>
+        ) : null}
       </div>
     </section>
   );

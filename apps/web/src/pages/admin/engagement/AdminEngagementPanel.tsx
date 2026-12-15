@@ -37,9 +37,23 @@ type OverviewPayload = {
     activatedLast14d: number;
     emergencyPause: boolean;
     logsCount: number;
+    deliveryStats?: {
+      sent: number;
+      delivered: number;
+      opened: number;
+      clicked: number;
+      bounced: number;
+      pending: number;
+      postponed: number;
+      skipped: number;
+      blocked: number;
+      failed: number;
+    };
   };
   settings: {
     emergency_pause: boolean;
+    quiet_hours_start?: number;
+    quiet_hours_end?: number;
     max_engagement_per_48h: number;
     max_engagement_per_7d: number;
     max_onboarding_engagement: number;
@@ -151,6 +165,16 @@ export function AdminEngagementPanel({ compact = false }: { compact?: boolean })
   const [error, setError] = useState<string | null>(null);
   const [overview, setOverview] = useState<OverviewPayload["overview"] | null>(null);
   const [settings, setSettings] = useState<OverviewPayload["settings"] | null>(null);
+  const [settingsForm, setSettingsForm] = useState({
+    quiet_hours_start: 22,
+    quiet_hours_end: 8,
+    max_engagement_per_48h: 1,
+    max_engagement_per_7d: 3,
+    max_onboarding_engagement: 6,
+  });
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [retryingSkipped, setRetryingSkipped] = useState(false);
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [journeys, setJourneys] = useState<Journey[]>([]);
   const [enrollments, setEnrollments] = useState<EnrollmentRow[]>([]);
   const [stageCounts, setStageCounts] = useState<Record<string, number>>({});
@@ -194,6 +218,13 @@ export function AdminEngagementPanel({ compact = false }: { compact?: boolean })
       ]);
       setOverview(ov.overview);
       setSettings(ov.settings);
+      setSettingsForm({
+        quiet_hours_start: ov.settings?.quiet_hours_start ?? 22,
+        quiet_hours_end: ov.settings?.quiet_hours_end ?? 8,
+        max_engagement_per_48h: ov.settings?.max_engagement_per_48h ?? 1,
+        max_engagement_per_7d: ov.settings?.max_engagement_per_7d ?? 3,
+        max_onboarding_engagement: ov.settings?.max_onboarding_engagement ?? 6,
+      });
       setJourneys(j.journeys);
       setEnrollments(e.enrollments);
       setStageCounts(e.stageCounts);
@@ -315,6 +346,7 @@ export function AdminEngagementPanel({ compact = false }: { compact?: boolean })
   async function sendBlockedEmail(jobId: string) {
     setSendingJobId(jobId);
     setError(null);
+    setActionNotice(null);
     try {
       await apiPost(`/api/admin/engagement/jobs/${jobId}/send`, {});
       await load();
@@ -322,6 +354,51 @@ export function AdminEngagementPanel({ compact = false }: { compact?: boolean })
       setError(err instanceof Error ? err.message : "Could not send email");
     } finally {
       setSendingJobId(null);
+    }
+  }
+
+  async function retrySkipped() {
+    setRetryingSkipped(true);
+    setError(null);
+    setActionNotice(null);
+    try {
+      const res = await apiPost<{ resetCount?: number }>(
+        "/api/admin/engagement/jobs/retry-skipped",
+        {},
+      );
+      setActionNotice(
+        `Re-queued ${res.resetCount ?? 0} skipped job${res.resetCount === 1 ? "" : "s"} and ran worker.`,
+      );
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not retry skipped jobs");
+    } finally {
+      setRetryingSkipped(false);
+    }
+  }
+
+  async function saveSettings(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingSettings(true);
+    setError(null);
+    setActionNotice(null);
+    try {
+      const res = await apiPatch<{ settings: OverviewPayload["settings"] }>(
+        "/api/admin/engagement/settings",
+        {
+          quiet_hours_start: Number(settingsForm.quiet_hours_start),
+          quiet_hours_end: Number(settingsForm.quiet_hours_end),
+          max_engagement_per_48h: Number(settingsForm.max_engagement_per_48h),
+          max_engagement_per_7d: Number(settingsForm.max_engagement_per_7d),
+          max_onboarding_engagement: Number(settingsForm.max_onboarding_engagement),
+        },
+      );
+      setSettings(res.settings);
+      setActionNotice("Saved quiet hours & frequency caps.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save settings");
+    } finally {
+      setSavingSettings(false);
     }
   }
 
@@ -491,8 +568,15 @@ export function AdminEngagementPanel({ compact = false }: { compact?: boolean })
         })}
       </nav>
 
+      {actionNotice ? (
+        <div className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200">
+          {actionNotice}
+        </div>
+      ) : null}
+
       {tab === "overview" ? (
-        <div className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
+        <div className="space-y-5">
+          <div className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
           <section className="rounded-3xl bg-white p-5 shadow-[0_14px_40px_-28px_rgba(15,23,42,0.4)] dark:bg-zinc-900 md:p-6">
             <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
               <div>
@@ -598,6 +682,160 @@ export function AdminEngagementPanel({ compact = false }: { compact?: boolean })
               {settings?.max_onboarding_engagement ?? "—"}.
             </div>
           </section>
+          </div>
+
+          <div className="grid gap-5 lg:grid-cols-2">
+            <section className="rounded-3xl bg-white p-5 shadow-[0_14px_40px_-28px_rgba(15,23,42,0.4)] dark:bg-zinc-900 md:p-6">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-bold tracking-tight">Delivery & decisions (14d)</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Outcomes across queued jobs and Resend webhook events.
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="rounded-full border-0 bg-zinc-100 dark:bg-zinc-800"
+                  disabled={retryingSkipped || (overview?.deliveryStats?.skipped ?? 0) === 0}
+                  onClick={() => void retrySkipped()}
+                >
+                  {retryingSkipped ? (
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  ) : null}
+                  Retry skipped ({overview?.deliveryStats?.skipped ?? 0})
+                </Button>
+              </div>
+              <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+                {[
+                  { label: "Sent", value: overview?.deliveryStats?.sent ?? 0 },
+                  { label: "Delivered", value: overview?.deliveryStats?.delivered ?? 0 },
+                  { label: "Opened", value: overview?.deliveryStats?.opened ?? 0 },
+                  { label: "Clicked", value: overview?.deliveryStats?.clicked ?? 0 },
+                  { label: "Bounced", value: overview?.deliveryStats?.bounced ?? 0 },
+                  { label: "Pending", value: overview?.deliveryStats?.pending ?? 0 },
+                  { label: "Postponed", value: overview?.deliveryStats?.postponed ?? 0 },
+                  { label: "Skipped", value: overview?.deliveryStats?.skipped ?? 0 },
+                  { label: "Blocked", value: overview?.deliveryStats?.blocked ?? 0 },
+                  { label: "Failed", value: overview?.deliveryStats?.failed ?? 0 },
+                ].map((stat) => (
+                  <div
+                    key={stat.label}
+                    className="rounded-2xl bg-zinc-100/90 px-3 py-2.5 dark:bg-zinc-800/80"
+                  >
+                    <div className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+                      {stat.label}
+                    </div>
+                    <div className="mt-0.5 text-lg font-black tabular-nums">{stat.value}</div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section className="rounded-3xl bg-white p-5 shadow-[0_14px_40px_-28px_rgba(15,23,42,0.4)] dark:bg-zinc-900 md:p-6">
+              <h2 className="text-lg font-bold tracking-tight">Quiet hours & frequency caps</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Control local quiet window (24h clock) and maximum engagement emails per member.
+              </p>
+              <form onSubmit={(e) => void saveSettings(e)} className="mt-4 space-y-3">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-300">
+                    Quiet start (hour)
+                    <input
+                      type="number"
+                      min={0}
+                      max={23}
+                      value={settingsForm.quiet_hours_start}
+                      onChange={(e) =>
+                        setSettingsForm((prev) => ({
+                          ...prev,
+                          quiet_hours_start: Number(e.target.value),
+                        }))
+                      }
+                      className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-sm font-semibold tabular-nums dark:border-zinc-700 dark:bg-zinc-800"
+                    />
+                  </label>
+                  <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-300">
+                    Quiet end (hour)
+                    <input
+                      type="number"
+                      min={0}
+                      max={23}
+                      value={settingsForm.quiet_hours_end}
+                      onChange={(e) =>
+                        setSettingsForm((prev) => ({
+                          ...prev,
+                          quiet_hours_end: Number(e.target.value),
+                        }))
+                      }
+                      className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-sm font-semibold tabular-nums dark:border-zinc-700 dark:bg-zinc-800"
+                    />
+                  </label>
+                  <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-300">
+                    Max / 48h
+                    <input
+                      type="number"
+                      min={1}
+                      max={20}
+                      value={settingsForm.max_engagement_per_48h}
+                      onChange={(e) =>
+                        setSettingsForm((prev) => ({
+                          ...prev,
+                          max_engagement_per_48h: Number(e.target.value),
+                        }))
+                      }
+                      className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-sm font-semibold tabular-nums dark:border-zinc-700 dark:bg-zinc-800"
+                    />
+                  </label>
+                  <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-300">
+                    Max / 7d
+                    <input
+                      type="number"
+                      min={1}
+                      max={30}
+                      value={settingsForm.max_engagement_per_7d}
+                      onChange={(e) =>
+                        setSettingsForm((prev) => ({
+                          ...prev,
+                          max_engagement_per_7d: Number(e.target.value),
+                        }))
+                      }
+                      className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-sm font-semibold tabular-nums dark:border-zinc-700 dark:bg-zinc-800"
+                    />
+                  </label>
+                  <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-300">
+                    Onboarding max
+                    <input
+                      type="number"
+                      min={1}
+                      max={30}
+                      value={settingsForm.max_onboarding_engagement}
+                      onChange={(e) =>
+                        setSettingsForm((prev) => ({
+                          ...prev,
+                          max_onboarding_engagement: Number(e.target.value),
+                        }))
+                      }
+                      className="mt-1 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-sm font-semibold tabular-nums dark:border-zinc-700 dark:bg-zinc-800"
+                    />
+                  </label>
+                </div>
+                <div className="pt-1">
+                  <Button
+                    type="submit"
+                    size="sm"
+                    className="rounded-full"
+                    disabled={savingSettings}
+                  >
+                    {savingSettings ? (
+                      <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                    ) : null}
+                    Save rules
+                  </Button>
+                </div>
+              </form>
+            </section>
+          </div>
         </div>
       ) : null}
 
@@ -859,9 +1097,13 @@ export function AdminEngagementPanel({ compact = false }: { compact?: boolean })
                                 title="Pending / postponed"
                                 empty="Nothing queued"
                                 items={row.emailsPending.map((e) => ({
+                                  id: e.id,
                                   title: String(e.typeName),
                                   meta: `${e.status}${e.scheduledFor ? ` · ${format(new Date(String(e.scheduledFor)), "MMM d, HH:mm")}` : ""}`,
                                   sub: e.origin || e.typeId,
+                                  actionLabel: "Send now",
+                                  actionBusy: sendingJobId === e.id,
+                                  onAction: () => void sendBlockedEmail(e.id),
                                 }))}
                               />
                               <EmailList

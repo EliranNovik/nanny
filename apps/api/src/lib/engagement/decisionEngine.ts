@@ -24,6 +24,19 @@ function parseTimeToMinutes(value: string): number {
   return h * 60 + m;
 }
 
+function localMinutesOfDay(now: Date, timeZone: string): number {
+  const fmt = new Intl.DateTimeFormat("en-GB", {
+    timeZone: timeZone || "Asia/Jerusalem",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+  const parts = fmt.formatToParts(now);
+  const hour = Number(parts.find((p) => p.type === "hour")?.value || 0) % 24;
+  const minute = Number(parts.find((p) => p.type === "minute")?.value || 0);
+  return hour * 60 + minute;
+}
+
 function inQuietHours(
   now: Date,
   start: string,
@@ -31,16 +44,7 @@ function inQuietHours(
   timeZone: string,
 ): boolean {
   try {
-    const fmt = new Intl.DateTimeFormat("en-GB", {
-      timeZone: timeZone || "UTC",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    });
-    const parts = fmt.formatToParts(now);
-    const hour = Number(parts.find((p) => p.type === "hour")?.value || 0);
-    const minute = Number(parts.find((p) => p.type === "minute")?.value || 0);
-    const mins = hour * 60 + minute;
+    const mins = localMinutesOfDay(now, timeZone);
     const s = parseTimeToMinutes(start);
     const e = parseTimeToMinutes(end);
     if (s === e) return false;
@@ -56,11 +60,14 @@ function nextQuietHoursEnd(
   end: string,
   timeZone: string,
 ): Date {
-  // Simple postpone: +8 hours if quiet; good enough for v1
-  const d = new Date(now.getTime() + 8 * 60 * 60 * 1000);
-  void end;
-  void timeZone;
-  return d;
+  try {
+    const mins = localMinutesOfDay(now, timeZone);
+    const e = parseTimeToMinutes(end);
+    const deltaMinutes = ((e - mins + 1440) % 1440) || 1;
+    return new Date(now.getTime() + (deltaMinutes + 1) * 60 * 1000);
+  } catch {
+    return new Date(now.getTime() + 60 * 60 * 1000);
+  }
 }
 
 async function loadType(id: string): Promise<CommunicationTypeRow | null> {
@@ -106,17 +113,21 @@ async function recentSimilarSent(
   userId: string,
   typeId: string,
   hours = 24 * 14,
+  excludeJobId?: string | null,
 ): Promise<boolean> {
   const since = new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
-  const { data } = await supabaseAdmin
+  let query = supabaseAdmin
     .from("communication_jobs")
     .select("id")
     .eq("user_id", userId)
     .eq("communication_type_id", typeId)
     .in("status", ["sent", "claimed", "pending"])
     .gte("created_at", since)
-    .limit(1)
-    .maybeSingle();
+    .limit(1);
+  if (excludeJobId) {
+    query = query.neq("id", excludeJobId);
+  }
+  const { data } = await query.maybeSingle();
   return Boolean(data?.id);
 }
 
@@ -147,15 +158,19 @@ async function countEngagementSent(
 async function higherPriorityPending(
   userId: string,
   priority: number,
+  excludeJobId?: string | null,
 ): Promise<boolean> {
-  const { data } = await supabaseAdmin
+  let query = supabaseAdmin
     .from("communication_jobs")
     .select("id")
     .eq("user_id", userId)
     .in("status", ["pending", "postponed", "claimed"])
     .gt("priority", priority)
-    .limit(1)
-    .maybeSingle();
+    .limit(1);
+  if (excludeJobId) {
+    query = query.neq("id", excludeJobId);
+  }
+  const { data } = await query.maybeSingle();
   return Boolean(data?.id);
 }
 
@@ -313,14 +328,17 @@ export async function evaluateCommunicationCandidate(
 
   // Welcome once
   if (type.id.startsWith("WELCOME_")) {
-    const { data: priorWelcome } = await supabaseAdmin
+    let welcomeQuery = supabaseAdmin
       .from("communication_jobs")
       .select("id")
       .eq("user_id", candidate.userId)
       .like("communication_type_id", "WELCOME_%")
       .in("status", ["sent", "pending", "claimed"])
-      .limit(1)
-      .maybeSingle();
+      .limit(1);
+    if (candidate.excludeJobId) {
+      welcomeQuery = welcomeQuery.neq("id", candidate.excludeJobId);
+    }
+    const { data: priorWelcome } = await welcomeQuery.maybeSingle();
     if (priorWelcome) {
       return {
         ...base,
@@ -331,7 +349,7 @@ export async function evaluateCommunicationCandidate(
     }
   }
 
-  if (await recentSimilarSent(candidate.userId, type.id)) {
+  if (await recentSimilarSent(candidate.userId, type.id, 24 * 14, candidate.excludeJobId)) {
     return {
       ...base,
       outcome: "SKIP",
@@ -385,7 +403,7 @@ export async function evaluateCommunicationCandidate(
     }
   }
 
-  if (await higherPriorityPending(candidate.userId, priority)) {
+  if (await higherPriorityPending(candidate.userId, priority, candidate.excludeJobId)) {
     return {
       ...base,
       outcome: "POSTPONE",
@@ -403,10 +421,11 @@ export async function evaluateCommunicationCandidate(
   const tz =
     (prefs?.timezone as string | undefined) ||
     pushPrefs?.timezone ||
-    "UTC";
+    "Asia/Jerusalem";
 
   if (
     isEngagement &&
+    !type.id.startsWith("WELCOME_") &&
     inQuietHours(scheduledFor, settings.quiet_hours_start, settings.quiet_hours_end, tz)
   ) {
     return {

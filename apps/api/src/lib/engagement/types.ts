@@ -67,6 +67,7 @@ export type CommunicationCandidate = {
   origin: string;
   enrollmentId?: string | null;
   stepId?: string | null;
+  excludeJobId?: string | null;
   payload?: Record<string, unknown>;
   dedupeKey?: string;
   scheduledFor?: Date;
