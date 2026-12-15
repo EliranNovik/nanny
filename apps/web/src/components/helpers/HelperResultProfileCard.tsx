@@ -44,31 +44,8 @@ import {
   serviceCategoryLabel,
 } from "@/lib/serviceCategories";
 
-const CATEGORY_BADGE_CLASS: Record<string, string> = {
-  cleaning: "bg-sky-100 text-sky-800 dark:bg-sky-500/20 dark:text-sky-200",
-  cooking: "bg-orange-100 text-orange-800 dark:bg-orange-500/20 dark:text-orange-200",
-  pickup_delivery: "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200",
-  nanny: "bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-200",
-  home_maintenance: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200",
-  other_help: "bg-violet-100 text-violet-800 dark:bg-violet-500/20 dark:text-violet-200",
-  beauty_personal_care: "bg-pink-100 text-pink-800 dark:bg-pink-500/20 dark:text-pink-200",
-  heavy_lifting_moving: "bg-stone-200 text-stone-800 dark:bg-stone-500/25 dark:text-stone-200",
-  coaching_lessons: "bg-indigo-100 text-indigo-800 dark:bg-indigo-500/20 dark:text-indigo-200",
-  shopping_errands: "bg-lime-100 text-lime-800 dark:bg-lime-500/20 dark:text-lime-200",
-  pet_help: "bg-teal-100 text-teal-800 dark:bg-teal-500/20 dark:text-teal-200",
-  elderly_help: "bg-cyan-100 text-cyan-800 dark:bg-cyan-500/20 dark:text-cyan-200",
-  paperwork_bureaucracy: "bg-slate-200 text-slate-800 dark:bg-slate-500/25 dark:text-slate-200",
-  event_help: "bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-500/20 dark:text-fuchsia-200",
-  technical_help: "bg-blue-100 text-blue-800 dark:bg-blue-500/20 dark:text-blue-200",
-  digital_creative: "bg-purple-100 text-purple-800 dark:bg-purple-500/20 dark:text-purple-200",
-  religious_community: "bg-yellow-100 text-yellow-900 dark:bg-yellow-500/20 dark:text-yellow-200",
-};
-
-function categoryBadgeClass(id: string): string {
-  return (
-    CATEGORY_BADGE_CLASS[id] ??
-    "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
-  );
+function categoryBadgeClass(_id: string): string {
+  return "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300";
 }
 
 /** Drop district and other middle place parts. Cards show city and country. */

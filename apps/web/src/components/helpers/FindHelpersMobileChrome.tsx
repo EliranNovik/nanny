@@ -69,6 +69,7 @@ type FindHelpersMobileChromeProps = {
   onPanelChange: (panel: FindHelpersMobilePanel) => void;
   onBack: () => void;
   locationPanel: ReactNode;
+  mobileFiltersDropdown?: ReactNode;
   /** City the visitor picked in the location filter. Empty when that filter is off. */
   locationLabel?: string | null;
   /** Radius label when the search radius is tighter than the default. */
@@ -102,6 +103,7 @@ export function FindHelpersMobileChrome({
   onPanelChange,
   onBack,
   locationPanel,
+  mobileFiltersDropdown,
   locationLabel = null,
   radiusLabel = null,
   onClearFilters,
@@ -204,40 +206,50 @@ export function FindHelpersMobileChrome({
                   <SlidersHorizontal className="h-6 w-6" strokeWidth={2.1} />
                 </button>
                 {filterMenuOpen ? (
-                  <div
-                    role="menu"
-                    className="absolute right-0 top-full z-50 mt-1 min-w-[12.5rem] overflow-hidden rounded-2xl bg-zinc-800 py-1.5 shadow-xl shadow-black/40"
-                  >
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="flex w-full items-center gap-2.5 px-4 py-3 text-left text-[15px] font-semibold text-white"
-                      onClick={() => {
-                        onFilterMenuOpenChange(false);
-                        onPanelChange("categories");
-                      }}
+                  mobileFiltersDropdown ? (
+                    <div
+                      role="dialog"
+                      aria-label={t("findHelpersPage.filtersLabel", { defaultValue: "Filters" })}
+                      className="fixed inset-x-3 top-[max(4rem,calc(env(safe-area-inset-top,0px)+3.5rem))] z-[190] max-h-[75dvh] overflow-y-auto rounded-[1.6rem] shadow-2xl ring-1 ring-black/10 md:hidden"
                     >
-                      <LayoutGrid className="h-4 w-4 text-white/70" aria-hidden />
-                      {t("findHelpersPage.filterCategories")}
-                      {selectedCategories.size > 0 ? (
-                        <span className="ml-auto rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-bold">
-                          {selectedCategories.size}
-                        </span>
-                      ) : null}
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="flex w-full items-center gap-2.5 px-4 py-3 text-left text-[15px] font-semibold text-white"
-                      onClick={() => {
-                        onFilterMenuOpenChange(false);
-                        onPanelChange("location");
-                      }}
+                      {mobileFiltersDropdown}
+                    </div>
+                  ) : (
+                    <div
+                      role="menu"
+                      className="absolute right-0 top-full z-50 mt-1 min-w-[12.5rem] overflow-hidden rounded-2xl bg-zinc-800 py-1.5 shadow-xl shadow-black/40"
                     >
-                      <MapPin className="h-4 w-4 text-white/70" aria-hidden />
-                      {t("findHelpersPage.filterLocation")}
-                    </button>
-                  </div>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="flex w-full items-center gap-2.5 px-4 py-3 text-left text-[15px] font-semibold text-white"
+                        onClick={() => {
+                          onFilterMenuOpenChange(false);
+                          onPanelChange("categories");
+                        }}
+                      >
+                        <LayoutGrid className="h-4 w-4 text-white/70" aria-hidden />
+                        {t("findHelpersPage.filterCategories")}
+                        {selectedCategories.size > 0 ? (
+                          <span className="ml-auto rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-bold">
+                            {selectedCategories.size}
+                          </span>
+                        ) : null}
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="flex w-full items-center gap-2.5 px-4 py-3 text-left text-[15px] font-semibold text-white"
+                        onClick={() => {
+                          onFilterMenuOpenChange(false);
+                          onPanelChange("location");
+                        }}
+                      >
+                        <MapPin className="h-4 w-4 text-white/70" aria-hidden />
+                        {t("findHelpersPage.filterLocation")}
+                      </button>
+                    </div>
+                  )
                 ) : null}
               </div>
               {activeFilters.length > 0 ? (

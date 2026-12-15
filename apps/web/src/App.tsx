@@ -407,6 +407,7 @@ function PageLayoutWithHeader() {
   return (
     <div className={cn(
       "app-main-scroll-pad app-content-below-fixed-header app-wide-desktop-content",
+      !user && "app-guest-no-bottom-pad",
       isAdminPath && "app-admin-shell",
       /* Canvas matches the sidebar so the main card's margins read as one frame. */
       guestPostDetail && "bg-white dark:bg-[#101214]",

@@ -1818,12 +1818,12 @@ export default function AdminMemberPage() {
                               </div>
                             </div>
                           ))}
-                      </div>
-                    )}
-                  </section>
-                </div>
-              );
-            })() : null}
+                        </div>
+                      )}
+                    </section>
+                  </div>
+                );
+              })() : null}
             </div>
           </div>
         )}

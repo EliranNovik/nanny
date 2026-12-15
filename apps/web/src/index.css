@@ -493,6 +493,10 @@
     padding-bottom: 0;
   }
 
+  .app-main-scroll-pad.app-guest-no-bottom-pad {
+    padding-bottom: 0;
+  }
+
   /**
    * Fullscreen reels viewer (mobile): track visual viewport on iOS Safari;
    * slides fill the scroller (one screen each); solid black chrome at bottom.

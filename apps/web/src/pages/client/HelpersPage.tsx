@@ -4,6 +4,7 @@ import { GoogleMap, useJsApiLoader, Marker } from "@react-google-maps/api";
 import { useAuth } from "@/context/AuthContext";
 import { DiscoverHomeOffersForYou } from "@/components/discover/DiscoverHomeOffersForYou";
 import { LandingSignupDialog } from "@/components/landing/LandingSignupPopup";
+import { ContactUsButton } from "@/components/ContactUsButton";
 import { supabase } from "@/lib/supabase";
 import {
   GOOGLE_MAP_EMBED_OPTIONS,
@@ -41,7 +42,13 @@ import {
 } from "@/components/helpers/FindHelpersMobileChrome";
 import { isFreelancerInActive24hLiveWindow } from "@/lib/freelancerLiveWindow";
 import { useToast } from "@/components/ui/toast";
-import { browserLocationPromptAllowed } from "@/lib/location";
+import {
+  browserLocationPromptAllowed,
+  markBrowserLocationDeclined,
+  readCachedBrowserLocation,
+  wasBrowserLocationDeclined,
+  writeCachedBrowserLocation,
+} from "@/lib/location";
 import {
   getServiceCategoryImage,
   isServiceCategoryId,
@@ -748,7 +755,7 @@ export default function HelpersPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { t } = useTranslation();
-  const { user, profile } = useAuth();
+  const { user, profile, loading: authLoading } = useAuth();
   const { addToast } = useToast();
   const [signupOpen, setSignupOpen] = useState(false);
   const [desktopFilters, setDesktopFilters] = useState<DesktopHelperFilters>(
@@ -761,12 +768,24 @@ export default function HelpersPage() {
     libraries: GOOGLE_MAPS_LIBRARIES,
   });
 
+  const cachedGuestPin = useMemo(() => (user ? null : readCachedBrowserLocation()), [user]);
   const [center, setCenter] = useState<{ lat: number; lng: number }>(
-    DEFAULT_CENTER,
+    () => readCachedBrowserLocation() ?? DEFAULT_CENTER,
   );
   /** Browser location for guests, used by the area distance filter. */
-  const [guestPin, setGuestPin] = useState<{ lat: number; lng: number } | null>(null);
+  const [guestPin, setGuestPin] = useState<{ lat: number; lng: number } | null>(
+    () => readCachedBrowserLocation(),
+  );
+  const [guestGeoSettled, setGuestGeoSettled] = useState<boolean>(
+    () =>
+      Boolean(readCachedBrowserLocation()) ||
+      wasBrowserLocationDeclined() ||
+      !browserLocationPromptAllowed() ||
+      typeof navigator === "undefined" ||
+      !navigator.geolocation,
+  );
   const guestSearchFromPinRef = useRef(false);
+  const searchRequestIdRef = useRef(0);
   const [radiusKm, setRadiusKm] = useState(LOCATION_RADIUS_MAX);
   const [searchQuery, setSearchQuery] = useState("");
   /** Debounced value used for API fetch + geocode (avoids hammering while typing). */
@@ -1006,28 +1025,65 @@ export default function HelpersPage() {
   }, [profile?.location_lat, profile?.location_lng]);
 
   useEffect(() => {
-    if (user) return;
-    if (!browserLocationPromptAllowed() || !navigator.geolocation) return;
+    if (user) {
+      setGuestGeoSettled(true);
+      return;
+    }
+    if (cachedGuestPin || wasBrowserLocationDeclined()) {
+      setGuestGeoSettled(true);
+      return;
+    }
+    if (!browserLocationPromptAllowed() || !navigator.geolocation) {
+      setGuestGeoSettled(true);
+      return;
+    }
     let cancelled = false;
+    let settleTimer = window.setTimeout(() => {
+      if (!cancelled) setGuestGeoSettled(true);
+    }, 1400);
+    if (navigator.permissions?.query) {
+      void navigator.permissions
+        .query({ name: "geolocation" as PermissionName })
+        .then((status) => {
+          if (cancelled || status.state !== "granted") return;
+          window.clearTimeout(settleTimer);
+          settleTimer = window.setTimeout(() => {
+            if (!cancelled) setGuestGeoSettled(true);
+          }, 4000);
+        })
+        .catch(() => {});
+    }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         if (cancelled) return;
+        window.clearTimeout(settleTimer);
         const pin = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        writeCachedBrowserLocation(pin.lat, pin.lng);
         setGuestPin(pin);
-        if (gpsLockRef.current) return;
-        gpsLockRef.current = true;
-        profileCenterSnapshotRef.current = pin;
-        guestSearchFromPinRef.current = true;
-        setCenter(pin);
-        setGeocodeMatchedPlace(false);
+        if (!gpsLockRef.current) {
+          gpsLockRef.current = true;
+          profileCenterSnapshotRef.current = pin;
+          guestSearchFromPinRef.current = true;
+          setCenter(pin);
+          setGeocodeMatchedPlace(false);
+        }
+        setGuestGeoSettled(true);
       },
-      () => {},
+      (err) => {
+        if (cancelled) return;
+        window.clearTimeout(settleTimer);
+        if (err.code === err.PERMISSION_DENIED) {
+          markBrowserLocationDeclined();
+        }
+        setGuestGeoSettled(true);
+      },
       { enableHighAccuracy: false, timeout: 12000, maximumAge: 300_000 },
     );
     return () => {
       cancelled = true;
+      window.clearTimeout(settleTimer);
     };
-  }, [user]);
+  }, [cachedGuestPin, user]);
 
   /** Debounce search text for geocoding (does not fetch helpers until Search). */
   useEffect(() => {
@@ -1044,6 +1100,7 @@ export default function HelpersPage() {
       const rk = opts?.radiusKm ?? radiusKm;
       const searchLat = opts?.searchCenter?.lat ?? center.lat;
       const searchLng = opts?.searchCenter?.lng ?? center.lng;
+      const reqId = ++searchRequestIdRef.current;
       setLoadingFetch(true);
       try {
         const viewerCityNorm = normalizeCityLabel(profile?.city);
@@ -1094,11 +1151,13 @@ export default function HelpersPage() {
           }));
         }
 
+        if (reqId !== searchRequestIdRef.current) return;
         setResults(rows);
 
         setHasSearched(true);
         setSearchChromeCollapsed(true);
       } catch (e: unknown) {
+        if (reqId !== searchRequestIdRef.current) return;
         console.error("HelpersPage fetch:", e);
         setResults([]);
         const toast = helpersFetchErrorToast(e);
@@ -1108,7 +1167,9 @@ export default function HelpersPage() {
           variant: "error" as const,
         });
       } finally {
-        setLoadingFetch(false);
+        if (reqId === searchRequestIdRef.current) {
+          setLoadingFetch(false);
+        }
       }
     },
     [
@@ -1214,6 +1275,7 @@ export default function HelpersPage() {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         gpsLockRef.current = true;
+        writeCachedBrowserLocation(pos.coords.latitude, pos.coords.longitude);
         setCenter({ lat: pos.coords.latitude, lng: pos.coords.longitude });
         setGeocodeMatchedPlace(false);
         setLocating(false);
@@ -1260,9 +1322,19 @@ export default function HelpersPage() {
       list = [...list].sort(
         (a, b) => (b.average_rating ?? 0) - (a.average_rating ?? 0),
       );
+    } else if (distanceViewer?.location_lat != null && distanceViewer?.location_lng != null) {
+      list = [...list].sort((a, b) => {
+        const da = resolveHelperDistanceKmForViewer(a, distanceViewer).km ?? 9999;
+        const db = resolveHelperDistanceKmForViewer(b, distanceViewer).km ?? 9999;
+        if (da !== db) return da - db;
+        return (b.average_rating ?? 0) - (a.average_rating ?? 0) || a.id.localeCompare(b.id);
+      });
     }
-    return list;
-  }, [distanceViewer, helpersMatchingCategories, nameQuery, quickFilter, profile]);
+    return list.filter((h) => {
+      const { km } = resolveHelperDistanceKmForViewer(h, distanceViewer);
+      return helperMatchesDesktopFilters({ ...h, distanceKm: km }, desktopFilters);
+    });
+  }, [desktopFilters, distanceViewer, helpersMatchingCategories, nameQuery, quickFilter, profile]);
 
   const availableNowRail = useMemo(
     () =>
@@ -1418,21 +1490,30 @@ export default function HelpersPage() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    if (authLoading) return;
+    if (!user && !guestGeoSettled) return;
     if (hasSearched || mobileAutoSearchStartedRef.current) return;
     if (deepLinkAutoSearchStartedRef.current) return;
-    const t = window.setTimeout(() => {
-      if (hasSearched || mobileAutoSearchStartedRef.current) return;
-      mobileAutoSearchStartedRef.current = true;
-      void runSearch();
-    }, 500);
-    return () => window.clearTimeout(t);
-  }, [hasSearched, runSearch]);
+    mobileAutoSearchStartedRef.current = true;
+    guestSearchFromPinRef.current = false;
+    void runSearch();
+  }, [authLoading, guestGeoSettled, hasSearched, runSearch, user]);
 
   useEffect(() => {
+    if (!hasSearched) return;
     if (!guestPin || !guestSearchFromPinRef.current) return;
     guestSearchFromPinRef.current = false;
+    addToast({
+      title: t("findHelpersPage.resortingByLocation", "Resorting by location"),
+      description: t(
+        "findHelpersPage.resortingByLocationDesc",
+        "Showing helpers closest to you",
+      ),
+      variant: "loading",
+      duration: 2800,
+    });
     void runSearch({ searchCenter: guestPin });
-  }, [guestPin, runSearch]);
+  }, [addToast, guestPin, hasSearched, runSearch, t]);
 
   const mobileSnapRef = useRef<HTMLDivElement | null>(null);
   const pageScrollRef = useRef<HTMLDivElement | null>(null);
@@ -1833,7 +1914,8 @@ export default function HelpersPage() {
         <div
           className={cn(
             "flex flex-col",
-            "max-md:fixed max-md:inset-x-0 max-md:top-0 max-md:z-10 max-md:[bottom:var(--app-bottom-nav-stack)]",
+            "max-md:fixed max-md:inset-x-0 max-md:top-0 max-md:z-10 max-md:bg-zinc-100 max-md:dark:bg-[#09090b]",
+            user ? "max-md:[bottom:var(--app-bottom-nav-stack)]" : "max-md:bottom-0",
           )}
         >
           <FindHelpersMobileChrome
@@ -1853,6 +1935,25 @@ export default function HelpersPage() {
             onFilterMenuOpenChange={setFilterMenuOpen}
             panel={mobilePanel}
             onPanelChange={setMobilePanel}
+            mobileFiltersDropdown={
+              <HelperDesktopTabRail
+                filters={desktopFilters}
+                onChange={setDesktopFilters}
+                selectedCategories={selectedCategories}
+                onToggleCategory={toggleCategory}
+                selectedOtherSubs={selectedOtherSubs}
+                onToggleOtherSub={toggleOtherSub}
+                onClear={() => {
+                  setDesktopFilters(DEFAULT_DESKTOP_HELPER_FILTERS);
+                  clearCategoryFilters();
+                }}
+                onShowOnMap={() => {
+                  setFilterMenuOpen(false);
+                  setMobilePanel("location");
+                }}
+                className="static max-h-none w-full shadow-none ring-0"
+              />
+            }
             locationLabel={locationFilterLabel}
             radiusLabel={radiusFilterLabel}
             onClearFilters={clearShownFilters}
@@ -1951,8 +2052,33 @@ export default function HelpersPage() {
             </div>
           ) : displayedHelpers.length === 0 && hasSearched ? (
             <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:hidden">
-              <div className="flex items-center justify-center px-5 py-10 text-center text-sm font-medium text-zinc-400">
-                {t("findHelpersPage.noMatch")}
+              <div className="flex flex-col items-center justify-center gap-3 px-5 py-10 text-center">
+                <p className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
+                  {t("findHelpersPage.noMatch")}
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDesktopFilters(DEFAULT_DESKTOP_HELPER_FILTERS);
+                      setQuickFilter("all");
+                      clearCategoryFilters();
+                      clearShownFilters();
+                    }}
+                    className="inline-flex h-9 items-center justify-center rounded-full border border-zinc-200 bg-white px-4 text-xs font-semibold text-zinc-800 transition hover:bg-zinc-100 active:scale-[0.98] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                  >
+                    {t("findHelpersPage.clearFilters", "Clear filters")}
+                  </button>
+                  {!user ? (
+                    <button
+                      type="button"
+                      onClick={() => setSignupOpen(true)}
+                      className="inline-flex h-9 items-center justify-center rounded-full bg-orange-500 px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-orange-600 active:scale-[0.98]"
+                    >
+                      {t("findHelpersPage.createRequestBannerCta", "Post a request")}
+                    </button>
+                  ) : null}
+                </div>
               </div>
               <div className="px-3 pb-6">{renderAvailableOffers()}</div>
             </div>
@@ -1963,7 +2089,7 @@ export default function HelpersPage() {
                 window.requestAnimationFrame(syncMobileSnapIndex);
               }}
               className={cn(
-                "min-h-0 flex-1 snap-y snap-mandatory overflow-y-auto overscroll-y-contain md:hidden",
+                "min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-y-contain px-3 pb-6 pt-2 md:hidden",
                 "[scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden",
               )}
               aria-label="Helpers"
@@ -1972,17 +2098,13 @@ export default function HelpersPage() {
                 <div
                   key={h.id}
                   id={`helper-result-mobile-${h.id}`}
-                  className="flex h-full w-full shrink-0 snap-start snap-always px-3 pb-2 pt-2"
+                  className="w-full"
                 >
-                  <div className="h-full w-full overflow-y-auto overscroll-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                    {renderBrowseCard(h)}
-                  </div>
+                  {renderBrowseCard(h)}
                 </div>
               ))}
-              <div className="flex h-full w-full shrink-0 snap-start snap-always flex-col overflow-hidden pt-2">
-                <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 pb-6">
-                  {renderAvailableOffers()}
-                </div>
+              <div className="w-full pt-2">
+                {renderAvailableOffers()}
               </div>
             </div>
           )}
@@ -2011,9 +2133,34 @@ export default function HelpersPage() {
               ) : desktopHelpers.length === 0 && hasSearched ? (
                 <div
                   ref={resultsAnchorRef}
-                  className="flex min-h-[40vh] items-center justify-center px-5 text-center text-sm font-medium text-zinc-400"
+                  className="flex min-h-[40vh] flex-col items-center justify-center gap-3.5 px-5 text-center"
                 >
-                  {t("findHelpersPage.noMatch")}
+                  <p className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
+                    {t("findHelpersPage.noMatch")}
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDesktopFilters(DEFAULT_DESKTOP_HELPER_FILTERS);
+                        setQuickFilter("all");
+                        clearCategoryFilters();
+                        clearShownFilters();
+                      }}
+                      className="inline-flex h-9 items-center justify-center rounded-full border border-zinc-200 bg-white px-4 text-xs font-semibold text-zinc-800 transition hover:bg-zinc-100 active:scale-[0.98] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                    >
+                      {t("findHelpersPage.clearFilters", "Clear filters")}
+                    </button>
+                    {!user ? (
+                      <button
+                        type="button"
+                        onClick={() => setSignupOpen(true)}
+                        className="inline-flex h-9 items-center justify-center rounded-full bg-orange-500 px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-orange-600 active:scale-[0.98]"
+                      >
+                        {t("findHelpersPage.createRequestBannerCta", "Post a request")}
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
               ) : (
                 <div ref={resultsAnchorRef} className="mx-auto flex w-full max-w-3xl flex-col gap-4">
@@ -2038,10 +2185,77 @@ export default function HelpersPage() {
                   })}
                 </div>
               )}
-              <div className="mt-8 border-t border-zinc-200/75 pt-8 dark:border-zinc-800">
-                {renderAvailableOffers()}
-              </div>
             </div>
+            {!user ? (
+              <aside className="sticky top-3 hidden w-[17.5rem] shrink-0 flex-col gap-4 xl:flex">
+                <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-[#F97316] via-[#FB923C] to-[#EA580C] text-white shadow-[0_18px_38px_-18px_rgba(234,88,12,0.7)]">
+                  <div className="relative h-40 w-full overflow-hidden bg-black/15">
+                    <img
+                      src="/images/landing-hero-daniel.jpg?v=4"
+                      alt=""
+                      className="h-full w-full object-cover object-[center_24%]"
+                    />
+                    <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-orange-600">
+                      {t("findHelpersPage.needHelpBadge", "Need help")}
+                    </span>
+                  </div>
+                  <div className="p-4">
+                    <h3 className="text-base font-extrabold leading-snug">
+                      {t("findHelpersPage.createRequestBannerTitle", "Create a request post")}
+                    </h3>
+                    <p className="mt-1 text-xs leading-relaxed text-white/90">
+                      {t(
+                        "findHelpersPage.createRequestBannerBody",
+                        "Ask once and let verified helpers near you reach out.",
+                      )}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setSignupOpen(true)}
+                      className="mt-3.5 inline-flex h-9 w-full items-center justify-center rounded-full bg-white px-4 text-xs font-bold text-orange-600 shadow-sm transition hover:bg-orange-50 active:scale-[0.98]"
+                    >
+                      {t("findHelpersPage.createRequestBannerCta", "Post a request")}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-[#113D36] to-[#0B2A25] text-white shadow-[0_18px_38px_-18px_rgba(6,78,59,0.75)]">
+                  <div className="relative h-40 w-full overflow-hidden bg-black/20">
+                    <img
+                      src="/images/landing-hero-maya.jpg?v=5"
+                      alt=""
+                      className="h-full w-full object-cover object-[center_24%]"
+                    />
+                    <span className="absolute left-3 top-3 rounded-full bg-emerald-300/95 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-950">
+                      {t("findHelpersPage.forHelpersBadge", "For helpers")}
+                    </span>
+                  </div>
+                  <div className="p-4">
+                    <h3 className="text-base font-extrabold leading-snug">
+                      {t("findHelpersPage.createOfferBannerTitle", "Create an offer post")}
+                    </h3>
+                    <p className="mt-1 text-xs leading-relaxed text-emerald-50/85">
+                      {t(
+                        "findHelpersPage.createOfferBannerBody",
+                        "Share what you do and connect with clients nearby.",
+                      )}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setSignupOpen(true)}
+                      className="mt-3.5 inline-flex h-9 w-full items-center justify-center rounded-full bg-emerald-300 px-4 text-xs font-bold text-emerald-950 shadow-sm transition hover:bg-emerald-200 active:scale-[0.98]"
+                    >
+                      {t("findHelpersPage.createOfferBannerCta", "Create an offer")}
+                    </button>
+                  </div>
+                </div>
+
+                <ContactUsButton variant="badge" />
+              </aside>
+            ) : null}
+          </div>
+          <div className="hidden border-t border-zinc-200/75 pb-8 pt-8 dark:border-zinc-800 md:block">
+            {renderAvailableOffers()}
           </div>
         </div>
       </div>

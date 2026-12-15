@@ -52,26 +52,6 @@ function liveHelpTierFromCount(count: number | null): HelperProfile["liveHelpTie
   return null;
 }
 
-const CATEGORY_BADGE_CLASS: Record<string, string> = {
-  cleaning: "bg-sky-100 text-sky-800 dark:bg-sky-500/20 dark:text-sky-200",
-  cooking: "bg-orange-100 text-orange-800 dark:bg-orange-500/20 dark:text-orange-200",
-  pickup_delivery: "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200",
-  nanny: "bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-200",
-  home_maintenance: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200",
-  other_help: "bg-violet-100 text-violet-800 dark:bg-violet-500/20 dark:text-violet-200",
-  beauty_personal_care: "bg-pink-100 text-pink-800 dark:bg-pink-500/20 dark:text-pink-200",
-  heavy_lifting_moving: "bg-stone-200 text-stone-800 dark:bg-stone-500/25 dark:text-stone-200",
-  coaching_lessons: "bg-indigo-100 text-indigo-800 dark:bg-indigo-500/20 dark:text-indigo-200",
-  shopping_errands: "bg-lime-100 text-lime-800 dark:bg-lime-500/20 dark:text-lime-200",
-  pet_help: "bg-teal-100 text-teal-800 dark:bg-teal-500/20 dark:text-teal-200",
-  elderly_help: "bg-cyan-100 text-cyan-800 dark:bg-cyan-500/20 dark:text-cyan-200",
-  paperwork_bureaucracy: "bg-slate-200 text-slate-800 dark:bg-slate-500/25 dark:text-slate-200",
-  event_help: "bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-500/20 dark:text-fuchsia-200",
-  technical_help: "bg-blue-100 text-blue-800 dark:bg-blue-500/20 dark:text-blue-200",
-  digital_creative: "bg-purple-100 text-purple-800 dark:bg-purple-500/20 dark:text-purple-200",
-  religious_community: "bg-yellow-100 text-yellow-800 dark:bg-yellow-500/20 dark:text-yellow-200",
-};
-
 function profileCategoryIds(categories: string[]): string[] {
   const ids: string[] = [];
   for (const raw of categories) {
@@ -97,18 +77,11 @@ const HELPER_FILTER_CATEGORIES = [
   ...OTHER_HELP_SUBCATEGORIES.map((category) => category.id),
 ];
 
-function categoryBadgeClass(id: string): string {
-  return (
-    CATEGORY_BADGE_CLASS[id] ??
-    "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
-  );
-}
-
 const helperRowClass =
-  "group relative flex w-full flex-col items-start gap-2.5 px-1 py-4 text-left transition-colors hover:bg-zinc-100/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40 dark:hover:bg-white/[0.04]";
+  "group relative flex w-full flex-col items-start gap-2.5 rounded-2xl bg-zinc-50/80 p-3.5 text-left ring-1 ring-zinc-950/[0.05] transition hover:bg-white hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/20 dark:bg-zinc-900/60 dark:ring-white/10 dark:hover:bg-zinc-900";
 
 const helperThumbClass =
-  "relative h-[96px] w-[88px] shrink-0 overflow-hidden rounded-xl bg-zinc-200 dark:bg-zinc-800";
+  "relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-zinc-200 ring-1 ring-black/[0.05] dark:bg-zinc-800";
 
 export function SearchHelperProfilesPanel({ searchQuery = "" }: { searchQuery?: string }) {
   const { t } = useTranslation();
@@ -453,7 +426,7 @@ export function SearchHelperProfilesPanel({ searchQuery = "" }: { searchQuery?: 
             {t("categoryBrowse.noHelpersMatch")}
           </p>
         ) : (
-          <div className="divide-y divide-zinc-200 dark:divide-white/10">
+          <div className="space-y-2.5">
             {visibleProfiles.map((profile) => {
               const photo = storageImageUrl(profile.photoUrl, {
                 width: 160,
@@ -524,15 +497,15 @@ export function SearchHelperProfilesPanel({ searchQuery = "" }: { searchQuery?: 
                         </span>
                       ) : null}
                     </span>
-                    <span className="min-w-0 flex-1 text-left">
+                    <span className="min-w-0 flex-1 space-y-0.5 text-left">
                       <span className={cn("flex items-center gap-1", profile.verified && "pe-20")}>
-                        <span className="truncate text-[15px] font-bold leading-snug text-zinc-900 dark:text-white">
+                        <span className="truncate text-[14.5px] font-bold leading-tight text-zinc-900 dark:text-white">
                           {profile.fullName}
                         </span>
                       </span>
                       {profile.rating > 0 ? (
-                        <span className="mt-0.5 flex items-center gap-1 text-[12px] font-semibold text-zinc-700 dark:text-zinc-200">
-                          <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" aria-hidden />
+                        <span className="flex items-center gap-1 text-[12px] font-semibold leading-tight text-zinc-700 dark:text-zinc-200">
+                          <Star className="h-3 w-3 fill-amber-400 text-amber-400" aria-hidden />
                           <span className="tabular-nums">{profile.rating.toFixed(1)}</span>
                           {profile.ratingCount > 0 ? (
                             <span className="font-medium text-zinc-500">({profile.ratingCount})</span>
@@ -540,8 +513,8 @@ export function SearchHelperProfilesPanel({ searchQuery = "" }: { searchQuery?: 
                         </span>
                       ) : null}
                       {city ? (
-                        <span className="mt-0.5 flex items-center gap-1 text-[12px] font-medium text-zinc-500">
-                          <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                        <span className="flex items-center gap-1 text-[12px] font-medium leading-tight text-zinc-500">
+                          <MapPin className="h-3 w-3 shrink-0" aria-hidden />
                           <span className="truncate">{city}</span>
                         </span>
                       ) : null}
@@ -549,14 +522,11 @@ export function SearchHelperProfilesPanel({ searchQuery = "" }: { searchQuery?: 
                   </span>
                   <span className="flex w-full min-w-0 flex-col items-start text-left">
                   {categoryBadges.length > 0 ? (
-                    <span className="mt-1.5 flex flex-wrap gap-1">
+                    <span className="mt-1.5 flex flex-wrap gap-1.5">
                       {categoryBadges.map((item) => (
                         <span
                           key={item.id}
-                          className={cn(
-                            "max-w-full truncate rounded-full px-2 py-0.5 text-[11px] font-semibold",
-                            categoryBadgeClass(item.id),
-                          )}
+                          className="max-w-full truncate rounded-lg bg-white px-2 py-0.5 text-[11px] font-semibold text-zinc-700 ring-1 ring-zinc-200/80 dark:bg-zinc-800 dark:text-zinc-200 dark:ring-zinc-700"
                         >
                           {item.label}
                         </span>
@@ -565,15 +535,15 @@ export function SearchHelperProfilesPanel({ searchQuery = "" }: { searchQuery?: 
                   ) : null}
                   <AvailabilityCard value={profile.availability} compact />
                   {budget ? (
-                    <span className="mt-2 text-[14px] font-bold tabular-nums text-orange-600 dark:text-orange-300">
+                    <span className="mt-2 text-[13px] font-bold tabular-nums text-zinc-900 dark:text-zinc-100">
                       {budget}
                     </span>
                   ) : null}
                   {profile.answersWithin ? (
-                    <span className="mt-2 inline-flex items-center gap-1.5 text-[12px] font-semibold text-zinc-700 dark:text-zinc-200">
-                      <MessageCircle className="h-3.5 w-3.5 shrink-0 text-purple-500" strokeWidth={2.4} aria-hidden />
+                    <span className="mt-1.5 inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-600 dark:text-zinc-300">
+                      <MessageCircle className="h-3.5 w-3.5 shrink-0 text-zinc-400" strokeWidth={2.2} aria-hidden />
                       <span className="text-zinc-500">{t("categoryBrowse.answersWithin")}</span>
-                      <span>{profile.answersWithin}</span>
+                      <span className="font-semibold text-zinc-800 dark:text-zinc-200">{profile.answersWithin}</span>
                     </span>
                   ) : null}
                   {profile.liveHelpWeekCount != null ? (
@@ -613,7 +583,7 @@ export function SearchHelperProfilesPanel({ searchQuery = "" }: { searchQuery?: 
                       <span className="truncate">{profile.languages.slice(0, 3).join(" · ")}</span>
                     </p>
                   ) : null}
-                  <span className="mt-3 flex w-full gap-2">
+                  <span className="mt-2.5 flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={(event) => {
@@ -621,12 +591,12 @@ export function SearchHelperProfilesPanel({ searchQuery = "" }: { searchQuery?: 
                         void openChat(profile.id);
                       }}
                       disabled={openingId === profile.id}
-                      className="inline-flex h-9 min-w-0 flex-[1.35] items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-orange-400 via-orange-500 to-orange-600 px-3 text-[13px] font-bold text-white shadow-sm transition hover:from-orange-500 hover:via-orange-600 hover:to-orange-700 active:from-orange-600 active:to-orange-700 disabled:opacity-60"
+                      className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-orange-400/80 bg-white px-3.5 text-xs font-semibold text-orange-600 transition hover:bg-orange-50 active:scale-[0.98] disabled:opacity-60 dark:border-orange-400/70 dark:bg-transparent dark:text-orange-300 dark:hover:bg-orange-500/10"
                     >
                       {openingId === profile.id ? (
-                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
                       ) : (
-                        <MessageCircle className="h-4 w-4" strokeWidth={2.25} aria-hidden />
+                        <MessageCircle className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden />
                       )}
                       {t("categoryBrowse.message")}
                     </button>
@@ -636,7 +606,7 @@ export function SearchHelperProfilesPanel({ searchQuery = "" }: { searchQuery?: 
                         event.stopPropagation();
                         openHire();
                       }}
-                      className="inline-flex h-9 min-w-0 flex-1 items-center justify-center rounded-full border border-orange-500 bg-white px-2.5 text-[13px] font-bold text-orange-600 transition hover:bg-orange-50 active:bg-orange-100 dark:bg-transparent dark:text-orange-300 dark:hover:bg-orange-500/10"
+                      className="inline-flex h-8 items-center justify-center rounded-full border border-orange-400/80 bg-white px-3.5 text-xs font-semibold text-orange-600 transition hover:bg-orange-50 active:scale-[0.98] dark:border-orange-400/70 dark:bg-transparent dark:text-orange-300 dark:hover:bg-orange-500/10"
                     >
                       {t("categoryBrowse.hire")}
                     </button>
@@ -652,7 +622,7 @@ export function SearchHelperProfilesPanel({ searchQuery = "" }: { searchQuery?: 
         <button
           type="button"
           onClick={openFindHelpers}
-          className="inline-flex h-10 w-full items-center justify-center gap-0.5 rounded-full bg-orange-50 text-sm font-bold text-orange-700 transition hover:bg-orange-100 active:scale-[0.98] dark:bg-orange-500/15 dark:text-orange-300"
+          className="inline-flex h-10 w-full items-center justify-center gap-0.5 rounded-full bg-zinc-100 text-sm font-semibold text-zinc-800 transition hover:bg-zinc-200/80 active:scale-[0.98] dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
         >
           {t("common.showMore")}
           <ChevronRight className="h-4 w-4 rtl-flip-icon" aria-hidden />

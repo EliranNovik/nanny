@@ -1095,7 +1095,7 @@ export function BottomNav() {
     </div>
   );
 
-  const DesktopCreateButton = (
+  const DesktopCreateButton = user ? (
     <div
       ref={desktopCreateRef}
       className="relative hidden shrink-0 md:block"
@@ -1105,10 +1105,6 @@ export function BottomNav() {
         label={t("common.create")}
         expanded={plusMenuOpen}
         onClick={() => {
-          if (!user) {
-            setGuestSignupOpen(true);
-            return;
-          }
           setPlusMenuOpen((v) => !v);
         }}
       />
@@ -1126,7 +1122,7 @@ export function BottomNav() {
         </div>
       ) : null}
     </div>
-  );
+  ) : null;
 
   const languageInBrand =
     showDesktopBrandChrome &&
@@ -1689,10 +1685,10 @@ export function BottomNav() {
               {!mobileSearchOpen ? (
                 isOwnPublicProfilePage ? (
                   <OwnPublicProfileHeaderMenuBtn className={mobileHeaderIconClass} />
-                ) : (
+                ) : user ? (
                   <button
                     type="button"
-                    onClick={() => (user ? setNotificationsOpen(true) : setGuestSignupOpen(true))}
+                    onClick={() => setNotificationsOpen(true)}
                     className={cn("relative", mobileHeaderIconClass)}
                     aria-label="Notifications"
                   >
@@ -1704,7 +1700,7 @@ export function BottomNav() {
                       />
                     ) : null}
                   </button>
-                )
+                ) : null
               ) : null}
             </>
           )}

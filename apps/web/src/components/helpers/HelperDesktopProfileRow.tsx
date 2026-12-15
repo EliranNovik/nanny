@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Circle, GoogleMap, Marker, useJsApiLoader } from "@react-google-maps/api";
 import {
+  Award,
   BadgeCheck,
   ChevronDown,
   ChevronLeft,
@@ -60,6 +61,7 @@ export type DesktopHelperFilters = {
   ratingMin: number;
   ratingMax: number;
   maxKm: number;
+  topHelperOnly: boolean;
 };
 
 export const DEFAULT_DESKTOP_HELPER_FILTERS: DesktopHelperFilters = {
@@ -69,18 +71,10 @@ export const DEFAULT_DESKTOP_HELPER_FILTERS: DesktopHelperFilters = {
   ratingMin: 0,
   ratingMax: 5,
   maxKm: AREA_FILTER_MAX,
+  topHelperOnly: false,
 };
 
 const TIME_HOURS = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22];
-
-const CATEGORY_BADGE_CLASS: Record<string, string> = {
-  cleaning: "bg-sky-100 text-sky-800 dark:bg-sky-500/20 dark:text-sky-200",
-  cooking: "bg-orange-100 text-orange-800 dark:bg-orange-500/20 dark:text-orange-200",
-  pickup_delivery: "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200",
-  nanny: "bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-200",
-  home_maintenance: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200",
-  other_help: "bg-violet-100 text-violet-800 dark:bg-violet-500/20 dark:text-violet-200",
-};
 
 type ReviewRow = {
   id: string;
@@ -142,7 +136,8 @@ export function desktopFiltersAreActive(
     filters.timeTo != null ||
     filters.ratingMin > 0 ||
     filters.ratingMax < 5 ||
-    filters.maxKm < AREA_FILTER_MAX
+    filters.maxKm < AREA_FILTER_MAX ||
+    filters.topHelperOnly
   );
 }
 
@@ -173,6 +168,12 @@ export function helperMatchesDesktopFilters(
     const rating = helper.average_rating ?? 0;
     const rated = (helper.total_ratings ?? 0) > 0 && rating > 0;
     if (!rated || rating < filters.ratingMin || rating > filters.ratingMax) return false;
+  }
+
+  if (filters.topHelperOnly) {
+    const rating = helper.average_rating ?? 0;
+    const rated = (helper.total_ratings ?? 0) > 0 && rating > 0;
+    if (!rated || rating < 4.5) return false;
   }
 
   if (filters.maxKm < AREA_FILTER_MAX) {
@@ -267,8 +268,8 @@ function FilterTabButton({
       className={cn(
         "flex h-11 w-full items-center gap-2.5 rounded-2xl px-3 text-start text-[13px] font-bold transition",
         open
-          ? "bg-gradient-to-r from-orange-500 via-orange-500 to-rose-500 text-white shadow-md shadow-orange-500/25"
-          : "text-zinc-600 hover:bg-white hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white",
+          ? "bg-white text-zinc-950 shadow-sm ring-1 ring-black/[0.06] dark:bg-zinc-800 dark:text-white dark:ring-white/10"
+          : "text-zinc-600 hover:bg-white/80 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white",
       )}
     >
       <Icon className="h-4 w-4 shrink-0" strokeWidth={2.2} aria-hidden />
@@ -291,6 +292,7 @@ export function HelperDesktopTabRail({
   onToggleOtherSub,
   onClear,
   onShowOnMap,
+  className,
 }: {
   filters: DesktopHelperFilters;
   onChange: (next: DesktopHelperFilters) => void;
@@ -300,6 +302,7 @@ export function HelperDesktopTabRail({
   onToggleOtherSub: (id: string) => void;
   onClear: () => void;
   onShowOnMap: () => void;
+  className?: string;
 }) {
   const { t, i18n } = useTranslation();
   const [openSection, setOpenSection] = useState<
@@ -317,7 +320,10 @@ export function HelperDesktopTabRail({
   return (
     <nav
       aria-label={t("findHelpersPage.filtersLabel", { defaultValue: "Filters" })}
-      className="sticky top-3 z-20 flex max-h-[calc(100dvh-5.5rem)] w-[16.5rem] shrink-0 flex-col gap-3 self-start overflow-y-auto rounded-[1.6rem] bg-zinc-100/90 p-3 shadow-sm ring-1 ring-black/[0.04] dark:bg-zinc-900/90 dark:ring-white/10"
+      className={cn(
+        "sticky top-3 z-20 flex max-h-[calc(100dvh-5.5rem)] w-[16.5rem] shrink-0 flex-col gap-3 self-start overflow-y-auto rounded-[1.6rem] bg-zinc-100/90 p-3 shadow-sm ring-1 ring-black/[0.04] dark:bg-zinc-900/90 dark:ring-white/10",
+        className,
+      )}
     >
       <p className="px-1 text-[11px] font-bold uppercase tracking-[0.14em] text-zinc-400">
         {t("findHelpersPage.filtersLabel", { defaultValue: "Filters" })}
@@ -498,6 +504,45 @@ export function HelperDesktopTabRail({
           />
         </div>
         ) : null}
+      </section>
+
+      <section>
+        <button
+          type="button"
+          aria-pressed={filters.topHelperOnly}
+          onClick={() =>
+            onChange({ ...filters, topHelperOnly: !filters.topHelperOnly })
+          }
+          className={cn(
+            "flex h-11 w-full items-center justify-between gap-2.5 rounded-2xl px-3.5 text-left text-[13px] font-bold transition",
+            filters.topHelperOnly
+              ? "bg-white text-zinc-950 shadow-sm ring-1 ring-zinc-900/20 dark:bg-zinc-800 dark:text-white dark:ring-white/25"
+              : "bg-white/70 text-zinc-700 hover:bg-white hover:text-zinc-950 dark:bg-zinc-800/60 dark:text-zinc-200 dark:hover:bg-zinc-800",
+          )}
+        >
+          <span className="flex min-w-0 items-center gap-2.5">
+            <Award
+              className={cn(
+                "h-4 w-4 shrink-0",
+                filters.topHelperOnly ? "text-zinc-900 dark:text-white" : "text-zinc-400",
+              )}
+              aria-hidden
+            />
+            <span className="truncate">
+              {t("findHelpersPage.topHelper", { defaultValue: "Top helper" })}
+            </span>
+          </span>
+          <span
+            className={cn(
+              "rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide",
+              filters.topHelperOnly
+                ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900"
+                : "bg-zinc-100 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-300",
+            )}
+          >
+            4.5+
+          </span>
+        </button>
       </section>
 
       <section>
@@ -960,10 +1005,7 @@ export function HelperDesktopProfileRow({
             {categories.map((cat) => (
               <span
                 key={cat.id}
-                className={cn(
-                  "inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide",
-                  CATEGORY_BADGE_CLASS[cat.id] ?? "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200",
-                )}
+                className="inline-flex items-center rounded-full bg-zinc-100 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
               >
                 {cat.label}
               </span>

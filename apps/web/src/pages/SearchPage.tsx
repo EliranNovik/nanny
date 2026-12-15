@@ -1,13 +1,14 @@
 import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { ArrowUpRight } from "lucide-react";
 import { PageFrame } from "@/components/page-frame";
 import { UserSearch } from "@/components/UserSearch";
-import { LandingCategorySearchButton } from "@/components/landing/LandingCategorySearchButton";
 import { DiscoverHomeCategoryFilterRow } from "@/components/discover/DiscoverHomeCategoryFilterRow";
 import { DiscoverHomeOffersForYou } from "@/components/discover/DiscoverHomeOffersForYou";
 import { SearchHelperProfilesPanel } from "@/components/discover/SearchHelperProfilesPanel";
 import { useAuth } from "@/context/AuthContext";
+import { CLIENT_HELPERS_PAGE_PATH } from "@/lib/clientAppPaths";
 import { discoverCategoryBrowsePath } from "@/lib/discoverHomeCategoryFilter";
 import type { DiscoverHomeCategoryFilter } from "@/lib/discoverHomeCategoryFilter";
 import type { ViewerLocation } from "@/lib/globalFeedPostUi";
@@ -47,7 +48,20 @@ export default function SearchPage() {
             categoryProfiles
             placeholder={t("discoverHome.searchPlaceholder")}
             className="relative z-30 mx-0 w-full max-w-none"
-            endSlot={<LandingCategorySearchButton />}
+            inputClassName="pr-[10.5rem]"
+            endSlot={
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  navigate(CLIENT_HELPERS_PAGE_PATH);
+                }}
+                className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-[#F97316] px-5 text-sm font-semibold text-white shadow-[0_10px_22px_-12px_rgba(249,115,22,0.85)] transition hover:bg-orange-600 active:scale-[0.98]"
+              >
+                {t("nav.findHelpers", "Find helpers")}
+                <ArrowUpRight className="h-4 w-4 rtl:-scale-x-100" strokeWidth={2.25} />
+              </button>
+            }
           />
 
           <DiscoverHomeCategoryFilterRow

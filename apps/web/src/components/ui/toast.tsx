@@ -1,13 +1,13 @@
 import * as React from "react";
 import { useLocation } from "react-router-dom";
-import { X, CheckCircle2, AlertCircle, Info, XCircle } from "lucide-react";
+import { X, CheckCircle2, AlertCircle, Info, XCircle, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export interface ToastProps {
   id: string;
   title?: string;
   description?: string;
-  variant?: "default" | "success" | "error" | "warning" | "info";
+  variant?: "default" | "success" | "error" | "warning" | "info" | "loading";
   duration?: number;
   onClose: () => void;
   action?: {
@@ -29,6 +29,7 @@ export function Toast({
     error: XCircle,
     warning: AlertCircle,
     info: Info,
+    loading: Loader2,
   };
 
   const Icon = icons[variant];
@@ -43,6 +44,8 @@ export function Toast({
     warning:
       "border-amber-200 bg-card shadow-amber-500/5 dark:border-amber-500/30 dark:bg-card",
     info: "border-blue-200 bg-card shadow-blue-500/5 dark:border-blue-500/30 dark:bg-card",
+    loading:
+      "rounded-2xl border-orange-200/80 bg-white/95 backdrop-blur-xl shadow-[0_18px_42px_-16px_rgba(249,115,22,0.32)] dark:border-orange-500/30 dark:bg-zinc-900/95",
   }[variant];
 
   const iconColor = {
@@ -51,6 +54,7 @@ export function Toast({
     error: "text-red-500",
     warning: "text-amber-500",
     info: "text-blue-500",
+    loading: "text-orange-500 animate-spin",
   }[variant];
 
   return (
@@ -60,8 +64,14 @@ export function Toast({
         variantStyles,
       )}
     >
-      <div className="flex items-start gap-3 flex-1">
-        <Icon className={cn("h-5 w-5 shrink-0 mt-0.5", iconColor)} />
+      <div className={cn("flex flex-1 gap-3", variant === "loading" ? "items-center" : "items-start")}>
+        {variant === "loading" ? (
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-orange-50 ring-1 ring-orange-200/70 dark:bg-orange-500/15 dark:ring-orange-400/25">
+            <Icon className={cn("h-4 w-4", iconColor)} />
+          </span>
+        ) : (
+          <Icon className={cn("h-5 w-5 shrink-0 mt-0.5", iconColor)} />
+        )}
         <div className="flex-1 space-y-1">
           {title && (
             <p className="text-sm font-semibold text-black dark:text-white">
