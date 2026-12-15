@@ -1,7 +1,7 @@
 import { useRef, type Ref } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ArrowUpRight, BadgeCheck, Star } from "lucide-react";
+import { ArrowUpRight, Star } from "lucide-react";
 import { BRAND_LOGO_SRC } from "@/lib/brandLogo";
 import { cn } from "@/lib/utils";
 import { discoverCategoryBrowsePath } from "@/lib/discoverHomeCategoryFilter";
@@ -16,7 +16,7 @@ export const LANDING_CREAM_BG = "bg-[#FAF6EF] dark:bg-[#09090b]";
 const STORY_PEOPLE = [
   {
     id: "daniel",
-    photo: "/images/landing-hero-daniel.jpg?v=2",
+    photo: "/images/landing-hero-daniel.jpg?v=4",
     nameKey: "landing.creamHero.danielName",
     roleKey: "landing.creamHero.danielRole",
     timeKey: "landing.creamHero.danielPushTime",
@@ -26,7 +26,7 @@ const STORY_PEOPLE = [
   },
   {
     id: "maya",
-    photo: "/images/landing-hero-maya.jpg?v=2",
+    photo: "/images/landing-hero-maya.jpg?v=5",
     nameKey: "landing.creamHero.mayaName",
     roleKey: "landing.creamHero.mayaRole",
     timeKey: "landing.creamHero.mayaPushTime",
@@ -45,6 +45,31 @@ const HERO_CATEGORY_IMAGES: Record<string, string> = {
   nanny: "/images/landing-cat-icon-nanny.jpg",
   home_maintenance: "/images/landing-cat-icon-repairs.jpg",
 };
+
+export function LandingHeroCategories({ className }: { className?: string }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+
+  return (
+    <div className={cn("flex flex-wrap items-center gap-2.5", className)}>
+      {HERO_CATEGORY_BADGES.map((category) => (
+        <button
+          key={category.id}
+          type="button"
+          onClick={() => navigate(discoverCategoryBrowsePath(category.id, "hire"))}
+          className="group inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-2xl bg-white py-2 pe-4 ps-2 text-[13.5px] font-bold text-zinc-900 shadow-[0_6px_20px_-10px_rgba(24,24,27,0.18)] ring-1 ring-zinc-950/[0.06] transition-all duration-200 hover:-translate-y-0.5 hover:text-orange-600 hover:shadow-[0_14px_28px_-12px_rgba(249,115,22,0.35)] hover:ring-orange-300/80 active:scale-[0.98]"
+        >
+          <img
+            src={HERO_CATEGORY_IMAGES[category.id]}
+            alt=""
+            className="h-11 w-11 shrink-0 rounded-xl object-cover transition-transform duration-200 group-hover:scale-105"
+          />
+          <span>{t(`feed.categories.${category.id}`)}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
 
 type Props = {
   onFindHelp: () => void;
@@ -75,11 +100,11 @@ function StoryPersonCard({
 }) {
   const { t } = useTranslation();
   const { title: pushTitle, body: pushBody } = splitPushBody(t(person.bodyKey));
-  const filledStars = Math.round(person.rating);
+  const isDarkBubble = person.id === "maya";
 
   return (
     <figure className={cn("min-w-0", className)}>
-      <div className="relative h-[19.5rem] w-full overflow-hidden rounded-[1.35rem] bg-zinc-200/70 shadow-[0_24px_50px_-30px_rgba(24,24,27,0.5)] ring-1 ring-black/[0.05] sm:h-[22rem] sm:rounded-[1.5rem] md:h-[clamp(18.5rem,38vh,27rem)]">
+      <div className="relative h-[19.5rem] w-full overflow-hidden rounded-[1.35rem] bg-zinc-200/70 shadow-[0_24px_50px_-30px_rgba(24,24,27,0.5)] ring-1 ring-black/[0.05] sm:h-[22rem] sm:rounded-[1.5rem] md:h-[clamp(22rem,46vh,32rem)]">
         <img
           src={person.photo}
           alt=""
@@ -92,59 +117,103 @@ function StoryPersonCard({
         />
 
         <div
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-[42%] bg-gradient-to-t from-black/45 via-black/10 to-transparent"
+          className={cn(
+            "pointer-events-none absolute inset-x-0 h-[34%] to-transparent",
+            isDarkBubble
+              ? "top-0 bg-gradient-to-b from-black/35 via-black/10"
+              : "bottom-0 bg-gradient-to-t from-black/40 via-black/10",
+          )}
           aria-hidden
         />
 
-        <div className="absolute inset-x-2 bottom-2 z-20 sm:inset-x-3 sm:bottom-3">
-          <div className="rounded-[0.9rem] border border-white/80 bg-white/95 px-2.5 py-2 shadow-[0_14px_32px_-14px_rgba(15,23,42,0.45)] backdrop-blur-xl sm:rounded-[1.1rem] sm:px-3.5 sm:py-2.5">
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+        <div
+          className={cn(
+            "absolute inset-x-2.5 z-20 sm:inset-x-3.5",
+            isDarkBubble ? "top-2.5 sm:top-3.5" : "bottom-2.5 sm:bottom-3.5",
+          )}
+        >
+          <div
+            className={cn(
+              "relative rounded-[1.25rem] border px-3 py-2.5 sm:px-3.5",
+              isDarkBubble
+                ? "border-zinc-800 bg-zinc-950 text-white shadow-[0_18px_38px_-14px_rgba(0,0,0,0.65)]"
+                : "border-zinc-200/80 bg-white text-zinc-950 shadow-[0_18px_38px_-14px_rgba(15,23,42,0.42)]",
+            )}
+          >
+            {/* Bubble tail pointing toward the phone */}
+            <span
+              className={cn(
+                "pointer-events-none absolute h-3 w-3 rotate-45",
+                isDarkBubble
+                  ? "-bottom-1.5 right-9 rounded-br-[3px] border-b border-r border-zinc-800 bg-zinc-950"
+                  : "-top-1.5 left-9 rounded-tl-[3px] border-l border-t border-zinc-200/80 bg-white",
+              )}
+              aria-hidden
+            />
+            <div className="relative flex items-center gap-2.5">
+              <div className="relative shrink-0">
                 <img
                   src={BRAND_LOGO_SRC}
                   alt=""
-                  className="h-5 w-5 shrink-0 rounded-full object-contain sm:h-6 sm:w-6"
+                  className={cn(
+                    "h-8 w-8 rounded-xl object-contain shadow-sm",
+                    isDarkBubble && "ring-1 ring-white/15",
+                  )}
                 />
-                <p className="min-w-0 truncate text-[10px] font-bold uppercase tracking-[0.06em] text-zinc-500 sm:text-[11px]">
-                  tebnu
-                  <span className="mx-1 font-semibold text-zinc-400">·</span>
-                  <span className="tabular-nums font-semibold text-zinc-500">{t(person.timeKey)}</span>
-                </p>
+                <span
+                  className={cn(
+                    "absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-orange-500 ring-2",
+                    isDarkBubble ? "ring-zinc-950" : "ring-white",
+                  )}
+                />
               </div>
-              <span className="inline-flex shrink-0 items-center gap-0.5 pt-0.5 text-[10px] font-semibold leading-none text-sky-600 sm:text-[11px]">
-                <BadgeCheck className="h-3.5 w-3.5" fill="#0ea5e9" color="#ffffff" aria-hidden />
-                {t("feed.global.verified")}
-              </span>
-            </div>
-            <p className="mt-1 truncate text-[12px] font-bold leading-snug text-zinc-950 sm:text-[13.5px]">
-              {pushTitle}
-            </p>
-            {pushBody ? (
-              <p className="mt-0.5 line-clamp-2 text-[11px] font-medium leading-snug text-zinc-600 sm:text-[12px]">
-                {pushBody}
-              </p>
-            ) : null}
-            <div
-              className="mt-1.5 flex items-center gap-1"
-              aria-label={`${person.rating.toFixed(1)} / 5`}
-            >
-              <span className="inline-flex items-center gap-px" aria-hidden>
-                {Array.from({ length: 5 }, (_, index) => (
-                  <Star
-                    key={index}
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <p
                     className={cn(
-                      "h-3 w-3",
-                      index < filledStars ? "fill-amber-400 text-amber-400" : "fill-zinc-200 text-zinc-200",
+                      "min-w-0 truncate text-[12px] font-bold leading-snug sm:text-[13.5px]",
+                      isDarkBubble ? "text-white" : "text-zinc-950",
                     )}
-                  />
-                ))}
-              </span>
-              <span className="text-[11px] font-bold tabular-nums text-zinc-900">
-                {person.rating.toFixed(1)}
-              </span>
-              <span className="text-[11px] font-medium tabular-nums text-zinc-500">
-                ({person.reviewCount})
-              </span>
+                  >
+                    {pushTitle}
+                  </p>
+                  <div
+                    className="flex shrink-0 items-center gap-1"
+                    aria-label={`${person.rating.toFixed(1)} / 5`}
+                  >
+                    <Star
+                      className="h-3 w-3 fill-amber-400 text-amber-400"
+                      aria-hidden
+                    />
+                    <span
+                      className={cn(
+                        "text-[11px] font-bold tabular-nums",
+                        isDarkBubble ? "text-white" : "text-zinc-900",
+                      )}
+                    >
+                      {person.rating.toFixed(1)}
+                    </span>
+                    <span
+                      className={cn(
+                        "text-[11px] font-medium tabular-nums",
+                        isDarkBubble ? "text-zinc-400" : "text-zinc-500",
+                      )}
+                    >
+                      ({person.reviewCount})
+                    </span>
+                  </div>
+                </div>
+                {pushBody ? (
+                  <p
+                    className={cn(
+                      "mt-0.5 truncate text-[11px] font-medium leading-snug sm:text-[12px]",
+                      isDarkBubble ? "text-zinc-300" : "text-zinc-600",
+                    )}
+                  >
+                    {pushBody}
+                  </p>
+                ) : null}
+              </div>
             </div>
           </div>
         </div>
@@ -165,7 +234,7 @@ export function LandingCreamHero({ onFindHelp, onOfferHelp, ctaRef, className, s
         aria-hidden
       >
         <div
-          className="h-full w-full opacity-[0.42] dark:opacity-[0.14]"
+          className="h-full w-full opacity-[0.18] dark:opacity-[0.08]"
           style={{
             backgroundImage:
               "radial-gradient(rgba(161, 136, 112, 0.28) 1.25px, transparent 1.25px), radial-gradient(rgba(249, 115, 22, 0.14) 1px, transparent 1px)",
@@ -220,26 +289,23 @@ export function LandingCreamHero({ onFindHelp, onOfferHelp, ctaRef, className, s
             </div>
           </div>
         ) : null}
-        <div className="flex w-full min-w-0 flex-col items-stretch gap-10 md:min-h-[calc(100svh-7.5rem)] md:justify-center md:gap-8 lg:gap-10">
+        <div className="flex w-full min-w-0 flex-col items-stretch gap-8 md:gap-16 md:pt-2 lg:gap-24 lg:pt-4">
           <div className="min-w-0 w-full">
-            <p className="mb-5 hidden items-center gap-2 text-[11px] font-black uppercase tracking-[0.28em] text-orange-600 sm:mb-6 md:mb-4 md:flex">
-              <span>tebnu</span>
-            </p>
-            <h1 className="hidden w-full max-w-[16ch] whitespace-normal break-words font-black tracking-[-0.045em] text-zinc-950 md:block md:max-w-none md:text-[clamp(2.5rem,3.9vw,4.35rem)] md:leading-[0.95]">
+            <h1 className="hidden w-full max-w-[16ch] whitespace-normal break-words font-black tracking-[-0.04em] text-zinc-950 md:block md:max-w-none md:text-[clamp(2.45rem,3.6vw,4.1rem)] md:leading-[1.02]">
               {t("landing.creamHero.title")}
             </h1>
-            <p className="hidden max-w-3xl font-medium leading-relaxed text-zinc-600 md:mt-2 md:block md:text-[clamp(1.05rem,1.35vw,1.45rem)]">
+            <p className="hidden max-w-2xl font-medium leading-relaxed text-zinc-500 md:mt-2.5 md:block md:text-[clamp(1.02rem,1.25vw,1.3rem)]">
               {t("landing.creamHero.subtitle")}
             </p>
 
-            <div className="mt-0 flex w-full flex-col gap-5 md:mt-7 lg:grid lg:grid-cols-[minmax(0,34rem)_auto_minmax(0,1fr)] lg:items-center lg:gap-x-6 lg:gap-y-4">
+            <div className="mt-0 flex w-full flex-col gap-5 md:mt-6 lg:grid lg:grid-cols-[minmax(0,32rem)_auto_minmax(0,1fr)] lg:items-center lg:gap-x-5 lg:gap-y-4">
               <div className="pointer-events-auto relative z-30 hidden min-w-0 w-full md:block lg:col-start-1 lg:row-start-1 lg:max-w-xl">
                 <UserSearch
                   size="lg"
                   activatePath="/searchpage"
                   placeholder={t("discoverHome.searchPlaceholder")}
                   className="mx-0 w-full max-w-none"
-                  inputClassName="bg-white pr-[10.5rem] shadow-[0_10px_28px_-18px_rgba(24,24,27,0.4)] focus:bg-white dark:bg-white dark:text-zinc-900 dark:placeholder:text-zinc-400 dark:focus:bg-white"
+                  inputClassName="bg-white pr-[10.5rem] shadow-[0_8px_24px_-16px_rgba(24,24,27,0.28)] ring-1 ring-zinc-950/[0.06] focus:bg-white dark:bg-white dark:text-zinc-900 dark:placeholder:text-zinc-400 dark:focus:bg-white"
                   endSlot={
                     <button
                       type="button"
@@ -255,18 +321,18 @@ export function LandingCreamHero({ onFindHelp, onOfferHelp, ctaRef, className, s
                   }
                 />
               </div>
-              <div className="flex flex-wrap gap-2 md:gap-4 lg:col-span-3 lg:row-start-2">
+              <div className="flex flex-wrap gap-2 md:flex-nowrap md:items-center md:gap-1.5 lg:hidden">
                 {HERO_CATEGORY_BADGES.map((category) => (
                   <button
                     key={category.id}
                     type="button"
                     onClick={() => navigate(discoverCategoryBrowsePath(category.id, "hire"))}
-                    className="inline-flex min-h-[2.75rem] shrink-0 items-center gap-2 whitespace-nowrap rounded-2xl border border-transparent bg-transparent py-1 pe-3 ps-1.5 text-[13px] font-semibold text-zinc-800 transition-all duration-150 hover:-translate-y-0.5 hover:border-amber-950/[0.1] hover:bg-amber-950/[0.045] hover:text-orange-700 hover:shadow-sm active:scale-[0.98] md:min-h-[4.75rem] md:gap-3.5 md:py-1.5 md:pe-5 md:ps-2 md:text-[15px]"
+                    className="inline-flex min-h-[2.75rem] shrink-0 items-center gap-2 whitespace-nowrap rounded-2xl border border-transparent bg-transparent py-1 pe-3 ps-1.5 text-[13px] font-semibold text-zinc-800 transition-all duration-150 hover:-translate-y-0.5 hover:border-amber-950/[0.08] hover:bg-white/80 hover:text-orange-700 hover:shadow-sm active:scale-[0.98] md:min-h-[3.25rem] md:gap-2.5 md:py-1 md:pe-3 md:ps-1.5 md:text-[13.5px]"
                   >
                     <img
                       src={HERO_CATEGORY_IMAGES[category.id]}
                       alt=""
-                      className="h-9 w-9 shrink-0 rounded-xl object-cover md:h-16 md:w-16 md:rounded-2xl"
+                      className="h-9 w-9 shrink-0 rounded-xl object-cover md:h-11 md:w-11 md:rounded-xl"
                     />
                     {t(`feed.categories.${category.id}`)}
                   </button>
@@ -280,7 +346,7 @@ export function LandingCreamHero({ onFindHelp, onOfferHelp, ctaRef, className, s
                 <button
                   type="button"
                   onClick={onOfferHelp}
-                  className="text-base font-medium text-zinc-900 underline decoration-zinc-900 decoration-[1.5px] underline-offset-[7px] transition hover:text-orange-600 hover:decoration-orange-600 sm:text-base"
+                  className="text-[15px] font-semibold text-zinc-700 underline decoration-zinc-400 decoration-[1.5px] underline-offset-[6px] transition hover:text-orange-600 hover:decoration-orange-600"
                 >
                   {t("landing.creamHero.offerHelp")}
                 </button>
@@ -289,21 +355,13 @@ export function LandingCreamHero({ onFindHelp, onOfferHelp, ctaRef, className, s
           </div>
 
           <div className="flex w-full flex-col gap-10 pt-2 md:pt-0">
-            <div className="grid w-full min-w-0 grid-cols-2 items-start gap-3.5 sm:gap-5 md:mx-auto md:max-w-[44rem] md:gap-6 lg:max-w-[48rem] lg:gap-7">
+            <div className="grid w-full min-w-0 grid-cols-2 items-start gap-3.5 sm:gap-5 md:mx-0 md:max-w-[44rem] md:gap-6 lg:max-w-[48rem] lg:gap-7">
               {STORY_PEOPLE.map((person) => (
                 <StoryPersonCard key={person.id} person={person} />
               ))}
             </div>
           </div>
         </div>
-
-        {showSignupForm ? null : (
-          <LandingSignupAppPreview
-            wideBanner
-            phoneClassName="w-[12.5rem] sm:w-[14rem]"
-            className="hidden md:block"
-          />
-        )}
 
         {showSignupForm ? (
           <div className="mx-auto flex w-full max-w-xl flex-col items-center pt-2 md:hidden">

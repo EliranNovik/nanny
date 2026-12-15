@@ -50,7 +50,8 @@ import {
 import { useTranslation } from "react-i18next";
 import { useForceLightTheme } from "@/context/ThemeContext";
 import { useLandingPagePreview } from "@/hooks/data/useLandingPagePreview";
-import { LandingCreamHero } from "@/components/landing/LandingCreamHero";
+import { LandingCreamHero, LandingHeroCategories } from "@/components/landing/LandingCreamHero";
+import { LandingSignupAppPreview } from "@/components/landing/LandingSignupAppPreview";
 import { LandingOffersCarousel } from "@/components/landing/LandingOffersCarousel";
 import {
   HIRE_CATEGORY_TILE_UI,
@@ -753,10 +754,20 @@ export default function LandingPage() {
             showSignupForm={!isMdUp}
           />
           {isMdUp ? (
-            <aside className="relative z-30 flex w-full flex-col border-s border-zinc-200/70 bg-[#FAF6EF] pb-8 dark:border-zinc-800 dark:bg-[#09090b]">
+            <aside className="relative z-30 flex w-full flex-col bg-[#FAF6EF] pb-8 md:pe-6 lg:pe-8 dark:bg-[#09090b]">
               <OnboardingPage embedded />
+              <LandingHeroCategories className="mt-4 hidden justify-center px-2 lg:flex" />
             </aside>
           ) : null}
+        </section>
+
+        <section className="scroll-reveal hidden translate-y-10 px-5 pb-12 pt-8 opacity-0 transition-all duration-1000 sm:px-8 md:block md:pt-12 lg:px-12 lg:pt-16">
+          <div className="mx-auto max-w-[82rem]">
+            <LandingSignupAppPreview
+              wideBanner
+              phoneClassName="w-[12.5rem] sm:w-[14rem]"
+            />
+          </div>
         </section>
 
         <LandingOffersCarousel />
