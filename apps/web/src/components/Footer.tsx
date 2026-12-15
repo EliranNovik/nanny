@@ -106,7 +106,7 @@ export function Footer({ showStoreQr = true }: { showStoreQr?: boolean }) {
             </div>
             <div className="flex flex-wrap gap-2.5">
               <a
-                href="https://testflight.apple.com/join/PesFrQ2m"
+                href="https://apps.apple.com/il/app/tebnu/id6811976369"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex h-11 items-center gap-2 rounded-[0.6rem] border border-white/80 bg-black px-2.5 text-left text-white transition hover:bg-zinc-900 active:scale-[0.98]"
@@ -135,7 +135,7 @@ export function Footer({ showStoreQr = true }: { showStoreQr?: boolean }) {
                 {[
                   {
                     key: "apple",
-                    qr: "/images/landing-qr-apple.svg?v=2",
+                    qr: "/images/landing-qr-apple.svg?v=3",
                     label: t("landing.creamHero.appStoreName"),
                   },
                   {

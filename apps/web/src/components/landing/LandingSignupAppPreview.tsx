@@ -1,4 +1,6 @@
 import { useTranslation } from "react-i18next";
+import { ArrowUpRight } from "lucide-react";
+import { BRAND_LOGO_SRC } from "@/lib/brandLogo";
 import { cn } from "@/lib/utils";
 
 const APP_SCREENSHOT = "/images/landing-app-home.webp?v=2";
@@ -14,84 +16,119 @@ const RAIL_AVATARS = [
 export function LandingStoreBadges({
   className,
   large = false,
+  showQr = false,
 }: {
   className?: string;
   large?: boolean;
+  showQr?: boolean;
 }) {
   const { t } = useTranslation();
 
+  const appleBadge = (
+    <a
+      href="https://apps.apple.com/il/app/tebnu/id6811976369"
+      target="_blank"
+      rel="noopener noreferrer"
+      className={cn(
+        "flex items-center bg-black text-left text-white transition hover:bg-zinc-900 active:scale-[0.98]",
+        large
+          ? "h-12 gap-2.5 rounded-[0.65rem] px-3.5"
+          : "h-9 gap-1.5 rounded-[0.5rem] px-2",
+      )}
+    >
+      <img
+        src="/app-store-apple.svg"
+        alt=""
+        className={cn("shrink-0 object-contain", large ? "h-6 w-6" : "h-5 w-5")}
+      />
+      <span className="leading-none">
+        <span
+          className={cn(
+            "block font-medium tracking-wide",
+            large ? "text-[9px]" : "text-[7px]",
+          )}
+        >
+          {t("landing.creamHero.appStoreOn")}
+        </span>
+        <span
+          className={cn(
+            "mt-0.5 block font-semibold tracking-[-0.02em]",
+            large ? "text-[15px]" : "text-[12px]",
+          )}
+        >
+          {t("landing.creamHero.appStoreName")}
+        </span>
+      </span>
+    </a>
+  );
+
+  const googleBadge = (
+    <a
+      href="https://play.google.com/store/apps/details?id=com.tebnu.app"
+      target="_blank"
+      rel="noopener noreferrer"
+      className={cn(
+        "flex items-center border border-white bg-black text-left text-white shadow-sm transition hover:bg-zinc-900 active:scale-[0.98]",
+        large
+          ? "h-12 gap-2.5 rounded-[0.65rem] px-3.5"
+          : "h-9 gap-1.5 rounded-[0.5rem] px-2",
+      )}
+    >
+      <img
+        src="/google-play-logo.svg"
+        alt=""
+        className={cn("shrink-0 object-contain", large ? "h-5 w-5" : "h-4 w-4")}
+      />
+      <span className="leading-none">
+        <span
+          className={cn(
+            "block font-medium uppercase tracking-[0.04em]",
+            large ? "text-[9px]" : "text-[7px]",
+          )}
+        >
+          {t("landing.creamHero.playOn")}
+        </span>
+        <span
+          className={cn(
+            "mt-0.5 block font-semibold tracking-[-0.02em]",
+            large ? "text-[15px]" : "text-[12px]",
+          )}
+        >
+          {t("landing.creamHero.playName")}
+        </span>
+      </span>
+    </a>
+  );
+
+  if (showQr) {
+    return (
+      <div className={cn("flex flex-wrap items-start gap-4 sm:gap-7", className)}>
+        <div className="flex flex-col items-center gap-2.5">
+          {appleBadge}
+          <img
+            src="/images/landing-qr-apple.svg?v=3"
+            alt={t("landing.creamHero.appStoreName")}
+            className="hidden h-24 w-24 rounded-xl bg-white p-1 shadow-sm md:block"
+            loading="lazy"
+          />
+        </div>
+        <div className="flex flex-col items-center gap-2.5">
+          {googleBadge}
+          <img
+            src="/images/landing-qr-google.svg?v=2"
+            alt={t("landing.creamHero.playName")}
+            className="hidden h-24 w-24 rounded-xl bg-white p-1 shadow-sm md:block"
+            loading="lazy"
+          />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={cn("flex flex-wrap items-center justify-center gap-2", className)}>
-      <a
-        href="https://testflight.apple.com/join/PesFrQ2m"
-        target="_blank"
-        rel="noopener noreferrer"
-        className={cn(
-          "flex items-center bg-black text-left text-white transition hover:bg-zinc-900 active:scale-[0.98]",
-          large
-            ? "h-12 gap-2.5 rounded-[0.65rem] px-3.5"
-            : "h-9 gap-1.5 rounded-[0.5rem] px-2",
-        )}
-      >
-        <img
-          src="/app-store-apple.svg"
-          alt=""
-          className={cn("shrink-0 object-contain", large ? "h-6 w-6" : "h-5 w-5")}
-        />
-        <span className="leading-none">
-          <span
-            className={cn(
-              "block font-medium tracking-wide",
-              large ? "text-[9px]" : "text-[7px]",
-            )}
-          >
-            {t("landing.creamHero.appStoreOn")}
-          </span>
-          <span
-            className={cn(
-              "mt-0.5 block font-semibold tracking-[-0.02em]",
-              large ? "text-[15px]" : "text-[12px]",
-            )}
-          >
-            {t("landing.creamHero.appStoreName")}
-          </span>
-        </span>
-      </a>
-      <a
-        href="https://play.google.com/store/apps/details?id=com.tebnu.app"
-        target="_blank"
-        rel="noopener noreferrer"
-        className={cn(
-          "flex items-center border border-white bg-black text-left text-white shadow-sm transition hover:bg-zinc-900 active:scale-[0.98]",
-          large
-            ? "h-12 gap-2.5 rounded-[0.65rem] px-3.5"
-            : "h-9 gap-1.5 rounded-[0.5rem] px-2",
-        )}
-      >
-        <img
-          src="/google-play-logo.svg"
-          alt=""
-          className={cn("shrink-0 object-contain", large ? "h-5 w-5" : "h-4 w-4")}
-        />
-        <span className="leading-none">
-          <span
-            className={cn(
-              "block font-medium uppercase tracking-[0.04em]",
-              large ? "text-[9px]" : "text-[7px]",
-            )}
-          >
-            {t("landing.creamHero.playOn")}
-          </span>
-          <span
-            className={cn(
-              "mt-0.5 block font-semibold tracking-[-0.02em]",
-              large ? "text-[15px]" : "text-[12px]",
-            )}
-          >
-            {t("landing.creamHero.playName")}
-          </span>
-        </span>
-      </a>
+      {appleBadge}
+      {googleBadge}
     </div>
   );
 }
@@ -101,15 +138,22 @@ export function LandingSignupAppPreview({
   className,
   badgesBeside = false,
   onRegisterClick,
+  onFindHelp,
+  onOfferHelp,
   phoneClassName,
   downloadCopy = false,
+  wideBanner = false,
 }: {
   className?: string;
   badgesBeside?: boolean;
   onRegisterClick?: () => void;
+  onFindHelp?: () => void;
+  onOfferHelp?: () => void;
   phoneClassName?: string;
-  /** Headline and platform line beside the phone. Desktop hero only. */
+  /** Headline and platform line beside the phone. */
   downloadCopy?: boolean;
+  /** Full-width colored commercial banner with phone preview on the right. */
+  wideBanner?: boolean;
 }) {
   const { t } = useTranslation();
 
@@ -148,6 +192,66 @@ export function LandingSignupAppPreview({
       </div>
     </div>
   );
+
+  if (wideBanner) {
+    return (
+      <div className={cn("landing-reveal w-full", className)}>
+        <div className="relative grid overflow-hidden rounded-[2rem] bg-[linear-gradient(135deg,#c2410c_0%,#ea580c_52%,#f97316_100%)] text-white shadow-[0_35px_90px_-60px_rgba(194,65,12,0.75)] sm:rounded-[2.25rem] md:grid-cols-[1.15fr_0.85fr]">
+          <div className="relative z-10 flex flex-col justify-center px-6 py-8 sm:px-10 sm:py-10 md:px-12 md:py-12">
+            <div className="flex items-center gap-3.5 sm:gap-4">
+              <img
+                src={BRAND_LOGO_SRC}
+                alt=""
+                className="h-12 w-12 shrink-0 rounded-2xl object-contain sm:h-14 sm:w-14"
+              />
+              <h2 className="max-w-lg text-[1.75rem] font-black leading-[1.02] tracking-[-0.04em] sm:text-4xl lg:text-[2.65rem]">
+                {t("landing.creamHero.downloadTitle")}
+              </h2>
+            </div>
+            <p className="mt-3.5 max-w-md text-[15px] font-medium leading-relaxed text-orange-50/90 sm:mt-4 sm:text-lg">
+              {t("landing.creamHero.downloadSubtitle")} —{" "}
+              {t("landing.creamHero.downloadCommercial", {
+                defaultValue:
+                  "post a request in seconds, chat with trusted neighbors, and get local help fast.",
+              })}
+            </p>
+            {onFindHelp || onOfferHelp ? (
+              <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3 md:hidden">
+                {onFindHelp ? (
+                  <button
+                    type="button"
+                    onClick={onFindHelp}
+                    className="inline-flex h-11 w-fit items-center gap-2 rounded-full bg-white px-6 text-sm font-bold text-orange-700 shadow-md transition hover:bg-orange-50 active:scale-[0.98]"
+                  >
+                    {t("landing.creamHero.findHelp")}
+                    <ArrowUpRight className="h-4 w-4 rtl:-scale-x-100" strokeWidth={2.25} />
+                  </button>
+                ) : null}
+                {onOfferHelp ? (
+                  <button
+                    type="button"
+                    onClick={onOfferHelp}
+                    className="text-sm font-semibold text-white underline decoration-white/80 decoration-[1.5px] underline-offset-[6px] transition hover:text-orange-100"
+                  >
+                    {t("landing.creamHero.offerHelp")}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+            <LandingStoreBadges large showQr className="mt-6 justify-start sm:mt-7" />
+          </div>
+
+          <div className="relative flex min-h-[18rem] items-end justify-center overflow-hidden bg-[radial-gradient(circle_at_55%_45%,rgba(255,255,255,0.22),transparent_60%)] px-6 pt-6 sm:min-h-[21rem] sm:pt-10 md:min-h-[24rem]">
+            <div className="absolute right-[-4.5rem] top-[-4.5rem] h-64 w-64 rounded-full border border-white/20" aria-hidden />
+            <div className="absolute right-[-0.5rem] top-[-0.5rem] h-44 w-44 rounded-full border border-white/15" aria-hidden />
+            <div className="relative translate-y-5 sm:translate-y-6">
+              {phone}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (downloadCopy) {
     return (

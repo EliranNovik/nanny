@@ -237,7 +237,7 @@
     "subtitleLanguage": "The app will switch to this language right away.",
     "titleCategories": "What can you help with?",
     "subtitleCategories": "Pick the categories you want to receive requests for.",
-    "titleAccount": "Create your account",
+    "titleAccount": "Join the community",
     "subtitleAccount": "Almost there. Your account is free and takes seconds.",
     "joiningAs": "I am joining as…",
     "needHelp": "I need help",
@@ -268,7 +268,7 @@
     "settingUpConnecting": "Connecting…",
     "settingUpSaving": "Saving your profile…",
     "settingUpReady": "Almost ready…",
-    "createAccount": "Create Account",
+    "createAccount": "Join Tebnu for free",
     "creatingAccount": "Creating Account...",
     "verifyEmail": {
       "title": "Confirm your email",

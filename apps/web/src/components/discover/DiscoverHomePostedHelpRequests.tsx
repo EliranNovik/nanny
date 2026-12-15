@@ -400,25 +400,26 @@ export function DiscoverNearbyRequestCard({
             : "aspect-[4/3] w-full rounded-t-[20px]",
         )}
       >
-        <img
-          src={categoryArt}
-          alt=""
-          aria-hidden
-          className="absolute inset-0 h-full w-full object-cover"
-          loading="eager"
-          decoding="async"
-        />
-        {image && image !== categoryArt ? (
+        {!image || image === categoryArt ? (
+          <img
+            src={categoryArt}
+            alt=""
+            aria-hidden
+            className="absolute inset-0 h-full w-full object-cover"
+            loading="eager"
+            decoding="async"
+          />
+        ) : (
           <img
             key={image}
             src={storageImageUrl(image, { width: 900, quality: 82, resize: "contain" })}
             alt=""
             className="absolute inset-0 z-[1] h-full w-full object-cover transition-transform duration-500 md:group-hover:scale-[1.04]"
-            loading="lazy"
+            loading="eager"
             decoding="async"
             onError={() => setImageIndex((i) => i + 1)}
           />
-        ) : null}
+        )}
         {preview ? null : (
           <ListingImageSaveButton
             saved={saved}

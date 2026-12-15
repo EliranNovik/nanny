@@ -257,23 +257,24 @@ function DiscoverNearbyOfferCard({
             : "w-[9.25rem] self-stretch md:aspect-[4/3] md:w-full md:self-auto",
         )}
       >
-        <img
-          src={categoryArt}
-          alt=""
-          aria-hidden
-          className="absolute inset-0 h-full w-full object-cover object-center"
-          loading="eager"
-          decoding="async"
-        />
-        {postMediaUrl ? (
+        {!postMediaUrl ? (
+          <img
+            src={categoryArt}
+            alt=""
+            aria-hidden
+            className="absolute inset-0 h-full w-full object-cover object-center"
+            loading="eager"
+            decoding="async"
+          />
+        ) : (
           <img
             src={listingImageUrl}
             alt=""
             className="relative z-[1] h-full w-full object-cover object-center"
-            loading="lazy"
+            loading="eager"
             decoding="async"
           />
-        ) : null}
+        )}
         <ListingImageSaveButton
           saved={saved}
           busy={saveBusy}

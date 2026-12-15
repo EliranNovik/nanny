@@ -111,7 +111,6 @@ export default function OnboardingPage({
   const [needNote, setNeedNote] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -127,7 +126,6 @@ export default function OnboardingPage({
   const cityInputRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
-  const confirmPasswordRef = useRef<HTMLInputElement>(null);
 
   function focusRegisterField(el: HTMLInputElement | null) {
     if (!el) return;
@@ -596,10 +594,6 @@ export default function OnboardingPage({
     }
     if (password.length < 6) {
       setError(t("onboarding.errors.passwordShort"));
-      return;
-    }
-    if (password !== confirmPassword) {
-      setError(t("onboarding.errors.passwordMismatch", { defaultValue: "Passwords don't match" }));
       return;
     }
     if (!user && !agreeTerms) {
@@ -1372,7 +1366,7 @@ export default function OnboardingPage({
                     type={showPassword ? "text" : "password"}
                     name="new-password"
                     autoComplete="new-password"
-                    enterKeyHint="next"
+                    enterKeyHint="go"
                     className="pe-12"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -1380,7 +1374,7 @@ export default function OnboardingPage({
                     onKeyDown={(e) => {
                       if (e.key !== "Enter") return;
                       e.preventDefault();
-                      focusRegisterField(confirmPasswordRef.current);
+                      void handleRegister();
                     }}
                   />
                   <button
@@ -1395,27 +1389,6 @@ export default function OnboardingPage({
                   >
                     {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                   </button>
-                </div>
-
-                <div className="relative">
-                  <FloatingLabelInput
-                    id={`${idPrefix}confirmPassword`}
-                    ref={confirmPasswordRef}
-                    label={t("onboarding.confirmPassword", { defaultValue: "Confirm password" })}
-                    type={showPassword ? "text" : "password"}
-                    name="confirm-password"
-                    autoComplete="new-password"
-                    enterKeyHint="go"
-                    className="pe-12"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    disabled={loading}
-                    onKeyDown={(e) => {
-                      if (e.key !== "Enter") return;
-                      e.preventDefault();
-                      void handleRegister();
-                    }}
-                  />
                 </div>
 
                 <label className="flex cursor-pointer items-start gap-2 pt-0.5">
@@ -1454,7 +1427,7 @@ export default function OnboardingPage({
                 {embedded ? (
                   <Button
                     onClick={() => void handleRegister()}
-                    disabled={loading || !email.trim() || !password.trim() || !confirmPassword.trim() || !agreeTerms}
+                    disabled={loading || !email.trim() || !password.trim() || !agreeTerms}
                     className="mt-1 h-11 w-full rounded-full bg-gradient-to-r from-[#F97316] to-[#EA580C] font-semibold text-white shadow-[0_14px_28px_-12px_rgba(249,115,22,0.8)] transition hover:brightness-105 active:scale-[0.99] disabled:opacity-55"
                   >
                     {loading ? t("onboarding.creatingAccount") : t("onboarding.createAccount")}
@@ -1491,7 +1464,7 @@ export default function OnboardingPage({
                 )}
                 <Button
                   onClick={() => void handleRegister()}
-                  disabled={loading || !email.trim() || !password.trim() || !confirmPassword.trim() || !agreeTerms}
+                  disabled={loading || !email.trim() || !password.trim() || !agreeTerms}
                   className={cn("flex-1", primaryBtnClass)}
                 >
                   {loading ? t("onboarding.creatingAccount") : t("onboarding.createAccount")}
