@@ -39,7 +39,7 @@ function norm(s: string) {
 function tokenize(q: string) {
   return norm(q)
     .split(/\s+/)
-    .map((t) => t.replace(/[^a-z0-9]/gi, ""))
+    .map((t) => t.replace(/[^\p{L}\p{N}]/gu, ""))
     .filter(Boolean);
 }
 

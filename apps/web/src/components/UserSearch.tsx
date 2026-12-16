@@ -15,7 +15,10 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import { writeDiscoverHomeIntent } from "@/lib/discoverHomeIntent";
 import { useSmartSearch, type SmartResult } from "@/hooks/useSmartSearch";
-import { SearchDropdownCategoryProfiles } from "@/components/discover/SearchDropdownCategoryProfiles";
+import { SearchDropdownCategoryProfiles, matchSearchCategory } from "@/components/discover/SearchDropdownCategoryProfiles";
+import { SearchLanguageSwitchPrompt } from "@/components/header/SearchLanguageSwitchPrompt";
+import { categoryIllustrationThumbSrc } from "@/lib/discoverCategoryTileIcons";
+import { SERVICE_CATEGORIES } from "@/lib/serviceCategories";
 import { SearchResultItem } from "./SearchResultItem";
 
 interface UserSearchProps {
@@ -43,6 +46,8 @@ interface UserSearchProps {
   hideResults?: boolean;
   /** Under the usual results, show helper cards for a category named in the query. */
   categoryProfiles?: boolean;
+  /** Match the results dropdown width to the search input width. */
+  matchInputWidth?: boolean;
 }
 
 export function UserSearch({
@@ -61,9 +66,10 @@ export function UserSearch({
   onQueryChange,
   hideResults = false,
   categoryProfiles = false,
+  matchInputWidth = false,
 }: UserSearchProps) {
   const isLarge = size === "lg";
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { profile } = useAuth();
   const [query, setQuery] = useState("");
   const [isOpen, setIsOpen] = useState(false);
@@ -75,7 +81,22 @@ export function UserSearch({
 
   const { results, loading, addRecent } = useSmartSearch(query);
   const showPanel = isOpen;
-  const hasQuery = query.trim().length > 0;
+  const trimmedQuery = query.trim();
+  const hasQuery = trimmedQuery.length > 0;
+  const hasCategoryMatch = Boolean(
+    categoryProfiles && hasQuery && matchSearchCategory(trimmedQuery, i18n),
+  );
+
+  useEffect(() => {
+    for (const cat of SERVICE_CATEGORIES) {
+      if (cat.id === "other_help") continue;
+      const thumb = categoryIllustrationThumbSrc(cat.id);
+      if (thumb) {
+        const img = new Image();
+        img.src = thumb;
+      }
+    }
+  }, []);
 
   useEffect(() => {
     const panel = resultsPanelRef.current;
@@ -202,9 +223,17 @@ export function UserSearch({
         "group relative w-full",
         isLarge ? "mx-auto max-w-xl" : "max-w-[220px] sm:max-w-xs md:max-w-xs lg:max-w-sm",
         className,
+        showPanel && !hideResults && !activatePath && !resultsBeside && "z-[60]",
       )}
     >
-      <div className="relative">
+      {showPanel && !hideResults && !activatePath && !resultsBeside ? (
+        <div
+          aria-hidden
+          onMouseDown={() => setIsOpen(false)}
+          className="fixed inset-0 z-40 bg-zinc-950/35 backdrop-blur-[6px] transition-opacity duration-200 animate-in fade-in dark:bg-black/55"
+        />
+      ) : null}
+      <div className={cn("relative", showPanel && !hideResults && !activatePath && !resultsBeside && "z-50")}>
         <Search
           className={cn(
             "absolute top-1/2 -translate-y-1/2 transition-colors",
@@ -286,8 +315,11 @@ export function UserSearch({
           className={cn(
             resultsBeside
               ? "absolute start-full top-0 z-[100] ms-3 w-[min(36rem,calc(100vw-22rem))] rounded-2xl shadow-lg animate-in fade-in slide-in-from-left-2 duration-200"
-              : isLarge
-                ? "absolute inset-x-0 top-full z-[100] mt-2 rounded-3xl shadow-lg"
+              : isLarge || matchInputWidth
+                ? cn(
+                    "absolute inset-x-0 top-full z-[100] mt-2 rounded-3xl",
+                    matchInputWidth ? "shadow-[0_20px_60px_rgba(0,0,0,0.18)]" : "shadow-lg",
+                  )
                 : "absolute end-0 top-full z-[100] mt-2 w-[min(36rem,calc(100vw-8rem))] rounded-3xl shadow-[0_20px_60px_rgba(0,0,0,0.18)]",
             "flex flex-col overflow-hidden overscroll-contain border border-zinc-200 bg-white dark:border-white/10 dark:bg-zinc-950",
             categoryProfiles ? "max-h-[min(80vh,40rem)]" : "max-h-[min(70vh,28rem)]"
@@ -297,7 +329,138 @@ export function UserSearch({
             data-search-results-scroll
             className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
-            {loading && results.length === 0 ? (
+            {!hasQuery ? (
+              <div className="space-y-4 p-1.5 sm:p-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  {emptyActions.map((action) => {
+                    const Icon = action.icon;
+                    return (
+                      <button
+                        key={action.key}
+                        type="button"
+                        onClick={action.onClick}
+                        className="group flex items-center gap-2.5 rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-2.5 text-left transition-all hover:border-orange-200 hover:bg-orange-50/80 hover:shadow-sm dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-orange-500/30 dark:hover:bg-orange-500/10 sm:flex-col sm:items-start sm:gap-2 sm:p-3"
+                      >
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white shadow-xs ring-1 ring-zinc-200/70 transition-transform group-hover:scale-105 dark:bg-zinc-900 dark:ring-white/10">
+                          <Icon
+                            className="h-4 w-4 text-orange-500 dark:text-orange-400"
+                            strokeWidth={2.2}
+                          />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block truncate text-[13px] font-semibold text-zinc-900 dark:text-zinc-50">
+                            {action.label}
+                          </span>
+                          <span className="mt-0.5 block truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+                            {action.hint}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div>
+                  <h3 className="px-1 pb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+                    {t("discoverHome.categoriesTitle", { defaultValue: "Categories" })}
+                  </h3>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {SERVICE_CATEGORIES.filter((c) => c.id !== "other_help").map((cat) => {
+                      const thumb = categoryIllustrationThumbSrc(cat.id);
+                      const label = t(`feed.categories.${cat.id}`, { defaultValue: cat.label });
+                      return (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => goShortcut(`/browse/${cat.id}?mode=hire`, "hire")}
+                          className="group flex items-center gap-3 rounded-2xl border border-zinc-200/80 bg-zinc-50/70 px-3 py-2.5 text-left transition-all hover:-translate-y-0.5 hover:border-zinc-300 hover:bg-white hover:shadow-sm dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-white/20 dark:hover:bg-zinc-900"
+                        >
+                          {thumb ? (
+                            <img
+                              src={thumb}
+                              alt=""
+                              loading="eager"
+                              decoding="async"
+                              className="h-11 w-11 shrink-0 rounded-xl object-cover shadow-xs ring-1 ring-black/[0.06] transition-transform duration-200 group-hover:scale-105 dark:ring-white/10"
+                            />
+                          ) : null}
+                          <span className="min-w-0 line-clamp-2 text-[13px] font-bold leading-tight text-zinc-950 dark:text-zinc-50">
+                            {label}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="px-1 pb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+                    {t("discoverHome.search.popularTitle", { defaultValue: "Try searching" })}
+                  </h3>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      t("discoverHome.search.chipCleaner", { defaultValue: "Cleaner" }),
+                      t("discoverHome.search.chipBabysitter", { defaultValue: "Babysitter" }),
+                      t("discoverHome.search.chipNails", { defaultValue: "Nails" }),
+                      t("discoverHome.search.chipHandyman", { defaultValue: "Handyman" }),
+                      t("discoverHome.search.chipCooking", { defaultValue: "Cooking" }),
+                      t("discoverHome.search.chipNearMe", { defaultValue: "Near me" }),
+                    ].map(
+                      (term) => (
+                        <button
+                          key={term}
+                          type="button"
+                          onClick={() => {
+                            setQuery(term);
+                            onQueryChange?.(term);
+                            inputRef.current?.focus();
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/90 bg-zinc-50 px-3 py-1.5 text-xs font-medium text-zinc-700 transition-colors hover:border-orange-300 hover:bg-orange-50 hover:text-orange-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:border-orange-500/40 dark:hover:bg-orange-500/10 dark:hover:text-orange-300"
+                        >
+                          <Search className="h-3 w-3 text-zinc-400" />
+                          <span>{term}</span>
+                        </button>
+                      ),
+                    )}
+                  </div>
+                </div>
+
+                {results.some((r) => r.kind === "recent") ? (
+                  <div className="border-t border-zinc-100 pt-2.5 dark:border-white/10">
+                    <h3 className="px-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+                      {groupLabel("Recent")}
+                    </h3>
+                    <div className="space-y-0.5">
+                      {results
+                        .filter((r) => r.kind === "recent")
+                        .slice(0, 3)
+                        .map((item) => (
+                          <SearchResultItem
+                            key={item.id}
+                            result={item}
+                            query={query}
+                            onSelect={handleSelect}
+                            onAction={handleAction}
+                          />
+                        ))}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            ) : (
+              <>
+                <SearchLanguageSwitchPrompt query={query} />
+                {categoryProfiles ? (
+                  <SearchDropdownCategoryProfiles
+                    query={query}
+                    onOpen={() => {
+                      setIsOpen(false);
+                      setQuery("");
+                      onQueryChange?.("");
+                    }}
+                  />
+                ) : null}
+                {loading && results.length === 0 && !hasCategoryMatch ? (
               <div className="flex flex-col items-center justify-center gap-3 py-12">
                 <Loader2 className="h-8 w-8 animate-spin text-orange-500" />
                 <p className="animate-pulse text-xs font-medium text-slate-400">
@@ -342,7 +505,7 @@ export function UserSearch({
                   });
                 })()}
               </div>
-            ) : (
+            ) : !hasCategoryMatch ? (
               <div className="px-2.5 pb-3 pt-5 sm:px-3">
                 <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-[1.15rem] bg-gradient-to-br from-orange-50 via-amber-50 to-rose-50 shadow-[inset_0_0_0_1px_rgba(251,146,60,0.18)] dark:from-orange-500/15 dark:via-amber-500/10 dark:to-rose-500/10 dark:shadow-[inset_0_0_0_1px_rgba(251,146,60,0.22)]">
                   <SearchX className="h-6 w-6 text-orange-500 dark:text-orange-400" strokeWidth={2} />
@@ -387,20 +550,10 @@ export function UserSearch({
                   })}
                 </div>
               </div>
+            ) : null}
+              </>
             )}
           </div>
-          {categoryProfiles && hasQuery ? (
-            <div className="shrink-0 px-2.5 pb-2.5">
-              <SearchDropdownCategoryProfiles
-                query={query}
-                onOpen={() => {
-                  setIsOpen(false);
-                  setQuery("");
-                  onQueryChange?.("");
-                }}
-              />
-            </div>
-          ) : null}
         </div>
       )}
     </div>

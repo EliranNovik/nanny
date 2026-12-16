@@ -5,10 +5,16 @@ import { dateFnsLocaleFor } from "@/lib/dateFnsLocale";
 import { useAuth } from "@/context/AuthContext";
 import { categoryIllustrationThumbSrc } from "@/lib/discoverCategoryTileIcons";
 import { haversineDistanceKm } from "@/lib/geo";
+import { readCachedBrowserLocation } from "@/lib/location";
 import { parseGeneratedPostCopy } from "@/lib/generatedPostCopy";
 import { isolatedOfferPostPath } from "@/lib/profilePostShare";
 import { publicProfileMediaUrl } from "@/lib/publicProfileMedia";
 import { postServiceCategoryLabel } from "@/lib/serviceCategories";
+import { feedCategoryLabel } from "@/lib/globalFeedPostUi";
+import {
+  loadProfilePostTranslationOverlays,
+  type ProfilePostTranslationOverlay,
+} from "@/lib/profilePostTranslations";
 import {
   matchedCategoryIds,
   searchNeedles,
@@ -72,7 +78,7 @@ function generatedTitle(raw: unknown): string | null {
 }
 
 const NEAR_ME_SOURCE =
-  "\\b(?:near me|nearby|around me|close to me|near my location|close by)\\b";
+  "(?:\\b(?:near me|nearby|around me|close to me|near my location|close by|près de moi|à proximité|autour de moi)\\b|рядом(?:\\s+со\\s+мной)?|поблизости|לידי|קרוב\\s+אליי|בקרבתי)";
 const NEAR_ME_KM = 50;
 
 /** "cleaning near me" -> the category words, plus a flag to filter by location. */
@@ -165,13 +171,22 @@ function embeddedAuthor(row: PostRow) {
 
 export function useDebouncedListingSearch(query: string, debounceMs = 50) {
   const { user, profile } = useAuth();
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [results, setResults] = useState<ListingSearchHit[]>([]);
   const [settledQuery, setSettledQuery] = useState("");
   const [loading, setLoading] = useState(false);
+  const [cachedCoords, setCachedCoords] = useState<{ lat: number; lng: number } | null>(() =>
+    readCachedBrowserLocation(),
+  );
 
-  const viewerLat = finiteNumber(profile?.location_lat);
-  const viewerLng = finiteNumber(profile?.location_lng);
+  useEffect(() => {
+    const onLoc = () => setCachedCoords(readCachedBrowserLocation());
+    window.addEventListener("tebnu:location-updated", onLoc);
+    return () => window.removeEventListener("tebnu:location-updated", onLoc);
+  }, []);
+
+  const viewerLat = finiteNumber(profile?.location_lat) ?? cachedCoords?.lat ?? null;
+  const viewerLng = finiteNumber(profile?.location_lng) ?? cachedCoords?.lng ?? null;
   const profileCity = profile?.city?.trim() || null;
 
   useEffect(() => {
@@ -300,7 +315,7 @@ export function useDebouncedListingSearch(query: string, debounceMs = 50) {
           return { keep: true, km };
         };
 
-        const publish = () => {
+        const publish = (overlays: Map<string, ProfilePostTranslationOverlay>) => {
           const hits: ListingSearchHit[] = [];
           const perAuthor = new Map<string, number>();
           for (const row of posts.values()) {
@@ -312,9 +327,28 @@ export function useDebouncedListingSearch(query: string, debounceMs = 50) {
             const authorVerified = embedded.verified || Boolean(fromName?.verified);
             const authorRating = embedded.rating ?? fromName?.rating ?? null;
             const authorRatingCount = embedded.count ?? fromName?.count ?? null;
-            const title = postTitle(row, categoryId, custom);
+            const overlay = overlays.get(row.id);
+            const translatedTitle =
+              overlay?.provider === "google_translate"
+                ? overlay.title?.trim() || overlay.caption?.trim() || null
+                : null;
+            const rawTitle = postTitle(row, categoryId, custom);
+            const title = translatedTitle || rawTitle;
             const categoryLabel = postServiceCategoryLabel(categoryId, custom);
-            const hay = [title, row.caption, custom, categoryLabel, location, authorName]
+            const displayCategoryLabel = categoryId
+              ? feedCategoryLabel(t, categoryId, custom)
+              : categoryLabel;
+            const hay = [
+              rawTitle,
+              translatedTitle,
+              row.caption,
+              overlay?.caption,
+              custom,
+              categoryLabel,
+              displayCategoryLabel,
+              location,
+              authorName,
+            ]
               .filter(Boolean)
               .join(" ");
             const categoryHit =
@@ -339,7 +373,11 @@ export function useDebouncedListingSearch(query: string, debounceMs = 50) {
                   ? "post"
                   : "offer";
             const nearLabel =
-              place.km != null ? `${place.km < 1 ? "under 1" : Math.round(place.km)} km` : null;
+              place.km != null
+                ? place.km < 1
+                  ? t("discoverHome.search.under1Km", { defaultValue: "under 1 km" })
+                  : t("discoverHome.search.kmAway", { km: Math.round(place.km), defaultValue: "{{km}} km" })
+                : null;
             const postedAgo = row.created_at
               ? formatDistanceToNow(new Date(row.created_at), {
                   addSuffix: true,
@@ -347,14 +385,23 @@ export function useDebouncedListingSearch(query: string, debounceMs = 50) {
                 })
               : null;
             const label =
-              kind === "event" ? "Event" : kind === "post" ? "Post" : "Offer";
+              kind === "event"
+                ? t("discoverHome.search.kindEvent", { defaultValue: "Event" })
+                : kind === "post"
+                  ? t("discoverHome.search.kindPost", { defaultValue: "Post" })
+                  : t("discoverHome.search.kindOffer", { defaultValue: "Offer" });
             hits.push({
               id: `${kind}:${row.id}`,
               kind,
               title,
               subtitle: [
-                own ? `Your ${label.toLowerCase()}` : label,
-                categoryLabel,
+                own
+                  ? t("discoverHome.search.yourKind", {
+                      kind: label.toLowerCase(),
+                      defaultValue: `Your ${label.toLowerCase()}`,
+                    })
+                  : label,
+                displayCategoryLabel,
                 postedAgo,
                 nearLabel,
               ].filter(Boolean).join(" · "),
@@ -381,7 +428,12 @@ export function useDebouncedListingSearch(query: string, debounceMs = 50) {
           setLoading(false);
         };
 
-        publish();
+        let overlays = await loadProfilePostTranslationOverlays(
+          [...posts.keys()],
+          i18n.language,
+        );
+        if (cancelled) return;
+        publish(overlays);
 
         if (namedIds.length > 0) {
           try {
@@ -393,10 +445,22 @@ export function useDebouncedListingSearch(query: string, debounceMs = 50) {
               .order("created_at", { ascending: false })
               .limit(12);
             if (cancelled) return;
+            const addedIds: string[] = [];
             for (const row of (data ?? []) as PostRow[]) {
-              if (row?.id && !posts.has(row.id)) posts.set(row.id, row);
+              if (row?.id && !posts.has(row.id)) {
+                posts.set(row.id, row);
+                addedIds.push(row.id);
+              }
             }
-            publish();
+            if (addedIds.length > 0) {
+              const extraOverlays = await loadProfilePostTranslationOverlays(
+                addedIds,
+                i18n.language,
+              );
+              if (cancelled) return;
+              overlays = new Map([...overlays, ...extraOverlays]);
+            }
+            publish(overlays);
           } catch {
             // The first batch is already on screen.
           }

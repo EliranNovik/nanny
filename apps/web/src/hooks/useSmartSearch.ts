@@ -1,5 +1,7 @@
 import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import { useAuth } from "@/context/AuthContext";
+import { feedCategoryLabel } from "@/lib/globalFeedPostUi";
 import { useDebouncedProfileSearch, type ProfileSearchRow } from "./useDebouncedProfileSearch";
 import {
   parseNearMeQuery,
@@ -43,6 +45,7 @@ export type SmartResult = {
 };
 
 export function useSmartSearch(query: string) {
+  const { t } = useTranslation();
   const { user, profile } = useAuth();
   const userRole = profile?.role as "client" | "freelancer" | undefined;
   const { recentItems, addRecent } = useRecentSearchStore();
@@ -51,18 +54,16 @@ export function useSmartSearch(query: string) {
   const profileQuery = nearMe.nearMe ? nearMe.text : query;
   const {
     results: dbProfiles,
-    settledQuery: settledProfileQuery,
     loading: profilesLoading,
   } = useDebouncedProfileSearch(profileQuery, 50, 8);
   const {
     results: listings,
-    settledQuery: settledListingQuery,
     loading: listingsLoading,
   } = useDebouncedListingSearch(query, 50);
   const profilesForQuery =
-    settledProfileQuery === profileQuery.trim() ? dbProfiles : EMPTY_PROFILES;
+    profileQuery.trim().length > 0 ? dbProfiles : EMPTY_PROFILES;
   const listingsForQuery =
-    settledListingQuery === query.trim() ? listings : EMPTY_LISTINGS;
+    query.trim().length >= 2 ? listings : EMPTY_LISTINGS;
   
   const results = useMemo(() => {
     const trimmed = query.trim();
@@ -129,11 +130,17 @@ export function useSmartSearch(query: string) {
       if (userRole === "client" && p.role === "freelancer") score += 3;
       if (userRole === "freelancer" && p.role === "client") score += 3;
 
+      const translatedCategories = (p.categories || [])
+        .map((c) => feedCategoryLabel(t, c, null))
+        .filter(Boolean);
       return {
         id: p.id,
         kind: "person" as const,
-        title: p.full_name || "Unknown User",
-        subtitle: p.role === "freelancer" ? `Helper • ${p.categories?.join(", ") || "General"}` : "Client",
+        title: p.full_name || t("common.unknownUser", { defaultValue: "Unknown User" }),
+        subtitle:
+          p.role === "freelancer"
+            ? `${t("common.helper", { defaultValue: "Helper" })} • ${translatedCategories.join(", ") || t("common.general", { defaultValue: "General" })}`
+            : t("common.client", { defaultValue: "Client" }),
         to: `/profile/${p.id}`,
         icon: User,
         imageUrl: p.photo_url,

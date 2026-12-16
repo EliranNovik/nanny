@@ -7,6 +7,7 @@ import { UserSearch } from "@/components/UserSearch";
 import { DiscoverHomeCategoryFilterRow } from "@/components/discover/DiscoverHomeCategoryFilterRow";
 import { DiscoverHomeOffersForYou } from "@/components/discover/DiscoverHomeOffersForYou";
 import { SearchHelperProfilesPanel } from "@/components/discover/SearchHelperProfilesPanel";
+import { SearchGuestCommunityAndEvents } from "@/components/discover/SearchGuestCommunityAndEvents";
 import { useAuth } from "@/context/AuthContext";
 import { CLIENT_HELPERS_PAGE_PATH } from "@/lib/clientAppPaths";
 import { discoverCategoryBrowsePath } from "@/lib/discoverHomeCategoryFilter";
@@ -17,7 +18,7 @@ import type { ViewerLocation } from "@/lib/globalFeedPostUi";
 export default function SearchPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { profile } = useAuth();
+  const { user, profile } = useAuth();
   const viewerLocation = useMemo<ViewerLocation | null>(() => {
     if (!profile) return null;
     return {
@@ -47,7 +48,7 @@ export default function SearchPage() {
             openOnAutoFocus={false}
             categoryProfiles
             placeholder={t("discoverHome.searchPlaceholder")}
-            className="relative z-30 mx-0 w-full max-w-none"
+            className="relative z-30 mx-auto w-full max-w-2xl md:hidden"
             inputClassName="pr-[10.5rem]"
             endSlot={
               <button
@@ -75,7 +76,7 @@ export default function SearchPage() {
               if (sub) openCategory("other_help", sub);
             }}
             defaultMoreOpen={false}
-            className="pt-5"
+            className="pt-5 md:pt-0"
           />
 
           <div className="pt-6">
@@ -85,6 +86,7 @@ export default function SearchPage() {
               showSortButton={false}
               groupByCategory
             />
+            {!user ? <SearchGuestCommunityAndEvents /> : null}
           </div>
         </div>
       </main>

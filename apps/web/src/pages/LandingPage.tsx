@@ -744,9 +744,10 @@ export default function LandingPage() {
       <ContactUsButton />
 
       <main className="flex-1 overflow-hidden">
+        <div className="w-full bg-[#FAF6EF] dark:bg-[#09090b]">
         <section
           ref={heroRef}
-          className="relative w-full md:grid md:grid-cols-[minmax(0,1fr)_minmax(18rem,min(22rem,32vw))] md:items-start lg:grid-cols-[minmax(0,1fr)_minmax(20rem,min(24rem,30vw))]"
+          className="relative mx-auto w-full max-w-[82rem] md:grid md:grid-cols-[minmax(0,1fr)_minmax(18rem,min(22rem,32vw))] md:items-start lg:grid-cols-[minmax(0,1fr)_minmax(20rem,min(24rem,30vw))]"
         >
           <LandingCreamHero
             onFindHelp={handleHiringHelper}
@@ -760,6 +761,7 @@ export default function LandingPage() {
             </aside>
           ) : null}
         </section>
+        </div>
 
         <section className="scroll-reveal hidden translate-y-10 px-5 pb-12 pt-8 opacity-0 transition-all duration-1000 sm:px-8 md:block md:pt-12 lg:px-12 lg:pt-16">
           <div className="mx-auto max-w-[82rem]">

@@ -102,7 +102,17 @@ function discoverHomeCategoryPath(
 
 const GUEST_ACTION_KEYS = ["find_helpers", "post_offer", "post_request"] as const;
 
-export function HeaderCategoryMenus({ mode, className }: { mode: Mode; className?: string }) {
+export function HeaderCategoryMenus({
+  mode,
+  className,
+  vertical = false,
+  onActionDone,
+}: {
+  mode: Mode;
+  className?: string;
+  vertical?: boolean;
+  onActionDone?: () => void;
+}) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { profile, user } = useAuth();
@@ -162,7 +172,7 @@ export function HeaderCategoryMenus({ mode, className }: { mode: Mode; className
     <nav
       ref={rootRef}
       aria-label={t("discoverHome.headerMenu.ariaLabel")}
-      className={cn("items-center gap-0.5", className)}
+      className={cn(vertical ? "flex flex-col gap-0.5" : "items-center gap-0.5", className)}
     >
       {SERVICE_CATEGORIES.map((cat) => {
         const id = cat.id as ServiceCategoryId;
@@ -181,7 +191,9 @@ export function HeaderCategoryMenus({ mode, className }: { mode: Mode; className
               aria-haspopup="menu"
               aria-expanded={open}
               className={cn(
-                "inline-flex h-9 items-center whitespace-nowrap rounded-full px-3 text-[14px] font-semibold transition-colors",
+                vertical
+                  ? "flex w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-start text-sm font-semibold transition-colors"
+                  : "inline-flex h-9 items-center whitespace-nowrap rounded-full px-3 text-[14px] font-semibold transition-colors",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/70",
                 open && mode === "work"
                   ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400"
@@ -190,13 +202,31 @@ export function HeaderCategoryMenus({ mode, className }: { mode: Mode; className
                   : "text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white",
               )}
             >
-              {label}
+              {vertical ? (
+                <>
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <img
+                      src={categoryIllustrationSrc(id)}
+                      alt=""
+                      className="h-6 w-6 shrink-0 rounded-full object-cover"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                    <span className="truncate">{label}</span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-zinc-400 rtl-flip-icon" aria-hidden />
+                </>
+              ) : (
+                label
+              )}
             </button>
             {open ? (
               <div
                 role="menu"
                 className={cn(
-                  "absolute start-0 top-[calc(100%+10px)] z-[220] overflow-hidden rounded-2xl p-1.5",
+                  vertical
+                    ? "absolute start-full top-0 z-[220] ms-1.5 overflow-hidden rounded-2xl p-1.5"
+                    : "absolute start-0 top-[calc(100%+10px)] z-[220] overflow-hidden rounded-2xl p-1.5",
                   id === "other_help" ? "w-[25rem]" : "w-[17.5rem]",
                   "border border-border/40 bg-background/95 shadow-xl backdrop-blur-xl",
                   "animate-in fade-in zoom-in-95 duration-150",
@@ -287,19 +317,23 @@ export function HeaderCategoryMenus({ mode, className }: { mode: Mode; className
                         return;
                       }
                       if (key === "find_helpers") {
+                        onActionDone?.();
                         navigate(to(id, sub));
                         return;
                       }
                       if (key === "find_offers") {
                         writeDiscoverHomeIntent("hire");
+                        onActionDone?.();
                         navigate(discoverCategoryBrowsePath(id, "hire", sub));
                         return;
                       }
                       if (key === "find_requests") {
                         writeDiscoverHomeIntent("work");
+                        onActionDone?.();
                         navigate(discoverHomeCategoryPath("work", id, sub, profile?.role));
                         return;
                       }
+                      onActionDone?.();
                       navigate(to(id, sub));
                     }}
                     className={cn(

@@ -14,6 +14,7 @@ import {
   Moon,
   Sun,
   Newspaper,
+  Search,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -22,6 +23,9 @@ import { HeaderBackChevron } from "@/components/HeaderBackChevron";
 import { BRAND_LOGO_SRC } from "@/lib/brandLogo";
 import { publicProfileHeaderGlassIconBtnClass } from "@/lib/discoverHomeHeaderChrome";
 import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
+import { HeaderSearchToggle } from "@/components/header/HeaderSearchToggle";
+import { HeaderCategoryMenus } from "@/components/header/HeaderCategoryMenus";
+import { MobileSmartSearchOverlay } from "@/components/MobileSmartSearchOverlay";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AdminHeaderMenuButton } from "@/components/nav/AdminHeaderMenuButton";
 
@@ -99,6 +103,8 @@ export type LandingSiteHeaderProps = {
   heroOverlayScrolled?: boolean;
   /** With heroOverlay: hero is a light surface, so keep dark ink and a transparent bar on every breakpoint. */
   heroOverlayLightSurface?: boolean;
+  /** Mobile: show a search icon button that opens the mobile search overlay. */
+  mobileSearch?: boolean;
 };
 
 const brandHeaderBgClass =
@@ -139,6 +145,7 @@ export function LandingSiteHeader({
   heroOverlay = false,
   heroOverlayScrolled,
   heroOverlayLightSurface = false,
+  mobileSearch = false,
 }: LandingSiteHeaderProps) {
   const hideMobileBack = hideBackButtonMobile || mobileMatchLanding;
   const navigate = useNavigate();
@@ -148,9 +155,31 @@ export function LandingSiteHeader({
   const { theme, toggleTheme } = useTheme();
   const isDarkTheme = theme === "dark";
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [desktopGuestMenuOpen, setDesktopGuestMenuOpen] = useState(false);
+  const [headerSearchOpen, setHeaderSearchOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [headerScrolled, setHeaderScrolled] = useState(false);
   const menuPanelRef = useRef<HTMLDivElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const desktopGuestMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!desktopGuestMenuOpen) return;
+    const onDoc = (e: MouseEvent) => {
+      if (desktopGuestMenuRef.current && !desktopGuestMenuRef.current.contains(e.target as Node)) {
+        setDesktopGuestMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDesktopGuestMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [desktopGuestMenuOpen]);
 
   useEffect(() => {
     if (!isMenuOpen) return;
@@ -296,12 +325,6 @@ export function LandingSiteHeader({
       "max-md:text-white max-md:hover:bg-white/10",
   );
 
-  const navContainerTextClass = heroOverlay
-    ? cn(landingHeaderInkClass, heroWhiteInk && "md:text-white")
-    : isMutedChrome
-    ? "text-zinc-800 dark:text-zinc-200"
-    : "text-white";
-
   /** Signed-in chrome sits on light bars (landing / about / contact / feed) — keep ink dark. */
   const signedInOnLightChrome =
     heroOverlayLightSurface || isFeedChrome || variant === "glassy";
@@ -390,26 +413,18 @@ export function LandingSiteHeader({
     leftLogoTextClassName,
   );
 
-  const headerBrandMark = heroOverlay ? (
-    <img
-      src={BRAND_LOGO_SRC}
-      alt=""
-      className="h-10 w-10 rounded-full object-cover shadow-[0_8px_18px_-10px_rgba(180,70,30,0.55)] ring-1 ring-black/10 sm:h-11 sm:w-11 md:h-12 md:w-12"
-      loading="eager"
-      decoding="async"
-    />
-  ) : isFeedChrome ? (
+  const headerBrandMark = heroOverlay || isFeedChrome ? (
     <span className="flex items-center gap-2">
       <img
         src={BRAND_LOGO_SRC}
         alt=""
-        className="h-10 w-10 rounded-full object-cover shadow-[0_8px_18px_-10px_rgba(180,70,30,0.55)] ring-1 ring-black/10 sm:h-11 sm:w-11 md:h-12 md:w-12"
+        className="h-8 w-8 rounded-full object-cover shadow-[0_8px_18px_-10px_rgba(180,70,30,0.55)] ring-1 ring-black/10 sm:h-9 sm:w-9 md:h-9 md:w-9"
         loading="eager"
         decoding="async"
       />
       <span
         className={cn(
-          "hidden text-lg font-black tracking-tight md:inline md:text-xl lg:text-2xl",
+          "hidden text-base font-black tracking-tight md:inline md:text-lg lg:text-xl",
           landingHeaderInkClass,
         )}
       >
@@ -522,6 +537,114 @@ export function LandingSiteHeader({
               />
             ) : null}
             {mobileMenuButton}
+            {!user ? (
+              <div ref={desktopGuestMenuRef} className="relative hidden md:block">
+                <button
+                  type="button"
+                  onClick={() => setDesktopGuestMenuOpen((open) => !open)}
+                  aria-haspopup="menu"
+                  aria-expanded={desktopGuestMenuOpen}
+                  aria-label={t("common.menu", { defaultValue: "Menu" })}
+                  className={cn(
+                    "inline-flex h-10 w-10 items-center justify-center rounded-full border transition-colors",
+                    isFeedChrome || isMutedChrome || heroOverlay
+                      ? "border-zinc-200/90 bg-white/90 text-zinc-800 shadow-2xs hover:bg-white dark:border-white/15 dark:bg-zinc-900 dark:text-zinc-100"
+                      : "border-white/25 bg-white/10 text-white hover:bg-white/20",
+                  )}
+                >
+                  {desktopGuestMenuOpen ? (
+                    <X className="h-5 w-5" strokeWidth={2.2} />
+                  ) : (
+                    <Menu className="h-5 w-5" strokeWidth={2.2} />
+                  )}
+                </button>
+                {desktopGuestMenuOpen ? (
+                  <div
+                    role="menu"
+                    className="absolute start-0 top-full z-[130] mt-2 w-64 overflow-visible rounded-2xl border border-zinc-200/90 bg-white/95 p-1.5 shadow-2xl backdrop-blur-xl dark:border-white/10 dark:bg-zinc-900/95"
+                  >
+                    <Link
+                      to="/"
+                      onClick={() => setDesktopGuestMenuOpen(false)}
+                      className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
+                    >
+                      <Home className="h-4 w-4 text-orange-500" />
+                      <span>{t("siteNav.home")}</span>
+                    </Link>
+                    <Link
+                      to="/about"
+                      onClick={() => setDesktopGuestMenuOpen(false)}
+                      className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
+                    >
+                      <Users className="h-4 w-4 text-orange-500" />
+                      <span>{t("siteNav.aboutUs")}</span>
+                    </Link>
+                    {!hidePostFeedLink ? (
+                      <Link
+                        to={COMMUNITY_FEED_PATH}
+                        onClick={() => setDesktopGuestMenuOpen(false)}
+                        className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
+                      >
+                        <GalleryHorizontal className="h-4 w-4 text-orange-500" />
+                        <span>{t("siteNav.postFeed")}</span>
+                      </Link>
+                    ) : null}
+                    <Link
+                      to="/stories"
+                      onClick={() => setDesktopGuestMenuOpen(false)}
+                      className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
+                    >
+                      <Newspaper className="h-4 w-4 text-orange-500" />
+                      <span>{t("siteNav.newsletter")}</span>
+                    </Link>
+                    {!hideContactAndLegal ? (
+                      <>
+                        <Link
+                          to="/contact"
+                          onClick={() => setDesktopGuestMenuOpen(false)}
+                          className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
+                        >
+                          <MessageCircle className="h-4 w-4 text-orange-500" />
+                          <span>{t("siteNav.contact")}</span>
+                        </Link>
+                        <Link
+                          to="/terms"
+                          onClick={() => setDesktopGuestMenuOpen(false)}
+                          className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
+                        >
+                          <Scale className="h-4 w-4 text-orange-500" />
+                          <span>{t("siteNav.legalHub")}</span>
+                        </Link>
+                      </>
+                    ) : null}
+                    <div className="my-1.5 h-px bg-zinc-200/80 dark:bg-white/10" />
+                    <p className="px-3 pb-1 pt-0.5 text-[10.5px] font-bold uppercase tracking-wider text-zinc-400">
+                      {t("discoverHome.categoriesTitle", { defaultValue: "Categories" })}
+                    </p>
+                    <HeaderCategoryMenus
+                      mode="hire"
+                      vertical
+                      onActionDone={() => setDesktopGuestMenuOpen(false)}
+                    />
+                    {!hideLoginCta && !hideSignInCta ? (
+                      <>
+                        <div className="my-1.5 h-px bg-zinc-200/80 dark:bg-white/10" />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDesktopGuestMenuOpen(false);
+                            navigate("/login");
+                          }}
+                          className="flex w-full items-center justify-center rounded-xl bg-zinc-900 px-3 py-2.5 text-sm font-bold text-white transition-colors hover:bg-zinc-800 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-200"
+                        >
+                          {t("siteNav.signIn")}
+                        </button>
+                      </>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
             {!isLandingGlass && !hideBrand ? (
               onBrandClick ? (
                 <button
@@ -603,7 +726,7 @@ export function LandingSiteHeader({
           )}
           <div
             className={cn(
-              "hidden min-w-0 flex-1 items-center justify-center gap-2 md:flex md:gap-8",
+              "relative hidden min-w-0 flex-1 items-center justify-center gap-2 md:flex md:gap-8",
               !isLandingGlass && !centerContent && user && "md:justify-start md:pl-2",
               (homeLinkRight && !user) && "md:justify-center md:pl-0",
             )}
@@ -611,11 +734,13 @@ export function LandingSiteHeader({
             {centerContent ? (
               <div
                 className={cn(
-                  "pointer-events-none absolute inset-x-0 top-1/2 z-[2] hidden justify-center px-20 sm:px-24 md:flex md:px-36",
+                  "pointer-events-none absolute inset-x-0 top-1/2 z-[2] hidden justify-center px-2 md:flex",
                   "transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
-                  hideDesktopNavLinks
-                    ? "-translate-y-1/2 opacity-100"
-                    : "-translate-y-[38%] opacity-0",
+                  headerSearchOpen
+                    ? "md:hidden"
+                    : hideDesktopNavLinks
+                      ? "-translate-y-1/2 opacity-100"
+                      : "-translate-y-[38%] opacity-0",
                 )}
               >
                 <div
@@ -646,7 +771,7 @@ export function LandingSiteHeader({
                     Hi, {profile?.full_name?.split(" ")[0] || "User"}
                   </span>
                 </div>
-                <div className={cn("hidden shrink-0 items-center gap-6 md:flex lg:gap-8", signedInInkClass)}>
+                <div className={cn("hidden shrink-0 items-center gap-6 md:flex lg:gap-8", headerSearchOpen && "md:hidden", signedInInkClass)}>
                   <Link to="/about" className={navTabClass("/about")}>
                     {t("siteNav.aboutUs")}
                   </Link>
@@ -674,59 +799,36 @@ export function LandingSiteHeader({
                   </Link>
                 </div>
               </div>
-            ) : (
-              <div
-                className={cn(
-                  "pointer-events-none absolute inset-x-0 top-1/2 z-[1] hidden justify-center md:flex",
-                  "transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
-                  centerContent && hideDesktopNavLinks
-                    ? "-translate-y-[62%] opacity-0"
-                    : "-translate-y-1/2 opacity-100",
-                )}
-              >
-                <div
-                  className={cn(
-                    "flex items-center gap-6 lg:gap-8",
-                    navContainerTextClass,
-                    centerContent && hideDesktopNavLinks ? "pointer-events-none" : "pointer-events-auto",
-                  )}
-                >
-                <Link to="/about" className={navTabClass("/about")}>
-                  {t("siteNav.aboutUs")}
-                </Link>
-                {hideContactAndLegal ? null : (
-                  <>
-                    <Link to="/contact" className={navTabClass("/contact")}>
-                      {t("siteNav.contact")}
-                    </Link>
-                    <Link to="/terms" className={dynamicNavLinkClass}>
-                      {t("siteNav.legalHub")}
-                    </Link>
-                  </>
-                )}
-                {postFeedLinkDesktop}
-                <Link
-                  to="/stories"
-                  className={cn(
-                    dynamicNavLinkClass,
-                    (pathname === "/stories" ||
-                      pathname.startsWith("/stories/")) &&
-                      activeTabClass,
-                  )}
-                >
-                  {t("siteNav.newsletter")}
-                </Link>
-                {!homeLinkRight ? (
-                  <Link to="/" className={navTabClass("/")}>
-                    {t("siteNav.home")}
-                  </Link>
-                ) : null}
-                </div>
-              </div>
-            )}
+            ) : null}
+            <HeaderSearchToggle
+              compactBar
+              compactBarPlaceholder={t("common.search", { defaultValue: "Search..." })}
+              open={headerSearchOpen}
+              onOpenChange={setHeaderSearchOpen}
+              className="hidden w-full justify-center md:flex"
+              fieldClassName={
+                headerSearchOpen ? "w-[min(36rem,calc(100vw-24rem))]" : undefined
+              }
+              inputClassName="h-10 rounded-full border border-orange-200/80 bg-white/95 text-zinc-900 shadow-[0_8px_24px_-6px_rgba(15,23,42,0.12)] ring-2 ring-orange-500/15 focus:bg-white focus:ring-orange-500/35 dark:border-orange-500/30 dark:bg-zinc-900 dark:text-zinc-100"
+            />
           </div>
 
           <div className="flex items-center justify-end gap-2 md:gap-4">
+            {mobileSearch ? (
+              <button
+                type="button"
+                onClick={() => setMobileSearchOpen(true)}
+                aria-label={t("common.search", { defaultValue: "Search" })}
+                className={cn(
+                  "flex h-9 w-9 items-center justify-center rounded-full transition-colors md:hidden",
+                  isFeedChrome || isMutedChrome
+                    ? "text-zinc-800 hover:bg-black/5 dark:text-zinc-200 dark:hover:bg-white/10"
+                    : "text-white hover:bg-white/15",
+                )}
+              >
+                <Search className="h-5 w-5" strokeWidth={2.25} />
+              </button>
+            ) : null}
             <LanguageSwitcher
               variant="compact"
               className="hidden md:block"
@@ -798,7 +900,7 @@ export function LandingSiteHeader({
                       type="button"
                       onClick={() => navigate("/login")}
                       className={cn(
-                        "h-9 rounded-full px-3 text-sm font-bold transition-colors md:h-10 md:px-4",
+                        "h-9 rounded-full px-3 text-sm font-bold transition-colors md:hidden",
                         heroOverlay && hideRegisterCta
                           ? "bg-orange-600 text-white shadow-sm hover:bg-orange-700"
                           : heroOverlayLightSurface
@@ -826,7 +928,7 @@ export function LandingSiteHeader({
                   variant="ghost"
                   onClick={() => navigate("/login")}
                   className={cn(
-                    "rounded-full px-3 text-sm font-bold md:px-5",
+                    "rounded-full px-3 text-sm font-bold md:hidden",
                     overlayOnHero && "max-md:hidden",
                     heroOverlay
                       ? cn(
@@ -1034,6 +1136,12 @@ export function LandingSiteHeader({
           </div>
         </div>
       )}
+      {mobileSearch ? (
+        <MobileSmartSearchOverlay
+          open={mobileSearchOpen}
+          onClose={() => setMobileSearchOpen(false)}
+        />
+      ) : null}
     </>
   );
 }

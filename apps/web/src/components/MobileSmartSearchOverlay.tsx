@@ -5,6 +5,8 @@ import { HeaderBackChevron } from "@/components/HeaderBackChevron";
 import { useSmartSearch, type SmartResult } from "@/hooks/useSmartSearch";
 import { Button } from "@/components/ui/button";
 import { SearchResultItem } from "./SearchResultItem";
+import { SearchDropdownCategoryProfiles } from "@/components/discover/SearchDropdownCategoryProfiles";
+import { SearchLanguageSwitchPrompt } from "@/components/header/SearchLanguageSwitchPrompt";
 
 type Props = {
   open: boolean;
@@ -142,6 +144,12 @@ export function MobileSmartSearchOverlay({
           paddingRight: "max(0.4rem, env(safe-area-inset-right))",
         }}
       >
+        {query.trim().length > 0 ? (
+          <div className="px-2">
+            <SearchLanguageSwitchPrompt query={query} />
+            <SearchDropdownCategoryProfiles query={query} onOpen={onClose} />
+          </div>
+        ) : null}
         {loading && results.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 gap-3">
             <Loader2 className="h-10 w-10 animate-spin text-primary" />

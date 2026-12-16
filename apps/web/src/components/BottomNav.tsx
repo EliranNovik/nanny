@@ -45,7 +45,13 @@ import {
   AlertCircle,
   Sun,
   Moon,
+  Menu,
+  Newspaper,
+  GalleryHorizontal,
+  ArrowUpRight,
 } from "lucide-react";
+import { UserSearch } from "@/components/UserSearch";
+import { CLIENT_HELPERS_PAGE_PATH } from "@/lib/clientAppPaths";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -251,7 +257,27 @@ export function BottomNav() {
   const [adminAccountMenuOpen, setAdminAccountMenuOpen] = useState(false);
   const [brandMenuOpen, setBrandMenuOpen] = useState(false);
   const [mobileHomeMenuOpen, setMobileHomeMenuOpen] = useState(false);
+  const [guestDesktopMenuOpen, setGuestDesktopMenuOpen] = useState(false);
   const { theme, toggleTheme } = useTheme();
+  const guestDesktopMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!guestDesktopMenuOpen) return;
+    const onDoc = (e: MouseEvent) => {
+      if (guestDesktopMenuRef.current && !guestDesktopMenuRef.current.contains(e.target as Node)) {
+        setGuestDesktopMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setGuestDesktopMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [guestDesktopMenuOpen]);
   const adminAccountMenuRef = useRef<HTMLDivElement>(null);
   const brandMenuRef = useRef<HTMLDivElement>(null);
   const mobileHomeMenuRef = useRef<HTMLDivElement>(null);
@@ -1324,18 +1350,109 @@ export function BottomNav() {
           </div>
         ) : null}
         {!user && !isAdminPage ? (
-          <div className="flex shrink-0 items-center gap-2 ps-5">
-            <button
-              type="button"
-              onClick={() => navigate("/login")}
-              className="inline-flex h-11 items-center rounded-full border border-zinc-200 bg-zinc-50 px-4 text-[15px] font-semibold text-zinc-900 shadow-sm transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:hover:bg-zinc-800"
-            >
-              {t("siteNav.signIn")}
-            </button>
+          <div className="flex shrink-0 items-center gap-2.5 ps-5">
+            <div ref={guestDesktopMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setGuestDesktopMenuOpen((open) => !open)}
+                aria-haspopup="menu"
+                aria-expanded={guestDesktopMenuOpen}
+                aria-label={t("common.menu", { defaultValue: "Menu" })}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-800 shadow-2xs transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+              >
+                {guestDesktopMenuOpen ? (
+                  <X className="h-5 w-5" strokeWidth={2.2} />
+                ) : (
+                  <Menu className="h-5 w-5" strokeWidth={2.2} />
+                )}
+              </button>
+              {guestDesktopMenuOpen ? (
+                <div
+                  role="menu"
+                  className="absolute start-0 top-full z-[130] mt-2 w-60 overflow-visible rounded-2xl border border-zinc-200/90 bg-white/95 p-1.5 shadow-2xl backdrop-blur-xl dark:border-zinc-700 dark:bg-zinc-900/95"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGuestDesktopMenuOpen(false);
+                      navigate("/");
+                    }}
+                    className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start text-sm font-semibold text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
+                  >
+                    <Home className="h-4 w-4 text-orange-500" />
+                    <span>{t("siteNav.home")}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGuestDesktopMenuOpen(false);
+                      navigate("/client/helpers");
+                    }}
+                    className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start text-sm font-semibold text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
+                  >
+                    <UsersRound className="h-4 w-4 text-orange-500" />
+                    <span>{t("nav.findHelpers", "Find helpers")}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGuestDesktopMenuOpen(false);
+                      navigate("/community/feed");
+                    }}
+                    className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start text-sm font-semibold text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
+                  >
+                    <GalleryHorizontal className="h-4 w-4 text-orange-500" />
+                    <span>{t("siteNav.postFeed")}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGuestDesktopMenuOpen(false);
+                      navigate("/stories");
+                    }}
+                    className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start text-sm font-semibold text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
+                  >
+                    <Newspaper className="h-4 w-4 text-orange-500" />
+                    <span>{t("siteNav.newsletter")}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGuestDesktopMenuOpen(false);
+                      navigate("/about");
+                    }}
+                    className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start text-sm font-semibold text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
+                  >
+                    <User className="h-4 w-4 text-orange-500" />
+                    <span>{t("siteNav.aboutUs")}</span>
+                  </button>
+                  <div className="my-1.5 h-px bg-zinc-200/80 dark:bg-white/10" />
+                  <p className="px-3 pb-1 pt-0.5 text-[10.5px] font-bold uppercase tracking-wider text-zinc-400">
+                    {t("discoverHome.categoriesTitle", { defaultValue: "Categories" })}
+                  </p>
+                  <HeaderCategoryMenus
+                    mode="hire"
+                    vertical
+                    onActionDone={() => setGuestDesktopMenuOpen(false)}
+                  />
+                  <div className="my-1.5 h-px bg-zinc-200/80 dark:bg-white/10" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGuestDesktopMenuOpen(false);
+                      navigate("/login");
+                    }}
+                    className="flex w-full items-center justify-center rounded-xl bg-zinc-900 px-3 py-2.5 text-sm font-bold text-white transition-colors hover:bg-zinc-800 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-200"
+                  >
+                    {t("siteNav.signIn")}
+                  </button>
+                </div>
+              ) : null}
+            </div>
             <button
               type="button"
               onClick={() => setGuestSignupOpen(true)}
-              className="inline-flex h-11 items-center rounded-full bg-orange-600 px-4 text-[15px] font-semibold text-white shadow-sm transition-colors hover:bg-orange-700"
+              className="inline-flex h-10 items-center rounded-full bg-orange-600 px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-orange-700"
             >
               {t("siteNav.register")}
             </button>
@@ -1408,10 +1525,10 @@ export function BottomNav() {
                   className="shrink-0"
                 />
               ) : null}
-              {!isAdminPage && (
+              {!isAdminPage && user && location.pathname !== "/searchpage" && (
                 <HeaderCategoryMenus
                   mode={discoverHomeMode}
-                  className={cn("hidden min-w-0 lg:flex", desktopSearchOpen && "lg:hidden xl:flex")}
+                  className={cn("hidden min-w-0 lg:flex", desktopSearchOpen && "lg:hidden")}
                 />
               )}
               {showCommunityHeaderCategoryDropdown && (
@@ -1423,14 +1540,38 @@ export function BottomNav() {
                   />
                 </div>
               )}
-              {!isAdminPage && DesktopCreateButton}
-              {!isAdminPage && !(isDiscoverHome && discoverHomeMode === "hire") && (
-              <HeaderSearchToggle
-                open={desktopSearchOpen}
-                onOpenChange={setDesktopSearchOpen}
-                inputClassName="bg-white focus:bg-white dark:bg-zinc-800 dark:focus:bg-zinc-700"
-              />
-              )}
+              {!isAdminPage && location.pathname !== "/searchpage" && DesktopCreateButton}
+              {!isAdminPage && location.pathname === "/searchpage" ? (
+                <UserSearch
+                  size="lg"
+                  openOnAutoFocus={false}
+                  categoryProfiles
+                  placeholder={t("discoverHome.searchPlaceholder")}
+                  className="relative z-30 mx-auto w-full max-w-2xl"
+                  inputClassName="h-11 bg-white pr-[10.5rem] shadow-sm ring-1 ring-zinc-950/[0.08] focus:bg-white dark:bg-zinc-900 dark:ring-white/15"
+                  endSlot={
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate(CLIENT_HELPERS_PAGE_PATH);
+                      }}
+                      className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#F97316] px-4 text-sm font-semibold text-white shadow-[0_10px_22px_-12px_rgba(249,115,22,0.85)] transition hover:bg-orange-600 active:scale-[0.98]"
+                    >
+                      {t("nav.findHelpers", "Find helpers")}
+                      <ArrowUpRight className="h-4 w-4 rtl:-scale-x-100" strokeWidth={2.25} />
+                    </button>
+                  }
+                />
+              ) : !isAdminPage && !(isDiscoverHome && discoverHomeMode === "hire") ? (
+                <HeaderSearchToggle
+                  compactBar
+                  compactBarPlaceholder={t("common.search", { defaultValue: "Search..." })}
+                  open={desktopSearchOpen}
+                  onOpenChange={setDesktopSearchOpen}
+                  inputClassName="h-10 rounded-full border border-orange-200/80 bg-white/95 text-zinc-900 shadow-[0_8px_24px_-6px_rgba(15,23,42,0.12)] ring-2 ring-orange-500/15 focus:bg-white focus:ring-orange-500/35 dark:border-orange-500/30 dark:bg-zinc-900 dark:text-zinc-100"
+                />
+              ) : null}
             </div>
           </div>
 

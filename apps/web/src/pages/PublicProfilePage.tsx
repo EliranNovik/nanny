@@ -2423,7 +2423,9 @@ export default function PublicProfilePage() {
         <>
           <LandingSiteHeader
             {...guestSiteHeaderChromeProps}
-            overlayOnHero
+            hideContactAndLegal
+            hideBrandMobile
+            mobileSearch
             onBrandClick={() => setAboutOpen(true)}
           />
           <WhatIsTebnuDialog open={aboutOpen} onOpenChange={setAboutOpen} />

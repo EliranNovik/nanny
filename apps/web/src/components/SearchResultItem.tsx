@@ -18,9 +18,9 @@ function searchListingThumb(raw: string): string {
   if (raw.includes("/storage/v1/render/image/")) {
     try {
       const url = new URL(raw);
-      url.searchParams.set("width", "192");
-      url.searchParams.set("height", "192");
-      url.searchParams.set("quality", "64");
+      url.searchParams.set("width", "160");
+      url.searchParams.set("height", "160");
+      url.searchParams.set("quality", "60");
       url.searchParams.set("resize", "cover");
       return url.toString();
     } catch {
@@ -28,9 +28,9 @@ function searchListingThumb(raw: string): string {
     }
   }
   return storageImageUrl(raw, {
-    width: 192,
-    height: 192,
-    quality: 64,
+    width: 160,
+    height: 160,
+    quality: 60,
     resize: "cover",
   });
 }
@@ -105,9 +105,9 @@ export const SearchResultItem = ({
             alt=""
             width={112}
             height={112}
+            loading="eager"
             decoding="async"
-            fetchPriority="high"
-            className="h-14 w-14 rounded-xl object-cover md:h-28 md:w-28 md:rounded-2xl"
+            className="h-14 w-14 rounded-xl bg-zinc-100 object-cover dark:bg-zinc-800 md:h-28 md:w-28 md:rounded-2xl"
           />
         ) : (
           <div className={cn(

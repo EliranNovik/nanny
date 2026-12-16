@@ -167,6 +167,7 @@ export default function StoryDetailPage() {
     <div className="flex min-h-screen flex-col bg-white text-slate-900 dark:bg-zinc-950 dark:text-zinc-100">
       <LandingSiteHeader
         {...guestSiteHeaderChromeProps}
+        hideContactAndLegal
         className="!bg-white dark:!bg-background"
       />
       <main className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col px-4 pb-16 pt-6 sm:px-6 lg:px-8">
