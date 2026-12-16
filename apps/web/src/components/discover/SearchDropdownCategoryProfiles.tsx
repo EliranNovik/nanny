@@ -104,7 +104,11 @@ export function matchSearchCategory(query: string, i18n: I18n): CategoryMatch | 
   }
   const aliasMatches = matchedCategoryIds(trimmed);
   if (aliasMatches.length > 0) {
-    return { categoryId: aliasMatches[0]!, otherSub: null };
+    const first = aliasMatches[0]!;
+    if (OTHER_SUB_IDS.has(first)) {
+      return { categoryId: "other_help", otherSub: first };
+    }
+    return { categoryId: first, otherSub: null };
   }
   return null;
 }
@@ -484,9 +488,9 @@ export function SearchDropdownCategoryProfiles({
         <div className="flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {profiles.map((profile) => {
             const photo = storageImageUrl(profile.photoUrl, {
-              width: 240,
-              height: 180,
-              quality: 65,
+              width: 180,
+              height: 135,
+              quality: 55,
               resize: "cover",
             });
             const shortCity = profile.city?.split(",")[0]?.trim() || null;

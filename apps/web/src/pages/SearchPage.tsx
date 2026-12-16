@@ -48,7 +48,7 @@ export default function SearchPage() {
             openOnAutoFocus={false}
             categoryProfiles
             placeholder={t("discoverHome.searchPlaceholder")}
-            className="relative z-30 mx-auto w-full max-w-2xl md:hidden"
+            className="relative z-40 mx-auto w-full max-w-2xl md:hidden"
             inputClassName="pr-[10.5rem]"
             endSlot={
               <button

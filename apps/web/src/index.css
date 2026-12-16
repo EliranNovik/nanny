@@ -1346,6 +1346,31 @@
     overscroll-behavior: auto;
   }
 
+  /*
+   * Mobile not-signed-in pages: keep scrolling on the window/document (not an inner body scroll box)
+   * and remove bottom safe-area inset reservations so iOS Safari's bottom browser bar stays see-through.
+   */
+  @media (max-width: 767.98px) {
+    html:has(.app-guest-no-bottom-pad),
+    html:not(:has(.app-main-scroll-pad:not(.app-guest-no-bottom-pad))) {
+      overflow-x: clip;
+      overflow-y: auto;
+      overscroll-behavior-y: auto;
+    }
+
+    html:has(.app-guest-no-bottom-pad) body,
+    html:not(:has(.app-main-scroll-pad:not(.app-guest-no-bottom-pad))) body {
+      overflow: visible;
+      overscroll-behavior: auto;
+      min-height: 100dvh;
+    }
+
+    .app-guest-no-bottom-pad .app-mobile-scroll-top-clearance {
+      padding-bottom: 0;
+      margin-bottom: 0;
+    }
+  }
+
   /* Guest post detail keeps the mobile header clearance. Desktop uses the card's top margin. */
   .app-main-scroll-pad:has([data-guest-post-detail]) {
     padding-bottom: 0;

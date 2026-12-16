@@ -690,6 +690,8 @@ export default function GlobalPostsPage() {
           hideBackButton
           hideBackButtonMobile
           hideContactAndLegal
+          hideThemeToggle
+          mobileSearch
           hideDesktopNavLinks={guestHeaderCompact}
           centerContent={
             <div data-guest-feed-search="header">

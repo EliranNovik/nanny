@@ -10,6 +10,40 @@ import { isTextLikelyInAppLocale } from "@/lib/detectTextLocale";
 
 export type ContentTranslationMode = "original" | "translated";
 
+const translationCache = new Map<string, TranslateContentResponse>();
+const inFlightTranslations = new Map<string, Promise<TranslateContentResponse>>();
+const translationQueue: Array<() => void> = [];
+let activeTranslations = 0;
+let rateLimitedUntil = 0;
+const MAX_CONCURRENT_TRANSLATIONS = 2;
+
+function enqueueTranslation<T>(fn: () => Promise<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const run = () => {
+      activeTranslations += 1;
+      fn()
+        .then(resolve, reject)
+        .finally(() => {
+          activeTranslations -= 1;
+          const next = translationQueue.shift();
+          if (next) next();
+        });
+    };
+    if (activeTranslations < MAX_CONCURRENT_TRANSLATIONS) {
+      run();
+    } else {
+      translationQueue.push(run);
+    }
+  });
+}
+
+function isRateLimitError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const withStatus = err as { status?: number; message?: string };
+  if (withStatus.status === 429) return true;
+  return typeof withStatus.message === "string" && /429|too many/i.test(withStatus.message);
+}
+
 type PrecomputedTranslation = {
   translatedTitle?: string | null;
   translatedBody?: string | null;
@@ -108,17 +142,42 @@ export function useContentTranslation({
     (hasPrecomputed ||
       (!likelyAlreadyInLanguage && !result?.alreadyInTargetLanguage));
 
-  const fetchTranslation = useCallback(async () => {
+  const fetchTranslation = useCallback(async (isAuto = false) => {
     if (hasPrecomputed) return result;
     if (!canAttempt) return null;
+    const cacheKey = `${contentKind}:${contentId}:${targetLocale}`;
+    const cached = translationCache.get(cacheKey);
+    if (cached) {
+      setResult(cached);
+      if (!cached.skipped && !cached.alreadyInTargetLanguage && (cached.fields.body?.trim() || cached.fields.title?.trim())) {
+        setMode("translated");
+      }
+      return cached;
+    }
+    if (isAuto && Date.now() < rateLimitedUntil) {
+      return null;
+    }
     setLoading(true);
     setError(null);
     try {
-      const response = await apiTranslateContent({
-        contentKind,
-        contentId,
-        targetLocale,
-      });
+      let pending = inFlightTranslations.get(cacheKey);
+      if (!pending) {
+        pending = enqueueTranslation(async () => {
+          if (isAuto && Date.now() < rateLimitedUntil) {
+            throw Object.assign(new Error("Rate limited"), { status: 429 });
+          }
+          return apiTranslateContent({
+            contentKind,
+            contentId,
+            targetLocale,
+          });
+        }).finally(() => {
+          inFlightTranslations.delete(cacheKey);
+        });
+        inFlightTranslations.set(cacheKey, pending);
+      }
+      const response = await pending;
+      translationCache.set(cacheKey, response);
       setResult(response);
       const translatedBody = response.fields.body?.trim() || "";
       const translatedTitle = response.fields.title?.trim() || "";
@@ -140,6 +199,10 @@ export function useContentTranslation({
       setMode("translated");
       return response;
     } catch (err) {
+      if (isRateLimitError(err)) {
+        rateLimitedUntil = Date.now() + 30_000;
+        if (isAuto) return null;
+      }
       const message =
         err instanceof Error ? err.message : t("translate.error");
       setError(message);
@@ -164,7 +227,7 @@ export function useContentTranslation({
     const key = `${contentKind}:${contentId}:${targetLocale}`;
     if (autoTriedKeyRef.current === key) return;
     autoTriedKeyRef.current = key;
-    void fetchTranslation();
+    void fetchTranslation(true);
   }, [
     autoTranslate,
     canAttempt,

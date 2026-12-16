@@ -50,6 +50,7 @@
     "postFeed": "פיד פוסטים",
     "newsletter": "סיפורים",
     "signIn": "התחברות",
+    "signInPrompt": "התחברו כדי לפרסם בקשות, לשלוח הודעות ולשמור מועדפים.",
     "register": "הרשמה",
     "legalHub": "מידע משפטי"
   },
@@ -744,6 +745,8 @@
       "guestEventsSubtitle": "מפגשים מקומיים, סדנאות ופעילויות בשכונה",
       "guestCommunityTitle": "פוסטים מהקהילה",
       "guestCommunitySubtitle": "שאלות, המלצות ועדכונים משכנים",
+      "browseCategoryTitle": "עיינו בכל {{title}}",
+      "browseCategoryHint": "גלו הצעות ועוזרים בקטגוריית {{title}}",
       "findHelpers": "מצאו עוזרים",
       "findHelpersHint": "אנשים בקרבתכם שיכולים לעזור",
       "postRequest": "פרסמו בקשה",
@@ -1270,6 +1273,7 @@
     "heroTitleAfter": "הרבה עוזרים.",
     "heroDescription": "מצאו עזרה בסביבה — או הציעו את הכישורים שלכם.",
     "creamHero": {
+      "eyebrow": "עוזרים מאומתים בסביבה · תגובות מהירות",
       "title": "עזרה קרובה יותר ממה שחשבתם.",
       "subtitle": "מבקשים פעם אחת. עוזרים בסביבה עונים.",
       "findHelp": "מצאו עזרה",

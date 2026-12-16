@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "react";
-import { Search } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Plus, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { UserSearch } from "@/components/UserSearch";
 
@@ -25,7 +25,12 @@ export function HeaderSearchToggle({
   compactBarPlaceholder?: string;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const [openCategories, setOpenCategories] = useState(false);
   const shown = open || persistOpen;
+
+  useEffect(() => {
+    if (!shown) setOpenCategories(false);
+  }, [shown]);
 
   useEffect(() => {
     if (!shown || persistOpen) return;
@@ -57,25 +62,43 @@ export function HeaderSearchToggle({
               : !persistOpen
                 ? "w-[min(36rem,calc(100vw-20rem))]"
                 : "w-[min(22rem,28vw)]",
-            "max-w-none animate-in fade-in slide-in-from-right-2 duration-200 sm:max-w-none md:max-w-none lg:max-w-none",
+            "max-w-none sm:max-w-none md:max-w-none lg:max-w-none",
             fieldClassName,
           )}
           inputClassName={inputClassName}
           resultsBeside={persistOpen}
           matchInputWidth={!persistOpen}
           categoryProfiles={!persistOpen}
+          initialCategoriesOpen={openCategories}
         />
       ) : compactBar ? (
-        <button
-          type="button"
-          data-guide="search"
-          onClick={() => onOpenChange(true)}
-          aria-label="Search"
-          className="inline-flex h-9 w-40 items-center gap-2 rounded-full border border-zinc-200/80 bg-white/95 px-3.5 text-left text-xs font-medium text-zinc-500 shadow-[0_2px_10px_-3px_rgba(0,0,0,0.08)] backdrop-blur-md transition-all duration-200 hover:w-48 hover:border-orange-300/80 hover:bg-white hover:text-zinc-800 hover:shadow-[0_4px_14px_-4px_rgba(249,115,22,0.2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/70 dark:border-white/15 dark:bg-zinc-900/90 dark:text-zinc-300 dark:hover:border-orange-500/40 dark:hover:bg-zinc-900 lg:w-44 lg:hover:w-52"
-        >
-          <Search className="h-3.5 w-3.5 shrink-0 text-orange-500" strokeWidth={2.35} />
-          <span className="truncate">{compactBarPlaceholder}</span>
-        </button>
+        <div className="inline-flex h-11 w-60 items-center justify-between gap-2 rounded-full border border-zinc-300/90 bg-transparent pe-2 ps-4 text-[13.5px] font-medium text-zinc-600 transition-all duration-200 hover:w-[17rem] hover:border-orange-400/80 hover:bg-black/[0.025] hover:text-zinc-900 dark:border-white/20 dark:bg-transparent dark:text-zinc-300 dark:hover:border-orange-400/60 dark:hover:bg-white/[0.04] dark:hover:text-white lg:w-72 lg:hover:w-80">
+          <button
+            type="button"
+            data-guide="search"
+            onClick={() => {
+              setOpenCategories(false);
+              onOpenChange(true);
+            }}
+            aria-label="Search"
+            className="flex min-w-0 flex-1 items-center gap-2.5 text-left focus-visible:outline-none"
+          >
+            <Search className="h-4 w-4 shrink-0 text-orange-500" strokeWidth={2.35} />
+            <span className="truncate">{compactBarPlaceholder}</span>
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setOpenCategories(true);
+              onOpenChange(true);
+            }}
+            aria-label="Categories"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-zinc-300/80 bg-transparent text-zinc-600 transition-colors hover:border-orange-400 hover:bg-orange-50 hover:text-orange-600 dark:border-white/20 dark:text-zinc-300 dark:hover:border-orange-400/60 dark:hover:text-orange-400"
+          >
+            <Plus className="h-4 w-4" strokeWidth={2.3} />
+          </button>
+        </div>
       ) : (
         <button
           type="button"

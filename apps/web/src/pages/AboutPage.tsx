@@ -21,6 +21,7 @@ export default function AboutPage() {
         fullBleedTop
         className="!bg-[#FAF6EF] dark:!bg-background"
         hideContactAndLegal
+        hideThemeToggle
       />
       <main className="flex-1 px-4 pb-4 pt-8">
         <AboutUsContent />

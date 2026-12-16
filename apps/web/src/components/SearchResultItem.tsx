@@ -84,7 +84,7 @@ export const SearchResultItem = ({
     <div
       onClick={() => onSelect(result)}
       className={cn(
-        "group flex gap-2 p-2 md:gap-3.5 md:p-3 rounded-2xl cursor-pointer transition-all",
+        "group flex gap-3 p-2.5 md:gap-3.5 md:p-3 rounded-2xl cursor-pointer transition-all",
         isListing ? "items-start" : "items-center",
         "hover:bg-muted/80 active:bg-muted/60",
         className
@@ -107,7 +107,7 @@ export const SearchResultItem = ({
             height={112}
             loading="eager"
             decoding="async"
-            className="h-14 w-14 rounded-xl bg-zinc-100 object-cover dark:bg-zinc-800 md:h-28 md:w-28 md:rounded-2xl"
+            className="h-24 w-24 rounded-2xl bg-zinc-100 object-cover dark:bg-zinc-800 md:h-28 md:w-28"
           />
         ) : (
           <div className={cn(

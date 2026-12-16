@@ -254,7 +254,9 @@ export async function apiTranslateContent(input: {
     } catch {
       errorMessage = `HTTP ${res.status}: ${res.statusText}`;
     }
-    throw new Error(errorMessage);
+    const errObj = new Error(errorMessage) as Error & { status?: number };
+    errObj.status = res.status;
+    throw errObj;
   }
 
   return res.json();

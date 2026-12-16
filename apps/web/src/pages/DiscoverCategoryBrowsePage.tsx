@@ -34,7 +34,7 @@ const SORT_CHIPS: { id: DiscoverHomeListingSort; labelKey: string }[] = [
 
 export default function DiscoverCategoryBrowsePage() {
   const { t } = useTranslation();
-  const { categoryId = "" } = useParams();
+  const { categoryId: rawCategoryId = "" } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { profile } = useAuth();
@@ -49,8 +49,13 @@ export default function DiscoverCategoryBrowsePage() {
       ? modeParam
       : readDiscoverHomeIntent(profile?.role === "freelancer" ? "work" : "hire");
   const subParam = searchParams.get("sub");
-  const otherSub =
-    categoryId === "other_help" && isOtherHelpSubcategoryId(subParam) ? subParam : null;
+  const isDirectSubcategory = isOtherHelpSubcategoryId(rawCategoryId);
+  const categoryId = isDirectSubcategory ? "other_help" : rawCategoryId;
+  const otherSub = isDirectSubcategory
+    ? rawCategoryId
+    : categoryId === "other_help" && isOtherHelpSubcategoryId(subParam)
+      ? subParam
+      : null;
   const valid = isServiceCategoryId(categoryId);
   const title = feedCategoryLabel(t, categoryId, otherSub);
   const isHire = mode === "hire";

@@ -50,6 +50,7 @@
     "postFeed": "Post Feed",
     "newsletter": "Stories",
     "signIn": "Sign in",
+    "signInPrompt": "Sign in to post requests, message helpers, and save favorites.",
     "register": "Register",
     "legalHub": "Legal Hub"
   },
@@ -760,6 +761,8 @@
       "guestEventsSubtitle": "Local meetups, workshops & neighborhood gatherings",
       "guestCommunityTitle": "Community Posts",
       "guestCommunitySubtitle": "Questions, recommendations & updates from neighbors",
+      "browseCategoryTitle": "Browse all {{title}}",
+      "browseCategoryHint": "Explore offers & helpers in {{title}}",
       "findHelpers": "Find helpers",
       "findHelpersHint": "People nearby who can help",
       "postRequest": "Post a request",
@@ -1296,6 +1299,7 @@
     "heroTitleAfter": "Many helpers.",
     "heroDescription": "Find help nearby — or offer your skills.",
     "creamHero": {
+      "eyebrow": "Verified local helpers · Fast replies nearby",
       "title": "Help is closer than you think.",
       "subtitle": "Ask once. Nearby helpers respond.",
       "findHelp": "Find help",

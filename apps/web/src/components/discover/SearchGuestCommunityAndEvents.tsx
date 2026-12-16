@@ -246,12 +246,6 @@ export function SearchGuestCommunityAndEvents() {
                       <Icon className="h-9 w-9 opacity-80" aria-hidden />
                     </div>
                   )}
-                  <span
-                    className={`absolute start-2.5 top-2.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-bold shadow-xs backdrop-blur-sm ${badgeClass}`}
-                  >
-                    <Icon className="h-3 w-3" aria-hidden />
-                    <span>{badge}</span>
-                  </span>
                 </div>
 
                 <div className="flex flex-1 flex-col p-3">

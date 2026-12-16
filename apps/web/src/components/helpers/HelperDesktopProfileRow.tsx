@@ -29,6 +29,7 @@ import { supabase } from "@/lib/supabase";
 import { openCommunityContact } from "@/lib/communityContact";
 import { isolatedOfferPostPath } from "@/lib/profilePostShare";
 import { publicProfileMediaPublicUrl } from "@/lib/publicProfileMedia";
+import { storageImageUrl } from "@/lib/imageTransform";
 import {
   AVAILABILITY_DAYS,
   hasAnyAvailableDay,
@@ -963,7 +964,18 @@ export function HelperDesktopProfileRow({
           className="h-[5.25rem] w-[5.25rem] shrink-0 overflow-hidden rounded-full bg-orange-100 ring-2 ring-orange-200 ring-offset-2 ring-offset-white dark:bg-zinc-800 dark:ring-orange-500/40 dark:ring-offset-zinc-900"
         >
           {h.photo_url?.trim() ? (
-            <img src={h.photo_url} alt="" className="h-full w-full object-cover" />
+            <img
+              src={storageImageUrl(h.photo_url, {
+                width: 192,
+                height: 192,
+                quality: 70,
+                resize: "cover",
+              })}
+              alt=""
+              loading="eager"
+              decoding="async"
+              className="h-full w-full object-cover"
+            />
           ) : (
             <span className="flex h-full w-full items-center justify-center text-xl font-black text-orange-700">
               {initials(h.full_name)}

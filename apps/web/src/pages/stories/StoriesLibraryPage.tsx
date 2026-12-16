@@ -99,6 +99,7 @@ export default function StoriesLibraryPage() {
       <LandingSiteHeader
         {...guestSiteHeaderChromeProps}
         hideContactAndLegal
+        hideThemeToggle
         className="!bg-white dark:!bg-background"
       />
       <main className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col px-4 pb-16 pt-8 sm:px-6 lg:px-8">

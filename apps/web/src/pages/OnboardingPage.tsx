@@ -1445,7 +1445,7 @@ export default function OnboardingPage({
                   <Button
                     onClick={() => void handleRegister()}
                     disabled={loading || !email.trim() || !password.trim() || !agreeTerms}
-                    className="mt-1 h-11 w-full rounded-full bg-gradient-to-r from-[#F97316] to-[#EA580C] font-semibold text-white shadow-[0_14px_28px_-12px_rgba(249,115,22,0.8)] transition hover:brightness-105 active:scale-[0.99] disabled:opacity-55"
+                    className="mt-1 h-11 w-full rounded-full bg-gradient-to-r from-[#F97316] to-[#EA580C] font-semibold text-white shadow-[0_14px_28px_-12px_rgba(249,115,22,0.8)] transition hover:brightness-105 active:scale-[0.99] disabled:opacity-85"
                   >
                     {loading ? t("onboarding.creatingAccount") : t("onboarding.createAccount")}
                     <ArrowRight className="ml-2 h-4 w-4" />

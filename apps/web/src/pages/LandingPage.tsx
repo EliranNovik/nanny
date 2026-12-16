@@ -735,6 +735,7 @@ export default function LandingPage() {
         heroOverlayLightSurface
         hideBrandMobile
         hideThemeToggle
+        mobileSearch
         hideRegisterCta={signupPanelOnScreen}
         hideContactAndLegal
         onBrandClick={() => setAboutOpen(true)}

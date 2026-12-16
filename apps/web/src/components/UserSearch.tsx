@@ -3,10 +3,12 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import {
+  ArrowUpRight,
   ChevronRight,
   HeartHandshake,
   Loader2,
   PenSquare,
+  Plus,
   Search,
   SearchX,
   Users,
@@ -18,7 +20,9 @@ import { useSmartSearch, type SmartResult } from "@/hooks/useSmartSearch";
 import { SearchDropdownCategoryProfiles, matchSearchCategory } from "@/components/discover/SearchDropdownCategoryProfiles";
 import { SearchLanguageSwitchPrompt } from "@/components/header/SearchLanguageSwitchPrompt";
 import { categoryIllustrationThumbSrc } from "@/lib/discoverCategoryTileIcons";
-import { SERVICE_CATEGORIES } from "@/lib/serviceCategories";
+import { discoverCategoryBrowsePath } from "@/lib/discoverHomeCategoryFilter";
+import { feedCategoryLabel } from "@/lib/globalFeedPostUi";
+import { OTHER_HELP_SUBCATEGORIES, SERVICE_CATEGORIES } from "@/lib/serviceCategories";
 import { SearchResultItem } from "./SearchResultItem";
 
 interface UserSearchProps {
@@ -48,6 +52,8 @@ interface UserSearchProps {
   categoryProfiles?: boolean;
   /** Match the results dropdown width to the search input width. */
   matchInputWidth?: boolean;
+  /** Open the categories "+" dropdown immediately on mount. */
+  initialCategoriesOpen?: boolean;
 }
 
 export function UserSearch({
@@ -58,7 +64,7 @@ export function UserSearch({
   openOnAutoFocus = true,
   onResultSelect,
   size = "default",
-  placeholder = "Search anything...",
+  placeholder,
   resultsBeside = false,
   endSlot,
   guideId,
@@ -67,12 +73,15 @@ export function UserSearch({
   hideResults = false,
   categoryProfiles = false,
   matchInputWidth = false,
+  initialCategoriesOpen = false,
 }: UserSearchProps) {
   const isLarge = size === "lg";
   const { t, i18n } = useTranslation();
-  const { profile } = useAuth();
+  const { user, profile } = useAuth();
   const [query, setQuery] = useState("");
   const [isOpen, setIsOpen] = useState(false);
+  const [categoriesMenuOpen, setCategoriesMenuOpen] = useState(initialCategoriesOpen);
+  const showCategoryPlus = !endSlot && !activatePath && !resultsBeside;
   const navigate = useNavigate();
   const searchRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -83,20 +92,9 @@ export function UserSearch({
   const showPanel = isOpen;
   const trimmedQuery = query.trim();
   const hasQuery = trimmedQuery.length > 0;
-  const hasCategoryMatch = Boolean(
-    categoryProfiles && hasQuery && matchSearchCategory(trimmedQuery, i18n),
-  );
-
-  useEffect(() => {
-    for (const cat of SERVICE_CATEGORIES) {
-      if (cat.id === "other_help") continue;
-      const thumb = categoryIllustrationThumbSrc(cat.id);
-      if (thumb) {
-        const img = new Image();
-        img.src = thumb;
-      }
-    }
-  }, []);
+  const categoryMatch =
+    categoryProfiles && hasQuery ? matchSearchCategory(trimmedQuery, i18n) : null;
+  const hasCategoryMatch = Boolean(categoryMatch);
 
   useEffect(() => {
     const panel = resultsPanelRef.current;
@@ -127,6 +125,7 @@ export function UserSearch({
         !searchRef.current.contains(event.target as Node)
       ) {
         setIsOpen(false);
+        setCategoriesMenuOpen(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
@@ -176,8 +175,11 @@ export function UserSearch({
     onResultSelect?.();
   };
 
-  const homePath =
-    profile?.role === "freelancer" ? "/freelancer/home" : "/client/home";
+  const homePath = !user
+    ? "/searchpage"
+    : profile?.role === "freelancer"
+      ? "/freelancer/home"
+      : "/client/home";
   const emptyActions = [
     {
       key: "helpers",
@@ -191,14 +193,15 @@ export function UserSearch({
       icon: PenSquare,
       label: t("discoverHome.search.postRequest"),
       hint: t("discoverHome.search.postRequestHint"),
-      onClick: () => goShortcut("/client/create?postType=request_help"),
+      onClick: () =>
+        goShortcut(user ? "/client/create?postType=request_help" : "/onboarding"),
     },
     {
       key: "offers",
       icon: HeartHandshake,
       label: t("discoverHome.search.browseOffers"),
       hint: t("discoverHome.search.browseOffersHint"),
-      onClick: () => goShortcut(`${homePath}?home=hire`, "hire"),
+      onClick: () => goShortcut(user ? `${homePath}?home=hire` : "/searchpage", "hire"),
     },
   ];
 
@@ -233,7 +236,7 @@ export function UserSearch({
           className="fixed inset-0 z-40 bg-zinc-950/35 backdrop-blur-[6px] transition-opacity duration-200 animate-in fade-in dark:bg-black/55"
         />
       ) : null}
-      <div className={cn("relative", showPanel && !hideResults && !activatePath && !resultsBeside && "z-50")}>
+      <div className={cn("relative", showPanel && !hideResults && !activatePath && !resultsBeside && "z-50 animate-in fade-in duration-150")}>
         <Search
           className={cn(
             "absolute top-1/2 -translate-y-1/2 transition-colors",
@@ -268,21 +271,34 @@ export function UserSearch({
             if (!hideResults) setIsOpen(true);
           }}
           readOnly={Boolean(activatePath)}
-          placeholder={placeholder}
+          placeholder={
+            placeholder ??
+            t("discoverHome.searchPlaceholder", {
+              defaultValue: "Search anything...",
+            })
+          }
           autoComplete="off"
           className={cn(
             "w-full text-[14px] transition-all placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-0",
             isLarge
-              ? "h-16 rounded-full border-0 bg-zinc-100 pl-14 text-[17px] text-zinc-900 shadow-none placeholder:text-zinc-400 focus:bg-zinc-100 dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder:text-zinc-500"
+              ? "h-16 rounded-full border-0 bg-zinc-100 pl-14 text-[17px] text-zinc-900 shadow-none placeholder:text-zinc-400 focus:bg-zinc-100 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:bg-zinc-900"
               : isInline
               ? "h-9 border-0 border-b-2 border-slate-400/45 bg-transparent py-1 pl-8 text-slate-900 focus:border-orange-500 dark:border-white/35 dark:text-white dark:focus:border-orange-400"
-              : "h-11 rounded-2xl border-0 bg-zinc-100 pl-10 shadow-none text-zinc-900 placeholder:text-zinc-500 focus:bg-zinc-50 dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder:text-zinc-400 dark:focus:bg-zinc-700",
-            endSlot ? (isLarge ? "pr-[5.75rem]" : "pr-14") : isLarge ? "pr-12" : "pr-10",
+              : "h-11 rounded-2xl border-0 bg-zinc-100 pl-10 shadow-none text-zinc-900 placeholder:text-zinc-500 focus:bg-zinc-50 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-400 dark:focus:bg-zinc-900",
+            endSlot
+              ? isLarge
+                ? "pr-[5.75rem]"
+                : "pr-14"
+              : showCategoryPlus
+                ? "pr-16"
+                : isLarge
+                  ? "pr-12"
+                  : "pr-10",
             activatePath && "cursor-pointer",
             inputClassName,
           )}
         />
-        {query || endSlot ? (
+        {query || endSlot || showCategoryPlus ? (
           <div className="absolute right-2.5 top-1/2 flex -translate-y-1/2 items-center gap-1">
             {query ? (
               <button
@@ -294,6 +310,30 @@ export function UserSearch({
                 className="rounded-full p-1 transition-colors hover:bg-black/10 dark:hover:bg-white/10"
               >
                 <X className="h-3.5 w-3.5 text-slate-400" />
+              </button>
+            ) : null}
+            {showCategoryPlus ? (
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setCategoriesMenuOpen((prev) => !prev);
+                  setIsOpen(false);
+                }}
+                aria-label={t("discoverHome.categoriesTitle", { defaultValue: "Categories" })}
+                aria-expanded={categoriesMenuOpen}
+                className={cn(
+                  "flex h-7 w-7 items-center justify-center rounded-full border transition-colors",
+                  categoriesMenuOpen
+                    ? "border-orange-500 bg-orange-500 text-white"
+                    : "border-zinc-200 bg-zinc-50 text-zinc-600 hover:border-orange-300 hover:bg-orange-50 hover:text-orange-600 dark:border-white/15 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:border-orange-500/40 dark:hover:text-orange-400",
+                )}
+              >
+                <Plus
+                  className={cn("h-4 w-4 transition-transform duration-150", categoriesMenuOpen && "rotate-45")}
+                  strokeWidth={2.3}
+                />
               </button>
             ) : null}
             {endSlot ? (
@@ -309,6 +349,54 @@ export function UserSearch({
         ) : null}
       </div>
 
+      {showCategoryPlus && categoriesMenuOpen ? (
+        <div
+          role="menu"
+          className="animate-in fade-in duration-150 absolute end-0 top-full z-[110] mt-2 w-[min(24rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-3xl border border-zinc-200 bg-white p-3 shadow-[0_20px_60px_rgba(0,0,0,0.18)] max-h-[min(70vh,28rem)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:border-white/10 dark:bg-zinc-900"
+        >
+          <p className="px-1.5 pb-2 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+            {t("discoverHome.categoriesTitle", { defaultValue: "Categories" })}
+          </p>
+          <div className="grid grid-cols-2 gap-1.5">
+            {[
+              ...SERVICE_CATEGORIES.filter((c) => c.id !== "other_help").map((c) => ({
+                categoryId: c.id,
+                otherSub: null as string | null,
+              })),
+              ...OTHER_HELP_SUBCATEGORIES.map((sub) => ({
+                categoryId: "other_help",
+                otherSub: sub.id,
+              })),
+            ].map(({ categoryId, otherSub }) => {
+              const label = feedCategoryLabel(t, categoryId, otherSub);
+              const thumb = categoryIllustrationThumbSrc(categoryId, otherSub);
+              return (
+                <button
+                  key={`${categoryId}:${otherSub ?? "main"}`}
+                  type="button"
+                  onClick={() => {
+                    setCategoriesMenuOpen(false);
+                    goShortcut(discoverCategoryBrowsePath(categoryId, "hire", otherSub), "hire");
+                  }}
+                  className="group flex items-center gap-2.5 rounded-2xl border border-zinc-100 bg-zinc-50/70 px-2.5 py-2 text-left transition-all hover:border-orange-200 hover:bg-orange-50/80 dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-orange-500/30 dark:hover:bg-orange-500/10"
+                >
+                  {thumb ? (
+                    <img
+                      src={thumb}
+                      alt=""
+                      className="h-8 w-8 shrink-0 rounded-xl object-cover ring-1 ring-black/[0.05] dark:ring-white/10"
+                    />
+                  ) : null}
+                  <span className="min-w-0 line-clamp-2 text-xs font-semibold leading-tight text-zinc-800 group-hover:text-orange-600 dark:text-zinc-100 dark:group-hover:text-orange-400">
+                    {label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+
       {showPanel && !hideResults && !activatePath && (
         <div
           ref={resultsPanelRef}
@@ -321,7 +409,8 @@ export function UserSearch({
                     matchInputWidth ? "shadow-[0_20px_60px_rgba(0,0,0,0.18)]" : "shadow-lg",
                   )
                 : "absolute end-0 top-full z-[100] mt-2 w-[min(36rem,calc(100vw-8rem))] rounded-3xl shadow-[0_20px_60px_rgba(0,0,0,0.18)]",
-            "flex flex-col overflow-hidden overscroll-contain border border-zinc-200 bg-white dark:border-white/10 dark:bg-zinc-950",
+            !resultsBeside && "animate-in fade-in duration-150",
+            "flex flex-col overflow-hidden overscroll-contain border border-zinc-200 bg-white dark:border-white/10 dark:bg-zinc-900",
             categoryProfiles ? "max-h-[min(80vh,40rem)]" : "max-h-[min(70vh,28rem)]"
           )}
         >
@@ -330,8 +419,8 @@ export function UserSearch({
             className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {!hasQuery ? (
-              <div className="space-y-4 p-1.5 sm:p-2">
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <div className="space-y-3.5 p-1.5 sm:p-2">
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                   {emptyActions.map((action) => {
                     const Icon = action.icon;
                     return (
@@ -339,58 +428,28 @@ export function UserSearch({
                         key={action.key}
                         type="button"
                         onClick={action.onClick}
-                        className="group flex items-center gap-2.5 rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-2.5 text-left transition-all hover:border-orange-200 hover:bg-orange-50/80 hover:shadow-sm dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-orange-500/30 dark:hover:bg-orange-500/10 sm:flex-col sm:items-start sm:gap-2 sm:p-3"
+                        className="group relative flex items-center gap-3 rounded-2xl border border-zinc-200/75 bg-gradient-to-b from-white to-zinc-50/90 p-3 text-left shadow-[0_2px_8px_-4px_rgba(15,23,42,0.08)] transition-all duration-200 hover:-translate-y-0.5 hover:border-orange-300/80 hover:from-orange-50/50 hover:to-white hover:shadow-[0_12px_24px_-12px_rgba(249,115,22,0.3)] dark:border-white/10 dark:from-zinc-900 dark:to-zinc-950 dark:hover:border-orange-500/40 sm:flex-col sm:items-start sm:gap-2.5 sm:p-3.5"
                       >
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white shadow-xs ring-1 ring-zinc-200/70 transition-transform group-hover:scale-105 dark:bg-zinc-900 dark:ring-white/10">
-                          <Icon
-                            className="h-4 w-4 text-orange-500 dark:text-orange-400"
-                            strokeWidth={2.2}
+                        <div className="flex items-center justify-between sm:w-full">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-50 to-amber-50/80 text-orange-600 ring-1 ring-orange-200/60 transition-transform duration-200 group-hover:scale-105 dark:from-orange-500/20 dark:to-amber-500/10 dark:text-orange-400 dark:ring-orange-500/25">
+                            <Icon className="h-4 w-4" strokeWidth={2.2} />
+                          </span>
+                          <ArrowUpRight
+                            className="hidden h-3.5 w-3.5 text-zinc-300 transition-all duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-orange-500 rtl:-scale-x-100 dark:text-zinc-600 sm:block"
+                            aria-hidden
                           />
-                        </span>
-                        <span className="min-w-0">
-                          <span className="block truncate text-[13px] font-semibold text-zinc-900 dark:text-zinc-50">
+                        </div>
+                        <span className="min-w-0 flex-1 sm:w-full">
+                          <span className="block truncate text-[13.5px] font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
                             {action.label}
                           </span>
-                          <span className="mt-0.5 block truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+                          <span className="mt-0.5 line-clamp-2 text-[11.5px] leading-snug text-zinc-500 dark:text-zinc-400">
                             {action.hint}
                           </span>
                         </span>
                       </button>
                     );
                   })}
-                </div>
-
-                <div>
-                  <h3 className="px-1 pb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
-                    {t("discoverHome.categoriesTitle", { defaultValue: "Categories" })}
-                  </h3>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                    {SERVICE_CATEGORIES.filter((c) => c.id !== "other_help").map((cat) => {
-                      const thumb = categoryIllustrationThumbSrc(cat.id);
-                      const label = t(`feed.categories.${cat.id}`, { defaultValue: cat.label });
-                      return (
-                        <button
-                          key={cat.id}
-                          type="button"
-                          onClick={() => goShortcut(`/browse/${cat.id}?mode=hire`, "hire")}
-                          className="group flex items-center gap-3 rounded-2xl border border-zinc-200/80 bg-zinc-50/70 px-3 py-2.5 text-left transition-all hover:-translate-y-0.5 hover:border-zinc-300 hover:bg-white hover:shadow-sm dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-white/20 dark:hover:bg-zinc-900"
-                        >
-                          {thumb ? (
-                            <img
-                              src={thumb}
-                              alt=""
-                              loading="eager"
-                              decoding="async"
-                              className="h-11 w-11 shrink-0 rounded-xl object-cover shadow-xs ring-1 ring-black/[0.06] transition-transform duration-200 group-hover:scale-105 dark:ring-white/10"
-                            />
-                          ) : null}
-                          <span className="min-w-0 line-clamp-2 text-[13px] font-bold leading-tight text-zinc-950 dark:text-zinc-50">
-                            {label}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
                 </div>
 
                 <div>
@@ -403,8 +462,6 @@ export function UserSearch({
                       t("discoverHome.search.chipBabysitter", { defaultValue: "Babysitter" }),
                       t("discoverHome.search.chipNails", { defaultValue: "Nails" }),
                       t("discoverHome.search.chipHandyman", { defaultValue: "Handyman" }),
-                      t("discoverHome.search.chipCooking", { defaultValue: "Cooking" }),
-                      t("discoverHome.search.chipNearMe", { defaultValue: "Near me" }),
                     ].map(
                       (term) => (
                         <button
@@ -424,28 +481,6 @@ export function UserSearch({
                     )}
                   </div>
                 </div>
-
-                {results.some((r) => r.kind === "recent") ? (
-                  <div className="border-t border-zinc-100 pt-2.5 dark:border-white/10">
-                    <h3 className="px-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
-                      {groupLabel("Recent")}
-                    </h3>
-                    <div className="space-y-0.5">
-                      {results
-                        .filter((r) => r.kind === "recent")
-                        .slice(0, 3)
-                        .map((item) => (
-                          <SearchResultItem
-                            key={item.id}
-                            result={item}
-                            query={query}
-                            onSelect={handleSelect}
-                            onAction={handleAction}
-                          />
-                        ))}
-                    </div>
-                  </div>
-                ) : null}
               </div>
             ) : (
               <>
@@ -551,6 +586,59 @@ export function UserSearch({
                 </div>
               </div>
             ) : null}
+                {categoryMatch ? (
+                  <div className="mt-3 border-t border-zinc-100 pt-2.5 dark:border-white/10">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        goShortcut(
+                          discoverCategoryBrowsePath(
+                            categoryMatch.categoryId,
+                            "hire",
+                            categoryMatch.otherSub,
+                          ),
+                          "hire",
+                        )
+                      }
+                      className="group flex w-full items-center gap-3 rounded-2xl border border-zinc-200/80 bg-zinc-50/80 px-3 py-2.5 text-left transition-all hover:border-orange-200 hover:bg-orange-50/80 hover:shadow-xs dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-orange-500/30 dark:hover:bg-orange-500/10"
+                    >
+                      <img
+                        src={categoryIllustrationThumbSrc(
+                          categoryMatch.categoryId,
+                          categoryMatch.otherSub,
+                        )}
+                        alt=""
+                        className="h-10 w-10 shrink-0 rounded-xl object-cover ring-1 ring-black/[0.05] dark:ring-white/10"
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[13.5px] font-bold text-zinc-900 group-hover:text-orange-600 dark:text-zinc-50 dark:group-hover:text-orange-400">
+                          {t("discoverHome.search.browseCategoryTitle", {
+                            title: feedCategoryLabel(
+                              t,
+                              categoryMatch.categoryId,
+                              categoryMatch.otherSub,
+                            ),
+                            defaultValue: "Browse all {{title}}",
+                          })}
+                        </span>
+                        <span className="mt-0.5 block truncate text-[11.5px] text-zinc-500 dark:text-zinc-400">
+                          {t("discoverHome.search.browseCategoryHint", {
+                            title: feedCategoryLabel(
+                              t,
+                              categoryMatch.categoryId,
+                              categoryMatch.otherSub,
+                            ),
+                            defaultValue: "Explore offers & helpers in {{title}}",
+                          })}
+                        </span>
+                      </span>
+                      <ChevronRight
+                        className="h-4 w-4 shrink-0 text-zinc-400 transition-transform group-hover:translate-x-0.5 group-hover:text-orange-500 rtl-flip-icon"
+                        aria-hidden
+                      />
+                    </button>
+                  </div>
+                ) : null}
               </>
             )}
           </div>

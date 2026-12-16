@@ -220,8 +220,9 @@ export function CategoryTopProfiles({
         <div className="flex items-stretch snap-x snap-mandatory gap-4 overflow-x-auto pb-1 scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {visibleProfiles.map((profile) => {
             const photo = storageImageUrl(profile.photoUrl, {
-              width: 800,
-              quality: 82,
+              width: 360,
+              height: 270,
+              quality: 70,
               resize: "cover",
             });
             return (

@@ -15,6 +15,9 @@ import {
   Sun,
   Newspaper,
   Search,
+  HeartHandshake,
+  User,
+  UserCircle2,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -26,7 +29,6 @@ import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
 import { HeaderSearchToggle } from "@/components/header/HeaderSearchToggle";
 import { HeaderCategoryMenus } from "@/components/header/HeaderCategoryMenus";
 import { MobileSmartSearchOverlay } from "@/components/MobileSmartSearchOverlay";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { AdminHeaderMenuButton } from "@/components/nav/AdminHeaderMenuButton";
 
 const COMMUNITY_FEED_PATH = "/community/feed";
@@ -136,7 +138,7 @@ export function LandingSiteHeader({
   mobileMatchLanding = false,
   fixedOnMobile = false,
   fullBleedTop = false,
-  simpleRegisterCta = false,
+  simpleRegisterCta: _simpleRegisterCta = false,
   hideThemeToggle = false,
   onBrandClick,
   desktopSidebarOpen = false,
@@ -490,6 +492,7 @@ export function LandingSiteHeader({
                   "relative min-h-[52px] py-3.5 backdrop-blur-md md:min-h-[60px] md:px-8 md:py-4",
                 ),
           headerBgClass,
+          headerSearchOpen && "backdrop-blur-none",
           !heroOverlay &&
           !isFeedChrome &&
             !isLandingGlass &&
@@ -505,8 +508,8 @@ export function LandingSiteHeader({
           className,
         )}
       >
-        <div className="relative grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 md:flex md:justify-between md:gap-3">
-          <div className="flex min-w-0 items-center justify-start gap-0 sm:gap-3 md:gap-3">
+        <div className="relative flex w-full items-center justify-between gap-2 md:gap-3">
+          <div className="flex min-w-0 items-center justify-start gap-2 sm:gap-3 md:gap-3">
             {onDesktopSidebarToggle ? (
               <button
                 type="button"
@@ -546,10 +549,12 @@ export function LandingSiteHeader({
                   aria-expanded={desktopGuestMenuOpen}
                   aria-label={t("common.menu", { defaultValue: "Menu" })}
                   className={cn(
-                    "inline-flex h-10 w-10 items-center justify-center rounded-full border transition-colors",
-                    isFeedChrome || isMutedChrome || heroOverlay
-                      ? "border-zinc-200/90 bg-white/90 text-zinc-800 shadow-2xs hover:bg-white dark:border-white/15 dark:bg-zinc-900 dark:text-zinc-100"
-                      : "border-white/25 bg-white/10 text-white hover:bg-white/20",
+                    "inline-flex h-10 w-10 items-center justify-center rounded-full border transition-all",
+                    desktopGuestMenuOpen
+                      ? "border-orange-400 bg-orange-50 text-orange-600 ring-2 ring-orange-500/20 dark:border-orange-500/60 dark:bg-orange-500/15 dark:text-orange-400"
+                      : isFeedChrome || isMutedChrome || heroOverlay
+                        ? "border-zinc-200/90 bg-white/90 text-zinc-800 shadow-2xs hover:bg-white dark:border-white/15 dark:bg-zinc-900 dark:text-zinc-100"
+                        : "border-white/25 bg-white/10 text-white hover:bg-white/20",
                   )}
                 >
                   {desktopGuestMenuOpen ? (
@@ -561,40 +566,98 @@ export function LandingSiteHeader({
                 {desktopGuestMenuOpen ? (
                   <div
                     role="menu"
-                    className="absolute start-0 top-full z-[130] mt-2 w-64 overflow-visible rounded-2xl border border-zinc-200/90 bg-white/95 p-1.5 shadow-2xl backdrop-blur-xl dark:border-white/10 dark:bg-zinc-900/95"
+                    className="origin-top-left animate-in fade-in zoom-in-95 duration-150 absolute start-0 top-full z-[130] mt-2 w-[18.5rem] overflow-visible rounded-2xl border border-zinc-200/90 bg-white/95 p-2.5 shadow-2xl backdrop-blur-xl dark:border-white/10 dark:bg-zinc-900/95"
                   >
+                    {!hideThemeToggle ? (
+                      <div className="mb-1.5 flex items-center justify-between rounded-xl border border-zinc-100 bg-zinc-50/80 px-3 py-2 dark:border-white/10 dark:bg-white/[0.04]">
+                        <span className="flex items-center gap-2 text-xs font-semibold text-zinc-700 dark:text-zinc-200">
+                          {isDarkTheme ? (
+                            <Moon className="h-3.5 w-3.5 text-orange-500" />
+                          ) : (
+                            <Sun className="h-3.5 w-3.5 text-orange-500" />
+                          )}
+                          <span>
+                            {isDarkTheme
+                              ? t("profile.darkMode", { defaultValue: "Dark mode" })
+                              : t("profile.lightMode", { defaultValue: "Light mode" })}
+                          </span>
+                        </span>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={isDarkTheme}
+                          aria-label={isDarkTheme ? "Switch to light mode" : "Switch to dark mode"}
+                          onClick={toggleTheme}
+                          className={cn(
+                            "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors",
+                            isDarkTheme
+                              ? "border-orange-500 bg-orange-500"
+                              : "border-zinc-300 bg-zinc-200",
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              "inline-flex h-5 w-5 items-center justify-center rounded-full bg-white shadow-sm transition-transform duration-200",
+                              isDarkTheme ? "translate-x-5" : "translate-x-0.5",
+                            )}
+                          >
+                            {isDarkTheme ? (
+                              <Moon className="h-3 w-3 text-orange-500" />
+                            ) : (
+                              <Sun className="h-3 w-3 text-amber-500" />
+                            )}
+                          </span>
+                        </button>
+                      </div>
+                    ) : null}
                     <Link
                       to="/"
                       onClick={() => setDesktopGuestMenuOpen(false)}
-                      className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
+                      className="flex items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-[15px] font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
                     >
-                      <Home className="h-4 w-4 text-orange-500" />
+                      <Home className="h-6 w-6 shrink-0 text-orange-500" strokeWidth={1.85} />
                       <span>{t("siteNav.home")}</span>
+                    </Link>
+                    <Link
+                      to="/client/helpers"
+                      onClick={() => setDesktopGuestMenuOpen(false)}
+                      className="flex items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-[15px] font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
+                    >
+                      <Users className="h-6 w-6 shrink-0 text-orange-500" strokeWidth={1.85} />
+                      <span>{t("nav.findHelpers", "Find helpers")}</span>
+                    </Link>
+                    <Link
+                      to="/searchpage"
+                      onClick={() => setDesktopGuestMenuOpen(false)}
+                      className="flex items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-[15px] font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
+                    >
+                      <HeartHandshake className="h-6 w-6 shrink-0 text-orange-500" strokeWidth={1.85} />
+                      <span>{t("discoverHome.search.browseOffers", { defaultValue: "Browse offers" })}</span>
                     </Link>
                     <Link
                       to="/about"
                       onClick={() => setDesktopGuestMenuOpen(false)}
-                      className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
+                      className="flex items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-[15px] font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
                     >
-                      <Users className="h-4 w-4 text-orange-500" />
+                      <Users className="h-6 w-6 shrink-0 text-orange-500" strokeWidth={1.85} />
                       <span>{t("siteNav.aboutUs")}</span>
                     </Link>
                     {!hidePostFeedLink ? (
                       <Link
                         to={COMMUNITY_FEED_PATH}
                         onClick={() => setDesktopGuestMenuOpen(false)}
-                        className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
+                        className="flex items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-[15px] font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
                       >
-                        <GalleryHorizontal className="h-4 w-4 text-orange-500" />
+                        <GalleryHorizontal className="h-6 w-6 shrink-0 text-orange-500" strokeWidth={1.85} />
                         <span>{t("siteNav.postFeed")}</span>
                       </Link>
                     ) : null}
                     <Link
                       to="/stories"
                       onClick={() => setDesktopGuestMenuOpen(false)}
-                      className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
+                      className="flex items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-[15px] font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
                     >
-                      <Newspaper className="h-4 w-4 text-orange-500" />
+                      <Newspaper className="h-6 w-6 shrink-0 text-orange-500" strokeWidth={1.85} />
                       <span>{t("siteNav.newsletter")}</span>
                     </Link>
                     {!hideContactAndLegal ? (
@@ -602,23 +665,23 @@ export function LandingSiteHeader({
                         <Link
                           to="/contact"
                           onClick={() => setDesktopGuestMenuOpen(false)}
-                          className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
+                          className="flex items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-[15px] font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
                         >
-                          <MessageCircle className="h-4 w-4 text-orange-500" />
+                          <MessageCircle className="h-6 w-6 shrink-0 text-orange-500" strokeWidth={1.85} />
                           <span>{t("siteNav.contact")}</span>
                         </Link>
                         <Link
                           to="/terms"
                           onClick={() => setDesktopGuestMenuOpen(false)}
-                          className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
+                          className="flex items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-[15px] font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
                         >
-                          <Scale className="h-4 w-4 text-orange-500" />
+                          <Scale className="h-6 w-6 shrink-0 text-orange-500" strokeWidth={1.85} />
                           <span>{t("siteNav.legalHub")}</span>
                         </Link>
                       </>
                     ) : null}
-                    <div className="my-1.5 h-px bg-zinc-200/80 dark:bg-white/10" />
-                    <p className="px-3 pb-1 pt-0.5 text-[10.5px] font-bold uppercase tracking-wider text-zinc-400">
+                    <div className="my-2 h-px bg-zinc-200/80 dark:bg-white/10" />
+                    <p className="px-3.5 pb-1.5 pt-0.5 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
                       {t("discoverHome.categoriesTitle", { defaultValue: "Categories" })}
                     </p>
                     <HeaderCategoryMenus
@@ -628,17 +691,40 @@ export function LandingSiteHeader({
                     />
                     {!hideLoginCta && !hideSignInCta ? (
                       <>
-                        <div className="my-1.5 h-px bg-zinc-200/80 dark:bg-white/10" />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setDesktopGuestMenuOpen(false);
-                            navigate("/login");
-                          }}
-                          className="flex w-full items-center justify-center rounded-xl bg-zinc-900 px-3 py-2.5 text-sm font-bold text-white transition-colors hover:bg-zinc-800 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-200"
-                        >
-                          {t("siteNav.signIn")}
-                        </button>
+                        <div className="my-2 h-px bg-zinc-200/80 dark:bg-white/10" />
+                        <div className="px-2.5 py-1.5">
+                          <p className="mb-2.5 text-[13px] leading-snug text-zinc-600 dark:text-zinc-300">
+                            {t("siteNav.signInPrompt", {
+                              defaultValue: "Sign in to post requests, message helpers, and save favorites.",
+                            })}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDesktopGuestMenuOpen(false);
+                                navigate("/login");
+                              }}
+                              className="inline-flex items-center gap-2 rounded-full border border-orange-500/80 bg-transparent px-4 py-1.5 text-sm font-semibold text-orange-600 transition-colors hover:bg-orange-500/10 dark:border-orange-400/70 dark:text-orange-400 dark:hover:bg-orange-400/10"
+                            >
+                              <UserCircle2 className="h-5 w-5 shrink-0" strokeWidth={1.8} aria-hidden />
+                              <span>{t("siteNav.signIn")}</span>
+                            </button>
+                            {!hideRegisterCta ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setDesktopGuestMenuOpen(false);
+                                  navigate("/onboarding");
+                                }}
+                                className="inline-flex items-center gap-1.5 rounded-full bg-orange-500 px-4 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-orange-600"
+                              >
+                                <User className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
+                                <span>{t("siteNav.register")}</span>
+                              </button>
+                            ) : null}
+                          </div>
+                        </div>
                       </>
                     ) : null}
                   </div>
@@ -651,7 +737,8 @@ export function LandingSiteHeader({
                   type="button"
                   onClick={onBrandClick}
                   className={cn(
-                    "hidden shrink-0 items-center rounded-lg transition-opacity hover:opacity-90 active:scale-[0.99] md:flex",
+                    "shrink-0 items-center rounded-lg transition-opacity hover:opacity-90 active:scale-[0.99]",
+                    hideBrandMobile ? "hidden md:flex" : "flex",
                     overlayOnHero && "max-md:hidden",
                   )}
                   aria-label={t("whatIsTebnu.title")}
@@ -662,7 +749,8 @@ export function LandingSiteHeader({
                 <Link
                   to="/"
                   className={cn(
-                    "hidden shrink-0 items-center md:flex",
+                    "shrink-0 items-center",
+                    hideBrandMobile ? "hidden md:flex" : "flex",
                     overlayOnHero && "max-md:hidden",
                   )}
                   aria-label="Tebnu home"
@@ -696,34 +784,25 @@ export function LandingSiteHeader({
             ) : null}
           </div>
 
-          {!isLandingGlass && !hideBrand && !hideBrandMobile ? (
-            onBrandClick ? (
-              <button
-                type="button"
-                onClick={onBrandClick}
-                className={cn(
-                  "flex items-center justify-center rounded-lg transition-opacity hover:opacity-90 active:scale-[0.99] md:hidden",
-                  overlayOnHero && "max-md:hidden",
-                )}
-                aria-label={t("whatIsTebnu.title")}
-              >
-                {headerBrandMark}
-              </button>
-            ) : (
-              <Link
-                to="/"
-                className={cn(
-                  "flex items-center justify-center md:hidden",
-                  overlayOnHero && "max-md:hidden",
-                )}
-                aria-label="Tebnu home"
-              >
-                {headerBrandMark}
-              </Link>
-            )
-          ) : (
-            <span className="md:hidden" aria-hidden />
-          )}
+          {mobileSearch && (heroOverlay || isFeedChrome) ? (
+            <button
+              type="button"
+              onClick={() => setMobileSearchOpen(true)}
+              aria-label={t("common.search", { defaultValue: "Search" })}
+              className="mx-1 flex h-9 w-[min(12.5rem,42vw)] shrink-0 items-center justify-between gap-2 rounded-full border border-zinc-300/90 bg-transparent pe-1.5 ps-3 text-start text-[13px] font-medium text-zinc-600 transition-colors hover:border-orange-400/80 hover:bg-black/[0.025] hover:text-zinc-900 dark:border-white/20 dark:bg-transparent dark:text-zinc-300 dark:hover:border-orange-400/60 dark:hover:bg-white/[0.04] dark:hover:text-white md:hidden"
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <Search className="h-3.5 w-3.5 shrink-0 text-orange-500" strokeWidth={2.2} />
+                <span className="truncate">
+                  {t("common.search", { defaultValue: "Search" })}
+                </span>
+              </span>
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-zinc-300/80 bg-transparent text-zinc-600 dark:border-white/20 dark:text-zinc-300" aria-hidden>
+                +
+              </span>
+            </button>
+          ) : null}
+
           <div
             className={cn(
               "relative hidden min-w-0 flex-1 items-center justify-center gap-2 md:flex md:gap-8",
@@ -809,12 +888,12 @@ export function LandingSiteHeader({
               fieldClassName={
                 headerSearchOpen ? "w-[min(36rem,calc(100vw-24rem))]" : undefined
               }
-              inputClassName="h-10 rounded-full border border-orange-200/80 bg-white/95 text-zinc-900 shadow-[0_8px_24px_-6px_rgba(15,23,42,0.12)] ring-2 ring-orange-500/15 focus:bg-white focus:ring-orange-500/35 dark:border-orange-500/30 dark:bg-zinc-900 dark:text-zinc-100"
+              inputClassName="h-10 rounded-full border border-orange-200/80 bg-white/95 text-zinc-900 shadow-[0_8px_24px_-6px_rgba(15,23,42,0.12)] ring-2 ring-orange-500/15 focus:bg-white focus:ring-orange-500/35 dark:border-orange-500/30 dark:bg-zinc-900 dark:focus:bg-zinc-900 dark:text-zinc-100"
             />
           </div>
 
           <div className="flex items-center justify-end gap-2 md:gap-4">
-            {mobileSearch ? (
+            {mobileSearch && !heroOverlay && !isFeedChrome ? (
               <button
                 type="button"
                 onClick={() => setMobileSearchOpen(true)}
@@ -900,24 +979,29 @@ export function LandingSiteHeader({
                       type="button"
                       onClick={() => navigate("/login")}
                       className={cn(
-                        "h-9 rounded-full px-3 text-sm font-bold transition-colors md:hidden",
+                        "inline-flex h-9 items-center gap-2 rounded-full text-sm transition-colors md:h-10",
+                        !heroOverlay && "md:hidden",
                         heroOverlay && hideRegisterCta
-                          ? "bg-orange-600 text-white shadow-sm hover:bg-orange-700"
+                          ? "border border-orange-500/80 bg-transparent px-3.5 font-semibold text-orange-600 hover:bg-orange-500/10 dark:border-orange-400/70 dark:text-orange-400 dark:hover:bg-orange-400/10 md:px-4"
                           : heroOverlayLightSurface
-                            ? "text-zinc-950 hover:bg-black/[0.05] dark:text-zinc-100 dark:hover:bg-white/10"
-                            : "text-zinc-800 hover:bg-black/[0.05] dark:text-zinc-100 dark:hover:bg-white/10",
+                            ? "border border-zinc-300/80 bg-white/80 px-3.5 font-bold text-zinc-950 hover:border-orange-400 hover:bg-white hover:text-orange-600 dark:border-white/20 dark:bg-white/10 dark:text-zinc-100 dark:hover:bg-white/15"
+                            : "px-3 font-bold text-zinc-800 hover:bg-black/[0.05] dark:text-zinc-100 dark:hover:bg-white/10",
                       )}
                     >
-                      {t("siteNav.signIn")}
+                      {heroOverlay && hideRegisterCta ? (
+                        <UserCircle2 className="h-5 w-5 shrink-0" strokeWidth={1.8} aria-hidden />
+                      ) : null}
+                      <span>{t("siteNav.signIn")}</span>
                     </button>
                   )}
                   {hideRegisterCta ? null : (
                   <button
                     type="button"
                     onClick={() => navigate("/onboarding")}
-                    className="h-9 rounded-full bg-orange-600 px-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-orange-700 md:h-10 md:px-4"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-orange-500 bg-transparent px-3.5 text-sm font-bold text-orange-600 transition-colors hover:border-orange-600 hover:bg-orange-600 hover:text-white dark:border-orange-400 dark:text-orange-400 dark:hover:border-orange-500 dark:hover:bg-orange-500 dark:hover:text-white md:h-10 md:px-4"
                   >
-                    {t("siteNav.register")}
+                    <User className="h-4 w-4 shrink-0" strokeWidth={2.2} aria-hidden />
+                    <span>{t("siteNav.register")}</span>
                   </button>
                   )}
                 </div>
@@ -948,28 +1032,15 @@ export function LandingSiteHeader({
                 </Button>
                 )}
                 <Button
+                  variant="outline"
                   onClick={() => navigate("/onboarding")}
                   className={cn(
-                    "rounded-full px-3 text-sm font-bold md:px-4",
+                    "inline-flex items-center gap-1.5 rounded-full border border-orange-500 bg-transparent px-3.5 text-sm font-bold text-orange-600 shadow-none transition-colors hover:border-orange-600 hover:bg-orange-600 hover:text-white dark:border-orange-400 dark:text-orange-400 dark:hover:border-orange-500 dark:hover:bg-orange-500 dark:hover:text-white md:px-4",
                     overlayOnHero && "max-md:hidden",
-                    heroOverlay
-                      ? "bg-orange-600 text-white shadow-sm hover:bg-orange-700"
-                      : simpleRegisterCta
-                      ? "max-md:text-slate-900 max-md:hover:bg-slate-100 md:text-white md:hover:bg-white/10 md:hover:text-white/90"
-                      : isLandingGlass
-                        ? "max-md:bg-orange-600 max-md:text-white max-md:hover:bg-orange-700 md:bg-white md:text-orange-600 md:hover:bg-white/90 shadow-sm"
-                        : cn(
-                            "shadow-sm",
-                            isMutedChrome
-                              ? "bg-orange-600 text-white hover:bg-orange-700"
-                              : "bg-white text-orange-600 hover:bg-white/90",
-                            !isFeedChrome &&
-                              mobileMatchLanding &&
-                              "max-md:bg-white max-md:text-orange-600 max-md:hover:bg-white/90",
-                          ),
                   )}
                 >
-                  {t("siteNav.register")}
+                  <User className="h-4 w-4 shrink-0" strokeWidth={2.2} aria-hidden />
+                  <span>{t("siteNav.register")}</span>
                 </Button>
               </div>
               </>
@@ -1034,10 +1105,80 @@ export function LandingSiteHeader({
                   variant="compact"
                   triggerClassName="px-2 py-1 text-sm font-black text-slate-900 dark:text-zinc-100"
                 />
-                {hideThemeToggle ? null : <ThemeToggle />}
               </div>
             </div>
+            <div className="mb-5 flex items-center justify-between rounded-2xl border border-zinc-200/80 bg-zinc-50/90 px-4 py-3 dark:border-white/10 dark:bg-white/[0.04]">
+              <span className="flex items-center gap-3 text-sm font-semibold text-zinc-800 dark:text-zinc-100">
+                {isDarkTheme ? (
+                  <Moon className="h-5 w-5 text-orange-500" />
+                ) : (
+                  <Sun className="h-5 w-5 text-orange-500" />
+                )}
+                <span>
+                  {isDarkTheme
+                    ? t("profile.darkMode", { defaultValue: "Dark mode" })
+                    : t("profile.lightMode", { defaultValue: "Light mode" })}
+                </span>
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={isDarkTheme}
+                aria-label={isDarkTheme ? "Switch to light mode" : "Switch to dark mode"}
+                onClick={toggleTheme}
+                className={cn(
+                  "relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border transition-colors",
+                  isDarkTheme
+                    ? "border-orange-500 bg-orange-500"
+                    : "border-zinc-300 bg-zinc-200",
+                )}
+              >
+                <span
+                  className={cn(
+                    "inline-flex h-5 w-5 items-center justify-center rounded-full bg-white shadow-sm transition-transform duration-200",
+                    isDarkTheme ? "translate-x-6" : "translate-x-1",
+                  )}
+                >
+                  {isDarkTheme ? (
+                    <Moon className="h-3 w-3 text-orange-500" />
+                  ) : (
+                    <Sun className="h-3 w-3 text-amber-500" />
+                  )}
+                </span>
+              </button>
+            </div>
             <div className="flex flex-col items-start gap-6">
+              <Link
+                to="/"
+                className="flex items-center gap-4 text-xl font-black text-slate-900 dark:text-zinc-100"
+                onClick={() => setIsMenuOpen(false)}
+              >
+                <Home className="w-6 h-6 text-primary" /> {t("siteNav.home")}
+              </Link>
+              <Link
+                to="/client/helpers"
+                className="flex items-center gap-4 text-xl font-black text-slate-900 dark:text-zinc-100"
+                onClick={() => setIsMenuOpen(false)}
+              >
+                <Users className="w-6 h-6 text-primary" /> {t("nav.findHelpers", "Find helpers")}
+              </Link>
+              <Link
+                to="/searchpage"
+                className="flex items-center gap-4 text-xl font-black text-slate-900 dark:text-zinc-100"
+                onClick={() => setIsMenuOpen(false)}
+              >
+                <HeartHandshake className="w-6 h-6 text-primary" />{" "}
+                {t("discoverHome.search.browseOffers", { defaultValue: "Browse offers" })}
+              </Link>
+              {postFeedLinkMobile}
+              <Link
+                to="/stories"
+                className="flex items-center gap-4 text-xl font-black text-slate-900 dark:text-zinc-100"
+                onClick={() => setIsMenuOpen(false)}
+              >
+                <Newspaper className="w-6 h-6 text-primary" />{" "}
+                {t("siteNav.newsletter")}
+              </Link>
               <Link
                 to="/about"
                 className="flex items-center gap-4 text-xl font-black text-slate-900 dark:text-zinc-100"
@@ -1063,22 +1204,6 @@ export function LandingSiteHeader({
                   </Link>
                 </>
               )}
-              {postFeedLinkMobile}
-              <Link
-                to="/stories"
-                className="flex items-center gap-4 text-xl font-black text-slate-900 dark:text-zinc-100"
-                onClick={() => setIsMenuOpen(false)}
-              >
-                <Newspaper className="w-6 h-6 text-primary" />{" "}
-                {t("siteNav.newsletter")}
-              </Link>
-              <Link
-                to="/"
-                className="flex items-center gap-4 text-xl font-black text-slate-900 dark:text-zinc-100"
-                onClick={() => setIsMenuOpen(false)}
-              >
-                <Home className="w-6 h-6 text-primary" /> {t("siteNav.home")}
-              </Link>
               {(user || !hideLoginCta) && (
                 <>
                   <div className="my-2 h-px bg-slate-100 dark:bg-zinc-800" />
@@ -1093,35 +1218,41 @@ export function LandingSiteHeader({
                       Dashboard
                     </Button>
                   ) : (
-                    <>
-                      <Button
-                        variant={simpleRegisterCta ? "ghost" : "default"}
-                        onClick={() => {
-                          setIsMenuOpen(false);
-                          navigate("/onboarding");
-                        }}
-                        className={cn(
-                          "w-full h-14 rounded-2xl font-bold text-lg",
-                          simpleRegisterCta
-                            ? "bg-transparent text-slate-900 hover:bg-slate-50"
-                            : "bg-primary text-white",
+                    <div className="w-full py-1">
+                      <p className="mb-3 text-sm leading-snug text-zinc-600 dark:text-zinc-300">
+                        {t("siteNav.signInPrompt", {
+                          defaultValue: "Sign in to post requests, message helpers, and save favorites.",
+                        })}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        {hideSignInCta ? null : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsMenuOpen(false);
+                              navigate("/login");
+                            }}
+                            className="inline-flex items-center gap-2 rounded-full border border-orange-500/80 bg-transparent px-5 py-2.5 text-sm font-semibold text-orange-600 transition-colors hover:bg-orange-500/10 dark:border-orange-400/70 dark:text-orange-400 dark:hover:bg-orange-400/10"
+                          >
+                            <UserCircle2 className="h-5 w-5 shrink-0" strokeWidth={1.8} aria-hidden />
+                            <span>{t("siteNav.signIn")}</span>
+                          </button>
                         )}
-                      >
-                        {t("siteNav.register")}
-                      </Button>
-                      {hideSignInCta ? null : (
-                      <Button
-                        variant="outline"
-                        onClick={() => {
-                          setIsMenuOpen(false);
-                          navigate("/login");
-                        }}
-                        className="h-14 w-full rounded-2xl text-lg font-bold dark:border-0 dark:shadow-none dark:ring-0"
-                      >
-                        {t("siteNav.signIn")}
-                      </Button>
-                      )}
-                    </>
+                        {!hideRegisterCta ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsMenuOpen(false);
+                              navigate("/onboarding");
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-full bg-orange-500 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-orange-600"
+                          >
+                            <User className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
+                            <span>{t("siteNav.register")}</span>
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
                   )}
                 </>
               )}

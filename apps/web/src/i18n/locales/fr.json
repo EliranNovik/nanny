@@ -50,6 +50,7 @@
     "postFeed": "Fil d'actus",
     "newsletter": "Stories",
     "signIn": "Connexion",
+    "signInPrompt": "Connectez-vous pour publier des demandes, contacter des aides et enregistrer vos favoris.",
     "register": "S'inscrire",
     "legalHub": "Mentions légales"
   },
@@ -745,6 +746,8 @@
       "guestEventsSubtitle": "Rencontres, ateliers et événements de quartier",
       "guestCommunityTitle": "Publications de la communauté",
       "guestCommunitySubtitle": "Questions, recommandations et actualités entre voisins",
+      "browseCategoryTitle": "Tout voir dans {{title}}",
+      "browseCategoryHint": "Explorer les offres et aides en {{title}}",
       "findHelpers": "Trouver de l'aide",
       "findHelpersHint": "Des personnes à proximité qui peuvent aider",
       "postRequest": "Publier une demande",
@@ -1273,6 +1276,7 @@
     "heroTitleAfter": "Beaucoup d'entraide.",
     "heroDescription": "Trouvez de l’aide près de vous — ou proposez la vôtre.",
     "creamHero": {
+      "eyebrow": "Aides locales vérifiées · Réponses rapides à proximité",
       "title": "L'aide est plus proche que vous ne le pensez.",
       "subtitle": "Demandez une fois. Les aidants à proximité répondent.",
       "findHelp": "Trouver de l'aide",

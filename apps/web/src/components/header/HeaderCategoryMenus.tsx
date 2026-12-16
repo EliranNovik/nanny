@@ -192,7 +192,7 @@ export function HeaderCategoryMenus({
               aria-expanded={open}
               className={cn(
                 vertical
-                  ? "flex w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-start text-sm font-semibold transition-colors"
+                  ? "flex w-full items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-start text-[15px] font-medium transition-colors"
                   : "inline-flex h-9 items-center whitespace-nowrap rounded-full px-3 text-[14px] font-semibold transition-colors",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/70",
                 open && mode === "work"
@@ -204,11 +204,11 @@ export function HeaderCategoryMenus({
             >
               {vertical ? (
                 <>
-                  <span className="flex min-w-0 items-center gap-2.5">
+                  <span className="flex min-w-0 items-center gap-3.5">
                     <img
                       src={categoryIllustrationSrc(id)}
                       alt=""
-                      className="h-6 w-6 shrink-0 rounded-full object-cover"
+                      className="h-8 w-8 shrink-0 rounded-full object-cover"
                       loading="lazy"
                       decoding="async"
                     />
@@ -225,7 +225,10 @@ export function HeaderCategoryMenus({
                 role="menu"
                 className={cn(
                   vertical
-                    ? "absolute start-full top-0 z-[220] ms-1.5 overflow-hidden rounded-2xl p-1.5"
+                    ? cn(
+                        "absolute start-full z-[220] ms-1.5 max-h-[min(32rem,calc(100dvh-6rem))] overflow-y-auto rounded-2xl p-1.5",
+                        id === "other_help" || id === "home_maintenance" ? "bottom-0" : "top-0",
+                      )
                     : "absolute start-0 top-[calc(100%+10px)] z-[220] overflow-hidden rounded-2xl p-1.5",
                   id === "other_help" ? "w-[25rem]" : "w-[17.5rem]",
                   "border border-border/40 bg-background/95 shadow-xl backdrop-blur-xl",

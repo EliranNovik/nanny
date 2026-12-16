@@ -6,9 +6,7 @@ import { BRAND_LOGO_SRC } from "@/lib/brandLogo";
 import { cn } from "@/lib/utils";
 import { discoverCategoryBrowsePath } from "@/lib/discoverHomeCategoryFilter";
 import { SERVICE_CATEGORIES } from "@/lib/serviceCategories";
-import { LandingCategorySearchButton } from "@/components/landing/LandingCategorySearchButton";
 import { LandingSignupAppPreview } from "@/components/landing/LandingSignupAppPreview";
-import { UserSearch } from "@/components/UserSearch";
 import OnboardingPage from "@/pages/OnboardingPage";
 
 export const LANDING_CREAM_BG = "bg-[#FAF6EF] dark:bg-[#09090b]";
@@ -253,23 +251,13 @@ export function LandingCreamHero({ onFindHelp, onOfferHelp, ctaRef, className, s
               className="w-full"
             />
             <div>
-              <h1 className="w-full whitespace-normal break-words text-[2.1rem] font-black leading-[1.02] tracking-[-0.045em] text-zinc-950 min-[430px]:text-[2.35rem] sm:text-[2.75rem]">
+              <h1 className="w-full whitespace-normal break-words text-[2.1rem] font-black leading-[1.02] tracking-[-0.045em] text-zinc-950 dark:text-white min-[430px]:text-[2.35rem] sm:text-[2.75rem]">
                 {t("landing.creamHero.title")}
               </h1>
-              <p className="mt-1.5 max-w-3xl text-base font-medium leading-relaxed text-zinc-600 sm:text-lg">
+              <p className="mt-1.5 max-w-3xl text-base font-medium leading-relaxed text-zinc-600 dark:text-zinc-300 sm:text-lg">
                 {t("landing.creamHero.subtitle")}
               </p>
-              <div className="pointer-events-auto relative z-30 mt-5 w-full min-w-0">
-                <UserSearch
-                  size="lg"
-                  activatePath="/searchpage"
-                  placeholder={t("discoverHome.searchPlaceholder")}
-                  className="mx-0 w-full max-w-none"
-                  inputClassName="bg-white shadow-[0_10px_28px_-18px_rgba(24,24,27,0.4)] focus:bg-white dark:bg-white dark:text-zinc-900 dark:placeholder:text-zinc-400 dark:focus:bg-white"
-                  endSlot={<LandingCategorySearchButton />}
-                />
-              </div>
-              <div className="pointer-events-auto mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
+              <div className="pointer-events-auto mt-5 flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   onClick={onFindHelp}
@@ -281,7 +269,7 @@ export function LandingCreamHero({ onFindHelp, onOfferHelp, ctaRef, className, s
                 <button
                   type="button"
                   onClick={onOfferHelp}
-                  className="text-base font-medium text-zinc-900 underline decoration-zinc-900 decoration-[1.5px] underline-offset-[7px] transition hover:text-orange-600 hover:decoration-orange-600"
+                  className="text-base font-semibold text-zinc-950 underline decoration-zinc-950 decoration-[1.5px] underline-offset-[7px] transition hover:text-orange-600 hover:decoration-orange-600 dark:text-zinc-100 dark:decoration-zinc-100"
                 >
                   {t("landing.creamHero.offerHelp")}
                 </button>
@@ -289,67 +277,52 @@ export function LandingCreamHero({ onFindHelp, onOfferHelp, ctaRef, className, s
             </div>
           </div>
         ) : null}
-        <div className="flex w-full min-w-0 flex-col items-stretch gap-8 md:gap-16 md:pt-2 lg:gap-24 lg:pt-4">
+        <div className="flex w-full min-w-0 flex-col items-stretch gap-8 md:gap-10 md:pt-2 lg:gap-12 lg:pt-4">
           <div className="min-w-0 w-full">
-            <h1 className="hidden w-full max-w-[16ch] whitespace-normal break-words font-black tracking-[-0.04em] text-zinc-950 md:block md:max-w-none md:text-[clamp(2.45rem,3.6vw,4.1rem)] md:leading-[1.02]">
+            <h1 className="hidden w-full max-w-[16ch] whitespace-normal break-words font-black tracking-[-0.04em] text-zinc-950 dark:text-white md:block md:max-w-none md:text-[clamp(2.45rem,3.6vw,4.1rem)] md:leading-[1.02]">
               {t("landing.creamHero.title")}
             </h1>
-            <p className="hidden max-w-2xl font-medium leading-relaxed text-zinc-500 md:mt-2.5 md:block md:text-[clamp(1.02rem,1.25vw,1.3rem)]">
+            <p className="hidden max-w-2xl font-medium leading-relaxed text-zinc-500 dark:text-zinc-300 md:mt-2.5 md:block md:text-[clamp(1.02rem,1.25vw,1.3rem)]">
               {t("landing.creamHero.subtitle")}
             </p>
 
-            <div className="mt-0 flex w-full flex-col gap-5 md:mt-6 lg:grid lg:grid-cols-[minmax(0,32rem)_auto_minmax(0,1fr)] lg:items-center lg:gap-x-5 lg:gap-y-4">
-              <div className="pointer-events-auto relative z-30 hidden min-w-0 w-full md:block lg:col-start-1 lg:row-start-1 lg:max-w-xl">
-                <UserSearch
-                  size="lg"
-                  activatePath="/searchpage"
-                  placeholder={t("discoverHome.searchPlaceholder")}
-                  className="mx-0 w-full max-w-none"
-                  inputClassName="bg-white pr-[10.5rem] shadow-[0_8px_24px_-16px_rgba(24,24,27,0.28)] ring-1 ring-zinc-950/[0.06] focus:bg-white dark:bg-white dark:text-zinc-900 dark:placeholder:text-zinc-400 dark:focus:bg-white"
-                  endSlot={
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onFindHelp();
-                      }}
-                      className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-[#F97316] px-5 text-sm font-semibold text-white shadow-[0_10px_22px_-12px_rgba(249,115,22,0.85)] transition hover:bg-orange-600 active:scale-[0.98]"
-                    >
-                      {t("landing.creamHero.findHelp")}
-                      <ArrowUpRight className="h-4 w-4 rtl:-scale-x-100" strokeWidth={2.25} />
-                    </button>
-                  }
-                />
+            <div className="mt-0 flex w-full flex-col gap-4 md:mt-6">
+              <div
+                ref={ctaRef}
+                className="pointer-events-auto hidden flex-wrap items-center gap-3 md:flex"
+              >
+                <button
+                  type="button"
+                  onClick={onFindHelp}
+                  className="inline-flex h-12 items-center gap-2 rounded-full bg-[#F97316] px-7 text-[15px] font-semibold text-white shadow-[0_14px_30px_-14px_rgba(249,115,22,0.9)] transition hover:-translate-y-0.5 hover:bg-orange-600 active:scale-[0.98]"
+                >
+                  {t("landing.creamHero.findHelp")}
+                  <ArrowUpRight className="h-4.5 w-4.5 rtl:-scale-x-100" strokeWidth={2.25} />
+                </button>
+                <button
+                  type="button"
+                  onClick={onOfferHelp}
+                  className="text-[15px] font-semibold text-zinc-950 underline decoration-zinc-950 decoration-[1.5px] underline-offset-[7px] transition hover:text-orange-600 hover:decoration-orange-600 dark:text-zinc-100 dark:decoration-zinc-100"
+                >
+                  {t("landing.creamHero.offerHelp")}
+                </button>
               </div>
-              <div className="flex flex-wrap gap-2 md:flex-nowrap md:items-center md:gap-1.5 lg:hidden">
+              <div className="flex flex-wrap gap-2 md:hidden">
                 {HERO_CATEGORY_BADGES.map((category) => (
                   <button
                     key={category.id}
                     type="button"
                     onClick={() => navigate(discoverCategoryBrowsePath(category.id, "hire"))}
-                    className="inline-flex min-h-[2.75rem] shrink-0 items-center gap-2 whitespace-nowrap rounded-2xl border border-transparent bg-transparent py-1 pe-3 ps-1.5 text-[13px] font-semibold text-zinc-800 transition-all duration-150 hover:-translate-y-0.5 hover:border-amber-950/[0.08] hover:bg-white/80 hover:text-orange-700 hover:shadow-sm active:scale-[0.98] md:min-h-[3.25rem] md:gap-2.5 md:py-1 md:pe-3 md:ps-1.5 md:text-[13.5px]"
+                    className="inline-flex min-h-[2.75rem] shrink-0 items-center gap-2 whitespace-nowrap rounded-2xl border border-transparent bg-transparent py-1 pe-3 ps-1.5 text-[13px] font-semibold text-zinc-800 transition-all duration-150 hover:-translate-y-0.5 hover:border-amber-950/[0.08] hover:bg-white/80 hover:text-orange-700 hover:shadow-sm active:scale-[0.98]"
                   >
                     <img
                       src={HERO_CATEGORY_IMAGES[category.id]}
                       alt=""
-                      className="h-9 w-9 shrink-0 rounded-xl object-cover md:h-11 md:w-11 md:rounded-xl"
+                      className="h-9 w-9 shrink-0 rounded-xl object-cover"
                     />
                     {t(`feed.categories.${category.id}`)}
                   </button>
                 ))}
-              </div>
-
-              <div
-                ref={ctaRef}
-                className="pointer-events-auto mt-3 hidden flex-wrap items-center gap-x-6 gap-y-3 md:flex lg:col-start-2 lg:row-start-1 lg:mt-0 lg:shrink-0"
-              >
-                <button
-                  type="button"
-                  onClick={onOfferHelp}
-                  className="text-[15px] font-semibold text-zinc-700 underline decoration-zinc-400 decoration-[1.5px] underline-offset-[6px] transition hover:text-orange-600 hover:decoration-orange-600"
-                >
-                  {t("landing.creamHero.offerHelp")}
-                </button>
               </div>
             </div>
           </div>
