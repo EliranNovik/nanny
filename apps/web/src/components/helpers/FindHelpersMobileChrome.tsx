@@ -176,7 +176,7 @@ export function FindHelpersMobileChrome({
   return (
     <>
       <header
-        className="shrink-0 bg-background pt-[max(0.25rem,env(safe-area-inset-top,0px))] dark:bg-background md:pt-3 md:pb-4"
+        className="shrink-0 bg-background pt-[max(0.25rem,env(safe-area-inset-top,0px))] max-md:sticky max-md:top-0 max-md:z-30 dark:bg-background md:pt-3 md:pb-4"
       >
         <div className="flex flex-col px-2 md:flex-row md:items-center md:gap-3 md:px-0">
           <div className="flex items-center justify-between md:contents">

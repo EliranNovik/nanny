@@ -1914,8 +1914,9 @@ export default function HelpersPage() {
         <div
           className={cn(
             "flex flex-col",
-            "max-md:fixed max-md:inset-x-0 max-md:top-0 max-md:z-10 max-md:bg-zinc-100 max-md:dark:bg-[#09090b]",
-            user ? "max-md:[bottom:var(--app-bottom-nav-stack)]" : "max-md:bottom-0",
+            user
+              ? "max-md:fixed max-md:inset-x-0 max-md:top-0 max-md:z-10 max-md:bg-zinc-100 max-md:dark:bg-[#09090b] max-md:[bottom:var(--app-bottom-nav-stack)]"
+              : "max-md:relative max-md:min-h-[100dvh] max-md:bg-zinc-100 max-md:dark:bg-[#09090b]",
           )}
         >
           <FindHelpersMobileChrome
@@ -2046,12 +2047,22 @@ export default function HelpersPage() {
             }
           />
           {(!hasSearched || loadingFetch) && displayedHelpers.length === 0 ? (
-            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pt-2 md:hidden">
+            <div
+              className={cn(
+                "flex flex-col px-3 pt-2 md:hidden",
+                user ? "min-h-0 flex-1 overflow-y-auto" : "overflow-visible",
+              )}
+            >
               <HelperDesktopProfileSkeleton />
               <div className="pb-6 pt-6">{renderAvailableOffers()}</div>
             </div>
           ) : displayedHelpers.length === 0 && hasSearched ? (
-            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:hidden">
+            <div
+              className={cn(
+                "flex flex-col md:hidden",
+                user ? "min-h-0 flex-1 overflow-y-auto" : "overflow-visible",
+              )}
+            >
               <div className="flex flex-col items-center justify-center gap-3 px-5 py-10 text-center">
                 <p className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
                   {t("findHelpersPage.noMatch")}
@@ -2089,8 +2100,10 @@ export default function HelpersPage() {
                 window.requestAnimationFrame(syncMobileSnapIndex);
               }}
               className={cn(
-                "min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-y-contain px-3 pb-6 pt-2 md:hidden",
-                "[scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden",
+                "space-y-4 px-3 pb-6 pt-2 md:hidden",
+                user
+                  ? "min-h-0 flex-1 overflow-y-auto overscroll-y-contain [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+                  : "overflow-visible",
               )}
               aria-label="Helpers"
             >

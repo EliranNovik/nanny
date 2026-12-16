@@ -493,7 +493,8 @@
     padding-bottom: 0;
   }
 
-  .app-main-scroll-pad.app-guest-no-bottom-pad {
+  .app-main-scroll-pad.app-guest-no-bottom-pad,
+  .app-main-scroll-pad.app-admin-shell {
     padding-bottom: 0;
   }
 
@@ -1347,25 +1348,28 @@
   }
 
   /*
-   * Mobile not-signed-in pages: keep scrolling on the window/document (not an inner body scroll box)
+   * Mobile not-signed-in and admin pages: keep scrolling on the window/document (not an inner body scroll box)
    * and remove bottom safe-area inset reservations so iOS Safari's bottom browser bar stays see-through.
    */
   @media (max-width: 767.98px) {
     html:has(.app-guest-no-bottom-pad),
-    html:not(:has(.app-main-scroll-pad:not(.app-guest-no-bottom-pad))) {
+    html:has(.app-admin-shell),
+    html:not(:has(.app-main-scroll-pad:not(.app-guest-no-bottom-pad):not(.app-admin-shell))) {
       overflow-x: clip;
       overflow-y: auto;
       overscroll-behavior-y: auto;
     }
 
     html:has(.app-guest-no-bottom-pad) body,
-    html:not(:has(.app-main-scroll-pad:not(.app-guest-no-bottom-pad))) body {
+    html:has(.app-admin-shell) body,
+    html:not(:has(.app-main-scroll-pad:not(.app-guest-no-bottom-pad):not(.app-admin-shell))) body {
       overflow: visible;
       overscroll-behavior: auto;
       min-height: 100dvh;
     }
 
-    .app-guest-no-bottom-pad .app-mobile-scroll-top-clearance {
+    .app-guest-no-bottom-pad .app-mobile-scroll-top-clearance,
+    .app-admin-shell .app-mobile-scroll-top-clearance {
       padding-bottom: 0;
       margin-bottom: 0;
     }
@@ -2006,18 +2010,18 @@
   /* Chrome, Safari and Opera */
 }
 
-/* Phone post detail: one scroll column under the header. */
+/* Phone post detail (signed-in): one scroll column under the header. Guests scroll on window so iOS browser bar stays see-through. */
 @media (max-width: 767.98px) {
-  html:has([data-page-frame="isolated-feed-post"]),
-  html:has([data-page-frame="isolated-feed-post"]) body,
-  #root:has([data-page-frame="isolated-feed-post"]) {
+  html:has([data-page-frame="isolated-feed-post"]):not(:has(.app-guest-no-bottom-pad)),
+  html:has([data-page-frame="isolated-feed-post"]):not(:has(.app-guest-no-bottom-pad)) body,
+  #root:has([data-page-frame="isolated-feed-post"]):not(:has(.app-guest-no-bottom-pad)) {
     height: 100% !important;
     max-height: 100dvh !important;
     min-height: 0 !important;
     overflow: hidden !important;
   }
 
-  .app-main-scroll-pad:has([data-page-frame="isolated-feed-post"]) {
+  .app-main-scroll-pad:not(.app-guest-no-bottom-pad):has([data-page-frame="isolated-feed-post"]) {
     display: flex !important;
     flex-direction: column !important;
     height: 100dvh !important;
@@ -2027,12 +2031,12 @@
     padding-bottom: 0 !important;
   }
 
-  .app-main-scroll-pad:has([data-page-frame="isolated-feed-post"]) > div,
-  .app-main-scroll-pad:has([data-page-frame="isolated-feed-post"]) .app-mobile-scroll-top-clearance,
-  .app-main-scroll-pad:has([data-page-frame="isolated-feed-post"]) .app-mobile-scroll-top-clearance > div,
-  .app-main-scroll-pad:has([data-page-frame="isolated-feed-post"]) .app-main-card,
-  [data-page-frame="isolated-feed-post"],
-  [data-page-frame="isolated-feed-post"] > div {
+  .app-main-scroll-pad:not(.app-guest-no-bottom-pad):has([data-page-frame="isolated-feed-post"]) > div,
+  .app-main-scroll-pad:not(.app-guest-no-bottom-pad):has([data-page-frame="isolated-feed-post"]) .app-mobile-scroll-top-clearance,
+  .app-main-scroll-pad:not(.app-guest-no-bottom-pad):has([data-page-frame="isolated-feed-post"]) .app-mobile-scroll-top-clearance > div,
+  .app-main-scroll-pad:not(.app-guest-no-bottom-pad):has([data-page-frame="isolated-feed-post"]) .app-main-card,
+  .app-main-scroll-pad:not(.app-guest-no-bottom-pad) [data-page-frame="isolated-feed-post"],
+  .app-main-scroll-pad:not(.app-guest-no-bottom-pad) [data-page-frame="isolated-feed-post"] > div {
     display: flex !important;
     flex: 1 1 auto !important;
     flex-direction: column !important;
@@ -2042,7 +2046,7 @@
     overflow: hidden !important;
   }
 
-  [data-page-frame="isolated-feed-post"] main {
+  .app-main-scroll-pad:not(.app-guest-no-bottom-pad) [data-page-frame="isolated-feed-post"] main {
     flex: 1 1 auto !important;
     height: auto !important;
     max-height: none !important;

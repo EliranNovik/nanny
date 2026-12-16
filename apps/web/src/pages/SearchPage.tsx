@@ -37,10 +37,10 @@ export default function SearchPage() {
     <PageFrame
       variant="fullBleed"
       frameName="isolated-feed-post"
-      className="flex min-h-0 flex-1 flex-col overflow-hidden bg-white dark:bg-[#09090b] md:h-full"
+      className="flex flex-col bg-white dark:bg-[#09090b] max-md:min-h-[100dvh] max-md:overflow-visible md:min-h-0 md:flex-1 md:h-full md:overflow-hidden"
     >
-      <div className="flex min-h-0 w-full flex-1 overflow-hidden bg-white dark:bg-[#09090b]">
-      <main className="min-h-0 w-full flex-1 overflow-y-auto bg-white overscroll-y-contain [scrollbar-width:none] dark:bg-[#09090b] [&::-webkit-scrollbar]:hidden">
+      <div className="flex w-full bg-white dark:bg-[#09090b] max-md:overflow-visible md:min-h-0 md:flex-1 md:overflow-hidden">
+      <main className="w-full bg-white dark:bg-[#09090b] max-md:overflow-visible md:min-h-0 md:flex-1 md:overflow-y-auto md:overscroll-y-contain md:[scrollbar-width:none] md:[&::-webkit-scrollbar]:hidden">
         <div className="mx-auto flex w-full max-w-6xl flex-col bg-white px-4 pb-12 pt-4 dark:bg-[#09090b] md:px-6 md:pt-6">
           <UserSearch
             size="lg"
