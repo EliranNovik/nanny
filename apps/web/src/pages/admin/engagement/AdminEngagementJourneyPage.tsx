@@ -15,7 +15,9 @@ import { BRAND_LOGO_SRC } from "@/lib/brandLogo";
 import { cn } from "@/lib/utils";
 import {
   Bold,
+  Braces,
   Check,
+  ChevronDown,
   Heading1,
   Heading2,
   ImagePlus,
@@ -29,6 +31,7 @@ import {
   Video,
   X,
 } from "lucide-react";
+import { EMAIL_TEMPLATE_PARAMS } from "@/pages/admin/engagement/EmailBodyEditor";
 import { TemplateTestSend } from "@/pages/admin/engagement/TemplateTestSend";
 import {
   EMAIL_EDITOR_MEDIA_CSS,
@@ -269,6 +272,11 @@ function EmailBodyPreview({ text, maxChars = 900 }: { text: string; maxChars?: n
     const para = paragraphs[paraIdx];
     const key = `p-${paraIdx}`;
 
+    if (para === "[[spacer]]") {
+      rendered.push(<div key={key} className="h-3" aria-hidden />);
+      continue;
+    }
+
     const mdOnly = para.match(/^!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)$/);
     if (mdOnly) {
       rendered.push(
@@ -393,6 +401,7 @@ function EmailPreviewCard({
   );
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [showParamsMenu, setShowParamsMenu] = useState(false);
   const [imageUrlDraft, setImageUrlDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -836,6 +845,70 @@ function EmailPreviewCard({
                     <Video className="h-3.5 w-3.5" />
                     <span className="hidden sm:inline">Video</span>
                   </button>
+                  <span className="mx-1 hidden h-5 w-px bg-zinc-300 sm:block dark:bg-zinc-600" />
+                  <div className="relative">
+                    <button
+                      type="button"
+                      title="Insert user parameter"
+                      aria-label="Insert user parameter"
+                      aria-expanded={showParamsMenu}
+                      disabled={uploading || saving}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => setShowParamsMenu((prev) => !prev)}
+                      className={cn(
+                        "inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold transition",
+                        showParamsMenu
+                          ? "bg-orange-500 text-white"
+                          : "text-zinc-600 hover:bg-white hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-900",
+                      )}
+                    >
+                      <Braces className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">Params</span>
+                      <ChevronDown className="h-3 w-3 opacity-75" />
+                    </button>
+                    {showParamsMenu ? (
+                      <div
+                        role="menu"
+                        className="absolute start-0 top-full z-30 mt-1.5 w-64 rounded-xl border border-zinc-200 bg-white p-1.5 shadow-xl dark:border-zinc-700 dark:bg-zinc-900"
+                      >
+                        <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                          Insert user param
+                        </p>
+                        {EMAIL_TEMPLATE_PARAMS.map((param) => (
+                          <button
+                            key={param.token}
+                            type="button"
+                            role="menuitem"
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => {
+                              const el = bodyRef.current;
+                              if (el) {
+                                el.focus();
+                                document.execCommand("insertText", false, param.token);
+                                syncBodyFromEditor();
+                              } else {
+                                setBody((prev) => `${prev}${param.token}`);
+                              }
+                              setShowParamsMenu(false);
+                            }}
+                            className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition hover:bg-orange-50 dark:hover:bg-zinc-800"
+                          >
+                            <span className="min-w-0">
+                              <span className="block font-semibold text-zinc-900 dark:text-zinc-100">
+                                {param.label}
+                              </span>
+                              <span className="block truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+                                e.g. {param.example}
+                              </span>
+                            </span>
+                            <code className="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 text-[11px] font-semibold text-orange-600 dark:bg-zinc-800 dark:text-orange-400">
+                              {param.token}
+                            </code>
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
                 </div>
                 <style>{`
                   .tebnu-template-editor h1 { font-size: 1.5rem; font-weight: 800; line-height: 1.25; margin: 0 0 0.5rem; }

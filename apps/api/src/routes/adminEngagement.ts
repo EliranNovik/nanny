@@ -17,6 +17,10 @@ import {
   wrapEngagementEmailHtml,
 } from "../lib/engagement/email/emailLayout";
 import {
+  interpolateEmailParams,
+  loadRecipientTemplateParams,
+} from "../lib/engagement/email/templateParams";
+import {
   textToEmailHtml,
   videoMarkdown,
 } from "../lib/engagement/email/templateHtml";
@@ -946,19 +950,28 @@ adminEngagementRouter.post("/templates/:typeId/test-send", async (req, res: Resp
 
       const to = authUser.user.email;
       const unsubscribeUrl = buildRecipientUnsubscribeUrl(userId, to);
-      const html = await wrapEngagementEmailHtml(bodyHtml, {
+      const recipientParams = await loadRecipientTemplateParams(userId, to);
+      const personalizedHtml = interpolateEmailParams(bodyHtml, recipientParams, {
+        escapeHtml: true,
+      });
+      const personalizedSubject = interpolateEmailParams(subject, recipientParams);
+      const personalizedText = template.text_body
+        ? interpolateEmailParams(
+            `[TEST SEND — ${typeId}]\n\n${template.text_body}`,
+            recipientParams,
+          )
+        : undefined;
+      const html = await wrapEngagementEmailHtml(personalizedHtml, {
         includeExploreCta: typeId.startsWith("WELCOME_"),
         unsubscribeUrl,
       });
       const text = appendEngagementEmailTextFooter(
-        template.text_body
-          ? `[TEST SEND — ${typeId}]\n\n${template.text_body}`
-          : undefined,
+        personalizedText,
         unsubscribeUrl,
       );
       const result = await provider.send({
         to,
-        subject,
+        subject: personalizedSubject,
         html,
         text,
         from: settings.default_from_email,
@@ -1575,16 +1588,30 @@ adminEngagementRouter.post("/newsletters/:id/send", async (req, res: Response) =
 
       try {
         const unsubscribeUrl = buildRecipientUnsubscribeUrl(userId, to);
-        const html = await wrapEngagementEmailHtml(bodyHtml, {
+        const recipientParams = await loadRecipientTemplateParams(userId, to);
+        const personalizedHtml = interpolateEmailParams(
+          bodyHtml,
+          recipientParams,
+          { escapeHtml: true },
+        );
+        const personalizedSubject = interpolateEmailParams(
+          subject,
+          recipientParams,
+        );
+        const personalizedText = interpolateEmailParams(
+          String(newsletter.text_body),
+          recipientParams,
+        );
+        const html = await wrapEngagementEmailHtml(personalizedHtml, {
           unsubscribeUrl,
         });
         const text = appendEngagementEmailTextFooter(
-          String(newsletter.text_body),
+          personalizedText,
           unsubscribeUrl,
         );
         const result = await provider.send({
           to,
-          subject,
+          subject: personalizedSubject,
           html,
           text,
           from: settings.default_from_email,

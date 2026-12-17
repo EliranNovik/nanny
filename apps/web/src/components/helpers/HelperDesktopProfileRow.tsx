@@ -29,7 +29,6 @@ import { supabase } from "@/lib/supabase";
 import { openCommunityContact } from "@/lib/communityContact";
 import { isolatedOfferPostPath } from "@/lib/profilePostShare";
 import { publicProfileMediaPublicUrl } from "@/lib/publicProfileMedia";
-import { storageImageUrl } from "@/lib/imageTransform";
 import {
   AVAILABILITY_DAYS,
   hasAnyAvailableDay,
@@ -83,13 +82,13 @@ type ReviewRow = {
   review_text: string | null;
   created_at: string;
   reviewer:
-    | { full_name: string | null; photo_url: string | null }
-    | { full_name: string | null; photo_url: string | null }[]
-    | null;
+  | { full_name: string | null; photo_url: string | null }
+  | { full_name: string | null; photo_url: string | null }[]
+  | null;
   job:
-    | { service_type: string | null }
-    | { service_type: string | null }[]
-    | null;
+  | { service_type: string | null }
+  | { service_type: string | null }[]
+  | null;
 };
 
 function initials(name: string | null | undefined): string {
@@ -293,7 +292,6 @@ export function HelperDesktopTabRail({
   onToggleOtherSub,
   onClear,
   onShowOnMap,
-  className,
 }: {
   filters: DesktopHelperFilters;
   onChange: (next: DesktopHelperFilters) => void;
@@ -303,7 +301,6 @@ export function HelperDesktopTabRail({
   onToggleOtherSub: (id: string) => void;
   onClear: () => void;
   onShowOnMap: () => void;
-  className?: string;
 }) {
   const { t, i18n } = useTranslation();
   const [openSection, setOpenSection] = useState<
@@ -321,10 +318,7 @@ export function HelperDesktopTabRail({
   return (
     <nav
       aria-label={t("findHelpersPage.filtersLabel", { defaultValue: "Filters" })}
-      className={cn(
-        "sticky top-3 z-20 flex max-h-[calc(100dvh-5.5rem)] w-[16.5rem] shrink-0 flex-col gap-3 self-start overflow-y-auto rounded-[1.6rem] bg-zinc-100/90 p-3 shadow-sm ring-1 ring-black/[0.04] dark:bg-zinc-900/90 dark:ring-white/10",
-        className,
-      )}
+      className="sticky top-3 z-20 flex max-h-[calc(100dvh-5.5rem)] w-[16.5rem] shrink-0 flex-col gap-3 self-start overflow-y-auto rounded-[1.6rem] bg-zinc-100/90 p-3 shadow-sm ring-1 ring-black/[0.04] dark:bg-zinc-900/90 dark:ring-white/10"
     >
       <p className="px-1 text-[11px] font-bold uppercase tracking-[0.14em] text-zinc-400">
         {t("findHelpersPage.filtersLabel", { defaultValue: "Filters" })}
@@ -338,54 +332,54 @@ export function HelperDesktopTabRail({
           onClick={() => toggleSection("categories")}
         />
         {openSection === "categories" ? (
-        <div className="mt-3 px-1 pb-1">
-        <div className="flex flex-wrap gap-1.5">
-          {SERVICE_CATEGORIES.map((cat) => {
-            const on = selectedCategories.has(cat.id);
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                aria-pressed={on}
-                onClick={() => onToggleCategory(cat.id)}
-                className={cn(
-                  "rounded-full px-2.5 py-1 text-[12px] font-bold",
-                  on
-                    ? "bg-orange-500 text-white"
-                    : "bg-white text-zinc-700 dark:bg-zinc-800 dark:text-zinc-100",
-                )}
-              >
-                {t(`feed.categories.${cat.id}`, { defaultValue: cat.label })}
-              </button>
-            );
-          })}
-        </div>
-        {selectedCategories.has("other_help") ? (
-          <div className="mt-2 flex flex-wrap gap-1">
-            {OTHER_HELP_SUBCATEGORIES.map((sub) => {
-              const on = selectedOtherSubs.has(sub.id);
-              return (
-                <button
-                  key={sub.id}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => onToggleOtherSub(sub.id)}
-                  className={cn(
-                    "rounded-full px-2 py-1 text-[11px] font-semibold",
-                    on
-                      ? "bg-violet-600 text-white"
-                      : "bg-white text-zinc-600 dark:bg-zinc-800 dark:text-zinc-200",
-                  )}
-                >
-                  {t(`otherHelpSubcategories.${sub.id}`, {
-                    defaultValue: otherHelpSubcategoryLabel(sub.id) ?? sub.label,
-                  })}
-                </button>
-              );
-            })}
+          <div className="mt-3 px-1 pb-1">
+            <div className="flex flex-wrap gap-1.5">
+              {SERVICE_CATEGORIES.map((cat) => {
+                const on = selectedCategories.has(cat.id);
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => onToggleCategory(cat.id)}
+                    className={cn(
+                      "rounded-full px-2.5 py-1 text-[12px] font-bold",
+                      on
+                        ? "bg-orange-500 text-white"
+                        : "bg-white text-zinc-700 dark:bg-zinc-800 dark:text-zinc-100",
+                    )}
+                  >
+                    {t(`feed.categories.${cat.id}`, { defaultValue: cat.label })}
+                  </button>
+                );
+              })}
+            </div>
+            {selectedCategories.has("other_help") ? (
+              <div className="mt-2 flex flex-wrap gap-1">
+                {OTHER_HELP_SUBCATEGORIES.map((sub) => {
+                  const on = selectedOtherSubs.has(sub.id);
+                  return (
+                    <button
+                      key={sub.id}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => onToggleOtherSub(sub.id)}
+                      className={cn(
+                        "rounded-full px-2 py-1 text-[11px] font-semibold",
+                        on
+                          ? "bg-violet-600 text-white"
+                          : "bg-white text-zinc-600 dark:bg-zinc-800 dark:text-zinc-200",
+                      )}
+                    >
+                      {t(`otherHelpSubcategories.${sub.id}`, {
+                        defaultValue: otherHelpSubcategoryLabel(sub.id) ?? sub.label,
+                      })}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
           </div>
-        ) : null}
-        </div>
         ) : null}
       </section>
 
@@ -397,77 +391,77 @@ export function HelperDesktopTabRail({
           onClick={() => toggleSection("availability")}
         />
         {openSection === "availability" ? (
-        <div className="mt-3">
-        <div className="grid grid-cols-7 gap-1 px-1">
-          {AVAILABILITY_DAYS.map((day, index) => {
-            const on = filters.days.includes(day);
-            return (
-              <button
-                key={day}
-                type="button"
-                aria-pressed={on}
-                aria-label={day}
-                onClick={() =>
-                  onChange({
-                    ...filters,
-                    days: on ? filters.days.filter((item) => item !== day) : [...filters.days, day],
-                  })
-                }
-                className={cn(
-                  "flex h-8 items-center justify-center rounded-full text-[11px] font-bold",
-                  on
-                    ? "bg-orange-500 text-white"
-                    : "bg-white text-zinc-600 dark:bg-zinc-800 dark:text-zinc-200",
-                )}
-              >
-                {dayLabel(index)}
-              </button>
-            );
-          })}
-        </div>
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          <label className="block text-[11px] font-bold text-zinc-500">
-            {t("findHelpersPage.timeFrom", { defaultValue: "From" })}
-            <select
-              value={filters.timeFrom ?? ""}
-              onChange={(event) =>
-                onChange({
-                  ...filters,
-                  timeFrom: event.target.value === "" ? null : Number(event.target.value),
-                })
-              }
-              className="mt-1 h-9 w-full rounded-xl bg-white px-2 text-[13px] font-bold text-zinc-900 dark:bg-zinc-800 dark:text-white"
-            >
-              <option value="">{t("findHelpersPage.anyTime", { defaultValue: "Any" })}</option>
-              {TIME_HOURS.map((hour) => (
-                <option key={hour} value={hour}>
-                  {hourLabel(hour)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block text-[11px] font-bold text-zinc-500">
-            {t("findHelpersPage.timeTo", { defaultValue: "To" })}
-            <select
-              value={filters.timeTo ?? ""}
-              onChange={(event) =>
-                onChange({
-                  ...filters,
-                  timeTo: event.target.value === "" ? null : Number(event.target.value),
-                })
-              }
-              className="mt-1 h-9 w-full rounded-xl bg-white px-2 text-[13px] font-bold text-zinc-900 dark:bg-zinc-800 dark:text-white"
-            >
-              <option value="">{t("findHelpersPage.anyTime", { defaultValue: "Any" })}</option>
-              {TIME_HOURS.map((hour) => (
-                <option key={hour} value={hour}>
-                  {hourLabel(hour)}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        </div>
+          <div className="mt-3">
+            <div className="grid grid-cols-7 gap-1 px-1">
+              {AVAILABILITY_DAYS.map((day, index) => {
+                const on = filters.days.includes(day);
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    aria-pressed={on}
+                    aria-label={day}
+                    onClick={() =>
+                      onChange({
+                        ...filters,
+                        days: on ? filters.days.filter((item) => item !== day) : [...filters.days, day],
+                      })
+                    }
+                    className={cn(
+                      "flex h-8 items-center justify-center rounded-full text-[11px] font-bold",
+                      on
+                        ? "bg-orange-500 text-white"
+                        : "bg-white text-zinc-600 dark:bg-zinc-800 dark:text-zinc-200",
+                    )}
+                  >
+                    {dayLabel(index)}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <label className="block text-[11px] font-bold text-zinc-500">
+                {t("findHelpersPage.timeFrom", { defaultValue: "From" })}
+                <select
+                  value={filters.timeFrom ?? ""}
+                  onChange={(event) =>
+                    onChange({
+                      ...filters,
+                      timeFrom: event.target.value === "" ? null : Number(event.target.value),
+                    })
+                  }
+                  className="mt-1 h-9 w-full rounded-xl bg-white px-2 text-[13px] font-bold text-zinc-900 dark:bg-zinc-800 dark:text-white"
+                >
+                  <option value="">{t("findHelpersPage.anyTime", { defaultValue: "Any" })}</option>
+                  {TIME_HOURS.map((hour) => (
+                    <option key={hour} value={hour}>
+                      {hourLabel(hour)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block text-[11px] font-bold text-zinc-500">
+                {t("findHelpersPage.timeTo", { defaultValue: "To" })}
+                <select
+                  value={filters.timeTo ?? ""}
+                  onChange={(event) =>
+                    onChange({
+                      ...filters,
+                      timeTo: event.target.value === "" ? null : Number(event.target.value),
+                    })
+                  }
+                  className="mt-1 h-9 w-full rounded-xl bg-white px-2 text-[13px] font-bold text-zinc-900 dark:bg-zinc-800 dark:text-white"
+                >
+                  <option value="">{t("findHelpersPage.anyTime", { defaultValue: "Any" })}</option>
+                  {TIME_HOURS.map((hour) => (
+                    <option key={hour} value={hour}>
+                      {hourLabel(hour)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          </div>
         ) : null}
       </section>
 
@@ -479,31 +473,31 @@ export function HelperDesktopTabRail({
           onClick={() => toggleSection("reviews")}
         />
         {openSection === "reviews" ? (
-        <div className="mt-3 px-1 pb-1">
-          <FilterRangeBar
-            min={0}
-            max={5}
-            step={0.5}
-            low={filters.ratingMin}
-            high={filters.ratingMax}
-            lowLabel={filters.ratingMin.toFixed(1)}
-            highLabel={filters.ratingMax.toFixed(1)}
-            onLow={(next) =>
-              onChange({
-                ...filters,
-                ratingMin: next,
-                ratingMax: Math.max(filters.ratingMax, next),
-              })
-            }
-            onHigh={(next) =>
-              onChange({
-                ...filters,
-                ratingMax: next,
-                ratingMin: Math.min(filters.ratingMin, next),
-              })
-            }
-          />
-        </div>
+          <div className="mt-3 px-1 pb-1">
+            <FilterRangeBar
+              min={0}
+              max={5}
+              step={0.5}
+              low={filters.ratingMin}
+              high={filters.ratingMax}
+              lowLabel={filters.ratingMin.toFixed(1)}
+              highLabel={filters.ratingMax.toFixed(1)}
+              onLow={(next) =>
+                onChange({
+                  ...filters,
+                  ratingMin: next,
+                  ratingMax: Math.max(filters.ratingMax, next),
+                })
+              }
+              onHigh={(next) =>
+                onChange({
+                  ...filters,
+                  ratingMax: next,
+                  ratingMin: Math.min(filters.ratingMin, next),
+                })
+              }
+            />
+          </div>
         ) : null}
       </section>
 
@@ -854,8 +848,8 @@ export function HelperDesktopProfileRow({
                 ? subLabel
                   ? t(`otherHelpSubcategories.${serviceType}`, { defaultValue: subLabel })
                   : t(`feed.categories.${serviceType}`, {
-                      defaultValue: serviceCategoryLabel(serviceType),
-                    })
+                    defaultValue: serviceCategoryLabel(serviceType),
+                  })
                 : null,
             };
           }),
@@ -946,42 +940,31 @@ export function HelperDesktopProfileRow({
               className="absolute top-1/2 -translate-y-1/2"
               style={{ right: "calc(100% + 0.75rem)" }}
             >
-            <StarRating
-              rating={h.average_rating}
-              totalRatings={h.total_ratings ?? 0}
-              size="sm"
-              className="flex-col gap-0.5 rounded-2xl bg-gradient-to-b from-amber-50 to-yellow-100 px-2 py-1.5 shadow-sm ring-1 ring-amber-200/90 dark:from-amber-500/15 dark:to-yellow-500/10 dark:ring-amber-400/25"
-              starClassName="h-3.5 w-3.5 text-amber-400"
-              emptyStarClassName="h-3.5 w-3.5 text-amber-200 dark:text-amber-500/30"
-              numberClassName="text-sm font-black tabular-nums text-amber-950 dark:text-amber-100"
-              countClassName="text-[11px] font-bold text-amber-700/80 dark:text-amber-200/80"
-            />
+              <StarRating
+                rating={h.average_rating}
+                totalRatings={h.total_ratings ?? 0}
+                size="sm"
+                className="flex-col gap-0.5 rounded-2xl bg-gradient-to-b from-amber-50 to-yellow-100 px-2 py-1.5 shadow-sm ring-1 ring-amber-200/90 dark:from-amber-500/15 dark:to-yellow-500/10 dark:ring-amber-400/25"
+                starClassName="h-3.5 w-3.5 text-amber-400"
+                emptyStarClassName="h-3.5 w-3.5 text-amber-200 dark:text-amber-500/30"
+                numberClassName="text-sm font-black tabular-nums text-amber-950 dark:text-amber-100"
+                countClassName="text-[11px] font-bold text-amber-700/80 dark:text-amber-200/80"
+              />
             </div>
           ) : null}
-        <button
-          type="button"
-          onClick={() => onOpenProfile(h.id)}
-          className="h-[5.25rem] w-[5.25rem] shrink-0 overflow-hidden rounded-full bg-orange-100 ring-2 ring-orange-200 ring-offset-2 ring-offset-white dark:bg-zinc-800 dark:ring-orange-500/40 dark:ring-offset-zinc-900"
-        >
-          {h.photo_url?.trim() ? (
-            <img
-              src={storageImageUrl(h.photo_url, {
-                width: 192,
-                height: 192,
-                quality: 70,
-                resize: "cover",
-              })}
-              alt=""
-              loading="eager"
-              decoding="async"
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            <span className="flex h-full w-full items-center justify-center text-xl font-black text-orange-700">
-              {initials(h.full_name)}
-            </span>
-          )}
-        </button>
+          <button
+            type="button"
+            onClick={() => onOpenProfile(h.id)}
+            className="h-[5.25rem] w-[5.25rem] shrink-0 overflow-hidden rounded-full bg-orange-100 ring-2 ring-orange-200 ring-offset-2 ring-offset-white dark:bg-zinc-800 dark:ring-orange-500/40 dark:ring-offset-zinc-900"
+          >
+            {h.photo_url?.trim() ? (
+              <img src={h.photo_url} alt="" className="h-full w-full object-cover" />
+            ) : (
+              <span className="flex h-full w-full items-center justify-center text-xl font-black text-orange-700">
+                {initials(h.full_name)}
+              </span>
+            )}
+          </button>
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
           <button
@@ -1138,7 +1121,7 @@ export function HelperDesktopProfileRow({
           className={cn(
             "px-6 py-5",
             (media.length === 0 || offerPreviews.length > 0) &&
-              "border-t border-zinc-100 dark:border-zinc-800",
+            "border-t border-zinc-100 dark:border-zinc-800",
           )}
         >
           {reviewsLoading || !reviews ? (
@@ -1158,7 +1141,7 @@ export function HelperDesktopProfileRow({
             (media.length === 0 ||
               offerPreviews.length > 0 ||
               (hasReviews && (reviewsLoading || !reviews || reviews.length > 0))) &&
-              "border-t border-zinc-100 dark:border-zinc-800",
+            "border-t border-zinc-100 dark:border-zinc-800",
           )}
         >
           <button

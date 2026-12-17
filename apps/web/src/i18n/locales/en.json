@@ -50,7 +50,6 @@
     "postFeed": "Post Feed",
     "newsletter": "Stories",
     "signIn": "Sign in",
-    "signInPrompt": "Sign in to post requests, message helpers, and save favorites.",
     "register": "Register",
     "legalHub": "Legal Hub"
   },
@@ -620,10 +619,22 @@
     "postPreview": "Post Preview",
     "shareTrigger": "Share something with your followers…",
     "postTypes": {
-      "request_help": { "title": "Request Help", "desc": "I need help with something" },
-      "offer_service": { "title": "Offer Service", "desc": "I want to offer my services" },
-      "community": { "title": "Community Post", "desc": "Share something with the community" },
-      "event": { "title": "Event", "desc": "Create or share an event" }
+      "request_help": {
+        "title": "Request Help",
+        "desc": "I need help with something"
+      },
+      "offer_service": {
+        "title": "Offer Service",
+        "desc": "I want to offer my services"
+      },
+      "community": {
+        "title": "Community Post",
+        "desc": "Share something with the community"
+      },
+      "event": {
+        "title": "Event",
+        "desc": "Create or share an event"
+      }
     },
     "captionPlaceholder": {
       "request_help": "Describe what you need help with...",
@@ -631,7 +642,9 @@
       "event": "Describe your event details...",
       "community": "Describe what you want to talk about..."
     },
-    "requestHelp": { "categoryLabel": "What do you need help with?" },
+    "requestHelp": {
+      "categoryLabel": "What do you need help with?"
+    },
     "offerService": {
       "categoryLabel": "What service are you offering?",
       "chooseCategory": "Choose a category",
@@ -739,30 +752,6 @@
       "noResultsHint": "Try another spelling, or pick a shortcut",
       "idleTitle": "Try searching for…",
       "idleHint": "Offers, events, posts, and people",
-      "popularTitle": "Try searching",
-      "chipCleaner": "Cleaner",
-      "chipBabysitter": "Babysitter",
-      "chipNails": "Nails",
-      "chipHandyman": "Handyman",
-      "chipCooking": "Cooking",
-      "chipNearMe": "Near me",
-      "kindOffer": "Offer",
-      "kindEvent": "Event",
-      "kindPost": "Post",
-      "yourKind": "Your {{kind}}",
-      "under1Km": "under 1 km",
-      "kmAway": "{{km}} km",
-      "closestHelpers": "Closest {{title}} helpers",
-      "allowLocationPrompt": "Allow location to see the closest helpers near you",
-      "allowLocationBtn": "Allow",
-      "locationDenied": "Location access denied — enable it in browser settings",
-      "kindCommunity": "Community",
-      "guestEventsTitle": "Community Events",
-      "guestEventsSubtitle": "Local meetups, workshops & neighborhood gatherings",
-      "guestCommunityTitle": "Community Posts",
-      "guestCommunitySubtitle": "Questions, recommendations & updates from neighbors",
-      "browseCategoryTitle": "Browse all {{title}}",
-      "browseCategoryHint": "Explore offers & helpers in {{title}}",
       "findHelpers": "Find helpers",
       "findHelpersHint": "People nearby who can help",
       "postRequest": "Post a request",
@@ -1299,7 +1288,6 @@
     "heroTitleAfter": "Many helpers.",
     "heroDescription": "Find help nearby — or offer your skills.",
     "creamHero": {
-      "eyebrow": "Verified local helpers · Fast replies nearby",
       "title": "Help is closer than you think.",
       "subtitle": "Ask once. Nearby helpers respond.",
       "findHelp": "Find help",
@@ -1517,7 +1505,12 @@
         "phrase": "See How We Make Life Simpler",
         "blurb": "Post a request, get matched, and chat with local helpers nearby.",
         "details": "Watch how easy it is to connect with helpers in your neighborhood. Identity verification is optional and clearly marked.",
-        "bullets": ["Instant Matching", "Secure Direct Chat", "Optional ID Badge", "Easy Management"],
+        "bullets": [
+          "Instant Matching",
+          "Secure Direct Chat",
+          "Optional ID Badge",
+          "Easy Management"
+        ],
         "cta": "Get Started Now"
       },
       "childcare": {
@@ -1525,7 +1518,12 @@
         "phrase": "Trusted Care for Your Little Ones",
         "blurb": "Nannies and babysitters for everyday care or a last-minute sitter.",
         "details": "Meet nannies and babysitters who may fit your family. Check identity badges, qualifications and references yourself.",
-        "bullets": ["Optional ID Badge", "Check Qualifications", "Flexible Scheduling", "Real-time Availability"],
+        "bullets": [
+          "Optional ID Badge",
+          "Check Qualifications",
+          "Flexible Scheduling",
+          "Real-time Availability"
+        ],
         "cta": "Hire a Nanny"
       },
       "cleaning": {
@@ -1533,7 +1531,11 @@
         "phrase": "A pristine retreat, every single time.",
         "blurb": "Housekeepers for a deep clean or regular upkeep at home.",
         "details": "Our cleaning professionals are dedicated to making your home shine. From deep cleans to regular upkeep, we handle the dust so you can handle the rest.",
-        "bullets": ["Local housekeepers", "Environmentally friendly options", "Same-day availability available"],
+        "bullets": [
+          "Local housekeepers",
+          "Environmentally friendly options",
+          "Same-day availability available"
+        ],
         "cta": "Find a Housekeeper"
       },
       "cooking": {
@@ -1541,7 +1543,12 @@
         "phrase": "Gourmet Meals at Your Table",
         "blurb": "Home cooks and chefs for weeknight meals or dinner parties.",
         "details": "Find talented home cooks and chefs for daily meal prep or special dinner parties. Customizable to your tastes.",
-        "bullets": ["Dietary Specialists", "Grocery Shopping Included", "Kitchen Cleanup", "Fresh Ingredients"],
+        "bullets": [
+          "Dietary Specialists",
+          "Grocery Shopping Included",
+          "Kitchen Cleanup",
+          "Fresh Ingredients"
+        ],
         "cta": "Hire a Chef"
       },
       "pickup": {
@@ -1549,7 +1556,12 @@
         "phrase": "Your Errands, Handled",
         "blurb": "Pickups and drop-offs for groceries, packages, and everyday errands.",
         "details": "From groceries to dry cleaning, our reliable couriers pick up and deliver essentials right to your door.",
-        "bullets": ["Fast Point-to-Point", "Real-time Tracking", "Careful Handling", "Available 24/7"],
+        "bullets": [
+          "Fast Point-to-Point",
+          "Real-time Tracking",
+          "Careful Handling",
+          "Available 24/7"
+        ],
         "cta": "Hire a Courier"
       },
       "handyman": {
@@ -1557,7 +1569,12 @@
         "phrase": "Expert Home Maintenance",
         "blurb": "Assembly, organizing, and small fixes around the house.",
         "details": "Need help organizing, assembling, or fixing? Our versatile helpers tackle any home task with precision.",
-        "bullets": ["Versatile Skillsets", "On-Demand Tasks", "Creative Problem Solvers", "Project-Based Rates"],
+        "bullets": [
+          "Versatile Skillsets",
+          "On-Demand Tasks",
+          "Creative Problem Solvers",
+          "Project-Based Rates"
+        ],
         "cta": "Find a Helper"
       }
     },
@@ -1620,11 +1637,9 @@
     "needHelpBadge": "Need help",
     "createRequestBannerTitle": "Create a request post",
     "createRequestBannerBody": "Ask once and let verified helpers near you reach out.",
-    "createRequestBannerCta": "Post a request",
     "forHelpersBadge": "For helpers",
     "createOfferBannerTitle": "Create an offer post",
     "createOfferBannerBody": "Share what you do and connect with clients nearby.",
-    "createOfferBannerCta": "Create an offer",
     "needHelpContact": "Need help? Contact us",
     "otherSubcategoriesTitle": "Other help",
     "filtersLabel": "Filters",
@@ -1671,10 +1686,22 @@
       "built": "Built for real life"
     },
     "highlights": {
-      "post": { "title": "Post what you need", "description": "Create a clear request in moments. Add the place, timing and details once, then let nearby people respond." },
-      "find": { "title": "Find help nearby", "description": "Browse real profiles, useful categories and local availability without searching across endless websites and groups." },
-      "connect": { "title": "Connect quickly", "description": "Compare responses, open a profile and chat directly. Everything needed to make a decision stays in one simple flow." },
-      "community": { "title": "Become part of the community", "description": "Share offers, discover local events and meet people who help one another—not only once, but whenever the community needs it." }
+      "post": {
+        "title": "Post what you need",
+        "description": "Create a clear request in moments. Add the place, timing and details once, then let nearby people respond."
+      },
+      "find": {
+        "title": "Find help nearby",
+        "description": "Browse real profiles, useful categories and local availability without searching across endless websites and groups."
+      },
+      "connect": {
+        "title": "Connect quickly",
+        "description": "Compare responses, open a profile and chat directly. Everything needed to make a decision stays in one simple flow."
+      },
+      "community": {
+        "title": "Become part of the community",
+        "description": "Share offers, discover local events and meet people who help one another—not only once, but whenever the community needs it."
+      }
     },
     "trust": {
       "title": "Trust that grows through real interaction",

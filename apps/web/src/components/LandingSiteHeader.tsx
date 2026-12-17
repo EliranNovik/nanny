@@ -979,8 +979,8 @@ export function LandingSiteHeader({
                       type="button"
                       onClick={() => navigate("/login")}
                       className={cn(
-                        "inline-flex h-9 items-center gap-2 rounded-full text-sm transition-colors md:h-10",
-                        !heroOverlay && "md:hidden",
+                        "hidden h-9 items-center gap-2 rounded-full text-sm transition-colors md:h-10",
+                        heroOverlay && "md:inline-flex",
                         heroOverlay && hideRegisterCta
                           ? "border border-orange-500/80 bg-transparent px-3.5 font-semibold text-orange-600 hover:bg-orange-500/10 dark:border-orange-400/70 dark:text-orange-400 dark:hover:bg-orange-400/10 md:px-4"
                           : heroOverlayLightSurface
@@ -994,16 +994,17 @@ export function LandingSiteHeader({
                       <span>{t("siteNav.signIn")}</span>
                     </button>
                   )}
-                  {hideRegisterCta ? null : (
                   <button
                     type="button"
                     onClick={() => navigate("/onboarding")}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-orange-500 bg-transparent px-3.5 text-sm font-bold text-orange-600 transition-colors hover:border-orange-600 hover:bg-orange-600 hover:text-white dark:border-orange-400 dark:text-orange-400 dark:hover:border-orange-500 dark:hover:bg-orange-500 dark:hover:text-white md:h-10 md:px-4"
+                    className={cn(
+                      "inline-flex h-9 items-center gap-1.5 rounded-full border border-orange-500 bg-transparent px-3.5 text-sm font-bold text-orange-600 transition-colors hover:border-orange-600 hover:bg-orange-600 hover:text-white dark:border-orange-400 dark:text-orange-400 dark:hover:border-orange-500 dark:hover:bg-orange-500 dark:hover:text-white md:h-10 md:px-4",
+                      hideRegisterCta && "md:hidden",
+                    )}
                   >
                     <User className="h-4 w-4 shrink-0" strokeWidth={2.2} aria-hidden />
                     <span>{t("siteNav.register")}</span>
                   </button>
-                  )}
                 </div>
               ) : null}
               <div className={cn("flex items-center gap-1.5 md:gap-2", (heroOverlay || isFeedChrome) && "hidden")}>
@@ -1012,7 +1013,7 @@ export function LandingSiteHeader({
                   variant="ghost"
                   onClick={() => navigate("/login")}
                   className={cn(
-                    "rounded-full px-3 text-sm font-bold md:hidden",
+                    "hidden rounded-full px-3 text-sm font-bold",
                     overlayOnHero && "max-md:hidden",
                     heroOverlay
                       ? cn(

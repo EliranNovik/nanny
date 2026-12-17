@@ -84,15 +84,29 @@ export function AboutUsContent() {
           </div>
 
           <div className="relative mx-auto w-full max-w-sm lg:mx-0 lg:max-w-none">
-            <figure className="group relative mx-auto w-fit">
-              <div className="flex h-[430px] w-[230px] items-end justify-center sm:h-[520px] sm:w-[280px]">
-                <img
-                  src="/images/how-it-works/phone-find-help.webp"
-                  alt={t("about.heroImageAlt")}
-                  className="h-full w-full object-contain object-center drop-shadow-[0_24px_35px_rgba(15,23,42,0.24)] transition-transform duration-500 group-hover:-translate-y-1"
-                  loading="eager"
-                  decoding="async"
-                />
+            <figure className="group relative mx-auto w-[215px] sm:w-[245px]">
+              <div
+                className="pointer-events-none absolute -bottom-2 left-1/2 h-8 w-[78%] -translate-x-1/2 rounded-[50%] bg-zinc-900/20 blur-xl"
+                aria-hidden
+              />
+              <div className="relative rounded-[2rem] bg-[linear-gradient(145deg,#f4f4f5_0%,#71717a_22%,#27272a_48%,#52525b_72%,#d4d4d8_100%)] p-[1.5px] shadow-[0_24px_45px_-20px_rgba(24,24,27,0.55),inset_0_0_0_1px_rgba(255,255,255,0.4)] transition-transform duration-500 group-hover:-translate-y-1">
+                <div className="overflow-hidden rounded-[1.9rem] bg-[#0b0b0d] p-[2px]">
+                  <div className="relative overflow-hidden rounded-[1.8rem] bg-white">
+                    <img
+                      src="/images/landing-app-home.webp?v=2"
+                      alt={t("about.heroImageAlt")}
+                      width={1170}
+                      height={2532}
+                      className="block h-auto w-full"
+                      loading="eager"
+                      decoding="async"
+                    />
+                    <span
+                      className="pointer-events-none absolute inset-0 rounded-[1.85rem] bg-[linear-gradient(118deg,rgba(255,255,255,0.16)_0%,transparent_24%,transparent_72%,rgba(255,255,255,0.05)_100%)]"
+                      aria-hidden
+                    />
+                  </div>
+                </div>
               </div>
             </figure>
           </div>

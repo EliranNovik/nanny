@@ -106,7 +106,7 @@ export function ContactUsButton({
         className={cn(
           "flex items-center justify-center transition-all active:scale-95",
           isBadge
-            ? "gap-2 whitespace-nowrap rounded-full bg-zinc-100 px-3.5 py-2 text-xs font-bold text-zinc-800 ring-1 ring-zinc-950/[0.06] hover:bg-white hover:shadow-sm dark:bg-zinc-900 dark:text-zinc-100 dark:ring-white/10 dark:hover:bg-zinc-800"
+            ? "gap-2 rounded-full bg-zinc-100 px-3.5 py-2 text-xs font-bold text-zinc-800 ring-1 ring-zinc-950/[0.06] hover:bg-white hover:shadow-sm dark:bg-zinc-900 dark:text-zinc-100 dark:ring-white/10 dark:hover:bg-zinc-800"
             : isDock
               ? cn(
                   "relative h-12 w-12 rounded-full bg-gradient-to-br from-orange-500 via-orange-600 to-red-600 text-white shadow-[0_8px_20px_rgba(234,88,12,0.35)] ring-2 ring-white/80 hover:scale-105 hover:shadow-[0_10px_24px_rgba(234,88,12,0.5)] dark:ring-white/15",

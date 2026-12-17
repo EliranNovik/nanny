@@ -9,6 +9,10 @@ import {
   buildRecipientUnsubscribeUrl,
   wrapEngagementEmailHtml,
 } from "./email/emailLayout";
+import {
+  interpolateEmailParams,
+  loadRecipientTemplateParams,
+} from "./email/templateParams";
 import { getCommunicationSettings } from "./settings";
 import type { CommunicationCandidate } from "./types";
 
@@ -196,15 +200,23 @@ export async function forceSendCommunicationJob(jobId: string): Promise<{
   const settings = await getCommunicationSettings();
   const provider = getEmailProvider();
   const unsubscribeUrl = buildRecipientUnsubscribeUrl(job.user_id, to);
-  const html = await wrapEngagementEmailHtml(template.html, {
+  const recipientParams = await loadRecipientTemplateParams(job.user_id, to);
+  const renderedHtml = interpolateEmailParams(template.html, recipientParams, {
+    escapeHtml: true,
+  });
+  const renderedSubject = interpolateEmailParams(template.subject, recipientParams);
+  const renderedText = template.text
+    ? interpolateEmailParams(template.text, recipientParams)
+    : undefined;
+  const html = await wrapEngagementEmailHtml(renderedHtml, {
     includeExploreCta: job.communication_type_id.startsWith("WELCOME_"),
     unsubscribeUrl,
   });
   const result = await provider.send({
     to,
-    subject: template.subject,
+    subject: renderedSubject,
     html,
-    text: appendEngagementEmailTextFooter(template.text, unsubscribeUrl),
+    text: appendEngagementEmailTextFooter(renderedText, unsubscribeUrl),
     from: settings.default_from_email,
     replyTo: settings.default_reply_to ?? undefined,
     idempotencyKey: `admin-force:${job.id}:${Date.now()}`,
@@ -394,15 +406,23 @@ export async function processClaimedJob(job: {
   const settings = await getCommunicationSettings();
   const provider = getEmailProvider();
   const unsubscribeUrl = buildRecipientUnsubscribeUrl(job.user_id, to);
-  const html = await wrapEngagementEmailHtml(template.html, {
+  const recipientParams = await loadRecipientTemplateParams(job.user_id, to);
+  const renderedHtml = interpolateEmailParams(template.html, recipientParams, {
+    escapeHtml: true,
+  });
+  const renderedSubject = interpolateEmailParams(template.subject, recipientParams);
+  const renderedText = template.text
+    ? interpolateEmailParams(template.text, recipientParams)
+    : undefined;
+  const html = await wrapEngagementEmailHtml(renderedHtml, {
     includeExploreCta: job.communication_type_id.startsWith("WELCOME_"),
     unsubscribeUrl,
   });
   const result = await provider.send({
     to,
-    subject: template.subject,
+    subject: renderedSubject,
     html,
-    text: appendEngagementEmailTextFooter(template.text, unsubscribeUrl),
+    text: appendEngagementEmailTextFooter(renderedText, unsubscribeUrl),
     from: settings.default_from_email,
     replyTo: settings.default_reply_to ?? undefined,
     idempotencyKey: job.dedupe_key || job.id,

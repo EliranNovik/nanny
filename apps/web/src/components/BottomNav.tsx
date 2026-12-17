@@ -1842,13 +1842,6 @@ export function BottomNav() {
             <span className="me-1 inline-flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => navigate("/login")}
-                className="inline-flex h-9 items-center rounded-full border border-zinc-200 bg-zinc-50 px-3 text-sm font-semibold text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
-              >
-                {t("siteNav.signIn")}
-              </button>
-              <button
-                type="button"
                 onClick={() => setGuestSignupOpen(true)}
                 className="inline-flex h-9 items-center rounded-full bg-orange-600 px-3 text-sm font-semibold text-white"
               >

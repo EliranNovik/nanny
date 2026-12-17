@@ -748,7 +748,7 @@ export default function LandingPage() {
         <div className="w-full bg-[#FAF6EF] dark:bg-[#09090b]">
         <section
           ref={heroRef}
-          className="relative mx-auto w-full max-w-[82rem] md:grid md:grid-cols-[minmax(0,1fr)_minmax(18rem,min(22rem,32vw))] md:items-start lg:grid-cols-[minmax(0,1fr)_minmax(20rem,min(24rem,30vw))]"
+          className="relative mx-auto w-full max-w-[76rem] md:grid md:grid-cols-[minmax(0,1fr)_minmax(18rem,min(22rem,32vw))] md:items-start lg:grid-cols-[minmax(0,1fr)_minmax(20rem,min(24rem,30vw))]"
         >
           <LandingCreamHero
             onFindHelp={handleHiringHelper}
@@ -955,461 +955,461 @@ export default function LandingPage() {
 
         {/* Interactive Job Category Showcase — centered 3-up carousel */}
         {false && (
-        <section className="w-full scroll-reveal py-20 opacity-0 transition-all delay-300 duration-1000 translate-y-10 md:py-28">
-          <div className="mb-10 space-y-4 px-5 text-center sm:px-8 lg:px-12 xl:px-16">
-            <h2 className="text-4xl font-black leading-tight tracking-[-0.035em] text-zinc-950 md:text-6xl">
-              {t("landing.experienceTitleBefore")}
-              <span className="text-primary italic">{t("landing.experienceTitleBrand")}</span>
-              {t("landing.experienceTitleAfter")}
-            </h2>
-            <p className="mx-auto max-w-2xl text-lg font-medium text-slate-500 dark:text-zinc-400">
-              {t("landing.experienceSubtitle")}
-            </p>
-          </div>
+          <section className="w-full scroll-reveal py-20 opacity-0 transition-all delay-300 duration-1000 translate-y-10 md:py-28">
+            <div className="mb-10 space-y-4 px-5 text-center sm:px-8 lg:px-12 xl:px-16">
+              <h2 className="text-4xl font-black leading-tight tracking-[-0.035em] text-zinc-950 md:text-6xl">
+                {t("landing.experienceTitleBefore")}
+                <span className="text-primary italic">{t("landing.experienceTitleBrand")}</span>
+                {t("landing.experienceTitleAfter")}
+              </h2>
+              <p className="mx-auto max-w-2xl text-lg font-medium text-slate-500 dark:text-zinc-400">
+                {t("landing.experienceSubtitle")}
+              </p>
+            </div>
 
-          <div className="relative flex w-full flex-col items-center">
-            <div className="relative w-full">
-              <div className="relative mx-auto w-full max-w-[90rem] px-4 sm:px-8">
-                <div
-                  className="flex cursor-grab items-center justify-center gap-3 select-none touch-pan-y active:cursor-grabbing sm:gap-4 md:gap-5 lg:gap-6"
-                  onPointerDown={onShowcasePointerDown}
-                  onPointerMove={onShowcasePointerMove}
-                  onPointerUp={onShowcasePointerUp}
-                  onPointerCancel={onShowcasePointerUp}
-                  onWheel={onShowcaseWheel}
-                >
-                  {(() => {
-                    const count = showcaseCategories.length;
-                    const slots = [
-                      {
-                        idx: (activeCategoryIndex - 1 + count) % count,
-                        role: "left" as const,
-                      },
-                      { idx: activeCategoryIndex, role: "center" as const },
-                      {
-                        idx: (activeCategoryIndex + 1) % count,
-                        role: "right" as const,
-                      },
-                    ];
-                    return slots.map(({ idx, role }) => {
-                      const cat = showcaseCategories[idx];
-                      const isCenter = role === "center";
-                      const copy = experienceCopy(cat.id);
-                      return (
-                        <div
-                          key={`${role}-${cat.id}`}
-                          role={isCenter ? undefined : "button"}
-                          tabIndex={isCenter ? undefined : 0}
-                          onClick={
-                            isCenter
-                              ? undefined
-                              : () => {
+            <div className="relative flex w-full flex-col items-center">
+              <div className="relative w-full">
+                <div className="relative mx-auto w-full max-w-[90rem] px-4 sm:px-8">
+                  <div
+                    className="flex cursor-grab items-center justify-center gap-3 select-none touch-pan-y active:cursor-grabbing sm:gap-4 md:gap-5 lg:gap-6"
+                    onPointerDown={onShowcasePointerDown}
+                    onPointerMove={onShowcasePointerMove}
+                    onPointerUp={onShowcasePointerUp}
+                    onPointerCancel={onShowcasePointerUp}
+                    onWheel={onShowcaseWheel}
+                  >
+                    {(() => {
+                      const count = showcaseCategories.length;
+                      const slots = [
+                        {
+                          idx: (activeCategoryIndex - 1 + count) % count,
+                          role: "left" as const,
+                        },
+                        { idx: activeCategoryIndex, role: "center" as const },
+                        {
+                          idx: (activeCategoryIndex + 1) % count,
+                          role: "right" as const,
+                        },
+                      ];
+                      return slots.map(({ idx, role }) => {
+                        const cat = showcaseCategories[idx];
+                        const isCenter = role === "center";
+                        const copy = experienceCopy(cat.id);
+                        return (
+                          <div
+                            key={`${role}-${cat.id}`}
+                            role={isCenter ? undefined : "button"}
+                            tabIndex={isCenter ? undefined : 0}
+                            onClick={
+                              isCenter
+                                ? undefined
+                                : () => {
                                   if (showcaseSwipeRef.current.dragged) return;
                                   setActiveCategoryIndex(idx);
                                 }
-                          }
-                          onKeyDown={
-                            isCenter
-                              ? undefined
-                              : (event) => {
+                            }
+                            onKeyDown={
+                              isCenter
+                                ? undefined
+                                : (event) => {
                                   if (event.key === "Enter" || event.key === " ") {
                                     event.preventDefault();
                                     setActiveCategoryIndex(idx);
                                   }
                                 }
-                          }
-                          className={cn(
-                            "group relative overflow-hidden rounded-[1.5rem] border border-black/[0.06] bg-slate-100 text-left shadow-[0_22px_55px_-30px_rgba(24,24,27,0.42)] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]",
-                            isCenter
-                              ? "z-20 w-[min(72vw,28rem)] sm:w-[30rem] md:w-[32rem] lg:w-[34rem]"
-                              : "z-10 w-[min(28vw,15rem)] cursor-pointer sm:w-[16.5rem] md:w-[18rem] lg:w-[20rem]",
-                          )}
-                        >
-                          <div className="relative aspect-[4/3] w-full">
-                            {cat.id === "special_video" ? (
-                              <video
-                                autoPlay={isCenter}
-                                loop
-                                muted
-                                playsInline
-                                ref={(el) => {
-                                  if (!el) return;
-                                  if (isCenter) void el.play();
-                                  else el.pause();
-                                }}
-                                className="h-full w-full object-cover object-center"
-                              >
-                                <source
-                                  src="/videos/promo-video.mp4"
-                                  type="video/mp4"
-                                />
-                              </video>
-                            ) : (
-                              <img
-                                src={cat.image}
-                                alt={copy.title}
-                                className="h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-105"
-                              />
+                            }
+                            className={cn(
+                              "group relative overflow-hidden rounded-[1.5rem] border border-black/[0.06] bg-slate-100 text-left shadow-[0_22px_55px_-30px_rgba(24,24,27,0.42)] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                              isCenter
+                                ? "z-20 w-[min(72vw,28rem)] sm:w-[30rem] md:w-[32rem] lg:w-[34rem]"
+                                : "z-10 w-[min(28vw,15rem)] cursor-pointer sm:w-[16.5rem] md:w-[18rem] lg:w-[20rem]",
                             )}
+                          >
+                            <div className="relative aspect-[4/3] w-full">
+                              {cat.id === "special_video" ? (
+                                <video
+                                  autoPlay={isCenter}
+                                  loop
+                                  muted
+                                  playsInline
+                                  ref={(el) => {
+                                    if (!el) return;
+                                    if (isCenter) void el.play();
+                                    else el.pause();
+                                  }}
+                                  className="h-full w-full object-cover object-center"
+                                >
+                                  <source
+                                    src="/videos/promo-video.mp4"
+                                    type="video/mp4"
+                                  />
+                                </video>
+                              ) : (
+                                <img
+                                  src={cat.image}
+                                  alt={copy.title}
+                                  className="h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-105"
+                                />
+                              )}
 
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent" />
-                            {!isCenter ? (
-                              <div className="absolute inset-0 z-[12] bg-white/55 dark:bg-zinc-200/45" />
-                            ) : null}
+                              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent" />
+                              {!isCenter ? (
+                                <div className="absolute inset-0 z-[12] bg-white/55 dark:bg-zinc-200/45" />
+                              ) : null}
 
-                            <div className="absolute inset-x-3 bottom-3 z-20 sm:inset-x-5 sm:bottom-5">
-                              <div className="mb-1.5 flex items-center gap-2.5">
-                                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/20 p-2.5 text-white backdrop-blur-md md:h-14 md:w-14 md:p-3">
-                                  {React.cloneElement(
-                                    cat.icon as React.ReactElement,
-                                    { className: "h-full w-full text-white" },
-                                  )}
+                              <div className="absolute inset-x-3 bottom-3 z-20 sm:inset-x-5 sm:bottom-5">
+                                <div className="mb-1.5 flex items-center gap-2.5">
+                                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/20 p-2.5 text-white backdrop-blur-md md:h-14 md:w-14 md:p-3">
+                                    {React.cloneElement(
+                                      cat.icon as React.ReactElement,
+                                      { className: "h-full w-full text-white" },
+                                    )}
+                                  </div>
+                                  <h3 className="text-lg font-black uppercase leading-none tracking-tighter text-white drop-shadow-md md:text-3xl">
+                                    {copy.title}
+                                  </h3>
                                 </div>
-                                <h3 className="text-lg font-black uppercase leading-none tracking-tighter text-white drop-shadow-md md:text-3xl">
-                                  {copy.title}
-                                </h3>
+                                {isCenter ? (
+                                  <p className="line-clamp-2 max-w-[70%] text-sm font-medium leading-snug text-white/90 drop-shadow-sm md:text-base">
+                                    {copy.blurb}
+                                  </p>
+                                ) : null}
                               </div>
+
                               {isCenter ? (
-                                <p className="line-clamp-2 max-w-[70%] text-sm font-medium leading-snug text-white/90 drop-shadow-sm md:text-base">
-                                  {copy.blurb}
-                                </p>
+                                <Button
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    handleHiringHelper();
+                                  }}
+                                  className="absolute bottom-3 right-3 z-30 h-10 rounded-full bg-primary px-4 text-sm font-bold text-white shadow-lg shadow-primary/25 hover:bg-primary/90 sm:bottom-5 sm:right-5 sm:h-11 sm:px-5"
+                                >
+                                  {copy.cta}
+                                </Button>
+                              ) : null}
+
+                              {role === "left" ? (
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  aria-label="Previous category"
+                                  className="absolute right-2 top-1/2 z-30 h-10 w-10 -translate-y-1/2 rounded-full border-0 bg-white text-slate-900 shadow-lg shadow-slate-900/15 ring-1 ring-black/5 hover:scale-105 hover:bg-white active:scale-95 dark:bg-zinc-800 dark:text-zinc-100 dark:ring-white/10 md:h-12 md:w-12"
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    setActiveCategoryIndex(
+                                      (index) =>
+                                        (index - 1 + showcaseCategories.length) %
+                                        showcaseCategories.length,
+                                    );
+                                  }}
+                                >
+                                  <ChevronLeft className="h-5 w-5 md:h-6 md:w-6" />
+                                </Button>
+                              ) : null}
+                              {role === "right" ? (
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  aria-label="Next category"
+                                  className="absolute left-2 top-1/2 z-30 h-10 w-10 -translate-y-1/2 rounded-full border-0 bg-white text-slate-900 shadow-lg shadow-slate-900/15 ring-1 ring-black/5 hover:scale-105 hover:bg-white active:scale-95 dark:bg-zinc-800 dark:text-zinc-100 dark:ring-white/10 md:h-12 md:w-12"
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    setActiveCategoryIndex(
+                                      (index) =>
+                                        (index + 1) % showcaseCategories.length,
+                                    );
+                                  }}
+                                >
+                                  <ChevronRight className="h-5 w-5 md:h-6 md:w-6" />
+                                </Button>
                               ) : null}
                             </div>
-
-                            {isCenter ? (
-                              <Button
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  handleHiringHelper();
-                                }}
-                                className="absolute bottom-3 right-3 z-30 h-10 rounded-full bg-primary px-4 text-sm font-bold text-white shadow-lg shadow-primary/25 hover:bg-primary/90 sm:bottom-5 sm:right-5 sm:h-11 sm:px-5"
-                              >
-                                {copy.cta}
-                              </Button>
-                            ) : null}
-
-                            {role === "left" ? (
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                aria-label="Previous category"
-                                className="absolute right-2 top-1/2 z-30 h-10 w-10 -translate-y-1/2 rounded-full border-0 bg-white text-slate-900 shadow-lg shadow-slate-900/15 ring-1 ring-black/5 hover:scale-105 hover:bg-white active:scale-95 dark:bg-zinc-800 dark:text-zinc-100 dark:ring-white/10 md:h-12 md:w-12"
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  setActiveCategoryIndex(
-                                    (index) =>
-                                      (index - 1 + showcaseCategories.length) %
-                                      showcaseCategories.length,
-                                  );
-                                }}
-                              >
-                                <ChevronLeft className="h-5 w-5 md:h-6 md:w-6" />
-                              </Button>
-                            ) : null}
-                            {role === "right" ? (
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                aria-label="Next category"
-                                className="absolute left-2 top-1/2 z-30 h-10 w-10 -translate-y-1/2 rounded-full border-0 bg-white text-slate-900 shadow-lg shadow-slate-900/15 ring-1 ring-black/5 hover:scale-105 hover:bg-white active:scale-95 dark:bg-zinc-800 dark:text-zinc-100 dark:ring-white/10 md:h-12 md:w-12"
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  setActiveCategoryIndex(
-                                    (index) =>
-                                      (index + 1) % showcaseCategories.length,
-                                  );
-                                }}
-                              >
-                                <ChevronRight className="h-5 w-5 md:h-6 md:w-6" />
-                              </Button>
-                            ) : null}
                           </div>
-                        </div>
-                      );
-                    });
-                  })()}
+                        );
+                      });
+                    })()}
+                  </div>
+                </div>
+              </div>
+
+              {/* Details Revealed Below Active Card */}
+              <div className="mt-10 w-full animate-in fade-in slide-in-from-top-4 duration-700 px-5 sm:px-8 lg:px-12 xl:px-16">
+                <div className="mx-auto max-h-[700px] max-w-6xl space-y-12 overflow-y-auto rounded-[1.5rem] border border-black/[0.06] bg-white/70 px-6 py-8 shadow-[0_20px_60px_-44px_rgba(24,24,27,0.3)] backdrop-blur-sm scrollbar-hide md:px-9">
+                  <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-2">
+                    <div className="space-y-4">
+                      <div className="hidden h-1 w-12 rounded-full bg-primary sm:block" />
+                      <h4 className="text-2xl font-black leading-tight text-slate-900 dark:text-zinc-50 md:text-3xl">
+                        {activeExperience.phrase}
+                      </h4>
+                      <p className="text-lg font-medium leading-relaxed text-slate-600 dark:text-zinc-400">
+                        {activeExperience.details}
+                      </p>
+                    </div>
+
+                    <div className="space-y-4">
+                      <h5 className="text-sm font-black uppercase tracking-widest text-slate-400 dark:text-zinc-500 md:text-base">
+                        {t("landing.whyChooseUs")}
+                      </h5>
+                      <ul className="space-y-3">
+                        {activeExperience.bullets.map(
+                          (bullet, i) => (
+                            <li
+                              key={i}
+                              className="flex items-center justify-start gap-3 font-bold text-slate-700 dark:text-zinc-300"
+                            >
+                              <CheckCircle2 className="h-5 w-5 shrink-0 text-primary" />
+                              <span className="text-[15px]">{bullet}</span>
+                            </li>
+                          ),
+                        )}
+                      </ul>
+                    </div>
+                  </div>
+
                 </div>
               </div>
             </div>
-
-            {/* Details Revealed Below Active Card */}
-            <div className="mt-10 w-full animate-in fade-in slide-in-from-top-4 duration-700 px-5 sm:px-8 lg:px-12 xl:px-16">
-              <div className="mx-auto max-h-[700px] max-w-6xl space-y-12 overflow-y-auto rounded-[1.5rem] border border-black/[0.06] bg-white/70 px-6 py-8 shadow-[0_20px_60px_-44px_rgba(24,24,27,0.3)] backdrop-blur-sm scrollbar-hide md:px-9">
-                <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-2">
-                  <div className="space-y-4">
-                    <div className="hidden h-1 w-12 rounded-full bg-primary sm:block" />
-                    <h4 className="text-2xl font-black leading-tight text-slate-900 dark:text-zinc-50 md:text-3xl">
-                      {activeExperience.phrase}
-                    </h4>
-                    <p className="text-lg font-medium leading-relaxed text-slate-600 dark:text-zinc-400">
-                      {activeExperience.details}
-                    </p>
-                  </div>
-
-                  <div className="space-y-4">
-                    <h5 className="text-sm font-black uppercase tracking-widest text-slate-400 dark:text-zinc-500 md:text-base">
-                      {t("landing.whyChooseUs")}
-                    </h5>
-                    <ul className="space-y-3">
-                      {activeExperience.bullets.map(
-                        (bullet, i) => (
-                          <li
-                            key={i}
-                            className="flex items-center justify-start gap-3 font-bold text-slate-700 dark:text-zinc-300"
-                          >
-                            <CheckCircle2 className="h-5 w-5 shrink-0 text-primary" />
-                            <span className="text-[15px]">{bullet}</span>
-                          </li>
-                        ),
-                      )}
-                    </ul>
-                  </div>
-                </div>
-
-              </div>
-            </div>
-          </div>
-        </section>
+          </section>
         )}
 
         {/* Recent Activity is temporarily hidden from the landing page. */}
         {false && (
-        <div className="w-full pt-20 scroll-reveal opacity-0 translate-y-10 transition-all duration-1000 md:pt-28">
-          <div className="mb-10 flex items-center justify-between gap-4 px-5 sm:px-8 lg:px-12 xl:px-16">
-            <h2 className="text-2xl font-bold text-black dark:text-zinc-50 md:text-3xl">
-              Recent Activity
-            </h2>
-            <div className="hidden shrink-0 gap-2 md:flex">
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-10 w-10 rounded-full border-gray-200 bg-white/50 shadow-sm backdrop-blur-sm dark:border-zinc-700 dark:bg-zinc-800/70"
-                onClick={() => scrollLeft(activityRef)}
-              >
-                <ChevronLeft className="h-5 w-5 text-gray-700 dark:text-zinc-200" />
-              </Button>
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-10 w-10 rounded-full border-gray-200 bg-white/50 shadow-sm backdrop-blur-sm dark:border-zinc-700 dark:bg-zinc-800/70"
-                onClick={() => scrollRight(activityRef)}
-              >
-                <ChevronRight className="h-5 w-5 text-gray-700 dark:text-zinc-200" />
-              </Button>
+          <div className="w-full pt-20 scroll-reveal opacity-0 translate-y-10 transition-all duration-1000 md:pt-28">
+            <div className="mb-10 flex items-center justify-between gap-4 px-5 sm:px-8 lg:px-12 xl:px-16">
+              <h2 className="text-2xl font-bold text-black dark:text-zinc-50 md:text-3xl">
+                Recent Activity
+              </h2>
+              <div className="hidden shrink-0 gap-2 md:flex">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-10 w-10 rounded-full border-gray-200 bg-white/50 shadow-sm backdrop-blur-sm dark:border-zinc-700 dark:bg-zinc-800/70"
+                  onClick={() => scrollLeft(activityRef)}
+                >
+                  <ChevronLeft className="h-5 w-5 text-gray-700 dark:text-zinc-200" />
+                </Button>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-10 w-10 rounded-full border-gray-200 bg-white/50 shadow-sm backdrop-blur-sm dark:border-zinc-700 dark:bg-zinc-800/70"
+                  onClick={() => scrollRight(activityRef)}
+                >
+                  <ChevronRight className="h-5 w-5 text-gray-700 dark:text-zinc-200" />
+                </Button>
+              </div>
             </div>
-          </div>
 
-          <div
-            ref={activityRef}
-            data-nosnippet
-            className="flex w-full snap-x snap-mandatory items-stretch gap-4 overflow-x-auto scroll-smooth overscroll-x-contain px-5 pb-8 scrollbar-hide md:gap-6 md:px-8 lg:gap-7 lg:px-12 xl:px-16"
-          >
-            {activityLoading ? (
-              <div className="flex min-h-[220px] w-full shrink-0 items-center justify-center text-muted-foreground">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-              </div>
-            ) : activityItems.length === 0 ? (
-              <div className="w-full shrink-0 px-2 py-10 text-sm font-medium text-slate-500 dark:text-zinc-400">
-                No open requests or offers yet — be the first to post on Tebnu.
-              </div>
-            ) : (
-              activityItems.slice(0, 12).map((item) => {
-                const typeId = landingActivityTypeId(item.kind);
-                const locationLabel = feedLocationDisplayLabel(
-                  t,
-                  item.detailPoints.find((point) => point.kind === "location")?.value ?? null,
-                );
-                const detailPoints = landingVisibleDetailPoints(item.detailPoints)
-                  .filter((point) => point.kind !== "location")
-                  .slice(0, 2);
-                const mediaBadgePoints = landingMediaBadgePoints(item.detailPoints).filter(
-                  (point) => point.kind !== "location",
-                );
-                const createdAt = new Date(item.created_at);
-                const postedAgo = Number.isNaN(createdAt.getTime())
-                  ? null
-                  : formatDistanceToNow(createdAt, {
+            <div
+              ref={activityRef}
+              data-nosnippet
+              className="flex w-full snap-x snap-mandatory items-stretch gap-4 overflow-x-auto scroll-smooth overscroll-x-contain px-5 pb-8 scrollbar-hide md:gap-6 md:px-8 lg:gap-7 lg:px-12 xl:px-16"
+            >
+              {activityLoading ? (
+                <div className="flex min-h-[220px] w-full shrink-0 items-center justify-center text-muted-foreground">
+                  <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                </div>
+              ) : activityItems.length === 0 ? (
+                <div className="w-full shrink-0 px-2 py-10 text-sm font-medium text-slate-500 dark:text-zinc-400">
+                  No open requests or offers yet — be the first to post on Tebnu.
+                </div>
+              ) : (
+                activityItems.slice(0, 12).map((item) => {
+                  const typeId = landingActivityTypeId(item.kind);
+                  const locationLabel = feedLocationDisplayLabel(
+                    t,
+                    item.detailPoints.find((point) => point.kind === "location")?.value ?? null,
+                  );
+                  const detailPoints = landingVisibleDetailPoints(item.detailPoints)
+                    .filter((point) => point.kind !== "location")
+                    .slice(0, 2);
+                  const mediaBadgePoints = landingMediaBadgePoints(item.detailPoints).filter(
+                    (point) => point.kind !== "location",
+                  );
+                  const createdAt = new Date(item.created_at);
+                  const postedAgo = Number.isNaN(createdAt.getTime())
+                    ? null
+                    : formatDistanceToNow(createdAt, {
                       addSuffix: true,
                       locale: dateFnsLocaleFor(i18n.language),
                     });
-                return (
-                  <Link
-                    key={`${item.kind}-${item.id}`}
-                    to={item.href}
-                    state={
-                      item.feedTarget === "request"
-                        ? communityFeedRequestScrollState(item.id)
-                        : communityFeedScrollState(item.id)
-                    }
-                    className={cn(
-                      "group flex min-h-[320px] w-[min(84vw,22.5rem)] shrink-0 snap-start flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-[0_22px_44px_-20px_rgba(15,23,42,0.32)] ring-1 ring-slate-100/90 transition-shadow duration-300 hover:shadow-xl hover:shadow-slate-900/15 dark:bg-zinc-800 dark:shadow-black/40 dark:ring-0 dark:hover:shadow-black/50 md:w-[22.5rem] md:shadow-lg md:shadow-slate-900/10 lg:w-[23.5rem]",
-                    )}
-                  >
-                    <div className="flex items-start gap-3 px-4 pt-3.5 pb-5">
-                      {item.authorPhotoUrl ? (
-                        <Avatar className="h-16 w-16 shrink-0 ring-2 ring-white dark:ring-0">
-                          <AvatarImage src={item.authorPhotoUrl} alt="" />
-                          <AvatarFallback className="text-base font-bold">
-                            {item.authorInitials}
-                          </AvatarFallback>
-                        </Avatar>
-                      ) : (
-                        <div
-                          className={cn(
-                            "flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-base font-bold text-white ring-2 ring-white dark:ring-0",
-                            landingCategoryGradient(item.categoryId),
-                          )}
-                        >
-                          {item.authorInitials}
-                        </div>
+                  return (
+                    <Link
+                      key={`${item.kind}-${item.id}`}
+                      to={item.href}
+                      state={
+                        item.feedTarget === "request"
+                          ? communityFeedRequestScrollState(item.id)
+                          : communityFeedScrollState(item.id)
+                      }
+                      className={cn(
+                        "group flex min-h-[320px] w-[min(84vw,22.5rem)] shrink-0 snap-start flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-[0_22px_44px_-20px_rgba(15,23,42,0.32)] ring-1 ring-slate-100/90 transition-shadow duration-300 hover:shadow-xl hover:shadow-slate-900/15 dark:bg-zinc-800 dark:shadow-black/40 dark:ring-0 dark:hover:shadow-black/50 md:w-[22.5rem] md:shadow-lg md:shadow-slate-900/10 lg:w-[23.5rem]",
                       )}
-                      <div className="min-w-0 flex-1">
-                        <div className="flex min-w-0 items-start justify-between gap-2">
-                          <div className="flex min-w-0 flex-1 flex-col gap-1 leading-tight">
-                            <div className="flex min-w-0 items-center gap-1">
-                              <h3 className="truncate text-lg font-bold leading-tight text-slate-900 transition-colors group-hover:text-primary dark:text-zinc-100 md:text-base lg:text-[17px]">
-                                {item.authorName}
-                              </h3>
-                              {item.authorVerified ? (
-                                <BadgeCheck
-                                  className="h-[18px] w-[18px] shrink-0 fill-sky-500 text-white"
-                                  aria-label="Verified"
-                                />
+                    >
+                      <div className="flex items-start gap-3 px-4 pt-3.5 pb-5">
+                        {item.authorPhotoUrl ? (
+                          <Avatar className="h-16 w-16 shrink-0 ring-2 ring-white dark:ring-0">
+                            <AvatarImage src={item.authorPhotoUrl} alt="" />
+                            <AvatarFallback className="text-base font-bold">
+                              {item.authorInitials}
+                            </AvatarFallback>
+                          </Avatar>
+                        ) : (
+                          <div
+                            className={cn(
+                              "flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-base font-bold text-white ring-2 ring-white dark:ring-0",
+                              landingCategoryGradient(item.categoryId),
+                            )}
+                          >
+                            {item.authorInitials}
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex min-w-0 items-start justify-between gap-2">
+                            <div className="flex min-w-0 flex-1 flex-col gap-1 leading-tight">
+                              <div className="flex min-w-0 items-center gap-1">
+                                <h3 className="truncate text-lg font-bold leading-tight text-slate-900 transition-colors group-hover:text-primary dark:text-zinc-100 md:text-base lg:text-[17px]">
+                                  {item.authorName}
+                                </h3>
+                                {item.authorVerified ? (
+                                  <BadgeCheck
+                                    className="h-[18px] w-[18px] shrink-0 fill-sky-500 text-white"
+                                    aria-label="Verified"
+                                  />
+                                ) : null}
+                              </div>
+                              {locationLabel ? (
+                                <p className="truncate text-sm font-medium leading-tight text-slate-500 dark:text-zinc-400 md:text-xs">
+                                  {locationLabel}
+                                </p>
                               ) : null}
                             </div>
-                            {locationLabel ? (
-                              <p className="truncate text-sm font-medium leading-tight text-slate-500 dark:text-zinc-400 md:text-xs">
-                                {locationLabel}
-                              </p>
+                            <span
+                              className={cn(
+                                "shrink-0 text-xs font-bold uppercase tracking-wide md:text-[11px]",
+                                globalFeedPostTypeAccentClass(typeId),
+                              )}
+                            >
+                              {landingActivityTypeLabel(item.kind, t)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-1 flex-col px-4 pb-3">
+                        <p className="mb-2 flex items-center justify-start gap-2 text-base font-bold uppercase tracking-wide text-slate-900 dark:text-zinc-100 md:text-sm lg:text-base">
+                          <LandingCategoryIcon
+                            categoryId={item.categoryId}
+                            customCategory={item.customCategory}
+                          />
+                          <span className="min-w-0 truncate">
+                            {feedCategoryLabel(t, item.categoryId, item.customCategory)}
+                          </span>
+                        </p>
+                        <LandingActivityDescription text={item.description} />
+                        {postedAgo ? (
+                          <time
+                            dateTime={item.created_at}
+                            className="mt-2 block text-sm font-medium tabular-nums text-slate-500 dark:text-zinc-400 md:text-xs"
+                          >
+                            {t("landing.postedAgo", { ago: postedAgo })}
+                          </time>
+                        ) : null}
+                        {item.mediaUrl ? (
+                          <LandingActivityMedia
+                            src={item.mediaUrl}
+                            kind={item.mediaKind === "video" ? "video" : "image"}
+                          >
+                            {mediaBadgePoints.length > 0 ? (
+                              <div className="absolute right-2 top-2 max-w-[72%] rounded-xl bg-white/40 px-2.5 py-1.5 shadow-sm ring-1 ring-white/50 backdrop-blur-md">
+                                <ul className="space-y-1">
+                                  {mediaBadgePoints.map((point) => (
+                                    <li
+                                      key={point.key}
+                                      className="flex items-center gap-1.5 text-xs font-semibold leading-tight text-slate-800 md:text-[11px]"
+                                    >
+                                      <LandingActivityDetailIcon
+                                        kind={point.kind}
+                                        className="text-slate-700"
+                                      />
+                                      <span className="min-w-0 truncate">
+                                        {landingActivityDetailValue(point, t, i18n.language)}
+                                      </span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            ) : null}
+                          </LandingActivityMedia>
+                        ) : detailPoints.length > 0 ? (
+                          <div className="mt-auto grid grid-cols-2 gap-x-3.5 gap-y-2.5 pt-5">
+                            {detailPoints.map((point) => (
+                              <div
+                                key={point.key}
+                                className={cn(
+                                  "flex min-w-0 items-start gap-2 text-[15px] font-semibold leading-snug text-slate-600 dark:text-zinc-400 md:text-[13px] lg:text-sm",
+                                  point.kind === "notes" && "col-span-2",
+                                )}
+                              >
+                                <LandingActivityDetailIcon
+                                  kind={point.kind}
+                                  className="mt-0.5 h-5 w-5 text-slate-400 md:h-4 md:w-4"
+                                />
+                                <span className="min-w-0 line-clamp-2">
+                                  {landingActivityDetailValue(point, t, i18n.language)}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        ) : null}
+                      </div>
+
+                      <div className="mt-auto px-4 py-3">
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            {item.rateLabel ? (
+                              <>
+                                <span className="block text-xs font-bold uppercase leading-none tracking-widest text-slate-400 dark:text-zinc-500 md:text-[10px]">
+                                  {t("createJob.budget.label")}
+                                </span>
+                                <p
+                                  className={cn(
+                                    "mt-0.5 truncate text-lg font-bold leading-none md:text-base lg:text-lg",
+                                    globalFeedPostTypeAccentClass(typeId),
+                                  )}
+                                >
+                                  {item.rateLabel}
+                                </p>
+                              </>
                             ) : null}
                           </div>
                           <span
                             className={cn(
-                              "shrink-0 text-xs font-bold uppercase tracking-wide md:text-[11px]",
-                              globalFeedPostTypeAccentClass(typeId),
+                              "inline-flex h-11 shrink-0 items-center justify-center rounded-lg px-4 text-sm font-bold uppercase tracking-wide text-white transition-opacity group-hover:opacity-95 md:h-9 md:px-3 md:text-[11px]",
+                              globalFeedPrimaryCtaClass(typeId),
                             )}
                           >
-                            {landingActivityTypeLabel(item.kind, t)}
+                            {landingActivityCtaLabel(item.kind, item.authorName, t)}
                           </span>
                         </div>
                       </div>
-                    </div>
-
-                    <div className="flex flex-1 flex-col px-4 pb-3">
-                      <p className="mb-2 flex items-center justify-start gap-2 text-base font-bold uppercase tracking-wide text-slate-900 dark:text-zinc-100 md:text-sm lg:text-base">
-                        <LandingCategoryIcon
-                          categoryId={item.categoryId}
-                          customCategory={item.customCategory}
-                        />
-                        <span className="min-w-0 truncate">
-                          {feedCategoryLabel(t, item.categoryId, item.customCategory)}
-                        </span>
-                      </p>
-                      <LandingActivityDescription text={item.description} />
-                      {postedAgo ? (
-                        <time
-                          dateTime={item.created_at}
-                          className="mt-2 block text-sm font-medium tabular-nums text-slate-500 dark:text-zinc-400 md:text-xs"
-                        >
-                          {t("landing.postedAgo", { ago: postedAgo })}
-                        </time>
-                      ) : null}
-                      {item.mediaUrl ? (
-                        <LandingActivityMedia
-                          src={item.mediaUrl}
-                          kind={item.mediaKind === "video" ? "video" : "image"}
-                        >
-                          {mediaBadgePoints.length > 0 ? (
-                            <div className="absolute right-2 top-2 max-w-[72%] rounded-xl bg-white/40 px-2.5 py-1.5 shadow-sm ring-1 ring-white/50 backdrop-blur-md">
-                              <ul className="space-y-1">
-                                {mediaBadgePoints.map((point) => (
-                                  <li
-                                    key={point.key}
-                                    className="flex items-center gap-1.5 text-xs font-semibold leading-tight text-slate-800 md:text-[11px]"
-                                  >
-                                    <LandingActivityDetailIcon
-                                      kind={point.kind}
-                                      className="text-slate-700"
-                                    />
-                                    <span className="min-w-0 truncate">
-                                      {landingActivityDetailValue(point, t, i18n.language)}
-                                    </span>
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-                          ) : null}
-                        </LandingActivityMedia>
-                      ) : detailPoints.length > 0 ? (
-                        <div className="mt-auto grid grid-cols-2 gap-x-3.5 gap-y-2.5 pt-5">
-                          {detailPoints.map((point) => (
-                            <div
-                              key={point.key}
-                              className={cn(
-                                "flex min-w-0 items-start gap-2 text-[15px] font-semibold leading-snug text-slate-600 dark:text-zinc-400 md:text-[13px] lg:text-sm",
-                                point.kind === "notes" && "col-span-2",
-                              )}
-                            >
-                              <LandingActivityDetailIcon
-                                kind={point.kind}
-                                className="mt-0.5 h-5 w-5 text-slate-400 md:h-4 md:w-4"
-                              />
-                              <span className="min-w-0 line-clamp-2">
-                                {landingActivityDetailValue(point, t, i18n.language)}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      ) : null}
-                    </div>
-
-                    <div className="mt-auto px-4 py-3">
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          {item.rateLabel ? (
-                            <>
-                              <span className="block text-xs font-bold uppercase leading-none tracking-widest text-slate-400 dark:text-zinc-500 md:text-[10px]">
-                                {t("createJob.budget.label")}
-                              </span>
-                              <p
-                                className={cn(
-                                  "mt-0.5 truncate text-lg font-bold leading-none md:text-base lg:text-lg",
-                                  globalFeedPostTypeAccentClass(typeId),
-                                )}
-                              >
-                                {item.rateLabel}
-                              </p>
-                            </>
-                          ) : null}
-                        </div>
-                        <span
-                          className={cn(
-                            "inline-flex h-11 shrink-0 items-center justify-center rounded-lg px-4 text-sm font-bold uppercase tracking-wide text-white transition-opacity group-hover:opacity-95 md:h-9 md:px-3 md:text-[11px]",
-                            globalFeedPrimaryCtaClass(typeId),
-                          )}
-                        >
-                          {landingActivityCtaLabel(item.kind, item.authorName, t)}
-                        </span>
-                      </div>
-                    </div>
-                  </Link>
-                );
-              })
-            )}
-          </div>
-
-          {!activityLoading && activityItems.length > 0 ? (
-            <div className="flex justify-center px-5 pb-4 sm:px-8 lg:px-12 xl:px-16">
-              <Link
-                to="/community/feed"
-                className="inline-flex items-center gap-1.5 rounded-full bg-orange-600 px-6 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-orange-700"
-              >
-                {t("common.showMore")}
-                <ArrowRight className="h-4 w-4" strokeWidth={2.4} />
-              </Link>
+                    </Link>
+                  );
+                })
+              )}
             </div>
-          ) : null}
-        </div>
+
+            {!activityLoading && activityItems.length > 0 ? (
+              <div className="flex justify-center px-5 pb-4 sm:px-8 lg:px-12 xl:px-16">
+                <Link
+                  to="/community/feed"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-orange-600 px-6 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-orange-700"
+                >
+                  {t("common.showMore")}
+                  <ArrowRight className="h-4 w-4" strokeWidth={2.4} />
+                </Link>
+              </div>
+            ) : null}
+          </div>
         )}
 
         {/* About our helpers — full-width horizontal scroll on large screens */}
@@ -1420,7 +1420,7 @@ export default function LandingPage() {
                 {t("landing.verifiedUsers")}
               </span>
               <h2 className="mt-3 text-3xl font-black tracking-[-0.035em] text-zinc-950 md:text-5xl">
-              About our helpers
+                About our helpers
               </h2>
             </div>
             <div className="hidden shrink-0 gap-2 md:flex">

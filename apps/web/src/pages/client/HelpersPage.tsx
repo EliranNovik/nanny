@@ -1051,7 +1051,7 @@ export default function HelpersPage() {
             if (!cancelled) setGuestGeoSettled(true);
           }, 4000);
         })
-        .catch(() => {});
+        .catch(() => { });
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
@@ -1330,11 +1330,8 @@ export default function HelpersPage() {
         return (b.average_rating ?? 0) - (a.average_rating ?? 0) || a.id.localeCompare(b.id);
       });
     }
-    return list.filter((h) => {
-      const { km } = resolveHelperDistanceKmForViewer(h, distanceViewer);
-      return helperMatchesDesktopFilters({ ...h, distanceKm: km }, desktopFilters);
-    });
-  }, [desktopFilters, distanceViewer, helpersMatchingCategories, nameQuery, quickFilter, profile]);
+    return list;
+  }, [distanceViewer, helpersMatchingCategories, nameQuery, quickFilter, profile]);
 
   const availableNowRail = useMemo(
     () =>
@@ -1391,7 +1388,7 @@ export default function HelpersPage() {
           (a, b) =>
             a.sort_order - b.sort_order ||
             new Date(a.created_at).getTime() -
-              new Date(b.created_at).getTime(),
+            new Date(b.created_at).getTime(),
         );
       }
       setGalleryByUserId(by);
@@ -1458,13 +1455,13 @@ export default function HelpersPage() {
           row.storage_path.trim().length > 0;
         const imageUrl = hasImage
           ? publicProfileMediaUrl(row.storage_path as string, {
-              width: 480,
-              quality: 76,
-              resize: "cover",
-            })
+            width: 480,
+            quality: 76,
+            resize: "cover",
+          })
           : getServiceCategoryImage(
-              categoryId && isServiceCategoryId(categoryId) ? categoryId : "other_help",
-            );
+            categoryId && isServiceCategoryId(categoryId) ? categoryId : "other_help",
+          );
         list.push({
           id: row.id as string,
           title,
@@ -1856,20 +1853,20 @@ export default function HelpersPage() {
       )}
     >
       {availableNowRail.length > 0 ? (
-      <aside
-        className="fixed end-3 top-20 bottom-4 z-[220] hidden w-[6.5rem] flex-col items-center justify-center md:flex"
-        aria-label={t("findHelpersPage.sideRail", {
-          defaultValue: "Available now and favorites",
-        })}
-      >
-        <div className="flex max-h-full w-full flex-col items-center gap-4 overflow-y-auto rounded-[28px] bg-white/95 px-2 py-3 shadow-lg ring-1 ring-black/5 dark:bg-zinc-900/95 dark:ring-white/10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {availableNowRail.length > 0 ? (
-          <div className="flex flex-col items-center gap-2">
-            <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">
-              {t("common.now")}
-            </p>
-            {availableNowRail.map((h) => (
-                <HelperRailAvatar
+        <aside
+          className="fixed end-3 top-20 bottom-4 z-[220] hidden w-[6.5rem] flex-col items-center justify-center md:flex"
+          aria-label={t("findHelpersPage.sideRail", {
+            defaultValue: "Available now and favorites",
+          })}
+        >
+          <div className="flex max-h-full w-full flex-col items-center gap-4 overflow-y-auto rounded-[28px] bg-white/95 px-2 py-3 shadow-lg ring-1 ring-black/5 dark:bg-zinc-900/95 dark:ring-white/10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {availableNowRail.length > 0 ? (
+              <div className="flex flex-col items-center gap-2">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">
+                  {t("common.now")}
+                </p>
+                {availableNowRail.map((h) => (
+                  <HelperRailAvatar
                     key={`now-${h.id}`}
                     name={h.full_name}
                     photoUrl={h.photo_url}
@@ -1879,30 +1876,30 @@ export default function HelpersPage() {
                     online
                     onClick={() => onProfileOpen(h.id)}
                   />
-            ))}
-          </div>
-          ) : null}
-          <div className="flex flex-col items-center gap-2">
-            <p className="text-[10px] font-bold uppercase tracking-wide text-orange-600 dark:text-orange-400">
-              {t("common.saved")}
-            </p>
-            {favoriteRail.map((person) => (
+                ))}
+              </div>
+            ) : null}
+            <div className="flex flex-col items-center gap-2">
+              <p className="text-[10px] font-bold uppercase tracking-wide text-orange-600 dark:text-orange-400">
+                {t("common.saved")}
+              </p>
+              {favoriteRail.map((person) => (
                 <HelperRailAvatar
-                    key={`saved-${person.id}`}
-                    name={person.full_name}
-                    photoUrl={person.photo_url}
-                    seed={person.id}
-                    label={t("common.saved")}
-                    ringClass="ring-orange-500"
-                    online={isFreelancerInActive24hLiveWindow(
-                      helpersMatchingCategories.find((h) => h.id === person.id)?.freelancer_profiles,
-                    )}
-                    onClick={() => onProfileOpen(person.id)}
-                  />
-            ))}
+                  key={`saved-${person.id}`}
+                  name={person.full_name}
+                  photoUrl={person.photo_url}
+                  seed={person.id}
+                  label={t("common.saved")}
+                  ringClass="ring-orange-500"
+                  online={isFreelancerInActive24hLiveWindow(
+                    helpersMatchingCategories.find((h) => h.id === person.id)?.freelancer_profiles,
+                  )}
+                  onClick={() => onProfileOpen(person.id)}
+                />
+              ))}
+            </div>
           </div>
-        </div>
-      </aside>
+        </aside>
       ) : null}
       <div
         className={cn(
@@ -1914,9 +1911,7 @@ export default function HelpersPage() {
         <div
           className={cn(
             "flex flex-col",
-            user
-              ? "max-md:fixed max-md:inset-x-0 max-md:top-0 max-md:z-10 max-md:bg-zinc-100 max-md:dark:bg-[#09090b] max-md:[bottom:var(--app-bottom-nav-stack)]"
-              : "max-md:relative max-md:min-h-[100dvh] max-md:bg-zinc-100 max-md:dark:bg-[#09090b]",
+            "max-md:fixed max-md:inset-x-0 max-md:top-0 max-md:z-10 max-md:[bottom:var(--app-bottom-nav-stack)]",
           )}
         >
           <FindHelpersMobileChrome
@@ -1936,25 +1931,6 @@ export default function HelpersPage() {
             onFilterMenuOpenChange={setFilterMenuOpen}
             panel={mobilePanel}
             onPanelChange={setMobilePanel}
-            mobileFiltersDropdown={
-              <HelperDesktopTabRail
-                filters={desktopFilters}
-                onChange={setDesktopFilters}
-                selectedCategories={selectedCategories}
-                onToggleCategory={toggleCategory}
-                selectedOtherSubs={selectedOtherSubs}
-                onToggleOtherSub={toggleOtherSub}
-                onClear={() => {
-                  setDesktopFilters(DEFAULT_DESKTOP_HELPER_FILTERS);
-                  clearCategoryFilters();
-                }}
-                onShowOnMap={() => {
-                  setFilterMenuOpen(false);
-                  setMobilePanel("location");
-                }}
-                className="static max-h-none w-full shadow-none ring-0"
-              />
-            }
             locationLabel={locationFilterLabel}
             radiusLabel={radiusFilterLabel}
             onClearFilters={clearShownFilters}
@@ -2047,22 +2023,12 @@ export default function HelpersPage() {
             }
           />
           {(!hasSearched || loadingFetch) && displayedHelpers.length === 0 ? (
-            <div
-              className={cn(
-                "flex flex-col px-3 pt-2 md:hidden",
-                user ? "min-h-0 flex-1 overflow-y-auto" : "overflow-visible",
-              )}
-            >
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pt-2 md:hidden">
               <HelperDesktopProfileSkeleton />
               <div className="pb-6 pt-6">{renderAvailableOffers()}</div>
             </div>
           ) : displayedHelpers.length === 0 && hasSearched ? (
-            <div
-              className={cn(
-                "flex flex-col md:hidden",
-                user ? "min-h-0 flex-1 overflow-y-auto" : "overflow-visible",
-              )}
-            >
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:hidden">
               <div className="flex flex-col items-center justify-center gap-3 px-5 py-10 text-center">
                 <p className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
                   {t("findHelpersPage.noMatch")}
@@ -2086,7 +2052,7 @@ export default function HelpersPage() {
                       onClick={() => setSignupOpen(true)}
                       className="inline-flex h-9 items-center justify-center rounded-full bg-orange-500 px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-orange-600 active:scale-[0.98]"
                     >
-                      {t("findHelpersPage.createRequestBannerCta", "Post a request")}
+                      {t("nav.postRequest", "Post a request")}
                     </button>
                   ) : null}
                 </div>
@@ -2100,10 +2066,8 @@ export default function HelpersPage() {
                 window.requestAnimationFrame(syncMobileSnapIndex);
               }}
               className={cn(
-                "space-y-4 px-3 pb-6 pt-2 md:hidden",
-                user
-                  ? "min-h-0 flex-1 overflow-y-auto overscroll-y-contain [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-                  : "overflow-visible",
+                "min-h-0 flex-1 snap-y snap-mandatory overflow-y-auto overscroll-y-contain md:hidden",
+                "[scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden",
               )}
               aria-label="Helpers"
             >
@@ -2111,13 +2075,17 @@ export default function HelpersPage() {
                 <div
                   key={h.id}
                   id={`helper-result-mobile-${h.id}`}
-                  className="w-full"
+                  className="flex h-full w-full shrink-0 snap-start snap-always px-3 pb-2 pt-2"
                 >
-                  {renderBrowseCard(h)}
+                  <div className="h-full w-full overflow-y-auto overscroll-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    {renderBrowseCard(h)}
+                  </div>
                 </div>
               ))}
-              <div className="w-full pt-2">
-                {renderAvailableOffers()}
+              <div className="flex h-full w-full shrink-0 snap-start snap-always flex-col overflow-hidden pt-2">
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 pb-6">
+                  {renderAvailableOffers()}
+                </div>
               </div>
             </div>
           )}
@@ -2170,7 +2138,7 @@ export default function HelpersPage() {
                         onClick={() => setSignupOpen(true)}
                         className="inline-flex h-9 items-center justify-center rounded-full bg-orange-500 px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-orange-600 active:scale-[0.98]"
                       >
-                        {t("findHelpersPage.createRequestBannerCta", "Post a request")}
+                        {t("nav.postRequest", "Post a request")}
                       </button>
                     ) : null}
                   </div>
@@ -2198,6 +2166,9 @@ export default function HelpersPage() {
                   })}
                 </div>
               )}
+              <div className="mt-8 border-t border-zinc-200/75 pt-8 dark:border-zinc-800">
+                {renderAvailableOffers()}
+              </div>
             </div>
             {!user ? (
               <aside className="sticky top-3 hidden w-[17.5rem] shrink-0 flex-col gap-4 xl:flex">
@@ -2227,7 +2198,7 @@ export default function HelpersPage() {
                       onClick={() => setSignupOpen(true)}
                       className="mt-3.5 inline-flex h-9 w-full items-center justify-center rounded-full bg-white px-4 text-xs font-bold text-orange-600 shadow-sm transition hover:bg-orange-50 active:scale-[0.98]"
                     >
-                      {t("findHelpersPage.createRequestBannerCta", "Post a request")}
+                      {t("nav.postRequest", "Post a request")}
                     </button>
                   </div>
                 </div>
@@ -2258,7 +2229,7 @@ export default function HelpersPage() {
                       onClick={() => setSignupOpen(true)}
                       className="mt-3.5 inline-flex h-9 w-full items-center justify-center rounded-full bg-emerald-300 px-4 text-xs font-bold text-emerald-950 shadow-sm transition hover:bg-emerald-200 active:scale-[0.98]"
                     >
-                      {t("findHelpersPage.createOfferBannerCta", "Create an offer")}
+                      {t("nav.createOffer", "Create an offer")}
                     </button>
                   </div>
                 </div>

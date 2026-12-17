@@ -154,10 +154,11 @@ function mapRow(row: {
   average_rating: number | null;
   total_ratings: number | null;
   is_verified: boolean | null;
+  is_admin?: boolean | null;
   availability: unknown;
   location_lat?: number | null;
   location_lng?: number | null;
-}, viewerCoords: { lat: number; lng: number } | null): HelperCard & { categories: string[] } {
+}, viewerCoords: { lat: number; lng: number } | null): HelperCard & { categories: string[]; isAdmin: boolean } {
   const rating = Number(row.average_rating);
   const lat = typeof row.location_lat === "number" ? row.location_lat : Number(row.location_lat);
   const lng = typeof row.location_lng === "number" ? row.location_lng : Number(row.location_lng);
@@ -170,6 +171,7 @@ function mapRow(row: {
     fullName: row.full_name?.trim() || "",
     photoUrl: row.photo_url,
     city: row.city?.trim() || null,
+    isAdmin: Boolean(row.is_admin),
     categories: Array.isArray(row.categories) ? row.categories : [],
     rating: Number.isFinite(rating) ? rating : 0,
     ratingCount: Number(row.total_ratings) || 0,
@@ -309,12 +311,13 @@ export function SearchDropdownCategoryProfiles({
       if (!match) return { headingMode: "top", profiles: [] };
       const key = match.otherSub ?? match.categoryId;
       const select =
-        "id, full_name, photo_url, city, categories, average_rating, total_ratings, is_verified, availability, location_lat, location_lng";
+        "id, full_name, photo_url, city, categories, average_rating, total_ratings, is_verified, is_admin, availability, location_lat, location_lng";
       const fetchLimit = nearMe.nearMe ? 32 : 12;
       const reviewedQuery = supabase
         .from("profiles")
         .select(select)
         .eq("role", "freelancer")
+        .or("is_admin.eq.false,is_admin.is.null")
         .contains("categories", [key])
         .gt("total_ratings", 0)
         .order("average_rating", { ascending: false })
@@ -332,6 +335,7 @@ export function SearchDropdownCategoryProfiles({
 
       const keep = (row: ReturnType<typeof mapRow>) =>
         row.fullName.length > 0 &&
+        !row.isAdmin &&
         row.id !== user?.id &&
         profileMatchesCategory(row.categories, match.categoryId, match.otherSub);
 
@@ -416,7 +420,7 @@ export function SearchDropdownCategoryProfiles({
   const profiles = data?.profiles ?? [];
   const showLocationPrompt =
     nearMe.nearMe &&
-    !viewerCoords &&
+    !browserCoords &&
     browserLocationPromptAllowed() &&
     typeof navigator !== "undefined" &&
     Boolean(navigator.geolocation);

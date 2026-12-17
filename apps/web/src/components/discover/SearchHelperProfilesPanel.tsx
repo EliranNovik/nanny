@@ -325,315 +325,315 @@ export function SearchHelperProfilesPanel({ searchQuery = "" }: { searchQuery?: 
 
   return (
     <>
-    <aside
-      className="hidden h-full min-h-0 w-[22rem] shrink-0 flex-col overflow-hidden border-s border-zinc-200/80 bg-white dark:border-white/10 dark:bg-[#09090b] lg:flex xl:w-[24rem]"
-      aria-label={t("categoryBrowse.helpers")}
-    >
-      <div className="relative z-20 flex items-center justify-between gap-2 px-3.5 pb-2 pt-5">
-        <h2 className="text-[18px] font-black tracking-tight text-zinc-900 dark:text-white">
-          {t("categoryBrowse.helpers")}
-        </h2>
-        <div className="relative" ref={filterRef}>
-          <button
-            type="button"
-            aria-expanded={filterOpen}
-            aria-haspopup="menu"
-            aria-label={t("findHelpersPage.filter")}
-            onClick={() => setFilterOpen((open) => !open)}
-            className={cn(
-              "inline-flex h-8 max-w-[10.5rem] items-center gap-1.5 rounded-full px-2.5 text-[13px] font-bold transition-colors",
-              categoryFilter
-                ? "bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/15 dark:text-orange-200 dark:ring-orange-400/30"
-                : "text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-white/10",
-            )}
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" strokeWidth={2.25} aria-hidden />
-            <span className="truncate">
-              {categoryFilter ? categoryLabel(categoryFilter) : t("findHelpersPage.filter")}
-            </span>
-          </button>
-          {filterOpen ? (
-            <div
-              role="menu"
-              aria-label={t("findHelpersPage.filterCategories")}
-              className="absolute end-0 top-full z-30 mt-1.5 max-h-80 w-56 overflow-y-auto overscroll-contain rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-xl shadow-zinc-900/10 [scrollbar-width:thin] dark:border-white/10 dark:bg-zinc-900 dark:shadow-black/40"
+      <aside
+        className="hidden h-full min-h-0 w-[22rem] shrink-0 flex-col overflow-hidden border-s border-zinc-200/80 bg-white dark:border-white/10 dark:bg-[#09090b] lg:flex xl:w-[24rem]"
+        aria-label={t("categoryBrowse.helpers")}
+      >
+        <div className="relative z-20 flex items-center justify-between gap-2 px-3.5 pb-2 pt-5">
+          <h2 className="text-[18px] font-black tracking-tight text-zinc-900 dark:text-white">
+            {t("categoryBrowse.helpers")}
+          </h2>
+          <div className="relative" ref={filterRef}>
+            <button
+              type="button"
+              aria-expanded={filterOpen}
+              aria-haspopup="menu"
+              aria-label={t("findHelpersPage.filter")}
+              onClick={() => setFilterOpen((open) => !open)}
+              className={cn(
+                "inline-flex h-8 max-w-[10.5rem] items-center gap-1.5 rounded-full px-2.5 text-[13px] font-bold transition-colors",
+                categoryFilter
+                  ? "bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/15 dark:text-orange-200 dark:ring-orange-400/30"
+                  : "text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-white/10",
+              )}
             >
-              <button
-                type="button"
-                role="menuitemradio"
-                aria-checked={categoryFilter == null}
-                onClick={() => {
-                  setCategoryFilter(null);
-                  setFilterOpen(false);
-                }}
-                className={cn(
-                  "flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-[13px] font-semibold",
-                  categoryFilter == null
-                    ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-200"
-                    : "text-zinc-800 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10",
-                )}
+              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" strokeWidth={2.25} aria-hidden />
+              <span className="truncate">
+                {categoryFilter ? categoryLabel(categoryFilter) : t("findHelpersPage.filter")}
+              </span>
+            </button>
+            {filterOpen ? (
+              <div
+                role="menu"
+                aria-label={t("findHelpersPage.filterCategories")}
+                className="absolute end-0 top-full z-30 mt-1.5 max-h-80 w-56 overflow-y-auto overscroll-contain rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-xl shadow-zinc-900/10 [scrollbar-width:thin] dark:border-white/10 dark:bg-zinc-900 dark:shadow-black/40"
               >
-                <Check
-                  className={cn("h-3.5 w-3.5 shrink-0", categoryFilter == null ? "opacity-100" : "opacity-0")}
-                  aria-hidden
-                />
-                {t("findHelpersPage.pills.all")}
-              </button>
-              {HELPER_FILTER_CATEGORIES.map((id) => {
-                const selected = categoryFilter === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={selected}
-                    onClick={() => {
-                      setCategoryFilter(id);
-                      setFilterOpen(false);
-                    }}
-                    className={cn(
-                      "flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-[13px] font-semibold",
-                      selected
-                        ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-200"
-                        : "text-zinc-800 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10",
-                    )}
-                  >
-                    <Check className={cn("h-3.5 w-3.5 shrink-0", selected ? "opacity-100" : "opacity-0")} aria-hidden />
-                    <span className="truncate">{categoryLabel(id)}</span>
-                  </button>
-                );
-              })}
-            </div>
-          ) : null}
-        </div>
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3.5 pb-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {isLoading ? (
-          <div className="space-y-1.5">
-            {Array.from({ length: 4 }, (_, index) => (
-              <div key={index} className="flex flex-col items-start gap-2.5 rounded-2xl p-1.5">
-                <div className={cn(helperThumbClass, "animate-pulse")} />
-                <div className="flex w-full flex-col gap-2">
-                  <div className="h-4 w-2/3 animate-pulse rounded bg-zinc-200 dark:bg-zinc-700" />
-                  <div className="h-3 w-1/2 animate-pulse rounded bg-zinc-100 dark:bg-zinc-700/70" />
-                  <div className="h-3 w-3/4 animate-pulse rounded bg-zinc-100 dark:bg-zinc-700/60" />
-                </div>
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={categoryFilter == null}
+                  onClick={() => {
+                    setCategoryFilter(null);
+                    setFilterOpen(false);
+                  }}
+                  className={cn(
+                    "flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-[13px] font-semibold",
+                    categoryFilter == null
+                      ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-200"
+                      : "text-zinc-800 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10",
+                  )}
+                >
+                  <Check
+                    className={cn("h-3.5 w-3.5 shrink-0", categoryFilter == null ? "opacity-100" : "opacity-0")}
+                    aria-hidden
+                  />
+                  {t("findHelpersPage.pills.all")}
+                </button>
+                {HELPER_FILTER_CATEGORIES.map((id) => {
+                  const selected = categoryFilter === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={selected}
+                      onClick={() => {
+                        setCategoryFilter(id);
+                        setFilterOpen(false);
+                      }}
+                      className={cn(
+                        "flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-[13px] font-semibold",
+                        selected
+                          ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-200"
+                          : "text-zinc-800 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10",
+                      )}
+                    >
+                      <Check className={cn("h-3.5 w-3.5 shrink-0", selected ? "opacity-100" : "opacity-0")} aria-hidden />
+                      <span className="truncate">{categoryLabel(id)}</span>
+                    </button>
+                  );
+                })}
               </div>
-            ))}
+            ) : null}
           </div>
-        ) : visibleProfiles.length === 0 ? (
-          <p className="py-10 text-center text-sm font-medium text-zinc-500">
-            {t("categoryBrowse.noHelpersMatch")}
-          </p>
-        ) : (
-          <div className="space-y-2.5">
-            {visibleProfiles.map((profile) => {
-              const photo = storageImageUrl(profile.photoUrl, {
-                width: 160,
-                height: 160,
-                quality: 80,
-                resize: "cover",
-              });
-              const categoryBadges = badgeCategoryIds(profile.categories).map((id) => ({
-                id,
-                label: isServiceCategoryId(id)
-                  ? feedCategoryLabel(t, id)
-                  : t(`otherHelpSubcategories.${id}`, {
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3.5 pb-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {isLoading ? (
+            <div className="space-y-1.5">
+              {Array.from({ length: 4 }, (_, index) => (
+                <div key={index} className="flex flex-col items-start gap-2.5 rounded-2xl p-1.5">
+                  <div className={cn(helperThumbClass, "animate-pulse")} />
+                  <div className="flex w-full flex-col gap-2">
+                    <div className="h-4 w-2/3 animate-pulse rounded bg-zinc-200 dark:bg-zinc-700" />
+                    <div className="h-3 w-1/2 animate-pulse rounded bg-zinc-100 dark:bg-zinc-700/70" />
+                    <div className="h-3 w-3/4 animate-pulse rounded bg-zinc-100 dark:bg-zinc-700/60" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : visibleProfiles.length === 0 ? (
+            <p className="py-10 text-center text-sm font-medium text-zinc-500">
+              {t("categoryBrowse.noHelpersMatch")}
+            </p>
+          ) : (
+            <div className="space-y-2.5">
+              {visibleProfiles.map((profile) => {
+                const photo = storageImageUrl(profile.photoUrl, {
+                  width: 160,
+                  height: 160,
+                  quality: 80,
+                  resize: "cover",
+                });
+                const categoryBadges = badgeCategoryIds(profile.categories).map((id) => ({
+                  id,
+                  label: isServiceCategoryId(id)
+                    ? feedCategoryLabel(t, id)
+                    : t(`otherHelpSubcategories.${id}`, {
                       defaultValue: feedCategoryLabel(t, id),
                     }),
-              }));
-              const city = feedLocationDisplayLabel(t, profile.city);
-              const budget =
-                profile.showRates && (profile.rateMin != null || profile.rateMax != null)
-                  ? profile.rateMin == null ||
-                    profile.rateMax == null ||
-                    profile.rateMin === profile.rateMax
-                    ? t("publicProfileFeatures.rateSingle", {
+                }));
+                const city = feedLocationDisplayLabel(t, profile.city);
+                const budget =
+                  profile.showRates && (profile.rateMin != null || profile.rateMax != null)
+                    ? profile.rateMin == null ||
+                      profile.rateMax == null ||
+                      profile.rateMin === profile.rateMax
+                      ? t("publicProfileFeatures.rateSingle", {
                         rate: profile.rateMin ?? profile.rateMax,
                       })
-                    : t("publicProfileFeatures.rateRange", {
+                      : t("publicProfileFeatures.rateRange", {
                         min: profile.rateMin,
                         max: profile.rateMax,
                       })
-                  : null;
-              return (
-                <div
-                  key={profile.id}
-                  role="link"
-                  tabIndex={0}
-                  onClick={() => navigate(`/profile/${profile.id}`)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") navigate(`/profile/${profile.id}`);
-                  }}
-                  className={helperRowClass}
-                >
-                  {profile.verified ? (
-                    <span className="pointer-events-none absolute top-2 end-2 inline-flex items-center gap-0.5 text-[11px] font-bold leading-none text-sky-500">
-                      <BadgeCheck className="h-4 w-4" fill="#0ea5e9" color="#ffffff" aria-hidden />
-                      {t("feed.global.verified")}
-                    </span>
-                  ) : null}
-                  <span className="flex w-full items-center gap-3">
-                    <span className={helperThumbClass}>
-                      {photo ? (
-                        <img src={photo} alt="" className="h-full w-full object-cover" />
-                      ) : (
-                        <span
-                          className="flex h-full w-full items-center justify-center text-lg font-black text-white"
-                          style={{ backgroundImage: initialsGradient(profile.fullName || profile.id) }}
-                        >
-                          {personInitials(profile.fullName)}
+                    : null;
+                return (
+                  <div
+                    key={profile.id}
+                    role="link"
+                    tabIndex={0}
+                    onClick={() => navigate(`/profile/${profile.id}`)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") navigate(`/profile/${profile.id}`);
+                    }}
+                    className={helperRowClass}
+                  >
+                    {profile.verified ? (
+                      <span className="pointer-events-none absolute top-2 end-2 inline-flex items-center gap-0.5 text-[11px] font-bold leading-none text-sky-500">
+                        <BadgeCheck className="h-4 w-4" fill="#0ea5e9" color="#ffffff" aria-hidden />
+                        {t("feed.global.verified")}
+                      </span>
+                    ) : null}
+                    <span className="flex w-full items-center gap-3">
+                      <span className={helperThumbClass}>
+                        {photo ? (
+                          <img src={photo} alt="" className="h-full w-full object-cover" />
+                        ) : (
+                          <span
+                            className="flex h-full w-full items-center justify-center text-lg font-black text-white"
+                            style={{ backgroundImage: initialsGradient(profile.fullName || profile.id) }}
+                          >
+                            {personInitials(profile.fullName)}
+                          </span>
+                        )}
+                        {profile.presence === "online" ? (
+                          <span
+                            className="pointer-events-none absolute bottom-1.5 end-1.5 z-10 flex h-3.5 w-3.5 items-center justify-center"
+                            role="status"
+                            aria-label={t("categoryBrowse.online")}
+                          >
+                            <span className="absolute -inset-1 rounded-full bg-emerald-400/35 blur-[3px]" />
+                            <span className="absolute inset-[-3px] animate-ping rounded-full bg-emerald-400/45 motion-reduce:animate-none" />
+                            <span className="relative h-2.5 w-2.5 rounded-full border-[1.5px] border-white bg-emerald-500 shadow-[0_0_8px_2px_rgba(16,185,129,0.85)] dark:border-zinc-950" />
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="min-w-0 flex-1 space-y-0.5 text-left">
+                        <span className={cn("flex items-center gap-1", profile.verified && "pe-20")}>
+                          <span className="truncate text-[14.5px] font-bold leading-tight text-zinc-900 dark:text-white">
+                            {profile.fullName}
+                          </span>
                         </span>
-                      )}
-                      {profile.presence === "online" ? (
-                        <span
-                          className="pointer-events-none absolute bottom-1.5 end-1.5 z-10 flex h-3.5 w-3.5 items-center justify-center"
-                          role="status"
-                          aria-label={t("categoryBrowse.online")}
-                        >
-                          <span className="absolute -inset-1 rounded-full bg-emerald-400/35 blur-[3px]" />
-                          <span className="absolute inset-[-3px] animate-ping rounded-full bg-emerald-400/45 motion-reduce:animate-none" />
-                          <span className="relative h-2.5 w-2.5 rounded-full border-[1.5px] border-white bg-emerald-500 shadow-[0_0_8px_2px_rgba(16,185,129,0.85)] dark:border-zinc-950" />
+                        {profile.rating > 0 ? (
+                          <span className="flex items-center gap-1 text-[12px] font-semibold leading-tight text-zinc-700 dark:text-zinc-200">
+                            <Star className="h-3 w-3 fill-amber-400 text-amber-400" aria-hidden />
+                            <span className="tabular-nums">{profile.rating.toFixed(1)}</span>
+                            {profile.ratingCount > 0 ? (
+                              <span className="font-medium text-zinc-500">({profile.ratingCount})</span>
+                            ) : null}
+                          </span>
+                        ) : null}
+                        {city ? (
+                          <span className="flex items-center gap-1 text-[12px] font-medium leading-tight text-zinc-500">
+                            <MapPin className="h-3 w-3 shrink-0" aria-hidden />
+                            <span className="truncate">{city}</span>
+                          </span>
+                        ) : null}
+                      </span>
+                    </span>
+                    <span className="flex w-full min-w-0 flex-col items-start text-left">
+                      {categoryBadges.length > 0 ? (
+                        <span className="mt-1.5 flex flex-wrap gap-1.5">
+                          {categoryBadges.map((item) => (
+                            <span
+                              key={item.id}
+                              className="max-w-full truncate rounded-lg bg-white px-2 py-0.5 text-[11px] font-semibold text-zinc-700 ring-1 ring-zinc-200/80 dark:bg-zinc-800 dark:text-zinc-200 dark:ring-zinc-700"
+                            >
+                              {item.label}
+                            </span>
+                          ))}
                         </span>
                       ) : null}
-                    </span>
-                    <span className="min-w-0 flex-1 space-y-0.5 text-left">
-                      <span className={cn("flex items-center gap-1", profile.verified && "pe-20")}>
-                        <span className="truncate text-[14.5px] font-bold leading-tight text-zinc-900 dark:text-white">
-                          {profile.fullName}
+                      <AvailabilityCard value={profile.availability} compact />
+                      {budget ? (
+                        <span className="mt-2 text-[13px] font-bold tabular-nums text-zinc-900 dark:text-zinc-100">
+                          {budget}
                         </span>
-                      </span>
-                      {profile.rating > 0 ? (
-                        <span className="flex items-center gap-1 text-[12px] font-semibold leading-tight text-zinc-700 dark:text-zinc-200">
-                          <Star className="h-3 w-3 fill-amber-400 text-amber-400" aria-hidden />
-                          <span className="tabular-nums">{profile.rating.toFixed(1)}</span>
-                          {profile.ratingCount > 0 ? (
-                            <span className="font-medium text-zinc-500">({profile.ratingCount})</span>
+                      ) : null}
+                      {profile.answersWithin ? (
+                        <span className="mt-1.5 inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-600 dark:text-zinc-300">
+                          <MessageCircle className="h-3.5 w-3.5 shrink-0 text-zinc-400" strokeWidth={2.2} aria-hidden />
+                          <span className="text-zinc-500">{t("categoryBrowse.answersWithin")}</span>
+                          <span className="font-semibold text-zinc-800 dark:text-zinc-200">{profile.answersWithin}</span>
+                        </span>
+                      ) : null}
+                      {profile.liveHelpWeekCount != null ? (
+                        <span
+                          className="mt-2 inline-flex items-center gap-1.5 text-[12px] font-semibold text-zinc-700 dark:text-zinc-200"
+                          title={
+                            profile.liveHelpTier === "crown"
+                              ? t("categoryBrowse.tierCrown")
+                              : profile.liveHelpTier === "trophy"
+                                ? t("categoryBrowse.tierTrophy")
+                                : profile.liveHelpTier === "medal"
+                                  ? t("categoryBrowse.tierMedal")
+                                  : t("categoryBrowse.liveHelpBookingsTitle")
+                          }
+                        >
+                          {profile.liveHelpTier === "crown" ? (
+                            <Crown className="h-3.5 w-3.5 text-amber-500" aria-hidden />
+                          ) : profile.liveHelpTier === "trophy" ? (
+                            <Trophy className="h-3.5 w-3.5 text-amber-500" aria-hidden />
+                          ) : profile.liveHelpTier === "medal" ? (
+                            <Medal className="h-3.5 w-3.5 text-amber-500" aria-hidden />
                           ) : null}
+                          <span className="tabular-nums">{profile.liveHelpWeekCount}</span>
+                          <span className="font-medium text-zinc-500">
+                            {t("categoryBrowse.liveHelp")} · {t("categoryBrowse.thisWeek")}
+                          </span>
                         </span>
                       ) : null}
-                      {city ? (
-                        <span className="flex items-center gap-1 text-[12px] font-medium leading-tight text-zinc-500">
-                          <MapPin className="h-3 w-3 shrink-0" aria-hidden />
-                          <span className="truncate">{city}</span>
-                        </span>
+                      {profile.bio ? (
+                        <p className="mt-2 line-clamp-2 text-[13px] font-medium leading-snug text-zinc-700 dark:text-zinc-300">
+                          {profile.bio}
+                        </p>
                       ) : null}
-                    </span>
-                  </span>
-                  <span className="flex w-full min-w-0 flex-col items-start text-left">
-                  {categoryBadges.length > 0 ? (
-                    <span className="mt-1.5 flex flex-wrap gap-1.5">
-                      {categoryBadges.map((item) => (
-                        <span
-                          key={item.id}
-                          className="max-w-full truncate rounded-lg bg-white px-2 py-0.5 text-[11px] font-semibold text-zinc-700 ring-1 ring-zinc-200/80 dark:bg-zinc-800 dark:text-zinc-200 dark:ring-zinc-700"
+                      {profile.languages.length > 0 ? (
+                        <p className="mt-1.5 flex min-w-0 items-center gap-1.5 text-[12px] font-semibold text-zinc-500">
+                          <Languages className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                          <span className="truncate">{profile.languages.slice(0, 3).join(" · ")}</span>
+                        </p>
+                      ) : null}
+                      <span className="mt-2.5 flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            void openChat(profile.id);
+                          }}
+                          disabled={openingId === profile.id}
+                          className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-orange-400/80 bg-white px-3.5 text-xs font-semibold text-orange-600 transition hover:bg-orange-50 active:scale-[0.98] disabled:opacity-60 dark:border-orange-400/70 dark:bg-transparent dark:text-orange-300 dark:hover:bg-orange-500/10"
                         >
-                          {item.label}
-                        </span>
-                      ))}
-                    </span>
-                  ) : null}
-                  <AvailabilityCard value={profile.availability} compact />
-                  {budget ? (
-                    <span className="mt-2 text-[13px] font-bold tabular-nums text-zinc-900 dark:text-zinc-100">
-                      {budget}
-                    </span>
-                  ) : null}
-                  {profile.answersWithin ? (
-                    <span className="mt-1.5 inline-flex items-center gap-1.5 text-[12px] font-medium text-zinc-600 dark:text-zinc-300">
-                      <MessageCircle className="h-3.5 w-3.5 shrink-0 text-zinc-400" strokeWidth={2.2} aria-hidden />
-                      <span className="text-zinc-500">{t("categoryBrowse.answersWithin")}</span>
-                      <span className="font-semibold text-zinc-800 dark:text-zinc-200">{profile.answersWithin}</span>
-                    </span>
-                  ) : null}
-                  {profile.liveHelpWeekCount != null ? (
-                    <span
-                      className="mt-2 inline-flex items-center gap-1.5 text-[12px] font-semibold text-zinc-700 dark:text-zinc-200"
-                      title={
-                        profile.liveHelpTier === "crown"
-                          ? t("categoryBrowse.tierCrown")
-                          : profile.liveHelpTier === "trophy"
-                            ? t("categoryBrowse.tierTrophy")
-                            : profile.liveHelpTier === "medal"
-                              ? t("categoryBrowse.tierMedal")
-                              : t("categoryBrowse.liveHelpBookingsTitle")
-                      }
-                    >
-                      {profile.liveHelpTier === "crown" ? (
-                        <Crown className="h-3.5 w-3.5 text-amber-500" aria-hidden />
-                      ) : profile.liveHelpTier === "trophy" ? (
-                        <Trophy className="h-3.5 w-3.5 text-amber-500" aria-hidden />
-                      ) : profile.liveHelpTier === "medal" ? (
-                        <Medal className="h-3.5 w-3.5 text-amber-500" aria-hidden />
-                      ) : null}
-                      <span className="tabular-nums">{profile.liveHelpWeekCount}</span>
-                      <span className="font-medium text-zinc-500">
-                        {t("categoryBrowse.liveHelp")} · {t("categoryBrowse.thisWeek")}
+                          {openingId === profile.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                          ) : (
+                            <MessageCircle className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden />
+                          )}
+                          {t("categoryBrowse.message")}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            openHire();
+                          }}
+                          className="inline-flex h-8 items-center justify-center rounded-full border border-orange-400/80 bg-white px-3.5 text-xs font-semibold text-orange-600 transition hover:bg-orange-50 active:scale-[0.98] dark:border-orange-400/70 dark:bg-transparent dark:text-orange-300 dark:hover:bg-orange-500/10"
+                        >
+                          {t("categoryBrowse.hire")}
+                        </button>
                       </span>
                     </span>
-                  ) : null}
-                  {profile.bio ? (
-                    <p className="mt-2 line-clamp-2 text-[13px] font-medium leading-snug text-zinc-700 dark:text-zinc-300">
-                      {profile.bio}
-                    </p>
-                  ) : null}
-                  {profile.languages.length > 0 ? (
-                    <p className="mt-1.5 flex min-w-0 items-center gap-1.5 text-[12px] font-semibold text-zinc-500">
-                      <Languages className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                      <span className="truncate">{profile.languages.slice(0, 3).join(" · ")}</span>
-                    </p>
-                  ) : null}
-                  <span className="mt-2.5 flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        void openChat(profile.id);
-                      }}
-                      disabled={openingId === profile.id}
-                      className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-orange-400/80 bg-white px-3.5 text-xs font-semibold text-orange-600 transition hover:bg-orange-50 active:scale-[0.98] disabled:opacity-60 dark:border-orange-400/70 dark:bg-transparent dark:text-orange-300 dark:hover:bg-orange-500/10"
-                    >
-                      {openingId === profile.id ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-                      ) : (
-                        <MessageCircle className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden />
-                      )}
-                      {t("categoryBrowse.message")}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        openHire();
-                      }}
-                      className="inline-flex h-8 items-center justify-center rounded-full border border-orange-400/80 bg-white px-3.5 text-xs font-semibold text-orange-600 transition hover:bg-orange-50 active:scale-[0.98] dark:border-orange-400/70 dark:bg-transparent dark:text-orange-300 dark:hover:bg-orange-500/10"
-                    >
-                      {t("categoryBrowse.hire")}
-                    </button>
-                  </span>
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-      <div className="shrink-0 border-t border-zinc-200/80 px-3.5 py-3 dark:border-white/10">
-        <button
-          type="button"
-          onClick={openFindHelpers}
-          className="inline-flex h-10 w-full items-center justify-center gap-0.5 rounded-full bg-zinc-100 text-sm font-semibold text-zinc-800 transition hover:bg-zinc-200/80 active:scale-[0.98] dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
-        >
-          {t("common.showMore")}
-          <ChevronRight className="h-4 w-4 rtl-flip-icon" aria-hidden />
-        </button>
-      </div>
-    </aside>
-    <LandingSignupDialog
-      open={signupOpen}
-      idPrefix="search-message-"
-      onOpenChange={setSignupOpen}
-    />
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+        <div className="shrink-0 border-t border-zinc-200/80 px-3.5 py-3 dark:border-white/10">
+          <button
+            type="button"
+            onClick={openFindHelpers}
+            className="inline-flex h-10 w-full items-center justify-center gap-0.5 rounded-full bg-zinc-100 text-sm font-semibold text-zinc-800 transition hover:bg-zinc-200/80 active:scale-[0.98] dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+          >
+            {t("common.showMore")}
+            <ChevronRight className="h-4 w-4 rtl-flip-icon" aria-hidden />
+          </button>
+        </div>
+      </aside>
+      <LandingSignupDialog
+        open={signupOpen}
+        idPrefix="search-message-"
+        onOpenChange={setSignupOpen}
+      />
     </>
   );
 }
