@@ -157,6 +157,7 @@ export function HeaderCategoryMenus({
   };
   const openNow = (key: string) => {
     cancelClose();
+    if (openId === key) return;
     if (portalSideMenu && typeof window !== "undefined") {
       const rect = buttonRefs.current[key]?.getBoundingClientRect();
       if (rect) {
@@ -164,8 +165,8 @@ export function HeaderCategoryMenus({
         const anchorBottom = rect.top > window.innerHeight * 0.52;
         setFlyoutStyle({
           ...(isRtl
-            ? { right: Math.max(8, window.innerWidth - rect.left + 8) }
-            : { left: Math.max(8, rect.right + 8) }),
+            ? { right: Math.max(8, window.innerWidth - rect.left + 2) }
+            : { left: Math.max(8, rect.right + 2) }),
           ...(anchorBottom
             ? { bottom: Math.max(12, window.innerHeight - rect.bottom) }
             : { top: Math.max(12, Math.min(rect.top, window.innerHeight - 360)) }),
@@ -281,7 +282,7 @@ export function HeaderCategoryMenus({
                 <img
                   src={categoryIllustrationSrc(imageId)}
                   alt=""
-                  className={cn("shrink-0 rounded-full object-cover", inlineSubmenu ? "h-6 w-6" : "h-8 w-8")}
+                  className={cn("shrink-0 rounded-full object-cover", inlineSubmenu ? "h-6 w-6" : "h-9 w-9")}
                   loading="lazy"
                   decoding="async"
                 />
@@ -307,6 +308,7 @@ export function HeaderCategoryMenus({
           const menuNode = (
           <div
             ref={portalSideMenu ? portalMenuRef : undefined}
+            data-header-category-portal-menu={portalSideMenu ? "" : undefined}
             role="menu"
             style={portalSideMenu && flyoutStyle ? flyoutStyle : undefined}
             onMouseEnter={portalSideMenu ? cancelClose : undefined}
@@ -318,21 +320,20 @@ export function HeaderCategoryMenus({
                   ? cn(
                       "fixed z-[260] max-h-[min(32rem,calc(100dvh-2rem))] overflow-y-auto rounded-2xl p-1.5",
                       id === "other_help" && !subId ? "w-[25rem]" : "w-[17.5rem]",
-                      "border border-border/40 bg-background/95 shadow-2xl backdrop-blur-xl",
+                      "border border-zinc-200/90 bg-white shadow-2xl dark:border-white/10 dark:bg-zinc-900",
                     )
                 : vertical
                   ? cn(
                       "absolute start-full z-[220] ms-1.5 max-h-[min(32rem,calc(100dvh-6rem))] overflow-y-auto rounded-2xl p-1.5",
                       id === "other_help" || id === "home_maintenance" ? "bottom-0" : "top-0",
                       id === "other_help" && !subId ? "w-[25rem]" : "w-[17.5rem]",
-                      "border border-border/40 bg-background/95 shadow-xl backdrop-blur-xl",
+                      "border border-border/40 bg-background/95 shadow-xl backdrop-blur-xl animate-in fade-in zoom-in-95 duration-150",
                     )
                   : cn(
                       "absolute start-0 top-[calc(100%+10px)] z-[220] overflow-hidden rounded-2xl p-1.5",
                       id === "other_help" ? "w-[25rem]" : "w-[17.5rem]",
-                      "border border-border/40 bg-background/95 shadow-xl backdrop-blur-xl",
+                      "border border-border/40 bg-background/95 shadow-xl backdrop-blur-xl animate-in fade-in zoom-in-95 duration-150",
                     ),
-              "animate-in fade-in zoom-in-95 duration-150",
             )}
           >
             <div className="flex items-center gap-2.5 px-2.5 pb-2 pt-1.5">
@@ -516,7 +517,7 @@ export function HeaderCategoryMenus({
               <img
                 src={categoryIllustrationSrc("other_help")}
                 alt=""
-                className={cn("shrink-0 rounded-full object-cover", inlineSubmenu ? "h-6 w-6" : "h-8 w-8")}
+                className={cn("shrink-0 rounded-full object-cover", inlineSubmenu ? "h-6 w-6" : "h-9 w-9")}
                 loading="lazy"
                 decoding="async"
               />

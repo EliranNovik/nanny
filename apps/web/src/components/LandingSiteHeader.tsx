@@ -168,6 +168,9 @@ export function LandingSiteHeader({
   useEffect(() => {
     if (!desktopGuestMenuOpen) return;
     const onDoc = (e: MouseEvent) => {
+      if (e.target instanceof Element && e.target.closest("[data-header-category-portal-menu]")) {
+        return;
+      }
       if (desktopGuestMenuRef.current && !desktopGuestMenuRef.current.contains(e.target as Node)) {
         setDesktopGuestMenuOpen(false);
       }
@@ -566,7 +569,7 @@ export function LandingSiteHeader({
                 {desktopGuestMenuOpen ? (
                   <div
                     role="menu"
-                    className="origin-top-left animate-in fade-in zoom-in-95 duration-150 absolute start-0 top-full z-[130] mt-2 w-[18.5rem] overflow-visible rounded-2xl border border-zinc-200/90 bg-white/95 p-2.5 shadow-2xl backdrop-blur-xl dark:border-white/10 dark:bg-zinc-900/95"
+                    className="origin-top-left animate-in fade-in zoom-in-95 duration-150 absolute start-0 top-full z-[130] mt-2 max-h-[calc(100dvh-5.5rem)] w-[21rem] overflow-y-auto overscroll-contain rounded-2xl border border-zinc-200/90 bg-white/95 p-2.5 shadow-2xl backdrop-blur-xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:border-white/10 dark:bg-zinc-900/95"
                   >
                     {!hideThemeToggle ? (
                       <div className="mb-1.5 flex items-center justify-between rounded-xl border border-zinc-100 bg-zinc-50/80 px-3 py-2 dark:border-white/10 dark:bg-white/[0.04]">
@@ -687,6 +690,7 @@ export function LandingSiteHeader({
                     <HeaderCategoryMenus
                       mode="hire"
                       vertical
+                      portalSideMenu
                       onActionDone={() => setDesktopGuestMenuOpen(false)}
                     />
                     {!hideLoginCta && !hideSignInCta ? (

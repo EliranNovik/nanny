@@ -265,6 +265,9 @@ export function BottomNav() {
   useEffect(() => {
     if (!guestDesktopMenuOpen) return;
     const onDoc = (e: MouseEvent) => {
+      if (e.target instanceof Element && e.target.closest("[data-header-category-portal-menu]")) {
+        return;
+      }
       if (guestDesktopMenuRef.current && !guestDesktopMenuRef.current.contains(e.target as Node)) {
         setGuestDesktopMenuOpen(false);
       }
@@ -1407,7 +1410,7 @@ export function BottomNav() {
             {guestDesktopMenuOpen ? (
               <div
                 role="menu"
-                className="origin-top-left animate-in fade-in zoom-in-95 duration-150 absolute start-5 top-full z-[130] mt-2 w-[18.5rem] overflow-visible rounded-2xl border border-zinc-200/90 bg-white/95 p-2.5 shadow-2xl backdrop-blur-xl dark:border-zinc-700 dark:bg-zinc-900/95"
+                className="origin-top-left animate-in fade-in zoom-in-95 duration-150 absolute start-5 top-full z-[130] mt-2 max-h-[calc(100dvh-5.5rem)] w-[21rem] overflow-y-auto overscroll-contain rounded-2xl border border-zinc-200/90 bg-white/95 p-2.5 shadow-2xl backdrop-blur-xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:border-zinc-700 dark:bg-zinc-900/95"
               >
                 <div className="mb-1.5 flex items-center justify-between rounded-xl border border-zinc-100 bg-zinc-50/80 px-3 py-2 dark:border-white/10 dark:bg-white/[0.04]">
                   <span className="flex items-center gap-2 text-xs font-semibold text-zinc-700 dark:text-zinc-200">
@@ -1522,6 +1525,7 @@ export function BottomNav() {
                   <HeaderCategoryMenus
                     mode="hire"
                     vertical
+                    portalSideMenu
                     onActionDone={() => setGuestDesktopMenuOpen(false)}
                   />
                   <div className="my-2 h-px bg-zinc-200/80 dark:bg-white/10" />
