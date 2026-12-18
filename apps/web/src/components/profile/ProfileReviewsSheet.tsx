@@ -59,7 +59,7 @@ export function ProfileReviewPreviewCard({
       onClick={onClick}
       role={onClick ? undefined : "listitem"}
       className={cn(
-        "group relative flex w-[min(19rem,calc(100vw-2.5rem))] max-w-sm shrink-0 snap-start snap-always flex-col bg-[#FAFAFB] text-left shadow-sm transition-all duration-500 dark:bg-zinc-900 dark:shadow-black/20",
+        "group relative flex w-[min(19rem,calc(100vw-2.5rem))] max-w-sm shrink-0 snap-start snap-always flex-col bg-[#FAFAFB] text-left shadow-sm transition-all duration-500 dark:border dark:border-white/15 dark:bg-zinc-800/95 dark:shadow-black/30",
         compact ? "rounded-2xl p-4 pt-9" : "rounded-3xl p-6 pt-12",
         onClick &&
           "cursor-pointer outline-none hover:shadow-lg active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-orange-500/50",
@@ -73,7 +73,7 @@ export function ProfileReviewPreviewCard({
           gradient,
         )}
       >
-        <Avatar className="h-full w-full border-4 border-[#FAFAFB] dark:border-zinc-900">
+        <Avatar className="h-full w-full border-4 border-[#FAFAFB] dark:border-zinc-800">
           <AvatarImage
             src={avatarUrl.xs(review.reviewer.photo_url)}
             className="object-cover"

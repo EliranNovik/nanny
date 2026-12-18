@@ -1194,89 +1194,112 @@ export function BottomNav() {
   }
 
   function renderHeaderAccountMenu(close: () => void) {
+    const roleLabel =
+      profile?.role === "freelancer"
+        ? t("common.helper", { defaultValue: "Helper" })
+        : t("common.client", { defaultValue: "Client" });
     return (
       <>
-        <button
-          type="button"
-          role="menuitem"
-          onClick={() => {
-            close();
-            navigate(headerBackHomeFallback);
-          }}
-          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-zinc-900 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-zinc-800"
-        >
-          <Home className="h-4 w-4 text-zinc-500" />
-          {t("common.backToHome", { defaultValue: "Back to home" })}
-        </button>
-        <button
-          type="button"
-          role="menuitem"
-          onClick={() => {
-            close();
-            navigate(viewerId ? `/profile/${viewerId}` : headerBackHomeFallback);
-          }}
-          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-zinc-900 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-zinc-800"
-        >
-          <User className="h-4 w-4 text-zinc-500" />
-          {t("common.publicProfile")}
-        </button>
-        <button
-          type="button"
-          role="menuitem"
-          onClick={() => {
-            close();
-            if (user?.id) markMyListingsSeen(user.id, "requests");
-            navigate("/my-requests");
-          }}
-          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-zinc-900 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-zinc-800"
-        >
-          <ClipboardList className="h-4 w-4 text-zinc-500" />
-          <span className="min-w-0 flex-1">{t("discover.myRequests")}</span>
-          {listingActivityDots.requests ? (
-            <span className="h-2 w-2 shrink-0 rounded-full bg-red-600" aria-label={t("common.newActivity")} />
-          ) : null}
-        </button>
-        <button
-          type="button"
-          role="menuitem"
-          onClick={() => {
-            close();
-            if (user?.id) markMyListingsSeen(user.id, "offers");
-            navigate("/my-offers");
-          }}
-          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-zinc-900 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-zinc-800"
-        >
-          <HelpingHand className="h-4 w-4 text-zinc-500" />
-          <span className="min-w-0 flex-1">
-            {t("discover.myOffers", { defaultValue: "My offers" })}
-          </span>
-          {listingActivityDots.offers ? (
-            <span className="h-2 w-2 shrink-0 rounded-full bg-red-600" aria-label={t("common.newActivity")} />
-          ) : null}
-        </button>
-        <button
-          type="button"
-          role="menuitem"
-          onClick={() => {
-            close();
-            navigate(profile?.role === "freelancer" ? "/freelancer/profile" : "/client/profile");
-          }}
-          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-zinc-900 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-zinc-800"
-        >
-          <Settings className="h-4 w-4 text-zinc-500" />
-          {t("common.settings")}
-        </button>
+        <div className="mb-1.5 flex items-center gap-2.5 border-b border-zinc-100 px-2.5 pb-2.5 pt-1 dark:border-white/10">
+          <Avatar className="h-9 w-9 shrink-0 border border-black/10 dark:border-white/15">
+            <AvatarImage src={profile?.photo_url ?? undefined} alt="" className="object-cover" />
+            <AvatarFallback className="bg-zinc-100 text-xs font-bold text-zinc-900 dark:bg-zinc-800 dark:text-white">
+              {personInitials(profile?.full_name, personInitials(user?.email, "U"))}
+            </AvatarFallback>
+          </Avatar>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[13.5px] font-bold leading-tight text-zinc-950 dark:text-white">
+              {appMenuUserLabel}
+            </p>
+            <p className="mt-0.5 truncate text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+              {user?.email || roleLabel}
+            </p>
+          </div>
+        </div>
+        <div className="space-y-0.5">
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              close();
+              navigate(headerBackHomeFallback);
+            }}
+            className="group flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13.5px] font-medium text-zinc-800 transition-colors hover:bg-zinc-100/90 dark:text-zinc-100 dark:hover:bg-white/[0.07]"
+          >
+            <Home className="h-4 w-4 shrink-0 text-zinc-400 transition-colors group-hover:text-orange-500 dark:text-zinc-500" />
+            <span>{t("common.backToHome", { defaultValue: "Back to home" })}</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              close();
+              navigate(viewerId ? `/profile/${viewerId}` : headerBackHomeFallback);
+            }}
+            className="group flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13.5px] font-medium text-zinc-800 transition-colors hover:bg-zinc-100/90 dark:text-zinc-100 dark:hover:bg-white/[0.07]"
+          >
+            <User className="h-4 w-4 shrink-0 text-zinc-400 transition-colors group-hover:text-orange-500 dark:text-zinc-500" />
+            <span>{t("common.publicProfile")}</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              close();
+              if (user?.id) markMyListingsSeen(user.id, "requests");
+              navigate("/my-requests");
+            }}
+            className="group flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13.5px] font-medium text-zinc-800 transition-colors hover:bg-zinc-100/90 dark:text-zinc-100 dark:hover:bg-white/[0.07]"
+          >
+            <ClipboardList className="h-4 w-4 shrink-0 text-zinc-400 transition-colors group-hover:text-orange-500 dark:text-zinc-500" />
+            <span className="min-w-0 flex-1">{t("discover.myRequests")}</span>
+            {listingActivityDots.requests ? (
+              <span className="h-2 w-2 shrink-0 rounded-full bg-red-600" aria-label={t("common.newActivity")} />
+            ) : null}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              close();
+              if (user?.id) markMyListingsSeen(user.id, "offers");
+              navigate("/my-offers");
+            }}
+            className="group flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13.5px] font-medium text-zinc-800 transition-colors hover:bg-zinc-100/90 dark:text-zinc-100 dark:hover:bg-white/[0.07]"
+          >
+            <HelpingHand className="h-4 w-4 shrink-0 text-zinc-400 transition-colors group-hover:text-orange-500 dark:text-zinc-500" />
+            <span className="min-w-0 flex-1">
+              {t("discover.myOffers", { defaultValue: "My offers" })}
+            </span>
+            {listingActivityDots.offers ? (
+              <span className="h-2 w-2 shrink-0 rounded-full bg-red-600" aria-label={t("common.newActivity")} />
+            ) : null}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              close();
+              navigate(profile?.role === "freelancer" ? "/freelancer/profile" : "/client/profile");
+            }}
+            className="group flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13.5px] font-medium text-zinc-800 transition-colors hover:bg-zinc-100/90 dark:text-zinc-100 dark:hover:bg-white/[0.07]"
+          >
+            <Settings className="h-4 w-4 shrink-0 text-zinc-400 transition-colors group-hover:text-orange-500 dark:text-zinc-500" />
+            <span>{t("common.settings")}</span>
+          </button>
+        </div>
+        <div className="my-1.5 h-px bg-zinc-100 dark:bg-white/10" />
         <button
           type="button"
           role="menuitem"
           onClick={toggleTheme}
-          className="flex w-full items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-zinc-900 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-zinc-800"
+          className="flex w-full items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13.5px] font-medium text-zinc-800 transition-colors hover:bg-zinc-100/90 dark:text-zinc-100 dark:hover:bg-white/[0.07]"
         >
           <span className="flex items-center gap-2.5">
             {theme === "dark" ? (
-              <Sun className="h-4 w-4 text-amber-400" />
+              <Sun className="h-4 w-4 shrink-0 text-amber-400" />
             ) : (
-              <Moon className="h-4 w-4 text-zinc-500" />
+              <Moon className="h-4 w-4 shrink-0 text-zinc-400 dark:text-zinc-500" />
             )}
             <span>
               {theme === "dark" ? t("common.lightMode") : t("common.darkTheme")}
@@ -1286,15 +1309,15 @@ export function BottomNav() {
             aria-hidden
             className={cn(
               "inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors",
-              theme === "dark" ? "bg-zinc-100" : "bg-zinc-200",
+              theme === "dark" ? "bg-orange-500" : "bg-zinc-200",
             )}
           >
             <span
               className={cn(
-                "h-4 w-4 rounded-full shadow-sm transition-transform",
+                "h-4 w-4 rounded-full bg-white shadow-sm transition-transform",
                 theme === "dark"
-                  ? "translate-x-4 bg-zinc-900 rtl:-translate-x-4"
-                  : "translate-x-0 bg-white",
+                  ? "translate-x-4 rtl:-translate-x-4"
+                  : "translate-x-0",
               )}
             />
           </span>
@@ -1306,11 +1329,12 @@ export function BottomNav() {
             close();
             void openHeaderAiChat();
           }}
-          className="mt-1 flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-950 px-3 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+          className="mt-1.5 flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-950 px-3 py-2 text-[13.5px] font-semibold text-white shadow-sm transition hover:bg-zinc-800 active:scale-[0.99] dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
         >
           <Bot className="h-4 w-4" />
           {t("common.aiChat")}
         </button>
+        <div className="my-1.5 h-px bg-zinc-100 dark:bg-white/10" />
         <button
           type="button"
           role="menuitem"
@@ -1318,9 +1342,9 @@ export function BottomNav() {
             close();
             await signOut();
           }}
-          className="mt-1 flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
+          className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13.5px] font-medium text-red-600 transition-colors hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
         >
-          <LogOut className="h-4 w-4" />
+          <LogOut className="h-4 w-4 shrink-0" />
           {t("common.logOut")}
         </button>
       </>
@@ -1581,7 +1605,7 @@ export function BottomNav() {
               {brandMenuOpen ? (
                 <div
                   role="menu"
-                  className="absolute start-0 top-full z-[120] mt-2 w-56 overflow-hidden rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-2xl dark:border-zinc-700 dark:bg-zinc-900"
+                  className="origin-top-left animate-in fade-in zoom-in-95 duration-150 absolute start-0 top-full z-[120] mt-2 w-64 overflow-hidden rounded-2xl border border-zinc-200/90 bg-white/95 p-2 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.22)] backdrop-blur-xl dark:border-white/10 dark:bg-zinc-900/95 dark:shadow-[0_20px_50px_-12px_rgba(0,0,0,0.65)]"
                 >
                   {renderHeaderAccountMenu(() => setBrandMenuOpen(false))}
                 </div>
@@ -1796,7 +1820,7 @@ export function BottomNav() {
               {mobileHomeMenuOpen ? (
                 <div
                   role="menu"
-                  className="absolute start-0 top-full z-[120] mt-2 w-56 overflow-hidden rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-2xl dark:border-zinc-700 dark:bg-zinc-900"
+                  className="origin-top-left animate-in fade-in zoom-in-95 duration-150 absolute start-0 top-full z-[120] mt-2 w-64 overflow-hidden rounded-2xl border border-zinc-200/90 bg-white/95 p-2 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.22)] backdrop-blur-xl dark:border-white/10 dark:bg-zinc-900/95 dark:shadow-[0_20px_50px_-12px_rgba(0,0,0,0.65)]"
                 >
                   {renderHeaderAccountMenu(() => setMobileHomeMenuOpen(false))}
                 </div>

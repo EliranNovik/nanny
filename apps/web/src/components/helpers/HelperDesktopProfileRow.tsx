@@ -911,7 +911,7 @@ export function HelperDesktopProfileRow({
   };
 
   return (
-    <article className="relative overflow-hidden rounded-[28px] bg-white shadow-[0_10px_32px_rgba(15,23,42,0.08)] ring-1 ring-black/[0.04] dark:bg-zinc-900 dark:ring-white/10">
+    <article className="relative overflow-hidden rounded-[28px] bg-white shadow-[0_10px_32px_rgba(15,23,42,0.08)] ring-1 ring-black/[0.04] dark:bg-[#16181d] dark:shadow-[0_14px_38px_rgba(0,0,0,0.45)] dark:ring-white/15">
       {h.average_rating != null && h.average_rating >= 4.5 ? (
         <span className="absolute start-4 top-4 z-[1] inline-flex h-9 items-center gap-1.5 rounded-full bg-gradient-to-r from-yellow-200 via-yellow-400 to-amber-400 px-3 text-[13px] font-black tracking-wide text-amber-950 shadow-md shadow-yellow-500/35 ring-1 ring-yellow-100">
           <Star className="h-3.5 w-3.5 fill-amber-700 text-amber-700" aria-hidden />
@@ -955,7 +955,7 @@ export function HelperDesktopProfileRow({
           <button
             type="button"
             onClick={() => onOpenProfile(h.id)}
-            className="h-[5.25rem] w-[5.25rem] shrink-0 overflow-hidden rounded-full bg-orange-100 ring-2 ring-orange-200 ring-offset-2 ring-offset-white dark:bg-zinc-800 dark:ring-orange-500/40 dark:ring-offset-zinc-900"
+            className="h-[5.25rem] w-[5.25rem] shrink-0 overflow-hidden rounded-full bg-orange-100 ring-2 ring-orange-200 ring-offset-2 ring-offset-white dark:bg-zinc-800 dark:ring-orange-500/40 dark:ring-offset-[#16181d]"
           >
             {h.photo_url?.trim() ? (
               <img src={h.photo_url} alt="" className="h-full w-full object-cover" />

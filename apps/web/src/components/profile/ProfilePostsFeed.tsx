@@ -6136,7 +6136,7 @@ function PostCard({
       ? "gap-1.5"
       : isGlobalFeed && !pinEngagementToMobileBottom ? "gap-1.5 md:gap-1" : "gap-1.5 md:gap-2";
     const engagementLabelClass = isolateFocusedPost
-      ? "inline text-[10px] font-medium leading-none"
+      ? "inline text-[10px] font-medium leading-none md:text-[13px]"
       : "hidden md:inline";
     const iconStrokeWidth = isolateFocusedPost && !overlayOnMedia ? 1.75 : 2.75;
     const engagementDisabled = post.source === "availability";
@@ -6151,7 +6151,7 @@ function PostCard({
           overlayOnMedia
             ? "pointer-events-auto absolute top-3 end-3 z-[9] flex flex-wrap items-center justify-end gap-1.5"
             : isolateFocusedPost
-              ? "flex w-fit flex-row items-center justify-center gap-4 rounded-full border border-zinc-200/85 bg-zinc-50/95 px-4 py-1.5 shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-zinc-900/85 md:inline-flex md:flex-col md:gap-4 md:px-2 md:py-3 md:absolute md:start-full md:top-1/2 md:-translate-y-1/2 md:ms-1 md:z-20"
+              ? "flex w-fit flex-row items-center justify-center gap-4 rounded-full border border-zinc-200/85 bg-zinc-50/95 px-4 py-1.5 shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-zinc-900/85 md:gap-1.5 md:px-2 md:py-1.5"
               : "flex items-center justify-between",
           overlayOnMedia
             ? undefined
@@ -6164,11 +6164,11 @@ function PostCard({
             : isGlobalFeed
             ? cn(
                 isolateFocusedPost
-                  ? "max-md:mx-auto max-md:mt-3 md:shrink-0"
+                  ? "max-md:mx-auto md:ms-3.5 mt-3"
                   : cardPadX,
                 engagementUnderMedia
                   ? isolateFocusedPost
-                    ? "md:mt-0"
+                    ? "mt-3 pb-0 pt-0"
                     : "mt-0 pb-1 pt-0.5"
                   : "mt-1 pb-3.5 pt-2",
                 !isolateFocusedPost && globalFeedMobileEngagementRowClassForMedia(hasMedia),
@@ -6179,7 +6179,7 @@ function PostCard({
         <div
           className={cn(
             "flex items-center",
-            overlayOnMedia ? "gap-1.5" : isolateFocusedPost ? "gap-4 md:flex-col md:gap-4" : "gap-0",
+            overlayOnMedia ? "gap-1.5" : isolateFocusedPost ? "gap-4 md:gap-1" : "gap-0",
           )}
         >
           {!hidePostLikeButton ? (
@@ -6193,7 +6193,7 @@ function PostCard({
                 engagementTextClass,
                 engagementBtnPx,
                 btnPad,
-                isolateFocusedPost && !overlayOnMedia && "h-12 w-14 flex-col justify-center gap-1 px-0 py-0 md:h-[3.75rem] md:w-[3.75rem]",
+                isolateFocusedPost && !overlayOnMedia && "h-12 w-14 flex-col justify-center gap-1 px-0 py-0 md:h-9 md:w-auto md:flex-row md:gap-1.5 md:px-3",
                 post.liked_by_me
                   ? overlayOnMedia
                     ? "bg-rose-500/90 text-white shadow-sm ring-1 ring-white/25 backdrop-blur-md"
@@ -6211,7 +6211,7 @@ function PostCard({
                       strokeWidth={iconStrokeWidth}
                     />
                     {post.like_count > 0 ? (
-                      <span className="text-[11px] font-semibold leading-none tabular-nums">
+                      <span className="text-[13px] font-bold leading-none tabular-nums md:text-[14px]">
                         {post.like_count}
                       </span>
                     ) : null}
@@ -6244,7 +6244,7 @@ function PostCard({
               engagementTextClass,
               engagementBtnPx,
               btnPad,
-              isolateFocusedPost && !overlayOnMedia && "h-12 w-14 flex-col justify-center gap-1 px-0 py-0 md:h-[3.75rem] md:w-[3.75rem]",
+              isolateFocusedPost && !overlayOnMedia && "h-12 w-14 flex-col justify-center gap-1 px-0 py-0 md:h-9 md:w-auto md:flex-row md:gap-1.5 md:px-3",
             )}
             aria-label="Comments"
           >
@@ -6253,7 +6253,7 @@ function PostCard({
                 <span className="inline-flex items-center gap-1">
                   <MessageCircle className={iconClass} strokeWidth={iconStrokeWidth} />
                   {(isJobRequest ? jobCommentCount : commentCount) > 0 ? (
-                    <span className="text-[11px] font-semibold leading-none tabular-nums">
+                    <span className="text-[13px] font-bold leading-none tabular-nums md:text-[14px]">
                       {isJobRequest ? jobCommentCount : commentCount}
                     </span>
                   ) : null}
@@ -6296,7 +6296,7 @@ function PostCard({
               engagementTextClass,
               engagementBtnPx,
               btnPad,
-              isolateFocusedPost && !overlayOnMedia && "h-12 w-14 flex-col justify-center gap-1 px-0 py-0 md:h-[3.75rem] md:w-[3.75rem]",
+              isolateFocusedPost && !overlayOnMedia && "h-12 w-14 flex-col justify-center gap-1 px-0 py-0 md:h-9 md:w-auto md:flex-row md:gap-1.5 md:px-3",
             )}
             aria-label="Share"
           >
@@ -6305,7 +6305,7 @@ function PostCard({
                 <span className="inline-flex items-center gap-1">
                   <Send className={iconClass} strokeWidth={iconStrokeWidth} />
                   {post.share_click_count > 0 ? (
-                    <span className="text-[11px] font-semibold leading-none tabular-nums">
+                    <span className="text-[13px] font-bold leading-none tabular-nums md:text-[14px]">
                       {post.share_click_count}
                     </span>
                   ) : null}
@@ -6332,9 +6332,9 @@ function PostCard({
           </button>
         </div>
 
-        <div className={cn("flex shrink-0 items-center gap-2", isolateFocusedPost && !overlayOnMedia && "gap-4 md:flex-col md:gap-4")}>
+        <div className={cn("flex shrink-0 items-center gap-2", isolateFocusedPost && !overlayOnMedia && "gap-4 md:gap-1")}>
         {isolateFocusedPost && !overlayOnMedia && (canSaveJobRequest || canSaveAuthor) ? (
-          <span className="mx-0.5 block h-5 w-px bg-zinc-200 dark:bg-white/15 md:mx-0 md:my-0.5 md:h-px md:w-5" aria-hidden />
+          <span className="mx-0.5 block h-5 w-px bg-zinc-200 dark:bg-white/15" aria-hidden />
         ) : null}
         {canSaveJobRequest ? (
           <button
@@ -6353,7 +6353,7 @@ function PostCard({
               engagementTextClass,
               engagementBtnPx,
               btnPad,
-              isolateFocusedPost && !overlayOnMedia && "h-12 w-14 flex-col justify-center gap-1 px-0 py-0 md:h-[3.75rem] md:w-[3.75rem]",
+              isolateFocusedPost && !overlayOnMedia && "h-12 w-14 flex-col justify-center gap-1 px-0 py-0 md:h-9 md:w-auto md:flex-row md:gap-1.5 md:px-3",
               jobSaved
                 ? overlayOnMedia
                   ? "bg-amber-500/90 text-white shadow-sm ring-1 ring-white/25 backdrop-blur-md"
@@ -6395,7 +6395,7 @@ function PostCard({
               engagementTextClass,
               engagementBtnPx,
               btnPad,
-              isolateFocusedPost && !overlayOnMedia && "h-12 w-14 flex-col justify-center gap-1 px-0 py-0 md:h-[3.75rem] md:w-[3.75rem]",
+              isolateFocusedPost && !overlayOnMedia && "h-12 w-14 flex-col justify-center gap-1 px-0 py-0 md:h-9 md:w-auto md:flex-row md:gap-1.5 md:px-3",
               authorSaved
                 ? "text-amber-600 hover:text-amber-700 dark:text-amber-400"
                 : cn(engagementIdleClass, "hover:text-orange-600 dark:hover:text-orange-400"),

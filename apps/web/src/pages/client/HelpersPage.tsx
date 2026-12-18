@@ -74,7 +74,7 @@ const MAP_CONTAINER_STYLE = { width: "100%", height: "100%" };
 
 function HelperDesktopProfileSkeleton() {
   return (
-    <div className="overflow-hidden rounded-[28px] bg-white shadow-[0_10px_32px_rgba(15,23,42,0.08)] ring-1 ring-black/[0.04] dark:bg-zinc-900 dark:ring-white/10">
+    <div className="overflow-hidden rounded-[28px] bg-white shadow-[0_10px_32px_rgba(15,23,42,0.08)] ring-1 ring-black/[0.04] dark:bg-[#16181d] dark:ring-white/15">
       <div className="flex flex-col items-center px-6 pb-5 pt-6">
         <div className="h-[5.25rem] w-[5.25rem] animate-pulse rounded-full bg-orange-100 dark:bg-zinc-800" />
         <div className="mt-3 h-6 w-36 animate-pulse rounded-full bg-zinc-200 dark:bg-zinc-700" />

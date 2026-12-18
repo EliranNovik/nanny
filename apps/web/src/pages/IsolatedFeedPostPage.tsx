@@ -138,9 +138,9 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
 
   const ownRequestId =
     kind === "request" &&
-    user?.id &&
-    focusedPost?.source === "job_request" &&
-    focusedPost.author_id === user.id
+      user?.id &&
+      focusedPost?.source === "job_request" &&
+      focusedPost.author_id === user.id
       ? focusedPost.id
       : null;
 
@@ -364,7 +364,7 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
           ref={scrollerRef}
           className="min-h-0 w-full flex-1 overflow-y-auto overscroll-y-contain [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
-          <div className={user ? "mx-auto w-full max-w-5xl px-1.5 pb-24 pt-4 md:ps-6 md:pe-24 md:pb-10" : "w-full px-4 pb-6 pt-4 md:ps-8 md:pe-24 md:pb-10"}>
+          <div className={user ? "mx-auto w-full max-w-5xl px-1.5 pb-24 pt-4 md:px-6 md:pb-10" : "w-full px-4 pb-6 pt-4 md:px-8 md:pb-10"}>
             {isOwnOffer && focusedPost ? (
               <OfferOwnerNextSteps
                 postId={focusedPost.id}
@@ -458,7 +458,7 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
           {focusedPost ? (
             <div
               ref={relatedRef}
-              className="mt-2 w-full border-t border-zinc-200/75 px-4 pt-8 dark:border-zinc-800 md:px-6"
+              className="mt-2 w-full px-4 pt-8 md:px-6"
             >
               {kind === "request" ? (
                 <DiscoverHomePostedHelpRequests

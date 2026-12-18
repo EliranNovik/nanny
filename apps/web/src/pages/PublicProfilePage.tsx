@@ -189,6 +189,83 @@ interface PublicProfile {
   is_admin?: boolean | null;
 }
 
+function SignedInProfileContactActions({
+  openingChat,
+  whatsappNumber,
+  telegramUsername,
+  onMessage,
+  className,
+}: {
+  openingChat: boolean;
+  whatsappNumber: string | null | undefined;
+  telegramUsername: string | null | undefined;
+  onMessage: () => void;
+  className?: string;
+}) {
+  const cleanWa = whatsappNumber?.trim() || null;
+  const cleanTg = telegramUsername?.trim() || null;
+  const singleButton = !cleanWa && !cleanTg;
+  const pill = cn(
+    "inline-flex h-11 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-5 text-[13px] font-bold transition-transform hover:scale-[1.01] active:scale-[0.98] sm:gap-2 sm:px-6 sm:text-sm",
+    singleButton ? "w-fit" : "flex-1 md:flex-initial",
+  );
+
+  return (
+    <div className={cn("mt-4 flex w-full max-w-3xl flex-wrap items-center gap-2", className)}>
+      <button
+        type="button"
+        onClick={onMessage}
+        disabled={openingChat}
+        className={`${pill} border-0 bg-gradient-to-r from-orange-500 via-orange-500 to-rose-500 text-white shadow-md shadow-orange-500/25 disabled:opacity-60`}
+        title="Messages"
+        aria-label="Open messages"
+      >
+        {openingChat ? (
+          <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+        ) : (
+          <MessageSquare className="h-4 w-4 shrink-0" fill="currentColor" strokeWidth={1.75} />
+        )}
+        <span>Message</span>
+      </button>
+      {cleanWa ? (
+        <>
+          <button
+            type="button"
+            onClick={() => window.open(`https://wa.me/${cleanWa}`, "_blank")}
+            className={`${pill} border border-emerald-500/70 bg-transparent text-emerald-700 hover:bg-emerald-50/70 dark:border-emerald-500/60 dark:text-emerald-300 dark:hover:bg-emerald-950/40`}
+            title="WhatsApp"
+            aria-label="WhatsApp"
+          >
+            <WhatsAppIcon className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" />
+            <span>WhatsApp</span>
+          </button>
+          <a
+            href={`tel:${cleanWa}`}
+            className={`${pill} border border-zinc-200 bg-white text-zinc-900 shadow-sm hover:bg-zinc-50 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700`}
+            title="Call"
+            aria-label="Call"
+          >
+            <Phone className="h-4 w-4 shrink-0" />
+            <span>Call</span>
+          </a>
+        </>
+      ) : null}
+      {cleanTg ? (
+        <button
+          type="button"
+          onClick={() => window.open(`https://t.me/${cleanTg}`, "_blank")}
+          className={`${pill} border border-sky-500/70 bg-transparent text-sky-700 hover:bg-sky-50/70 dark:border-sky-500/60 dark:text-sky-300 dark:hover:bg-sky-950/40`}
+          title="Telegram"
+          aria-label="Telegram"
+        >
+          <TelegramIcon className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" />
+          <span>Telegram</span>
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 /** Mirrors HelpersPage / `get_helpers_near_location` — freelancer or active client-helper. */
 function GuestProfileContactTeaser({
   phoneLabel,
@@ -2502,65 +2579,6 @@ export default function PublicProfilePage() {
 
                 {/* Action buttons */}
                 <div className="absolute end-0 top-0 z-20 flex items-center gap-2">
-                  {!isOwnProfile && currentUser ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => void handleOpenDirectChat()}
-                        disabled={openingChat}
-                        className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-slate-950 px-6 text-sm font-black uppercase tracking-widest text-white shadow-xl shadow-black/10 transition-all hover:scale-[1.02] active:scale-95 disabled:opacity-50 dark:bg-white dark:text-black"
-                        title="Messages"
-                        aria-label="Open messages"
-                      >
-                        {openingChat ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <MessageSquare className="h-6 w-6 shrink-0" fill="currentColor" strokeWidth={1.75} />
-                        )}
-                        Message
-                      </button>
-                      {currentUser && profile.whatsapp_number ? (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            window.open(
-                              `https://wa.me/${profile.whatsapp_number}`,
-                              "_blank",
-                            )
-                          }
-                          disabled={!currentUser}
-                          className={cn(
-                            "flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#25D366] text-white shadow-lg shadow-green-500/20 transition-all hover:scale-105 active:scale-95",
-                            !currentUser && "opacity-50 grayscale cursor-not-allowed hover:scale-100 active:scale-100",
-                          )}
-                          title="WhatsApp"
-                          aria-label="WhatsApp"
-                        >
-                          <WhatsAppIcon size={22} className="text-white" />
-                        </button>
-                      ) : null}
-                      {currentUser && profile.telegram_username ? (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            window.open(
-                              `https://t.me/${profile.telegram_username}`,
-                              "_blank",
-                            )
-                          }
-                          disabled={!currentUser}
-                          className={cn(
-                            "flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#0088cc] text-white shadow-lg shadow-blue-500/20 transition-all hover:scale-105 active:scale-95",
-                            !currentUser && "opacity-50 grayscale cursor-not-allowed hover:scale-100 active:scale-100",
-                          )}
-                          title="Telegram"
-                          aria-label="Telegram"
-                        >
-                          <TelegramIcon size={22} className="text-white" />
-                        </button>
-                      ) : null}
-                    </>
-                  ) : null}
                   {!isOwnProfile && currentUser && (
                     <button
                       type="button"
@@ -2602,6 +2620,14 @@ export default function PublicProfilePage() {
                   </details>
                 </div>
               </div>
+              {!isOwnProfile && currentUser ? (
+                <SignedInProfileContactActions
+                  openingChat={openingChat}
+                  whatsappNumber={profile.whatsapp_number}
+                  telegramUsername={profile.telegram_username}
+                  onMessage={() => void handleOpenDirectChat()}
+                />
+              ) : null}
               {guestContactTeaser ? (
                 <GuestProfileContactTeaser
                   phoneLabel={guestPhoneLabel}
@@ -2939,63 +2965,25 @@ export default function PublicProfilePage() {
           {!isOwnProfile && (
             <>
             {currentUser ? (
-            <div className="flex items-center gap-3 mt-8">
+            <div className="mt-6 flex items-center gap-2">
+              <SignedInProfileContactActions
+                openingChat={openingChat}
+                whatsappNumber={profile.whatsapp_number}
+                telegramUsername={profile.telegram_username}
+                onMessage={() => void handleOpenDirectChat()}
+                className="mt-0 flex-1"
+              />
               <button
+                ref={profileFavoriteButtonRef}
                 type="button"
-                onClick={() => void handleOpenDirectChat()}
-                disabled={openingChat}
-                className="flex-1 h-12 flex items-center justify-center gap-2 rounded-full bg-slate-950 dark:bg-white text-white dark:text-black font-black text-sm uppercase tracking-widest shadow-xl shadow-black/10 active:scale-95 transition-all disabled:opacity-50"
+                onClick={() => void toggleProfileFavorite()}
+                disabled={favoriteBusy}
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-slate-100 bg-white text-rose-500 shadow-md transition-all active:scale-90 dark:border-white/10 dark:bg-zinc-900"
+                aria-label={profileFavorited ? "Remove from saved profiles" : "Save profile to Saved"}
+                aria-pressed={profileFavorited}
               >
-                {openingChat ? <Loader2 className="h-4 w-4 animate-spin" /> : <MessageSquare className="h-6 w-6 shrink-0" fill="currentColor" strokeWidth={1.75} />}
-                Message
+                {favoriteBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Heart className={cn("h-5 w-5", profileFavorited && "fill-rose-500")} />}
               </button>
-              {currentUser && profile.whatsapp_number ? (
-                <button
-                  type="button"
-                  onClick={() =>
-                    window.open(`https://wa.me/${profile.whatsapp_number}`, "_blank")
-                  }
-                  disabled={!currentUser}
-                  className={cn(
-                    "h-12 w-12 flex shrink-0 items-center justify-center rounded-full bg-[#25D366] text-white shadow-lg active:scale-90 transition-all",
-                    !currentUser && "opacity-50 grayscale cursor-not-allowed active:scale-100",
-                  )}
-                  title="WhatsApp"
-                  aria-label="WhatsApp"
-                >
-                  <WhatsAppIcon size={22} className="text-white" />
-                </button>
-              ) : null}
-              {currentUser && profile.telegram_username ? (
-                <button
-                  type="button"
-                  onClick={() =>
-                    window.open(`https://t.me/${profile.telegram_username}`, "_blank")
-                  }
-                  disabled={!currentUser}
-                  className={cn(
-                    "h-12 w-12 flex shrink-0 items-center justify-center rounded-full bg-[#0088cc] text-white shadow-lg active:scale-90 transition-all",
-                    !currentUser && "opacity-50 grayscale cursor-not-allowed active:scale-100",
-                  )}
-                  title="Telegram"
-                  aria-label="Telegram"
-                >
-                  <TelegramIcon size={22} className="text-white" />
-                </button>
-              ) : null}
-              {currentUser ? (
-                <button
-                  ref={profileFavoriteButtonRef}
-                  type="button"
-                  onClick={() => void toggleProfileFavorite()}
-                  disabled={favoriteBusy}
-                  className="h-12 w-12 flex shrink-0 items-center justify-center rounded-full bg-white dark:bg-zinc-900 border border-slate-100 dark:border-white/10 text-rose-500 shadow-md active:scale-90 transition-all"
-                  aria-label={profileFavorited ? "Remove from saved profiles" : "Save profile to Saved"}
-                  aria-pressed={profileFavorited}
-                >
-                  {favoriteBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Heart className={cn("h-5 w-5", profileFavorited && "fill-rose-500")} />}
-                </button>
-              ) : null}
             </div>
             ) : null}
             {guestContactTeaser ? (
@@ -3347,7 +3335,7 @@ export default function PublicProfilePage() {
           {effectiveProfilePanelOpen ? (
           <aside
             className={cn(
-              "fixed z-30 flex w-[400px] shrink-0 flex-col overflow-hidden border-s border-black/5 bg-white dark:border-white/10 dark:bg-[#1C1C1E]",
+              "fixed z-30 flex w-[400px] shrink-0 flex-col overflow-hidden border-s border-black/5 bg-white dark:border-white/10 dark:bg-background",
               currentUser
                 ? "end-0 top-16 h-[calc(100dvh-4rem)] md:end-3 md:top-[4.75rem] md:h-[calc(100dvh-4rem-1.5rem)] md:rounded-e-[1.75rem]"
                 : "end-0 top-16 h-[calc(100dvh-4rem)]",
@@ -3431,7 +3419,7 @@ export default function PublicProfilePage() {
             </div>
 
             {mediaItems.length > 0 ? (
-              <section className="shrink-0 border-t border-black/10 bg-white pt-4 dark:border-white/10 dark:bg-[#1C1C1E]">
+              <section className="shrink-0 border-t border-black/10 bg-white pt-4 dark:border-white/10 dark:bg-background">
                 <div className="mb-3 flex items-center gap-2 px-5">
                   <h3 className="text-[17px] font-extrabold text-foreground">
                     Media
