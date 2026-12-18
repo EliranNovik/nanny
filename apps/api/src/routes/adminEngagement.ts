@@ -9,7 +9,10 @@ import {
 } from "../lib/engagement/settings";
 import { runEngagementWorker } from "../lib/engagement/processEngagement";
 import { enrollNewProfilesFromDatabase } from "../lib/engagement/journeys";
-import { forceSendCommunicationJob } from "../lib/engagement/jobs";
+import {
+  forceSendCommunicationJob,
+  previewCommunicationJob,
+} from "../lib/engagement/jobs";
 import { getEmailProvider } from "../lib/engagement/email/resendProvider";
 import {
   appendEngagementEmailTextFooter,
@@ -249,7 +252,7 @@ adminEngagementRouter.get("/enrollments", async (req, res: Response) => {
     const rows = enrollments ?? [];
     const userIds = [...new Set(rows.map((r) => r.user_id))];
 
-    const [profilesRes, statesRes, jobsRes, logsRes, typesRes] = await Promise.all([
+    const [profilesRes, statesRes, jobsRes, logsRes, typesRes, templatesRes] = await Promise.all([
       userIds.length
         ? supabaseAdmin
             .from("profiles")
@@ -285,6 +288,10 @@ adminEngagementRouter.get("/enrollments", async (req, res: Response) => {
             .limit(2000)
         : Promise.resolve({ data: [] as Array<Record<string, unknown>> }),
       supabaseAdmin.from("communication_types").select("id, name, priority"),
+      supabaseAdmin
+        .from("email_templates")
+        .select("communication_type_id, subject, status, updated_at")
+        .order("updated_at", { ascending: false }),
     ]);
 
     const profileById = new Map(
@@ -293,8 +300,20 @@ adminEngagementRouter.get("/enrollments", async (req, res: Response) => {
     const stateById = new Map(
       (statesRes.data ?? []).map((s) => [String(s.user_id), s]),
     );
+    const templateSubjectById = new Map<string, string>();
+    for (const tpl of templatesRes.data ?? []) {
+      const tid = String(tpl.communication_type_id || "");
+      const subj = String(tpl.subject || "").trim();
+      if (!tid || !subj) continue;
+      if (tpl.status === "approved" || !templateSubjectById.has(tid)) {
+        templateSubjectById.set(tid, subj);
+      }
+    }
     const typeNameById = new Map(
-      (typesRes.data ?? []).map((t) => [String(t.id), String(t.name)]),
+      (typesRes.data ?? []).map((t) => [
+        String(t.id),
+        templateSubjectById.get(String(t.id)) || String(t.name),
+      ]),
     );
 
     const jobsByUser = new Map<string, Array<Record<string, unknown>>>();
@@ -434,10 +453,21 @@ adminEngagementRouter.get("/enrollments", async (req, res: Response) => {
       stageCounts[key] = (stageCounts[key] || 0) + 1;
     }
 
+    const availableTemplates = (typesRes.data ?? [])
+      .filter((t) => templateSubjectById.has(String(t.id)))
+      .map((t) => {
+        const tid = String(t.id);
+        return {
+          typeId: tid,
+          subject: templateSubjectById.get(tid) || String(t.name),
+        };
+      });
+
     res.json({
       enrollments: items,
       stageCounts,
       checkpoints: CHECKPOINTS,
+      availableTemplates,
       total: items.length,
     });
   } catch (err) {
@@ -760,15 +790,39 @@ adminEngagementRouter.post("/process", async (_req, res: Response) => {
   }
 });
 
-/** Send a blocked / skipped / failed job now, bypassing the original skip reason. */
-adminEngagementRouter.post("/jobs/:jobId/send", async (req, res: Response) => {
+/** Preview the personalized email that would be sent for a job. */
+adminEngagementRouter.get("/jobs/:jobId/preview", async (req, res: Response) => {
   try {
     const jobId = String(req.params.jobId || "");
+    const typeId = typeof req.query.typeId === "string" ? req.query.typeId : undefined;
     if (!jobId) {
       res.status(400).json({ error: "Missing job id" });
       return;
     }
-    const result = await forceSendCommunicationJob(jobId);
+    const result = await previewCommunicationJob(jobId, typeId);
+    if (!result.ok) {
+      res.status(400).json({ error: result.error || "Preview failed", ...result });
+      return;
+    }
+    res.json(result);
+  } catch (err) {
+    console.error("[AdminEngagement] job preview failed:", err);
+    res.status(500).json({
+      error: err instanceof Error ? err.message : "Failed to preview email",
+    });
+  }
+});
+
+/** Send a blocked / skipped / failed job now, bypassing the original skip reason. */
+adminEngagementRouter.post("/jobs/:jobId/send", async (req, res: Response) => {
+  try {
+    const jobId = String(req.params.jobId || "");
+    const typeId = typeof req.body?.typeId === "string" ? req.body.typeId : undefined;
+    if (!jobId) {
+      res.status(400).json({ error: "Missing job id" });
+      return;
+    }
+    const result = await forceSendCommunicationJob(jobId, typeId);
     if (!result.ok) {
       res.status(400).json({ error: result.error || "Send failed", ...result });
       return;

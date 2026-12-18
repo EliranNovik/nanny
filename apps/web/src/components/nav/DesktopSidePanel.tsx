@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useAuth } from "@/context/AuthContext";
 import { useUnreadCounts } from "@/hooks/useUnreadCounts";
 import { cn } from "@/lib/utils";
+import { HeaderCategoryMenus } from "@/components/header/HeaderCategoryMenus";
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/lib/supabase";
 import {
@@ -875,6 +876,18 @@ export function DesktopSidePanel() {
                 </div>
               ) : null}
           </div>
+          {!isAdminPage && !memberNav ? (
+            <div className="mt-3 border-t border-zinc-200/70 pt-3 dark:border-white/10">
+              <p className="px-2 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                {t("discoverHome.categoriesTitle", { defaultValue: "Categories" })}
+              </p>
+              <HeaderCategoryMenus
+                mode={profile?.role === "freelancer" ? "work" : "hire"}
+                vertical
+                portalSideMenu
+              />
+            </div>
+          ) : null}
         </div>
       </div>
       {isAdminPage && !memberNav ? (

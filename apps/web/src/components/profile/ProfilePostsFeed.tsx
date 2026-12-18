@@ -583,36 +583,54 @@ function ReelsStyleCommentComposer({
   }
 
   const isFeedVariant = variant === "feed";
+  const [expanded, setExpanded] = useState(false);
+  const isMultiline = expanded && Boolean(draft);
 
   return (
-    <div className="flex items-center gap-3">
+    <div className={cn("flex gap-3", isMultiline ? "items-end" : "items-center")}>
       <div
         className={cn(
-          "min-w-0 flex-1 rounded-full px-4 py-3.5",
+          "min-w-0 flex-1 px-4 py-3.5 transition-[border-radius]",
+          isMultiline ? "rounded-2xl" : "rounded-full",
           isFeedVariant
-            ? cn(globalFeedMobileCommentsInputShellClass, "md:rounded-full md:bg-zinc-800/95 md:px-4 md:py-3.5 md:dark:bg-zinc-700/90")
+            ? cn(
+                globalFeedMobileCommentsInputShellClass,
+                isMultiline ? "md:rounded-2xl" : "md:rounded-full",
+                "md:border md:border-zinc-200/90 md:bg-zinc-100 md:px-4 md:py-2.5 md:dark:border-white/10 md:dark:bg-zinc-800",
+              )
             : "bg-zinc-800/95 dark:bg-zinc-700/90",
         )}
       >
-        <input
-          type="text"
+        <textarea
+          rows={1}
           placeholder={placeholder}
           value={draft}
-          onChange={(e) => onDraftChange(e.target.value)}
+          onChange={(e) => {
+            const val = e.target.value;
+            onDraftChange(val);
+            e.currentTarget.style.height = "auto";
+            const nextH = Math.min(e.currentTarget.scrollHeight, 200);
+            e.currentTarget.style.height = `${nextH}px`;
+            setExpanded(val.includes("\n") || nextH > 36);
+          }}
           onKeyDown={(e) => {
-            if (e.key === "Enter") {
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
               e.preventDefault();
               onSubmit();
             }
           }}
           maxLength={4000}
           disabled={submitting}
+          style={!draft ? { height: "auto" } : undefined}
           {...bidirectionalInputProps(
             draft,
             cn(
-              "w-full border-0 bg-transparent py-1 text-[15px] outline-none disabled:opacity-60",
+              "w-full resize-none border-0 bg-transparent py-1 text-[15px] leading-snug outline-none disabled:opacity-60 [scrollbar-width:thin]",
               isFeedVariant
-                ? cn(globalFeedMobileCommentsInputClass, "md:text-white md:placeholder:text-white/45")
+                ? cn(
+                    globalFeedMobileCommentsInputClass,
+                    "md:text-zinc-900 md:placeholder:text-zinc-500 md:dark:text-white md:dark:placeholder:text-white/45",
+                  )
                 : "text-white placeholder:text-white/45",
             ),
           )}
@@ -628,8 +646,10 @@ function ReelsStyleCommentComposer({
           isFeedVariant
             ? cn(
                 globalFeedMobileCommentsSendBtnClass,
-                "md:p-1 md:h-auto md:w-auto md:rounded-none md:bg-transparent md:text-foreground dark:md:text-white",
-                draft.trim() ? "text-zinc-900 dark:text-zinc-100" : "text-zinc-400 dark:text-zinc-500",
+                "md:inline-flex md:h-10 md:w-10 md:items-center md:justify-center md:rounded-full md:p-0",
+                draft.trim()
+                  ? "md:bg-orange-600 md:text-white md:hover:bg-orange-700"
+                  : "md:bg-zinc-100 md:text-zinc-400 md:dark:bg-zinc-800 md:dark:text-zinc-500 md:disabled:opacity-100",
               )
             : "text-foreground dark:text-white",
         )}
@@ -1107,8 +1127,10 @@ function CommentsDialog({
               globalFeedMobileCommentsSheetClass,
             )}
           >
+            <div className="pt-2">
+              {commentsHeader}
+            </div>
             {commentsComposer}
-            {commentsHeader}
             {commentsBody}
           </div>
         </MobileSnapBottomSheet>
@@ -1261,22 +1283,27 @@ function CommentsSidePanel({
     >
       <div className="px-1 pb-4">
         {user ? (
-          <div className="flex items-center gap-2.5">
-            <input
-              type="text"
+          <div className="flex items-end gap-2.5">
+            <textarea
+              rows={1}
               placeholder={t("feed.writeComment")}
               value={draft}
-              onChange={(e) => setDraft(e.target.value)}
+              onChange={(e) => {
+                setDraft(e.target.value);
+                e.currentTarget.style.height = "auto";
+                e.currentTarget.style.height = `${Math.min(e.currentTarget.scrollHeight, 200)}px`;
+              }}
               onKeyDown={(e) => {
-                if (e.key === "Enter") {
+                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
                   e.preventDefault();
                   void submitComment();
                 }
               }}
               maxLength={4000}
+              style={!draft ? { height: "auto" } : undefined}
               {...bidirectionalInputProps(
                 draft,
-                "h-12 min-w-0 flex-1 rounded-full border border-border/60 bg-muted/30 px-5 text-[15px] outline-none focus-visible:ring-0 disabled:opacity-60",
+                "min-h-12 min-w-0 flex-1 resize-none rounded-2xl border border-border/60 bg-muted/30 px-5 py-3 text-[15px] leading-snug outline-none focus-visible:ring-0 disabled:opacity-60 [scrollbar-width:thin]",
               )}
               disabled={submitting}
               aria-label={t("feed.writeComment")}
@@ -4504,6 +4531,24 @@ function canActAsHelperOnJobRequest(
   return false;
 }
 
+const rawMediaRatioCache = new Map<string, number>();
+
+function rememberRawMediaRatio(rawUrl: string | null | undefined, ratio: number) {
+  if (!rawUrl || !Number.isFinite(ratio) || ratio <= 0) return;
+  rawMediaRatioCache.set(rawUrl, ratio);
+}
+
+function readCachedMediaRatio(
+  rawUrl: string | null | undefined,
+  mediaUrl: string | null | undefined,
+): number | null {
+  if (rawUrl) {
+    const hit = rawMediaRatioCache.get(rawUrl);
+    if (hit) return hit;
+  }
+  return preloadedProfilePostImageRatio(mediaUrl ?? null);
+}
+
 function PostCard({
   post,
   currentUserId,
@@ -4714,7 +4759,7 @@ function PostCard({
       ? "image"
       : post.media_type;
   const cachedMediaRatio = isolateFocusedPost
-    ? preloadedProfilePostImageRatio(mediaUrl)
+    ? readCachedMediaRatio(rawMediaUrl, mediaUrl)
     : null;
   const [mediaOrientation, setMediaOrientation] = useState<
     "unknown" | "portrait" | "landscape"
@@ -4730,57 +4775,16 @@ function PostCard({
   );
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const hasMedia = Boolean(mediaUrl);
-  // Detail page keeps a real media slot before the file arrives, so the title
-  // and body are already sitting under it instead of jumping down later.
-  // Detail pages wait for the real ratio. A guessed 4/3 frame plus the square
-  // thumbnail blur is what made the photo appear soft and then jump.
   const frameRatio =
     mediaAspectRatio ??
-    (isolateFocusedPost
-      ? null
-      : hasMedia
-        ? effectiveMediaType === "video"
-          ? 16 / 9
+    (hasMedia
+      ? effectiveMediaType === "video"
+        ? 16 / 9
+        : isolateFocusedPost
+          ? 16 / 10
           : 4 / 3
-        : null);
-  const [detailProbeFailed, setDetailProbeFailed] = useState(false);
-  const detailMediaSizing =
-    isolateFocusedPost &&
-    !fallbackCategoryMediaUrl &&
-    !mediaAspectRatio &&
-    !detailProbeFailed &&
-    Boolean(mediaUrl);
-
-  useEffect(() => {
-    setDetailProbeFailed(false);
-  }, [post.id]);
-
-  useLayoutEffect(() => {
-    if (!detailMediaSizing || effectiveMediaType !== "image" || !rawMediaUrl) return;
-    const probeSrc = optimizedMediaUrl.probe(rawMediaUrl);
-    if (!probeSrc) return;
-    let cancelled = false;
-    const img = new Image();
-    const apply = () => {
-      if (cancelled) return;
-      const width = img.naturalWidth;
-      const height = img.naturalHeight;
-      if (!width || !height) return;
-      const ratio = width / height;
-      setMediaAspectRatio(ratio);
-      setMediaOrientation(ratio >= 1.05 ? "landscape" : "portrait");
-    };
-    img.onload = apply;
-    img.onerror = () => {
-      if (!cancelled) setDetailProbeFailed(true);
-    };
-    img.src = probeSrc;
-    if (img.complete && img.naturalWidth > 0) apply();
-    if (mediaUrl) preloadProfilePostImage(mediaUrl);
-    return () => {
-      cancelled = true;
-    };
-  }, [detailMediaSizing, effectiveMediaType, rawMediaUrl, mediaUrl]);
+      : null);
+  const detailMediaSizing = false;
 
   const postMediaItems = useMemo(
     () =>
@@ -5046,7 +5050,10 @@ function PostCard({
         } else {
           const { error } = await supabase
             .from("job_request_likes")
-            .insert({ job_id: post.id, user_id: currentUserId });
+            .upsert(
+              { job_id: post.id, user_id: currentUserId },
+              { onConflict: "job_id,user_id", ignoreDuplicates: true },
+            );
           if (error) throw error;
         }
       } else if (post.liked_by_me) {
@@ -5059,15 +5066,24 @@ function PostCard({
       } else {
         const { error } = await supabase
           .from("profile_post_likes")
-          .insert({ post_id: post.id, user_id: currentUserId });
+          .upsert(
+            { post_id: post.id, user_id: currentUserId },
+            { onConflict: "post_id,user_id", ignoreDuplicates: true },
+          );
         if (error) throw error;
       }
       onLikeToggle(post.id, !post.liked_by_me);
     } catch (e) {
       console.error("[PostCard] toggleLike", e);
+      const description =
+        e instanceof Error
+          ? e.message
+          : e && typeof e === "object" && "message" in e
+            ? String((e as { message: unknown }).message)
+            : "Please try again.";
       addToast({
         title: post.source === "job_request" ? "Could not like request" : "Could not like post",
-        description: e instanceof Error ? e.message : "Please try again.",
+        description,
         variant: "error",
       });
     } finally {
@@ -6119,7 +6135,10 @@ function PostCard({
     const engagementGapClass = overlayOnMedia
       ? "gap-1.5"
       : isGlobalFeed && !pinEngagementToMobileBottom ? "gap-1.5 md:gap-1" : "gap-1.5 md:gap-2";
-    const engagementLabelClass = "hidden md:inline";
+    const engagementLabelClass = isolateFocusedPost
+      ? "inline text-[10px] font-medium leading-none"
+      : "hidden md:inline";
+    const iconStrokeWidth = isolateFocusedPost && !overlayOnMedia ? 1.75 : 2.75;
     const engagementDisabled = post.source === "availability";
     // Idle engagement icons: black in light mode, white in dark mode (or frosted pill on media).
     const engagementIdleClass = overlayOnMedia
@@ -6131,7 +6150,9 @@ function PostCard({
         className={cn(
           overlayOnMedia
             ? "pointer-events-auto absolute top-3 end-3 z-[9] flex flex-wrap items-center justify-end gap-1.5"
-            : "flex items-center justify-between",
+            : isolateFocusedPost
+              ? "flex w-fit flex-row items-center justify-center gap-4 rounded-full border border-zinc-200/85 bg-zinc-50/95 px-4 py-1.5 shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-zinc-900/85 md:inline-flex md:flex-col md:gap-4 md:px-2 md:py-3 md:absolute md:start-full md:top-1/2 md:-translate-y-1/2 md:ms-1 md:z-20"
+              : "flex items-center justify-between",
           overlayOnMedia
             ? undefined
             : pinEngagementToMobileBottom
@@ -6143,19 +6164,24 @@ function PostCard({
             : isGlobalFeed
             ? cn(
                 isolateFocusedPost
-                  ? cn(isolateMediaAlignClass, "max-md:px-3 md:px-0")
+                  ? "max-md:mx-auto max-md:mt-3 md:shrink-0"
                   : cardPadX,
                 engagementUnderMedia
                   ? isolateFocusedPost
-                    ? "mt-1.5 pb-0 pt-0"
+                    ? "md:mt-0"
                     : "mt-0 pb-1 pt-0.5"
                   : "mt-1 pb-3.5 pt-2",
-                globalFeedMobileEngagementRowClassForMedia(hasMedia),
+                !isolateFocusedPost && globalFeedMobileEngagementRowClassForMedia(hasMedia),
               )
             : cn("mt-1.5 bg-transparent", cardMarginX, isProfile ? "pb-3 pt-0" : "pb-3.5 pt-0"),
         )}
       >
-        <div className={cn("flex items-center", overlayOnMedia ? "gap-1.5" : "gap-0")}>
+        <div
+          className={cn(
+            "flex items-center",
+            overlayOnMedia ? "gap-1.5" : isolateFocusedPost ? "gap-4 md:flex-col md:gap-4" : "gap-0",
+          )}
+        >
           {!hidePostLikeButton ? (
             <button
               type="button"
@@ -6167,7 +6193,7 @@ function PostCard({
                 engagementTextClass,
                 engagementBtnPx,
                 btnPad,
-                isolateFocusedPost && "md:ps-0",
+                isolateFocusedPost && !overlayOnMedia && "h-12 w-14 flex-col justify-center gap-1 px-0 py-0 md:h-[3.75rem] md:w-[3.75rem]",
                 post.liked_by_me
                   ? overlayOnMedia
                     ? "bg-rose-500/90 text-white shadow-sm ring-1 ring-white/25 backdrop-blur-md"
@@ -6177,12 +6203,33 @@ function PostCard({
               )}
               aria-label={post.liked_by_me ? "Unlike" : "Like"}
             >
-              <Heart
-                className={cn(iconClass, "transition-transform", post.liked_by_me && "scale-110 fill-rose-500")}
-                strokeWidth={2.75}
-              />
-              {post.like_count > 0 && (
-                <span className="min-w-[1ch] tabular-nums">{post.like_count}</span>
+              {isolateFocusedPost && !overlayOnMedia ? (
+                <>
+                  <span className="inline-flex items-center gap-1">
+                    <Heart
+                      className={cn(iconClass, "transition-transform", post.liked_by_me && "scale-110 fill-rose-500")}
+                      strokeWidth={iconStrokeWidth}
+                    />
+                    {post.like_count > 0 ? (
+                      <span className="text-[11px] font-semibold leading-none tabular-nums">
+                        {post.like_count}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className={engagementLabelClass}>
+                    {t("feed.global.like", { defaultValue: "Like" })}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Heart
+                    className={cn(iconClass, "transition-transform", post.liked_by_me && "scale-110 fill-rose-500")}
+                    strokeWidth={iconStrokeWidth}
+                  />
+                  {post.like_count > 0 ? (
+                    <span className="min-w-[1ch] tabular-nums">{post.like_count}</span>
+                  ) : null}
+                </>
               )}
             </button>
           ) : null}
@@ -6197,24 +6244,41 @@ function PostCard({
               engagementTextClass,
               engagementBtnPx,
               btnPad,
+              isolateFocusedPost && !overlayOnMedia && "h-12 w-14 flex-col justify-center gap-1 px-0 py-0 md:h-[3.75rem] md:w-[3.75rem]",
             )}
             aria-label="Comments"
           >
-            <MessageCircle className={iconClass} strokeWidth={2.75} />
-            {isGlobalFeed ? (
+            {isolateFocusedPost && !overlayOnMedia ? (
               <>
+                <span className="inline-flex items-center gap-1">
+                  <MessageCircle className={iconClass} strokeWidth={iconStrokeWidth} />
+                  {(isJobRequest ? jobCommentCount : commentCount) > 0 ? (
+                    <span className="text-[11px] font-semibold leading-none tabular-nums">
+                      {isJobRequest ? jobCommentCount : commentCount}
+                    </span>
+                  ) : null}
+                </span>
                 <span className={engagementLabelClass}>{t("feed.global.comment")}</span>
-                {(isJobRequest ? jobCommentCount : commentCount) > 0 && (
+              </>
+            ) : (
+              <>
+                <MessageCircle className={iconClass} strokeWidth={iconStrokeWidth} />
+                {isGlobalFeed ? (
+                  <>
+                    <span className={engagementLabelClass}>{t("feed.global.comment")}</span>
+                    {(isJobRequest ? jobCommentCount : commentCount) > 0 && (
+                      <span className="min-w-[1ch] tabular-nums">
+                        {isJobRequest ? jobCommentCount : commentCount}
+                      </span>
+                    )}
+                  </>
+                ) : (isJobRequest ? jobCommentCount : commentCount) > 0 ? (
                   <span className="min-w-[1ch] tabular-nums">
                     {isJobRequest ? jobCommentCount : commentCount}
                   </span>
-                )}
+                ) : null}
               </>
-            ) : (isJobRequest ? jobCommentCount : commentCount) > 0 ? (
-              <span className="min-w-[1ch] tabular-nums">
-                {isJobRequest ? jobCommentCount : commentCount}
-              </span>
-            ) : null}
+            )}
           </button>
           <button
             type="button"
@@ -6232,26 +6296,46 @@ function PostCard({
               engagementTextClass,
               engagementBtnPx,
               btnPad,
+              isolateFocusedPost && !overlayOnMedia && "h-12 w-14 flex-col justify-center gap-1 px-0 py-0 md:h-[3.75rem] md:w-[3.75rem]",
             )}
             aria-label="Share"
           >
-            <Send className={iconClass} strokeWidth={2.75} />
-            {isGlobalFeed ? (
+            {isolateFocusedPost && !overlayOnMedia ? (
               <>
+                <span className="inline-flex items-center gap-1">
+                  <Send className={iconClass} strokeWidth={iconStrokeWidth} />
+                  {post.share_click_count > 0 ? (
+                    <span className="text-[11px] font-semibold leading-none tabular-nums">
+                      {post.share_click_count}
+                    </span>
+                  ) : null}
+                </span>
                 <span className={engagementLabelClass}>{t("feed.global.share")}</span>
-                {post.share_click_count > 0 && (
-                  <span className="min-w-[1ch] tabular-nums">
-                    {post.share_click_count}
-                  </span>
-                )}
               </>
-            ) : post.share_click_count > 0 ? (
-              <span className="min-w-[1ch] tabular-nums">{post.share_click_count}</span>
-            ) : null}
+            ) : (
+              <>
+                <Send className={iconClass} strokeWidth={iconStrokeWidth} />
+                {isGlobalFeed ? (
+                  <>
+                    <span className={engagementLabelClass}>{t("feed.global.share")}</span>
+                    {post.share_click_count > 0 && (
+                      <span className="min-w-[1ch] tabular-nums">
+                        {post.share_click_count}
+                      </span>
+                    )}
+                  </>
+                ) : post.share_click_count > 0 ? (
+                  <span className="min-w-[1ch] tabular-nums">{post.share_click_count}</span>
+                ) : null}
+              </>
+            )}
           </button>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className={cn("flex shrink-0 items-center gap-2", isolateFocusedPost && !overlayOnMedia && "gap-4 md:flex-col md:gap-4")}>
+        {isolateFocusedPost && !overlayOnMedia && (canSaveJobRequest || canSaveAuthor) ? (
+          <span className="mx-0.5 block h-5 w-px bg-zinc-200 dark:bg-white/15 md:mx-0 md:my-0.5 md:h-px md:w-5" aria-hidden />
+        ) : null}
         {canSaveJobRequest ? (
           <button
             type="button"
@@ -6269,7 +6353,7 @@ function PostCard({
               engagementTextClass,
               engagementBtnPx,
               btnPad,
-              isolateFocusedPost && "md:pe-0",
+              isolateFocusedPost && !overlayOnMedia && "h-12 w-14 flex-col justify-center gap-1 px-0 py-0 md:h-[3.75rem] md:w-[3.75rem]",
               jobSaved
                 ? overlayOnMedia
                   ? "bg-amber-500/90 text-white shadow-sm ring-1 ring-white/25 backdrop-blur-md"
@@ -6285,7 +6369,7 @@ function PostCard({
                   iconClass,
                   jobSaved && "fill-amber-500 text-amber-700 dark:fill-amber-400 dark:text-amber-200",
                 )}
-                strokeWidth={jobSaved ? 0 : 2.75}
+                strokeWidth={jobSaved ? 0 : iconStrokeWidth}
                 aria-hidden
               />
             )}
@@ -6311,7 +6395,7 @@ function PostCard({
               engagementTextClass,
               engagementBtnPx,
               btnPad,
-              isolateFocusedPost && "md:pe-0",
+              isolateFocusedPost && !overlayOnMedia && "h-12 w-14 flex-col justify-center gap-1 px-0 py-0 md:h-[3.75rem] md:w-[3.75rem]",
               authorSaved
                 ? "text-amber-600 hover:text-amber-700 dark:text-amber-400"
                 : cn(engagementIdleClass, "hover:text-orange-600 dark:hover:text-orange-400"),
@@ -6325,7 +6409,7 @@ function PostCard({
                   iconClass,
                   authorSaved && "fill-amber-500 text-amber-700 dark:fill-amber-400 dark:text-amber-200",
                 )}
-                strokeWidth={authorSaved ? 0 : 2.75}
+                strokeWidth={authorSaved ? 0 : iconStrokeWidth}
                 aria-hidden
               />
             )}
@@ -6892,6 +6976,8 @@ function PostCard({
         <FeedPickupRouteMedia postId={post.id} route={pickupRoute} />
       ) : null}
       {/* Media */}
+      <div className={cn(isolateFocusedPost && hasMedia && isGlobalFeed && "md:relative")}>
+      <div className={cn(isolateFocusedPost && hasMedia && isGlobalFeed && "min-w-0 w-full")}>
       {hasMedia && hasMultipleMedia && isolateFocusedPost ? (
         <div className="relative hidden md:block">
           <div
@@ -7141,7 +7227,7 @@ function PostCard({
               aria-hidden
             />
           ) : null}
-          {!isolateFocusedPost && !detailMediaSizing && (fallbackCategoryMediaUrl || !mediaAspectRatio || !isLandscape) ? (
+          {!detailMediaSizing && (fallbackCategoryMediaUrl || !mediaAspectRatio || !isLandscape) ? (
             <img
               src={isolateFocusedPost ? mediaUrl : mediaPlaceholderUrl || mediaUrl}
               alt=""
@@ -7185,6 +7271,7 @@ function PostCard({
                 const h = el.naturalHeight || 0;
                 if (!w || !h) return;
                 const ratio = w / h;
+                rememberRawMediaRatio(rawMediaUrl, ratio);
                 setMediaAspectRatio(ratio);
                 setMediaOrientation(ratio >= 1.05 ? "landscape" : "portrait");
               }}
@@ -7253,7 +7340,7 @@ function PostCard({
               aria-hidden
             />
           ) : null}
-          {!isolateFocusedPost && !detailMediaSizing && (!mediaAspectRatio || !isLandscape) ? (
+          {!detailMediaSizing && (!mediaAspectRatio || !isLandscape) ? (
             <video
               src={mediaUrl}
               muted
@@ -7461,10 +7548,12 @@ function PostCard({
           </div>
         </div>
       )}
+      </div>
 
       {isGlobalFeed && hasMedia && (!isolateFocusedPost || currentUserId)
         ? renderEngagementRow()
         : null}
+      </div>
 
       {isGlobalFeed ? (() => {
         const focusedContactBox =
@@ -7840,8 +7929,8 @@ function PostCard({
                   {displayPostTitle ? (
                     <h3
                       className={cn(
-                        "flex items-center gap-2 font-normal leading-[1.45] text-foreground",
-                        isolateFocusedPost ? "text-[17px]" : "text-[15px]",
+                        "flex items-center gap-2 font-normal leading-[1.45]",
+                        isolateFocusedPost ? "text-[17px] text-zinc-500 dark:text-zinc-400" : "text-[15px] text-foreground",
                         displayPostTitleLayout?.className,
                       )}
                       dir={displayPostTitleLayout?.dir}
@@ -7956,8 +8045,8 @@ function PostCard({
                         {displayPostTitle ? (
                           <h3
                             className={cn(
-                              "flex items-center gap-2 font-bold leading-snug text-foreground",
-                              isolateFocusedPost ? "text-[17px]" : "text-[15px]",
+                              "flex items-center gap-2 font-bold leading-snug",
+                              isolateFocusedPost ? "text-[17px] text-zinc-500 dark:text-zinc-400" : "text-[15px] text-foreground",
                               displayPostTitleLayout?.className,
                             )}
                             dir={displayPostTitleLayout?.dir}
@@ -7993,8 +8082,8 @@ function PostCard({
                     {displayPostTitle ? (
                       <h3
                         className={cn(
-                          "flex items-center gap-2 font-normal leading-[1.45] text-foreground",
-                          isolateFocusedPost ? "text-[17px]" : "text-[15px]",
+                          "flex items-center gap-2 font-normal leading-[1.45]",
+                          isolateFocusedPost ? "text-[17px] text-zinc-500 dark:text-zinc-400" : "text-[15px] text-foreground",
                           displayPostTitleLayout?.className,
                         )}
                         dir={displayPostTitleLayout?.dir}
@@ -10029,17 +10118,51 @@ export function ProfilePostsFeed({
   ]);
 
   function handleLikeToggle(postId: string, newLiked: boolean) {
+    const patchLike = <T extends { id: string; liked_by_me?: boolean; like_count?: number }>(
+      item: T | null | undefined,
+    ): T | null | undefined => {
+      if (!item || item.id !== postId) return item;
+      const currentLiked = Boolean(item.liked_by_me);
+      if (currentLiked === newLiked) return item;
+      return {
+        ...item,
+        liked_by_me: newLiked,
+        like_count: Math.max(0, (item.like_count ?? 0) + (newLiked ? 1 : -1)),
+      };
+    };
+
     queryClient.setQueryData<FeedPost[]>(qk, (prev) =>
-      prev?.map((p) =>
-        p.id === postId
-          ? {
-              ...p,
-              liked_by_me: newLiked,
-              like_count: Math.max(0, p.like_count + (newLiked ? 1 : -1)),
-            }
-          : p,
-      ),
+      Array.isArray(prev) ? prev.map((p) => patchLike(p) ?? p) : prev,
     );
+    if (normalizedFocusPostId === postId) {
+      queryClient.setQueryData(focusedPostCoreKey, (prev: FetchedProfilePost | null | undefined) =>
+        patchLike(prev),
+      );
+      queryClient.setQueryData(
+        queryKeys.profilePostExtras(normalizedFocusPostId, user?.id, i18n.language),
+        (prev: Record<string, unknown> | null | undefined) =>
+          prev
+            ? {
+                ...prev,
+                liked_by_me: newLiked,
+                ...(typeof prev.like_count === "number"
+                  ? {
+                      like_count: Math.max(
+                        0,
+                        prev.like_count + (Boolean(prev.liked_by_me) === newLiked ? 0 : newLiked ? 1 : -1),
+                      ),
+                    }
+                  : {}),
+              }
+            : prev,
+      );
+    }
+    if (normalizedFocusRequestId === postId) {
+      queryClient.setQueryData(
+        queryKeys.jobRequestById(normalizedFocusRequestId, user?.id),
+        (prev: FeedPost | null | undefined) => patchLike(prev),
+      );
+    }
   }
 
   function handleDeleted(postId: string) {

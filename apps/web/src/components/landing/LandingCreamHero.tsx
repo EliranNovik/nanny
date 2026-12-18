@@ -55,12 +55,12 @@ export function LandingHeroCategories({ className }: { className?: string }) {
           key={category.id}
           type="button"
           onClick={() => navigate(discoverCategoryBrowsePath(category.id, "hire"))}
-          className="group inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-2xl bg-white py-2 pe-4 ps-2 text-[13.5px] font-bold text-zinc-900 shadow-[0_6px_20px_-10px_rgba(24,24,27,0.18)] ring-1 ring-zinc-950/[0.06] transition-all duration-200 hover:-translate-y-0.5 hover:text-orange-600 hover:shadow-[0_14px_28px_-12px_rgba(249,115,22,0.35)] hover:ring-orange-300/80 active:scale-[0.98]"
+          className="group inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-full border border-amber-950/[0.08] bg-[#F3ECE0]/75 py-1.5 pe-4 ps-1.5 text-[13px] font-semibold text-zinc-800 backdrop-blur-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-orange-300/80 hover:bg-white/95 hover:text-orange-600 active:scale-[0.98] dark:border-white/10 dark:bg-white/[0.06] dark:text-zinc-100 dark:hover:border-orange-400/40 dark:hover:bg-white/[0.12] dark:hover:text-orange-300"
         >
           <img
             src={HERO_CATEGORY_IMAGES[category.id]}
             alt=""
-            className="h-11 w-11 shrink-0 rounded-xl object-cover transition-transform duration-200 group-hover:scale-105"
+            className="h-8 w-8 shrink-0 rounded-full bg-white/80 object-cover ring-1 ring-amber-950/[0.05] transition-transform duration-200 group-hover:scale-105 dark:bg-zinc-900 dark:ring-white/10"
           />
           <span>{t(`feed.categories.${category.id}`)}</span>
         </button>
@@ -101,14 +101,18 @@ function StoryPersonCard({
   const isDarkBubble = person.id === "maya";
 
   return (
-    <figure className={cn("min-w-0", className)}>
-      <div className="relative h-[19.5rem] w-full overflow-hidden rounded-[1.35rem] bg-zinc-200/70 shadow-[0_24px_50px_-30px_rgba(24,24,27,0.5)] ring-1 ring-black/[0.05] sm:h-[22rem] sm:rounded-[1.5rem] md:h-[clamp(22rem,46vh,32rem)]">
+    <figure className={cn("min-w-0", isDarkBubble && "-ms-6 w-[calc(100%+1.5rem)]", className)}>
+      <div className="relative h-[19.5rem] w-full sm:h-[22rem] md:h-[clamp(22rem,46vh,32rem)]">
         <img
           src={person.photo}
           alt=""
           width={864}
           height={1152}
-          className="h-full w-full object-cover object-[center_28%]"
+          className={cn(
+            "h-full w-full object-cover object-[center_28%] transition-transform duration-700 ease-out group-hover:scale-[1.02]",
+            isDarkBubble &&
+              "relative z-[1] [mask-image:linear-gradient(to_right,transparent_0%,black_14%,black_100%)] rtl:[mask-image:linear-gradient(to_left,transparent_0%,black_14%,black_100%)]",
+          )}
           loading="eager"
           decoding="async"
           {...{ fetchpriority: "high" }}
@@ -118,7 +122,7 @@ function StoryPersonCard({
           className={cn(
             "pointer-events-none absolute inset-x-0 h-[34%] to-transparent",
             isDarkBubble
-              ? "top-0 bg-gradient-to-b from-black/35 via-black/10"
+              ? "top-0 z-[2] bg-gradient-to-b from-black/35 via-black/10"
               : "bottom-0 bg-gradient-to-t from-black/40 via-black/10",
           )}
           aria-hidden
@@ -126,8 +130,10 @@ function StoryPersonCard({
 
         <div
           className={cn(
-            "absolute inset-x-2.5 z-20 sm:inset-x-3.5",
-            isDarkBubble ? "top-2.5 sm:top-3.5" : "bottom-2.5 sm:bottom-3.5",
+            "absolute z-20 lg:inset-x-3.5 lg:w-auto lg:max-w-none",
+            isDarkBubble
+              ? "landing-float end-2.5 top-2.5 w-max max-w-[calc(190%-1.25rem)] sm:end-3.5 sm:top-3.5 sm:max-w-[calc(190%-1.75rem)]"
+              : "landing-float-reverse bottom-2.5 start-2.5 w-max max-w-[calc(190%-1.25rem)] sm:bottom-3.5 sm:start-3.5 sm:max-w-[calc(190%-1.75rem)]",
           )}
         >
           <div
@@ -163,13 +169,15 @@ function StoryPersonCard({
                     "absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-orange-500 ring-2",
                     isDarkBubble ? "ring-zinc-950" : "ring-white",
                   )}
-                />
+                >
+                  <span className="absolute inset-0 animate-ping rounded-full bg-orange-400 opacity-75" />
+                </span>
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
                   <p
                     className={cn(
-                      "min-w-0 truncate text-[12px] font-bold leading-snug sm:text-[13.5px]",
+                      "min-w-0 whitespace-nowrap text-[12px] font-bold leading-snug sm:text-[13.5px] lg:truncate",
                       isDarkBubble ? "text-white" : "text-zinc-950",
                     )}
                   >
@@ -204,7 +212,7 @@ function StoryPersonCard({
                 {pushBody ? (
                   <p
                     className={cn(
-                      "mt-0.5 truncate text-[11px] font-medium leading-snug sm:text-[12px]",
+                      "mt-0.5 whitespace-nowrap text-[11px] font-medium leading-snug sm:text-[12px] lg:truncate",
                       isDarkBubble ? "text-zinc-300" : "text-zinc-600",
                     )}
                   >
@@ -242,7 +250,7 @@ export function LandingCreamHero({ onFindHelp, onOfferHelp, ctaRef, className, s
         />
       </div>
 
-      <div className="relative z-10 flex flex-col gap-10 px-4 pb-12 pt-20 sm:gap-12 sm:px-8 sm:pt-24 md:gap-16 md:px-8 md:pb-14 md:pt-24 lg:gap-20 lg:px-10 lg:pt-[5.5rem]">
+      <div className="relative z-10 flex flex-col gap-10 px-4 pb-8 pt-20 sm:gap-12 sm:px-8 sm:pt-24 md:gap-16 md:px-8 md:pb-10 md:pt-24 lg:gap-20 lg:px-10 lg:pt-[5.5rem]">
         {showSignupForm ? (
           <div className="flex flex-col gap-7 md:hidden">
             <LandingSignupAppPreview
@@ -257,27 +265,10 @@ export function LandingCreamHero({ onFindHelp, onOfferHelp, ctaRef, className, s
               <p className="mt-1.5 max-w-3xl text-base font-medium leading-relaxed text-zinc-600 dark:text-zinc-300 sm:text-lg">
                 {t("landing.creamHero.subtitle")}
               </p>
-              <div className="pointer-events-auto mt-5 flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={onFindHelp}
-                  className="inline-flex h-12 items-center gap-2 rounded-full bg-[#F97316] px-7 text-base font-semibold text-white shadow-[0_14px_30px_-14px_rgba(249,115,22,0.9)] transition hover:-translate-y-0.5 hover:bg-orange-600 active:scale-[0.98]"
-                >
-                  {t("landing.creamHero.findHelp")}
-                  <ArrowUpRight className="h-5 w-5 rtl:-scale-x-100" strokeWidth={2.25} />
-                </button>
-                <button
-                  type="button"
-                  onClick={onOfferHelp}
-                  className="text-base font-semibold text-zinc-950 underline decoration-zinc-950 decoration-[1.5px] underline-offset-[7px] transition hover:text-orange-600 hover:decoration-orange-600 dark:text-zinc-100 dark:decoration-zinc-100"
-                >
-                  {t("landing.creamHero.offerHelp")}
-                </button>
-              </div>
             </div>
           </div>
         ) : null}
-        <div className="flex w-full min-w-0 flex-col items-stretch gap-8 md:gap-10 md:pt-2 lg:gap-12 lg:pt-4">
+        <div className="flex w-full min-w-0 flex-col items-stretch gap-8 md:mx-auto md:max-w-[52rem] md:gap-10 md:pt-2 lg:gap-12 lg:pt-4">
           <div className="min-w-0 w-full">
             <h1 className="hidden w-full max-w-[16ch] whitespace-normal break-words font-black tracking-[-0.04em] text-zinc-950 dark:text-white md:block md:max-w-none md:text-[clamp(2.45rem,3.6vw,4.1rem)] md:leading-[1.02]">
               {t("landing.creamHero.title")}
@@ -286,49 +277,47 @@ export function LandingCreamHero({ onFindHelp, onOfferHelp, ctaRef, className, s
               {t("landing.creamHero.subtitle")}
             </p>
 
-            <div className="mt-0 flex w-full flex-col gap-4 md:mt-6">
-              <div
-                ref={ctaRef}
-                className="pointer-events-auto hidden flex-wrap items-center gap-3 md:flex"
-              >
-                <button
-                  type="button"
-                  onClick={onFindHelp}
-                  className="inline-flex h-12 items-center gap-2 rounded-full bg-[#F97316] px-7 text-[15px] font-semibold text-white shadow-[0_14px_30px_-14px_rgba(249,115,22,0.9)] transition hover:-translate-y-0.5 hover:bg-orange-600 active:scale-[0.98]"
-                >
-                  {t("landing.creamHero.findHelp")}
-                  <ArrowUpRight className="h-4.5 w-4.5 rtl:-scale-x-100" strokeWidth={2.25} />
-                </button>
-                <button
-                  type="button"
-                  onClick={onOfferHelp}
-                  className="text-[15px] font-semibold text-zinc-950 underline decoration-zinc-950 decoration-[1.5px] underline-offset-[7px] transition hover:text-orange-600 hover:decoration-orange-600 dark:text-zinc-100 dark:decoration-zinc-100"
-                >
-                  {t("landing.creamHero.offerHelp")}
-                </button>
-              </div>
-              <div className="flex flex-wrap gap-2 md:hidden">
+            <div className="mt-0 flex w-full flex-col gap-4 md:mt-5">
+              <LandingHeroCategories className="hidden justify-start md:flex" />
+              <div className="-mx-4 flex flex-nowrap items-center gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:-mx-8 sm:px-8 md:hidden">
                 {HERO_CATEGORY_BADGES.map((category) => (
                   <button
                     key={category.id}
                     type="button"
                     onClick={() => navigate(discoverCategoryBrowsePath(category.id, "hire"))}
-                    className="inline-flex min-h-[2.75rem] shrink-0 items-center gap-2 whitespace-nowrap rounded-2xl border border-transparent bg-transparent py-1 pe-3 ps-1.5 text-[13px] font-semibold text-zinc-800 transition-all duration-150 hover:-translate-y-0.5 hover:border-amber-950/[0.08] hover:bg-white/80 hover:text-orange-700 hover:shadow-sm active:scale-[0.98]"
+                    className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-amber-950/[0.08] bg-[#F3ECE0]/75 py-1.5 pe-3.5 ps-1.5 text-[13px] font-semibold text-zinc-800 transition-all duration-150 active:scale-[0.98] dark:border-white/10 dark:bg-white/[0.06] dark:text-zinc-100"
                   >
                     <img
                       src={HERO_CATEGORY_IMAGES[category.id]}
                       alt=""
-                      className="h-9 w-9 shrink-0 rounded-xl object-cover"
+                      className="h-8 w-8 shrink-0 rounded-full bg-white/80 object-cover ring-1 ring-amber-950/[0.05] dark:bg-zinc-900 dark:ring-white/10"
                     />
                     {t(`feed.categories.${category.id}`)}
                   </button>
                 ))}
               </div>
+              <div ref={ctaRef} className="pointer-events-auto mt-1 flex flex-wrap items-center gap-4">
+                <button
+                  type="button"
+                  onClick={onFindHelp}
+                  className="inline-flex h-11 items-center gap-2 rounded-full bg-[#F97316] px-6 text-[14.5px] font-semibold text-white transition hover:-translate-y-0.5 hover:bg-orange-600 active:scale-[0.98]"
+                >
+                  {t("landing.creamHero.findHelp")}
+                  <ArrowUpRight className="h-4 w-4 rtl:-scale-x-100" strokeWidth={2.25} />
+                </button>
+                <button
+                  type="button"
+                  onClick={onOfferHelp}
+                  className="text-[14.5px] font-semibold text-zinc-950 underline decoration-zinc-950 decoration-[1.5px] underline-offset-[7px] transition hover:text-orange-600 hover:decoration-orange-600 dark:text-zinc-100 dark:decoration-zinc-100"
+                >
+                  {t("landing.creamHero.offerHelp")}
+                </button>
+              </div>
             </div>
           </div>
 
-          <div className="flex w-full flex-col gap-10 pt-2 md:pt-0">
-            <div className="grid w-full min-w-0 grid-cols-2 items-start gap-3.5 sm:gap-5 md:mx-0 md:max-w-[44rem] md:gap-6 lg:max-w-[48rem] lg:gap-7">
+          <div className="landing-reveal flex w-full flex-col gap-10 pt-2 md:pt-0">
+            <div className="group grid w-full min-w-0 grid-cols-2 gap-0 overflow-hidden rounded-[1.5rem] bg-zinc-200/70 shadow-[0_24px_50px_-30px_rgba(24,24,27,0.5)] ring-1 ring-black/[0.06] sm:rounded-[1.75rem] md:mx-auto md:max-w-[46rem] lg:max-w-[52rem]">
               {STORY_PEOPLE.map((person) => (
                 <StoryPersonCard key={person.id} person={person} />
               ))}

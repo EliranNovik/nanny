@@ -130,7 +130,7 @@ export function ShareLinkModal({
       key: "email",
       label: t("common.email", { defaultValue: "Email" }),
       href: `mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(text)}`,
-      iconWrap: "bg-zinc-500/10 text-zinc-700 dark:text-zinc-200",
+      iconWrap: "bg-zinc-500/10 text-zinc-700 dark:bg-white/10 dark:text-zinc-200",
       icon: <Mail className="h-5 w-5" />,
     },
   ];
@@ -140,7 +140,7 @@ export function ShareLinkModal({
       <DialogContent
         onClick={(e) => e.stopPropagation()}
         overlayClassName="bg-black/55 backdrop-blur-[8px]"
-        className="max-w-[24.5rem] overflow-hidden rounded-[1.75rem] border border-zinc-200/80 bg-white p-0 shadow-[0_24px_80px_-24px_rgba(15,23,42,0.45)] dark:border-white/10 dark:bg-zinc-950"
+        className="max-w-[24.5rem] overflow-hidden rounded-[1.75rem] border border-zinc-200/80 bg-white p-0 shadow-[0_24px_80px_-24px_rgba(15,23,42,0.45)] dark:border-white/15 dark:bg-zinc-800"
       >
         <div className="relative overflow-hidden px-5 pb-5 pt-5">
           <div
@@ -166,7 +166,7 @@ export function ShareLinkModal({
           </DialogHeader>
 
           <div className="relative mt-4 space-y-4">
-            <div className="flex items-center gap-3 rounded-2xl border border-zinc-200/90 bg-zinc-50/90 p-2 pe-3 dark:border-white/10 dark:bg-white/[0.04]">
+            <div className="flex items-center gap-3 rounded-2xl border border-zinc-200/90 bg-zinc-50/90 p-2 pe-3 dark:border-white/10 dark:bg-white/[0.06]">
               <div className="h-[4.25rem] w-[4.25rem] shrink-0 overflow-hidden rounded-xl bg-zinc-200 dark:bg-zinc-800">
                 {previewImage && !imageFailed ? (
                   <img
@@ -202,7 +202,7 @@ export function ShareLinkModal({
               <p className="px-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-zinc-400">
                 {t("share.linkLabel", { defaultValue: "Link" })}
               </p>
-              <div className="flex items-center gap-1.5 rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-sm dark:border-white/10 dark:bg-zinc-900">
+              <div className="flex items-center gap-1.5 rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-sm dark:border-white/15 dark:bg-zinc-900/75">
                 <input
                   type="text"
                   readOnly

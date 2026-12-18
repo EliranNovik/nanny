@@ -603,10 +603,22 @@
     "postPreview": "Aperçu de la publication",
     "shareTrigger": "Partagez quelque chose avec vos abonnés…",
     "postTypes": {
-      "request_help": { "title": "Demander de l'aide", "desc": "J'ai besoin d'aide pour quelque chose" },
-      "offer_service": { "title": "Proposer un service", "desc": "Je veux proposer mes services" },
-      "community": { "title": "Publication communautaire", "desc": "Partagez avec la communauté" },
-      "event": { "title": "Événement", "desc": "Créer ou partager un événement" }
+      "request_help": {
+        "title": "Demander de l'aide",
+        "desc": "J'ai besoin d'aide pour quelque chose"
+      },
+      "offer_service": {
+        "title": "Proposer un service",
+        "desc": "Je veux proposer mes services"
+      },
+      "community": {
+        "title": "Publication communautaire",
+        "desc": "Partagez avec la communauté"
+      },
+      "event": {
+        "title": "Événement",
+        "desc": "Créer ou partager un événement"
+      }
     },
     "captionPlaceholder": {
       "request_help": "Décrivez ce dont vous avez besoin...",
@@ -614,7 +626,9 @@
       "event": "Décrivez les détails de votre événement...",
       "community": "Décrivez ce dont vous voulez parler..."
     },
-    "requestHelp": { "categoryLabel": "De quoi avez-vous besoin ?" },
+    "requestHelp": {
+      "categoryLabel": "De quoi avez-vous besoin ?"
+    },
     "offerService": {
       "categoryLabel": "Quel service proposez-vous ?",
       "chooseCategory": "Choisir une catégorie",
@@ -710,7 +724,7 @@
       "sharePost": "Partager",
       "findHelpers": "Trouver de l'aide",
       "postRequest": "Publier une demande",
-    "createOffer": "Créer une offre",
+      "createOffer": "Créer une offre",
       "postOffer": "Publier une offre",
       "myRequests": "Mes demandes",
       "pending": "En attente",
@@ -722,11 +736,12 @@
       "noResults": "Aucun résultat pour « {{query}} »",
       "noResultsHint": "Essayez une autre orthographe, ou un raccourci",
       "idleTitle": "Essayez de rechercher…",
+      "recentSearches": "Recherches récentes",
       "idleHint": "Offres, événements, publications et personnes",
       "findHelpers": "Trouver de l'aide",
       "findHelpersHint": "Des personnes à proximité qui peuvent aider",
       "postRequest": "Publier une demande",
-    "createOffer": "Créer une offre",
+      "createOffer": "Créer une offre",
       "postRequestHint": "Demander de l'aide pour une tâche",
       "browseOffers": "Parcourir les offres",
       "browseOffersHint": "Voir ce que proposent les aides",
@@ -743,7 +758,7 @@
       "findHelpers": "Trouver de l'aide",
       "findHelpersHint": "Des personnes à proximité qui peuvent aider",
       "postRequest": "Publier une demande",
-    "createOffer": "Créer une offre",
+      "createOffer": "Créer une offre",
       "postRequestHint": "Demander de l'aide",
       "findOffers": "Trouver des offres",
       "findOffersHint": "Aides proposant ceci",
@@ -873,6 +888,7 @@
     "ourCommunityLive": "Notre communauté en direct",
     "offersForYou": "Offres pour vous",
     "requestsNearYou": "Demandes près de vous",
+    "requestsForYou": "Demandes pour vous",
     "offerLocationFromYou": "{{location}} • {{km}} km de vous",
     "noLiveHelpYet": "Pas encore d'aide en direct",
     "noLiveHelpYetSub": "Quand un assistant sera confirmé, la demande apparaîtra ici.",
@@ -1069,6 +1085,10 @@
       "requestBadge": "Demande",
       "offerHelp": "Proposer de l'aide",
       "messageName": "Écrire à {{name}}",
+      "like": "J'aime",
+      "save": "Sauver",
+      "share": "Partager",
+      "comment": "Commenter",
       "tebnuMenu": "Menu Tebnu",
       "myPosts": "Mes posts",
       "myFavorites": "Mes favoris",
@@ -1468,7 +1488,12 @@
         "phrase": "Voir comme la vie devient plus simple",
         "blurb": "Publiez une demande et trouvez un aidant local près de chez vous.",
         "details": "Trouvez facilement des aidants du quartier. La vérification d’identité est facultative et clairement signalée.",
-        "bullets": ["Mise en relation instantanée", "Chat direct sécurisé", "Badge ID facultatif", "Gestion simple"],
+        "bullets": [
+          "Mise en relation instantanée",
+          "Chat direct sécurisé",
+          "Badge ID facultatif",
+          "Gestion simple"
+        ],
         "cta": "Commencer"
       },
       "childcare": {
@@ -1476,7 +1501,12 @@
         "phrase": "Une présence de confiance pour vos enfants",
         "blurb": "Nounous et baby-sitters pour le quotidien ou en urgence.",
         "details": "Rencontrez des nounous et baby-sitters susceptibles de convenir. Vérifiez vous-même badges, qualifications et références.",
-        "bullets": ["Badge ID facultatif", "Vérifier les qualifications", "Horaires flexibles", "Disponibilité en temps réel"],
+        "bullets": [
+          "Badge ID facultatif",
+          "Vérifier les qualifications",
+          "Horaires flexibles",
+          "Disponibilité en temps réel"
+        ],
         "cta": "Trouver une nounou"
       },
       "cleaning": {
@@ -1484,7 +1514,11 @@
         "phrase": "Une maison impeccable, à chaque fois.",
         "blurb": "Aide-ménagères pour un grand ménage ou l'entretien régulier.",
         "details": "Nos professionnels du ménage font briller votre intérieur. Grand ménage ou entretien régulier.",
-        "bullets": ["Aide-ménagères locales", "Options écologiques", "Disponible le jour même"],
+        "bullets": [
+          "Aide-ménagères locales",
+          "Options écologiques",
+          "Disponible le jour même"
+        ],
         "cta": "Trouver une aide-ménagère"
       },
       "cooking": {
@@ -1492,7 +1526,12 @@
         "phrase": "De bons plats à votre table",
         "blurb": "Cuisiniers pour les repas de la semaine ou un dîner.",
         "details": "Trouvez des cuisiniers pour le quotidien ou un dîner spécial. Adapté à vos goûts.",
-        "bullets": ["Régimes alimentaires", "Courses incluses", "Cuisine rangée", "Ingrédients frais"],
+        "bullets": [
+          "Régimes alimentaires",
+          "Courses incluses",
+          "Cuisine rangée",
+          "Ingrédients frais"
+        ],
         "cta": "Trouver un cuisinier"
       },
       "pickup": {
@@ -1500,7 +1539,12 @@
         "phrase": "Vos courses, gérées",
         "blurb": "Courses, colis et petites courses, livrés chez vous.",
         "details": "Courses, pressing : des coursiers fiables déposent tout chez vous.",
-        "bullets": ["Point à point rapide", "Suivi en temps réel", "Soin des colis", "Disponible 24/7"],
+        "bullets": [
+          "Point à point rapide",
+          "Suivi en temps réel",
+          "Soin des colis",
+          "Disponible 24/7"
+        ],
         "cta": "Trouver un coursier"
       },
       "handyman": {
@@ -1508,7 +1552,12 @@
         "phrase": "L'entretien de la maison, bien fait",
         "blurb": "Montage, rangement et petites réparations à la maison.",
         "details": "Rangement, montage ou réparation ? Des aidants polyvalents s'occupent de la maison.",
-        "bullets": ["Compétences variées", "Tâches à la demande", "Solutions concrètes", "Tarif au projet"],
+        "bullets": [
+          "Compétences variées",
+          "Tâches à la demande",
+          "Solutions concrètes",
+          "Tarif au projet"
+        ],
         "cta": "Trouver un aidant"
       }
     },
@@ -1620,10 +1669,22 @@
       "built": "Pensée pour la vraie vie"
     },
     "highlights": {
-      "post": { "title": "Publiez ce dont vous avez besoin", "description": "Créez une demande claire en quelques instants. Ajoutez le lieu, l’horaire et les détails une seule fois, puis laissez les personnes proches répondre." },
-      "find": { "title": "Trouvez de l’aide à proximité", "description": "Parcourez de vrais profils, des catégories utiles et les disponibilités locales sans chercher sur une multitude de sites et de groupes." },
-      "connect": { "title": "Échangez rapidement", "description": "Comparez les réponses, ouvrez un profil et discutez directement. Tout ce qu’il faut pour décider reste dans un parcours simple." },
-      "community": { "title": "Rejoignez la communauté", "description": "Partagez des offres, découvrez des événements locaux et rencontrez des personnes qui s’entraident chaque fois que la communauté en a besoin." }
+      "post": {
+        "title": "Publiez ce dont vous avez besoin",
+        "description": "Créez une demande claire en quelques instants. Ajoutez le lieu, l’horaire et les détails une seule fois, puis laissez les personnes proches répondre."
+      },
+      "find": {
+        "title": "Trouvez de l’aide à proximité",
+        "description": "Parcourez de vrais profils, des catégories utiles et les disponibilités locales sans chercher sur une multitude de sites et de groupes."
+      },
+      "connect": {
+        "title": "Échangez rapidement",
+        "description": "Comparez les réponses, ouvrez un profil et discutez directement. Tout ce qu’il faut pour décider reste dans un parcours simple."
+      },
+      "community": {
+        "title": "Rejoignez la communauté",
+        "description": "Partagez des offres, découvrez des événements locaux et rencontrez des personnes qui s’entraident chaque fois que la communauté en a besoin."
+      }
     },
     "trust": {
       "title": "Une confiance qui grandit grâce à de vrais échanges",

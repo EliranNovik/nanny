@@ -86,10 +86,10 @@ type Props = {
 
 /** Same stack + padding for both hire/work heroes; flex-1 + shared min-heights keeps both modes aligned in the desktop grid row. */
 const heroInnerClassName =
-  "relative flex min-h-[10rem] flex-1 flex-col sm:min-h-[11rem] md:min-h-[268px]";
+  "relative flex min-h-[10rem] flex-1 flex-col sm:min-h-[11rem] md:min-h-[240px]";
 
 const heroStackClassName =
-  "relative z-10 flex min-h-0 flex-1 flex-col justify-end px-5 pb-4 pt-5 sm:px-6 sm:pb-4 sm:pt-5 md:w-[min(62%,38rem)] md:px-10 md:pb-[6.5rem] md:pt-9";
+  "relative z-10 flex min-h-0 flex-1 flex-col justify-end px-5 pb-4 pt-5 sm:px-6 sm:pb-4 sm:pt-5 md:w-[min(62%,38rem)] md:px-10 md:pb-[5.75rem] md:pt-8";
 
 const heroTopBlockClassName = "flex max-w-2xl flex-col gap-3.5 md:gap-4";
 
@@ -570,11 +570,12 @@ export function DiscoverHomeActionFirst({
 
   function renderDesktopHeroQuickActions() {
     const buttonBase =
-      "flex h-11 items-center justify-center gap-2 rounded-xl border px-4 text-[13.5px] font-semibold tracking-tight transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60";
-    const primary =
-      "border-transparent bg-white text-zinc-900 shadow-sm hover:bg-zinc-50";
+      "group/btn flex h-11 items-center justify-center gap-2 rounded-xl border px-4 text-[13.5px] font-semibold tracking-tight transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_26px_-10px_rgba(0,0,0,0.42)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60";
+    const primary = isHire
+      ? "border-transparent bg-white text-orange-700 shadow-sm hover:bg-orange-50 hover:text-orange-600"
+      : "border-transparent bg-white text-emerald-800 shadow-sm hover:bg-emerald-50 hover:text-emerald-700";
     const secondary =
-      "border-zinc-200/80 bg-white text-zinc-900 shadow-sm hover:bg-zinc-50";
+      "border-zinc-200/80 bg-white text-zinc-900 shadow-sm hover:border-white hover:bg-white/95";
     if (isHire) {
       return (
         <div className="pointer-events-auto absolute bottom-5 start-6 z-[22] hidden w-[min(420px,46%)] grid-cols-2 gap-2.5 md:grid">
@@ -585,9 +586,9 @@ export function DiscoverHomeActionFirst({
               trackEvent("discover_hero_quick_post_request", { mode: "hire" });
               guardKycAction("start_request", () => navigate(createRequestPath));
             }}
-            className={cn(buttonBase, primary, "text-orange-700")}
+            className={cn(buttonBase, primary)}
           >
-            <Plus className="h-5 w-5 shrink-0" strokeWidth={2.25} />
+            <Plus className="h-5 w-5 shrink-0 transition-transform duration-200 group-hover/btn:scale-110" strokeWidth={2.25} />
             {t("discoverHome.actions.postRequest")}
           </button>
           <button
@@ -597,9 +598,9 @@ export function DiscoverHomeActionFirst({
               trackEvent("discover_hero_quick_find_helpers", { mode: "hire" });
               navigate("/client/helpers");
             }}
-            className={cn(buttonBase, secondary)}
+            className={cn(buttonBase, secondary, "hover:text-orange-700")}
           >
-            <Search className="h-5 w-5 shrink-0" strokeWidth={2.25} />
+            <Search className="h-5 w-5 shrink-0 transition-transform duration-200 group-hover/btn:scale-110" strokeWidth={2.25} />
             {t("discoverHome.actions.findHelpers")}
           </button>
         </div>
@@ -614,9 +615,9 @@ export function DiscoverHomeActionFirst({
             trackEvent("discover_hero_quick_go_live", { mode: "work" });
             guardKycAction("go_live", () => navigate(workPrimaryPath));
           }}
-          className={cn(buttonBase, primary, "text-emerald-800")}
+          className={cn(buttonBase, primary)}
         >
-          <Radio className="h-5 w-5 shrink-0" strokeWidth={2.25} />
+          <Radio className="h-5 w-5 shrink-0 transition-transform duration-200 group-hover/btn:scale-110" strokeWidth={2.25} />
           {isInActive24hGoLiveWindow
             ? t("discoverHome.actions.live")
             : t("discoverHome.actions.goLive")}
@@ -630,9 +631,9 @@ export function DiscoverHomeActionFirst({
               navigate(`${GLOBAL_POSTS_PATH}?compose=1&postType=offer_service`),
             );
           }}
-          className={cn(buttonBase, secondary)}
+          className={cn(buttonBase, secondary, "hover:text-emerald-800")}
         >
-          <Plus className="h-5 w-5 shrink-0" strokeWidth={2.25} />
+          <Plus className="h-5 w-5 shrink-0 transition-transform duration-200 group-hover/btn:scale-110" strokeWidth={2.25} />
           {t("discoverHome.actions.postOffer")}
         </button>
       </div>
@@ -793,7 +794,7 @@ export function DiscoverHomeActionFirst({
           <div className={cn("flex min-h-0 min-w-0 flex-col gap-4 md:h-full", !isHire && "hidden")}>
             <section
               className={cn(
-                "relative mx-auto flex min-h-0 w-full max-w-full flex-1 flex-col overflow-hidden rounded-2xl text-left text-white shadow-sm ring-1 ring-white/15 md:mx-0 md:max-w-none group md:min-h-0",
+                "relative mx-auto flex min-h-0 w-full max-w-full flex-1 flex-col overflow-hidden rounded-2xl text-left text-white shadow-sm ring-1 ring-white/15 md:mx-auto md:max-w-[66rem] group md:min-h-0",
                 "bg-orange-700 transition-all duration-500",
               )}
             >
@@ -802,7 +803,7 @@ export function DiscoverHomeActionFirst({
                 <img
                   src={DISCOVER_PRIMARY_HERO_IMAGES.hire}
                   alt=""
-                  className="pointer-events-none absolute inset-y-0 end-0 h-full w-[58%] object-cover object-center transition-transform duration-700 group-hover:scale-[1.02]"
+                  className="pointer-events-none absolute inset-y-0 end-0 h-full w-[58%] object-cover object-[center_15%] transition-transform duration-700 group-hover:scale-[1.02]"
                   style={heroPhotoMaskStyle(isRtl)}
                   decoding="async"
                   {...{ fetchpriority: "high" }}
@@ -834,7 +835,7 @@ export function DiscoverHomeActionFirst({
           
             <section
             className={cn(
-              "relative mx-auto flex min-h-0 w-full max-w-full flex-col overflow-hidden rounded-2xl text-left text-white shadow-sm ring-1 ring-white/15 md:mx-0 md:max-w-none group md:h-full md:min-h-0",
+              "relative mx-auto flex min-h-0 w-full max-w-full flex-col overflow-hidden rounded-2xl text-left text-white shadow-sm ring-1 ring-white/15 md:mx-auto md:max-w-[66rem] group md:h-full md:min-h-0",
               "bg-emerald-800 transition-all duration-500",
               isHire && "hidden"
             )}
@@ -845,7 +846,7 @@ export function DiscoverHomeActionFirst({
                 <img
                   src={DISCOVER_PRIMARY_HERO_IMAGES.work}
                   alt=""
-                  className="pointer-events-none absolute inset-y-0 end-0 h-full w-[58%] object-cover object-center transition-transform duration-700 group-hover:scale-[1.02]"
+                  className="pointer-events-none absolute inset-y-0 end-0 h-full w-[58%] object-cover object-[center_15%] transition-transform duration-700 group-hover:scale-[1.02]"
                   style={heroPhotoMaskStyle(isRtl)}
                   decoding="async"
                   {...{ fetchpriority: "high" }}
@@ -908,16 +909,6 @@ export function DiscoverHomeActionFirst({
             </div>
             {renderExplorePromoBanner()}
           </div>
-          <DiscoverHomeCategoryFilterRow
-            variant="hire"
-            layout="pills"
-            placement="rail"
-            selected={categoryFilter}
-            onSelect={openCategoryPage}
-            otherSubFilter={otherSubFilter}
-            onOtherSubFilterChange={setOtherSubFilter}
-            className="sticky top-4 max-h-[calc(100dvh-8rem)] overflow-y-auto pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          />
         </div>
 
         <div className={cn("flex items-start gap-6 pt-2", isHire && "hidden")}>
@@ -935,15 +926,6 @@ export function DiscoverHomeActionFirst({
             </div>
             <div className="px-1">{renderExplorePromoBanner()}</div>
           </div>
-          <DiscoverHomeCategoryFilterRow
-            variant="work"
-            placement="rail"
-            selected={categoryFilter}
-            onSelect={openCategoryPage}
-            otherSubFilter={otherSubFilter}
-            onOtherSubFilterChange={setOtherSubFilter}
-            className="sticky top-4 max-h-[calc(100dvh-8rem)] overflow-y-auto pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          />
         </div>
         <div className="mt-6 overflow-hidden rounded-2xl">
           <Footer />

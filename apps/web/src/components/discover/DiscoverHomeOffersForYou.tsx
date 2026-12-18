@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type RefObject } from "react";
+import { useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -51,7 +51,7 @@ import { HomeListingSortButton } from "@/components/discover/HomeListingSortButt
 import { ReportPostDialog } from "@/components/profile/ReportPostDialog";
 
 const HOME_LISTING_GRID_CLASS =
-  "grid grid-cols-1 items-stretch gap-4 md:grid-cols-4 md:gap-x-4 md:gap-y-5";
+  "grid grid-cols-1 items-stretch gap-4 md:grid-cols-3 xl:grid-cols-4 md:gap-x-4 md:gap-y-5";
 
 function HomeListingCardSkeleton({
   tone,
@@ -73,9 +73,9 @@ function HomeListingCardSkeleton({
         stacked
           ? "h-auto w-[18.5rem] shrink-0 snap-start flex-col sm:w-[20rem] md:w-[22rem] lg:w-[24rem]"
           : categoryRow
-            ? "h-[10rem] w-full flex-row gap-2.5 pe-2 md:h-auto md:w-[calc((100%-3rem)/4)] md:shrink-0 md:snap-start md:flex-col md:gap-0 md:pe-0"
+            ? "h-[10rem] w-full flex-row gap-2.5 pe-2 md:h-auto md:w-[calc((100%-2rem)/3)] xl:w-[calc((100%-3rem)/4)] md:shrink-0 md:snap-start md:flex-col md:gap-0 md:pe-0"
             : carousel
-              ? "h-auto w-[19rem] shrink-0 snap-start flex-col md:w-[calc((100%-3rem)/4)]"
+              ? "h-auto w-[19rem] shrink-0 snap-start flex-col md:w-[calc((100%-2rem)/3)] xl:w-[calc((100%-3rem)/4)]"
               : "h-[10rem] w-full flex-row gap-2.5 pe-2 md:h-auto md:flex-col md:gap-0 md:pe-0",
       )}
     >
@@ -239,10 +239,10 @@ function DiscoverNearbyOfferCard({
         "group flex h-[10rem] w-full cursor-pointer items-stretch gap-2.5 overflow-hidden rounded-[20px] p-0 pe-2 text-left md:h-full md:flex-col md:gap-0 md:self-stretch md:pe-0",
         layout === "carousel" &&
           (stackOnMobile
-            ? "md:!h-auto md:!flex-col md:!gap-0 md:!pe-0 md:w-[calc((100%-3rem)/4)] md:shrink-0 md:snap-start"
+            ? "md:!h-auto md:!flex-col md:!gap-0 md:!pe-0 md:w-[calc((100%-2rem)/3)] xl:w-[calc((100%-3rem)/4)] md:shrink-0 md:snap-start"
             : isLanding
             ? "!h-auto !flex-col !gap-0 !pe-0 w-[18.5rem] shrink-0 snap-start sm:w-[20rem] md:!w-[22rem] lg:!w-[24rem]"
-            : "!h-auto !flex-col !gap-0 !pe-0 w-[19rem] shrink-0 snap-start md:w-[calc((100%-3rem)/4)] lg:w-[calc((100%-3rem)/4)]"),
+            : "!h-auto !flex-col !gap-0 !pe-0 w-[19rem] shrink-0 snap-start md:w-[calc((100%-2rem)/3)] xl:w-[calc((100%-3rem)/4)]"),
         isLanding
           ? "bg-white shadow-[0_12px_32px_-18px_rgba(24,24,27,0.28)] outline-none transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_18px_40px_-20px_rgba(24,24,27,0.35)] active:opacity-90 dark:bg-[#1d1f21] dark:shadow-none"
           : "bg-white shadow-[0_1px_2px_rgba(15,23,42,0.06),0_12px_28px_-8px_rgba(15,23,42,0.18)] outline-none transition-all hover:-translate-y-0.5 hover:shadow-[0_2px_6px_rgba(15,23,42,0.07),0_18px_40px_-8px_rgba(15,23,42,0.22)] active:opacity-80 dark:bg-[#1d1f21] dark:shadow-none",
@@ -412,6 +412,7 @@ export function DiscoverHomeOffersForYou({
   groupByCategory = false,
   sparseActions = null,
   stackOnMobile = false,
+  carouselEndSlot = null,
 }: {
   className?: string;
   categoryFilter?: DiscoverHomeCategoryFilter;
@@ -437,6 +438,8 @@ export function DiscoverHomeOffersForYou({
   sparseActions?: { categoryId: string; otherSub: string | null } | null;
   /** Phones: vertical list of row cards. md and up stay a horizontal carousel. */
   stackOnMobile?: boolean;
+  /** Rendered inside the carousel row when 2 or fewer cards are shown. */
+  carouselEndSlot?: ReactNode;
 }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
@@ -945,6 +948,9 @@ export function DiscoverHomeOffersForYou({
           }
         >
           {sortedOffers.map((offer) => renderOfferCard(offer))}
+          {layout === "carousel" && carouselEndSlot && sortedOffers.length <= 2
+            ? carouselEndSlot
+            : null}
           {sparseActions && sortedOffers.length < 4 ? (
             <CategorySparseActions
               categoryId={sparseActions.categoryId}

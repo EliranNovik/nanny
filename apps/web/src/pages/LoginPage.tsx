@@ -283,27 +283,17 @@ export default function LoginPage({ oauthCallback = false }: { oauthCallback?: b
   console.log("[LoginPage] Rendering login form");
 
   return (
-    <div className="min-h-[100dvh] flex flex-col bg-white dark:bg-background">
+    <div className="min-h-[100dvh] flex flex-col bg-white dark:bg-background lg:h-[100dvh] lg:overflow-hidden">
       <LandingSiteHeader {...guestSiteHeaderChromeProps} hideSignInCta hideContactAndLegal />
       <div className="flex min-h-0 flex-1">
       {/* LEFT COLUMN - Visual Experience (Desktop Only) */}
-      <div className="relative hidden min-h-0 shrink-0 flex-col justify-end overflow-hidden rounded-r-[2rem] bg-slate-900 p-16 lg:flex lg:w-1/2">
-        <img
-          src="/pexels-rdne-6646861.jpg"
-          alt="Trusted professionals connecting locally"
-          className="absolute inset-0 h-full w-full object-cover"
-        />
-        {/* Gradient overlays to make text brilliant and readable */}
-        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-black/40 to-black/90 pointer-events-none" />
-        
-        {/* Animated Brand Content */}
-        <div className="relative z-10 animate-fade-up pointer-events-none">
-          <h1 className="text-[3.25rem] font-black text-white leading-[1.05] tracking-tight mb-5 drop-shadow-xl text-balance">
-            Find the perfect <br /> helper in minutes.
-          </h1>
-          <p className="text-xl text-white/90 font-medium max-w-md leading-snug drop-shadow-md text-balance">
-            Join thousands of families and trusted professionals connecting locally every single day.
-          </p>
+      <div className="hidden min-h-0 shrink-0 p-4 lg:flex lg:h-full lg:w-1/2 xl:p-6">
+        <div className="group relative h-full w-full overflow-hidden rounded-[2rem] bg-zinc-900 shadow-[0_28px_70px_-30px_rgba(0,0,0,0.55)] ring-1 ring-black/[0.08] dark:ring-white/10">
+          <img
+            src="/images/login-hero.jpg"
+            alt="Neighbors and trusted helpers connecting locally on Tebnu"
+            className="h-full w-full object-cover object-[center_28%] transition-transform duration-700 ease-out group-hover:scale-[1.02]"
+          />
         </div>
       </div>
 

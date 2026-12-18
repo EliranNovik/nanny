@@ -1,10 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { formatDistanceToNow } from "date-fns";
-import { Loader2, PanelRightClose } from "lucide-react";
+import { Loader2, PanelRightClose, Star } from "lucide-react";
 import { dateFnsLocaleFor } from "@/lib/dateFnsLocale";
 import { useAuth } from "@/context/AuthContext";
-import { ListingImageCornerBadges } from "@/components/discover/ListingImageSaveButton";
 import { useDiscoverOpenHelpRequests } from "@/hooks/data/useDiscoverOpenHelpRequests";
 import { categoryIllustrationSrc } from "@/lib/discoverCategoryTileIcons";
 import {
@@ -21,11 +20,10 @@ import { avatarUrl } from "@/lib/imageTransform";
 import { personInitials } from "@/lib/personInitials";
 import { isolatedOfferPostPath } from "@/lib/profilePostShare";
 import { feedCategoryLabel } from "@/lib/globalFeedPostUi";
-import { cn } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
 
 const asideClass =
-  "flex h-full min-h-0 w-[196px] shrink-0 flex-col self-stretch overflow-hidden border-s border-zinc-200/80 bg-white transition-[width] duration-200 dark:border-white/[0.08] dark:bg-[#101214] lg:w-[228px] xl:w-[260px]";
+  "flex h-full min-h-0 w-[236px] shrink-0 flex-col self-stretch overflow-hidden border-s border-zinc-200/80 bg-white transition-[width] duration-200 dark:border-white/[0.08] dark:bg-[#101214] lg:w-[272px] xl:w-[312px]";
 
 type PanelItem = {
   id: string;
@@ -152,44 +150,41 @@ export function CategoryBrowseSidePanel({
                 key={item.id}
                 type="button"
                 onClick={() => navigate(item.href)}
-                className="group flex w-full flex-col bg-transparent p-0 text-start"
+                className="group flex w-full items-center gap-2.5 rounded-xl p-1.5 text-start transition-colors hover:bg-zinc-100/80 dark:hover:bg-white/[0.05]"
               >
-                <span className="relative block aspect-[4/3] w-full overflow-hidden rounded-2xl bg-zinc-100 shadow-sm ring-1 ring-black/[0.06] dark:bg-zinc-800 dark:ring-white/[0.08]">
-                  <img src={item.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
-                  <ListingImageCornerBadges
-                    verifiedLabel={item.verified ? t("feed.global.verified") : null}
-                    rating={item.rating}
-                    ratingCount={item.ratingCount}
+                <span className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-zinc-100 ring-1 ring-black/[0.06] dark:bg-zinc-800 dark:ring-white/[0.08]">
+                  <img
+                    src={item.imageUrl}
+                    alt=""
+                    className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
                   />
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-[58%] bg-gradient-to-t from-black/90 via-black/55 to-transparent",
-                    )}
-                  />
-                  <span className="absolute inset-x-0 bottom-0 z-[2] px-3 pb-2">
-                    <span className="line-clamp-1 text-[12.5px] font-bold leading-[1.2] text-white">
-                      {item.title.replace(/\s+/g, " ").trim()}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="line-clamp-2 text-[12.5px] font-bold leading-snug text-zinc-900 transition-colors group-hover:text-orange-600 dark:text-zinc-100 dark:group-hover:text-orange-400">
+                    {item.title.replace(/\s+/g, " ").trim()}
+                  </span>
+                  <span className="mt-1 flex items-center gap-1.5 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                    <span className="h-4 w-4 shrink-0 overflow-hidden rounded-full bg-zinc-200 ring-1 ring-black/[0.06] dark:bg-zinc-700 dark:ring-white/10">
+                      {item.authorPhotoUrl ? (
+                        <img
+                          src={avatarUrl.xs(item.authorPhotoUrl) || item.authorPhotoUrl}
+                          alt=""
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <span className="flex h-full w-full items-center justify-center text-[7px] font-bold text-zinc-700 dark:text-zinc-200">
+                          {personInitials(item.authorName)}
+                        </span>
+                      )}
                     </span>
-                    {item.postedAgo ? (
-                      <span className="mt-1 flex items-center gap-1.5">
-                        <span className="h-5 w-5 shrink-0 overflow-hidden rounded-full bg-white/25 ring-1 ring-white/70">
-                          {item.authorPhotoUrl ? (
-                            <img
-                              src={avatarUrl.xs(item.authorPhotoUrl) || item.authorPhotoUrl}
-                              alt=""
-                              className="h-full w-full object-contain object-center"
-                            />
-                          ) : (
-                            <span className="flex h-full w-full items-center justify-center text-[8px] font-bold text-white">
-                              {personInitials(item.authorName)}
-                            </span>
-                          )}
-                        </span>
-                        <span className="min-w-0 truncate text-[11px] font-medium text-white/80">
-                          {item.postedAgo}
-                        </span>
+                    {typeof item.rating === "number" ? (
+                      <span className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-zinc-700 dark:text-zinc-200">
+                        <Star className="h-3 w-3 fill-amber-400 text-amber-400" aria-hidden />
+                        {item.rating.toFixed(1)}
                       </span>
+                    ) : null}
+                    {item.postedAgo ? (
+                      <span className="min-w-0 truncate">{item.postedAgo}</span>
                     ) : null}
                   </span>
                 </span>

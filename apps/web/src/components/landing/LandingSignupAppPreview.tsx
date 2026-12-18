@@ -30,7 +30,7 @@ export function LandingStoreBadges({
       target="_blank"
       rel="noopener noreferrer"
       className={cn(
-        "flex items-center bg-black text-left text-white transition hover:bg-zinc-900 active:scale-[0.98]",
+        "flex items-center bg-black text-left text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-zinc-900 hover:shadow-lg active:scale-[0.98]",
         large
           ? "h-12 gap-2.5 rounded-[0.65rem] px-3.5"
           : "h-9 gap-1.5 rounded-[0.5rem] px-2",
@@ -68,7 +68,7 @@ export function LandingStoreBadges({
       target="_blank"
       rel="noopener noreferrer"
       className={cn(
-        "flex items-center border border-white bg-black text-left text-white shadow-sm transition hover:bg-zinc-900 active:scale-[0.98]",
+        "flex items-center border border-white bg-black text-left text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-zinc-900 hover:shadow-lg active:scale-[0.98]",
         large
           ? "h-12 gap-2.5 rounded-[0.65rem] px-3.5"
           : "h-9 gap-1.5 rounded-[0.5rem] px-2",
@@ -196,7 +196,7 @@ export function LandingSignupAppPreview({
   if (wideBanner) {
     return (
       <div className={cn("landing-reveal w-full", className)}>
-        <div className="relative grid overflow-hidden rounded-[2rem] bg-[linear-gradient(135deg,#c2410c_0%,#ea580c_52%,#f97316_100%)] text-white shadow-[0_35px_90px_-60px_rgba(194,65,12,0.75)] sm:rounded-[2.25rem] md:grid-cols-[1.15fr_0.85fr]">
+        <div className="group relative grid overflow-hidden rounded-[2rem] bg-[linear-gradient(135deg,#c2410c_0%,#ea580c_52%,#f97316_100%)] text-white shadow-[0_35px_90px_-60px_rgba(194,65,12,0.75)] sm:rounded-[2.25rem] md:grid-cols-[1.15fr_0.85fr]">
           <div className="relative z-10 flex flex-col justify-center px-6 py-8 sm:px-10 sm:py-10 md:px-12 md:py-12">
             <div className="flex items-center gap-3.5 sm:gap-4">
               <img
@@ -244,7 +244,7 @@ export function LandingSignupAppPreview({
           <div className="relative flex min-h-[18rem] items-end justify-center overflow-hidden bg-[radial-gradient(circle_at_55%_45%,rgba(255,255,255,0.22),transparent_60%)] px-6 pt-6 sm:min-h-[21rem] sm:pt-10 md:min-h-[24rem]">
             <div className="absolute right-[-4.5rem] top-[-4.5rem] h-64 w-64 rounded-full border border-white/20" aria-hidden />
             <div className="absolute right-[-0.5rem] top-[-0.5rem] h-44 w-44 rounded-full border border-white/15" aria-hidden />
-            <div className="relative translate-y-5 sm:translate-y-6">
+            <div className="relative translate-y-5 transition-transform duration-500 ease-out group-hover:-translate-y-1.5 group-hover:-rotate-1 sm:translate-y-6">
               {phone}
             </div>
           </div>

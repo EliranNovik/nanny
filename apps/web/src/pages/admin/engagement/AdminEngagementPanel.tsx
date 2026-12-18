@@ -4,6 +4,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { AdminMemberLink } from "@/components/admin/AdminMemberLink";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { apiGet, apiPatch, apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
@@ -12,6 +18,7 @@ import {
   ArrowUpRight,
   CheckCircle2,
   ChevronDown,
+  Eye,
   FlaskConical,
   Loader2,
   Mail,
@@ -109,6 +116,7 @@ type EnrollmentsPayload = {
   enrollments: EnrollmentRow[];
   stageCounts: Record<string, number>;
   checkpoints: number[];
+  availableTemplates?: Array<{ typeId: string; subject: string }>;
   total: number;
 };
 
@@ -182,6 +190,20 @@ export function AdminEngagementPanel({ compact = false }: { compact?: boolean })
   const [stageFilter, setStageFilter] = useState<string>("all");
   const [expandedUserId, setExpandedUserId] = useState<string | null>(null);
   const [sendingJobId, setSendingJobId] = useState<string | null>(null);
+  const [availableTemplates, setAvailableTemplates] = useState<
+    Array<{ typeId: string; subject: string }>
+  >([]);
+  const [selectedTypeByJobId, setSelectedTypeByJobId] = useState<Record<string, string>>({});
+  const [previewJobId, setPreviewJobId] = useState<string | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [previewData, setPreviewData] = useState<{
+    to?: string;
+    subject?: string;
+    html?: string;
+    typeId?: string;
+    availableTemplates?: Array<{ typeId: string; subject: string; isDefault: boolean }>;
+  } | null>(null);
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState<TabId>("overview");
   const [unsubStats, setUnsubStats] = useState<UnsubscribesPayload["stats"] | null>(
@@ -228,6 +250,7 @@ export function AdminEngagementPanel({ compact = false }: { compact?: boolean })
       setJourneys(j.journeys);
       setEnrollments(e.enrollments);
       setStageCounts(e.stageCounts);
+      setAvailableTemplates(e.availableTemplates ?? []);
       await loadUnsubscribes();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load engagement data");
@@ -343,12 +366,39 @@ export function AdminEngagementPanel({ compact = false }: { compact?: boolean })
     }
   }
 
-  async function sendBlockedEmail(jobId: string) {
+  async function openJobPreview(jobId: string, overrideTypeId?: string) {
+    setPreviewJobId(jobId);
+    setPreviewLoading(true);
+    setPreviewError(null);
+    if (!overrideTypeId) setPreviewData(null);
+    try {
+      const qs = overrideTypeId
+        ? `?typeId=${encodeURIComponent(overrideTypeId)}`
+        : "";
+      const res = await apiGet<{
+        ok: boolean;
+        to?: string;
+        subject?: string;
+        html?: string;
+        typeId?: string;
+        availableTemplates?: Array<{ typeId: string; subject: string; isDefault: boolean }>;
+      }>(`/api/admin/engagement/jobs/${jobId}/preview${qs}`);
+      setPreviewData(res);
+    } catch (err) {
+      setPreviewError(err instanceof Error ? err.message : "Could not load email preview");
+    } finally {
+      setPreviewLoading(false);
+    }
+  }
+
+  async function sendBlockedEmail(jobId: string, overrideTypeId?: string) {
     setSendingJobId(jobId);
     setError(null);
     setActionNotice(null);
     try {
-      await apiPost(`/api/admin/engagement/jobs/${jobId}/send`, {});
+      await apiPost(`/api/admin/engagement/jobs/${jobId}/send`, {
+        ...(overrideTypeId ? { typeId: overrideTypeId } : {}),
+      });
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send email");
@@ -1096,28 +1146,50 @@ export function AdminEngagementPanel({ compact = false }: { compact?: boolean })
                               <EmailList
                                 title="Pending / postponed"
                                 empty="Nothing queued"
-                                items={row.emailsPending.map((e) => ({
-                                  id: e.id,
-                                  title: String(e.typeName),
-                                  meta: `${e.status}${e.scheduledFor ? ` · ${format(new Date(String(e.scheduledFor)), "MMM d, HH:mm")}` : ""}`,
-                                  sub: e.origin || e.typeId,
-                                  actionLabel: "Send now",
-                                  actionBusy: sendingJobId === e.id,
-                                  onAction: () => void sendBlockedEmail(e.id),
-                                }))}
+                                items={row.emailsPending.map((e) => {
+                                  const chosenType = selectedTypeByJobId[e.id] ?? e.typeId;
+                                  return {
+                                    id: e.id,
+                                    title: String(e.typeName),
+                                    meta: `${e.status}${e.scheduledFor ? ` · ${format(new Date(String(e.scheduledFor)), "MMM d, HH:mm")}` : ""}`,
+                                    sub: e.origin || e.typeId,
+                                    selectedTypeId: chosenType,
+                                    availableTemplates,
+                                    onSelectType: (nextTypeId: string) =>
+                                      setSelectedTypeByJobId((prev) => ({
+                                        ...prev,
+                                        [e.id]: nextTypeId,
+                                      })),
+                                    actionLabel: "Send now",
+                                    actionBusy: sendingJobId === e.id,
+                                    onAction: () => void sendBlockedEmail(e.id, chosenType),
+                                    onPreview: () => void openJobPreview(e.id, chosenType),
+                                  };
+                                })}
                               />
                               <EmailList
                                 title="Blocked / skipped / failed"
                                 empty="None"
-                                items={row.emailsBlockedOrSkipped.map((e) => ({
-                                  id: e.id,
-                                  title: String(e.typeName),
-                                  meta: e.status,
-                                  sub: e.typeId,
-                                  actionLabel: "Send",
-                                  actionBusy: sendingJobId === e.id,
-                                  onAction: () => void sendBlockedEmail(e.id),
-                                }))}
+                                items={row.emailsBlockedOrSkipped.map((e) => {
+                                  const chosenType = selectedTypeByJobId[e.id] ?? e.typeId;
+                                  return {
+                                    id: e.id,
+                                    title: String(e.typeName),
+                                    meta: e.status,
+                                    sub: e.typeId,
+                                    selectedTypeId: chosenType,
+                                    availableTemplates,
+                                    onSelectType: (nextTypeId: string) =>
+                                      setSelectedTypeByJobId((prev) => ({
+                                        ...prev,
+                                        [e.id]: nextTypeId,
+                                      })),
+                                    actionLabel: "Send",
+                                    actionBusy: sendingJobId === e.id,
+                                    onAction: () => void sendBlockedEmail(e.id, chosenType),
+                                    onPreview: () => void openJobPreview(e.id, chosenType),
+                                  };
+                                })}
                               />
                             </div>
                             {row.behaviourTags?.length ? (
@@ -1271,6 +1343,102 @@ export function AdminEngagementPanel({ compact = false }: { compact?: boolean })
           </section>
         </div>
       ) : null}
+
+      <Dialog
+        open={Boolean(previewJobId)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPreviewJobId(null);
+            setPreviewData(null);
+            setPreviewError(null);
+          }
+        }}
+      >
+        <DialogContent className="flex max-h-[88vh] max-w-3xl flex-col overflow-hidden p-0">
+          <DialogHeader className="border-b px-5 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 pe-6">
+              <div className="min-w-0 flex-1">
+                <DialogTitle className="truncate text-base font-bold">
+                  {previewData?.subject || "Email preview"}
+                </DialogTitle>
+                {previewData?.to ? (
+                  <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                    To: {previewData.to}
+                  </p>
+                ) : null}
+              </div>
+              {previewJobId && previewData?.html ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  className="h-8 shrink-0 rounded-full px-4"
+                  disabled={sendingJobId === previewJobId || previewLoading}
+                  onClick={async () => {
+                    const id = previewJobId;
+                    const chosenType = previewData?.typeId;
+                    setPreviewJobId(null);
+                    await sendBlockedEmail(id, chosenType);
+                  }}
+                >
+                  {sendingJobId === previewJobId ? (
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Send className="mr-1.5 h-3.5 w-3.5" />
+                  )}
+                  Send now
+                </Button>
+              ) : null}
+            </div>
+            {previewJobId && previewData?.availableTemplates?.length ? (
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <label
+                  htmlFor="engagement-preview-template-select"
+                  className="text-xs font-semibold text-zinc-500 dark:text-zinc-400"
+                >
+                  Template:
+                </label>
+                <select
+                  id="engagement-preview-template-select"
+                  value={previewData.typeId || ""}
+                  disabled={previewLoading}
+                  onChange={(e) => {
+                    const nextTypeId = e.target.value;
+                    if (nextTypeId && previewJobId) {
+                      void openJobPreview(previewJobId, nextTypeId);
+                    }
+                  }}
+                  className="h-8 min-w-0 max-w-full flex-1 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-900 outline-none focus:ring-2 focus:ring-orange-500/30 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                >
+                  {previewData.availableTemplates.map((tpl) => (
+                    <option key={tpl.typeId} value={tpl.typeId}>
+                      {tpl.subject}
+                      {tpl.isDefault ? " (Auto-selected)" : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+          </DialogHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto bg-zinc-100 p-4 dark:bg-zinc-950">
+            {previewLoading ? (
+              <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Loading preview…
+              </div>
+            ) : previewError ? (
+              <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                {previewError}
+              </div>
+            ) : previewData?.html ? (
+              <iframe
+                title="Email preview"
+                srcDoc={previewData.html}
+                className="h-[62vh] w-full rounded-xl border border-zinc-200 bg-white dark:border-zinc-800"
+              />
+            ) : null}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -1373,6 +1541,10 @@ function EmailList({
     actionLabel?: string;
     actionBusy?: boolean;
     onAction?: () => void;
+    onPreview?: () => void;
+    selectedTypeId?: string;
+    availableTemplates?: Array<{ typeId: string; subject: string }>;
+    onSelectType?: (typeId: string) => void;
   }>;
 }) {
   return (
@@ -1395,23 +1567,56 @@ function EmailList({
                   <div className="text-xs text-muted-foreground">{item.meta}</div>
                   <div className="truncate text-xs text-zinc-500">{item.sub}</div>
                 </div>
-                {item.onAction && item.actionLabel ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="h-8 shrink-0 rounded-full px-3"
-                    disabled={item.actionBusy}
-                    onClick={item.onAction}
-                  >
-                    {item.actionBusy ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Send className="h-3.5 w-3.5" />
-                    )}
-                    Send
-                  </Button>
+                {item.onPreview || (item.onAction && item.actionLabel) ? (
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {item.onPreview ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-8 rounded-full px-2.5"
+                        onClick={item.onPreview}
+                        title="Preview email"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        <span className="sr-only sm:not-sr-only sm:ml-1">Preview</span>
+                      </Button>
+                    ) : null}
+                    {item.onAction && item.actionLabel ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="h-8 rounded-full px-3"
+                        disabled={item.actionBusy}
+                        onClick={item.onAction}
+                      >
+                        {item.actionBusy ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Send className="h-3.5 w-3.5" />
+                        )}
+                        Send
+                      </Button>
+                    ) : null}
+                  </div>
                 ) : null}
               </div>
+              {item.onSelectType && item.availableTemplates?.length ? (
+                <div className="mt-2">
+                  <select
+                    aria-label="Choose email template"
+                    value={item.selectedTypeId || ""}
+                    onChange={(e) => item.onSelectType?.(e.target.value)}
+                    className="h-8 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-2 text-xs font-medium text-zinc-800 outline-none focus:ring-2 focus:ring-orange-500/30 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100"
+                  >
+                    {item.availableTemplates.map((tpl) => (
+                      <option key={tpl.typeId} value={tpl.typeId}>
+                        {tpl.subject}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
             </li>
           ))}
         </ul>

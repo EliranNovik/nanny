@@ -50,12 +50,13 @@ export function FeedPostImage({
         alt={alt}
         className={cn(
           className,
-          "relative z-[2] transition-opacity duration-300",
+          "relative z-[2] transition-opacity",
+          eager ? "duration-150" : "duration-300",
           loaded ? "opacity-100" : "opacity-0",
         )}
         loading={eager ? "eager" : "lazy"}
         fetchPriority={eager ? "high" : "auto"}
-        decoding="async"
+        decoding={eager ? "sync" : "async"}
         onLoad={(event) => {
           setLoaded(true);
           onLoad?.(event);

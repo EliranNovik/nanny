@@ -15,8 +15,8 @@ function sparseCardClass(stackOnMobile: boolean) {
   return cn(
     "flex shrink-0 snap-start flex-col items-center justify-center self-stretch rounded-[20px] border border-zinc-200/80 bg-white px-5 py-6 text-center text-zinc-900 shadow-[0_1px_2px_rgba(15,23,42,0.06),0_12px_28px_-8px_rgba(15,23,42,0.18)] transition hover:bg-zinc-50 active:scale-[0.99] dark:border-white/10 dark:bg-zinc-800 dark:text-white dark:shadow-none dark:hover:bg-zinc-700",
     stackOnMobile
-      ? "w-full md:w-[calc((100%-3rem)/4)]"
-      : "w-[17.5rem] md:w-[calc((100%-3rem)/4)]",
+      ? "w-full md:w-[calc((100%-2rem)/3)] xl:w-[calc((100%-3rem)/4)]"
+      : "w-[17.5rem] md:w-[calc((100%-2rem)/3)] xl:w-[calc((100%-3rem)/4)]",
   );
 }
 const pillClass =

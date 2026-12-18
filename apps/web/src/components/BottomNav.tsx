@@ -1131,6 +1131,7 @@ export function BottomNav() {
       <CreateActionButton
         label={t("common.create")}
         expanded={plusMenuOpen}
+        className="h-8 py-0.5 pl-3 pr-0.5 text-xs shadow-sm"
         onClick={() => {
           setPlusMenuOpen((v) => !v);
         }}
@@ -1139,7 +1140,7 @@ export function BottomNav() {
         <div
           role="menu"
           className={cn(
-            "absolute top-[calc(100%+8px)] start-0 z-[150] w-[17rem] overflow-hidden rounded-2xl",
+            "absolute top-[calc(100%+8px)] end-0 z-[150] w-[17rem] overflow-hidden rounded-2xl",
             "border border-border/40 bg-background/95 shadow-xl backdrop-blur-xl",
             "dark:border-zinc-600/50 dark:bg-zinc-800",
             "animate-in fade-in zoom-in-95 duration-200",
@@ -1592,7 +1593,7 @@ export function BottomNav() {
         <div className="grid h-full min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
           <div className="flex min-w-0 items-center justify-center px-2 md:px-4">
             <div className="flex w-full min-w-0 items-center justify-center gap-2 md:gap-3">
-              {isDiscoverHome && !isAdminPage ? (
+              {isDiscoverHome && !isAdminPage && !desktopSearchOpen ? (
                 <DiscoverHomeModeSegmentedControl
                   mode={discoverHomeMode}
                   onModeChange={(m) => {
@@ -1602,13 +1603,7 @@ export function BottomNav() {
                   className="shrink-0"
                 />
               ) : null}
-              {!isAdminPage && user && location.pathname !== "/searchpage" && (
-                <HeaderCategoryMenus
-                  mode={discoverHomeMode}
-                  className={cn("hidden min-w-0 lg:flex", desktopSearchOpen && "lg:hidden")}
-                />
-              )}
-              {showCommunityHeaderCategoryDropdown && (
+              {showCommunityHeaderCategoryDropdown && !desktopSearchOpen && (
                 <div className="hidden min-w-0 shrink-0 md:block md:w-[min(8.75rem,22vw)] lg:w-36">
                   <CommunityPostsCategoryNativeSelect
                     variant="header"
@@ -1617,7 +1612,6 @@ export function BottomNav() {
                   />
                 </div>
               )}
-              {!isAdminPage && location.pathname !== "/searchpage" && DesktopCreateButton}
               {!isAdminPage && location.pathname === "/searchpage" ? (
                 <UserSearch
                   size="lg"
@@ -1640,12 +1634,13 @@ export function BottomNav() {
                     </button>
                   }
                 />
-              ) : !isAdminPage && !(isDiscoverHome && discoverHomeMode === "hire") ? (
+              ) : !isAdminPage ? (
                 <HeaderSearchToggle
                   compactBar
                   compactBarPlaceholder={t("common.search", { defaultValue: "Search..." })}
                   open={desktopSearchOpen}
                   onOpenChange={setDesktopSearchOpen}
+                  rightSlot={DesktopCreateButton}
                   inputClassName="h-10 rounded-full border border-orange-200/80 bg-white/95 text-zinc-900 shadow-[0_8px_24px_-6px_rgba(15,23,42,0.12)] ring-2 ring-orange-500/15 focus:bg-white focus:ring-orange-500/35 dark:border-orange-500/30 dark:bg-zinc-900 dark:focus:bg-zinc-900 dark:text-zinc-100"
                 />
               ) : null}

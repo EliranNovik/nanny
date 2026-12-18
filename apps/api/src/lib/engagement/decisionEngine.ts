@@ -141,7 +141,9 @@ async function countEngagementSent(
     .in("consent_class", ["service", "marketing"])
     .neq("purpose", "transactional");
 
-  const typeIds = (types ?? []).map((t) => t.id);
+  const typeIds = (types ?? [])
+    .map((t) => String(t.id))
+    .filter((id) => !id.startsWith("WELCOME_"));
   if (!typeIds.length) return 0;
 
   const { count } = await supabaseAdmin
@@ -362,18 +364,20 @@ export async function evaluateCommunicationCandidate(
     type.consent_class !== "transactional" && type.priority < 90;
 
   if (isEngagement) {
-    const sent48h = await countEngagementSent(
-      candidate.userId,
-      new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString(),
-    );
-    if (sent48h >= settings.max_engagement_per_48h) {
-      return {
-        ...base,
-        outcome: "POSTPONE",
-        reasonCode: "frequency_48h",
-        context: { sent48h },
-        scheduledFor: new Date(Date.now() + 48 * 60 * 60 * 1000),
-      };
+    if (!type.id.startsWith("WELCOME_")) {
+      const sent48h = await countEngagementSent(
+        candidate.userId,
+        new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString(),
+      );
+      if (sent48h >= settings.max_engagement_per_48h) {
+        return {
+          ...base,
+          outcome: "POSTPONE",
+          reasonCode: "frequency_48h",
+          context: { sent48h },
+          scheduledFor: new Date(Date.now() + 48 * 60 * 60 * 1000),
+        };
+      }
     }
     const sent7d = await countEngagementSent(
       candidate.userId,

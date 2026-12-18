@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -245,9 +245,11 @@ function availabilityRank(raw: unknown): number {
 export function SearchDropdownCategoryProfiles({
   query,
   onOpen,
+  onProfilesCountChange,
 }: {
   query: string;
   onOpen?: () => void;
+  onProfilesCountChange?: (count: number) => void;
 }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
@@ -404,6 +406,11 @@ export function SearchDropdownCategoryProfiles({
     },
   });
 
+  const profiles = data?.profiles ?? [];
+  useEffect(() => {
+    onProfilesCountChange?.(match ? profiles.length : 0);
+  }, [match, profiles.length, onProfilesCountChange]);
+
   if (!match) return null;
   const title = feedCategoryLabel(t, match.categoryId, match.otherSub);
   const heading =
@@ -417,7 +424,6 @@ export function SearchDropdownCategoryProfiles({
         : t(`categoryBrowse.top.${match.otherSub ?? match.categoryId}`, {
             defaultValue: t("categoryBrowse.top.fallback", { title }),
           });
-  const profiles = data?.profiles ?? [];
   const showLocationPrompt =
     nearMe.nearMe &&
     !browserCoords &&

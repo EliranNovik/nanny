@@ -978,19 +978,9 @@ export function LandingSiteHeader({
                     <button
                       type="button"
                       onClick={() => navigate("/login")}
-                      className={cn(
-                        "hidden h-9 items-center gap-2 rounded-full text-sm transition-colors md:h-10",
-                        heroOverlay && "md:inline-flex",
-                        heroOverlay && hideRegisterCta
-                          ? "border border-orange-500/80 bg-transparent px-3.5 font-semibold text-orange-600 hover:bg-orange-500/10 dark:border-orange-400/70 dark:text-orange-400 dark:hover:bg-orange-400/10 md:px-4"
-                          : heroOverlayLightSurface
-                            ? "border border-zinc-300/80 bg-white/80 px-3.5 font-bold text-zinc-950 hover:border-orange-400 hover:bg-white hover:text-orange-600 dark:border-white/20 dark:bg-white/10 dark:text-zinc-100 dark:hover:bg-white/15"
-                            : "px-3 font-bold text-zinc-800 hover:bg-black/[0.05] dark:text-zinc-100 dark:hover:bg-white/10",
-                      )}
+                      className="hidden h-9 items-center gap-1.5 rounded-full border border-orange-500 bg-transparent px-3.5 text-sm font-bold text-orange-600 transition-colors hover:border-orange-600 hover:bg-orange-600 hover:text-white dark:border-orange-400 dark:text-orange-400 dark:hover:border-orange-500 dark:hover:bg-orange-500 dark:hover:text-white md:inline-flex md:h-10 md:px-4"
                     >
-                      {heroOverlay && hideRegisterCta ? (
-                        <UserCircle2 className="h-5 w-5 shrink-0" strokeWidth={1.8} aria-hidden />
-                      ) : null}
+                      <UserCircle2 className="h-4 w-4 shrink-0" strokeWidth={2.2} aria-hidden />
                       <span>{t("siteNav.signIn")}</span>
                     </button>
                   )}
@@ -1010,26 +1000,15 @@ export function LandingSiteHeader({
               <div className={cn("flex items-center gap-1.5 md:gap-2", (heroOverlay || isFeedChrome) && "hidden")}>
                 {hideSignInCta ? null : (
                 <Button
-                  variant="ghost"
+                  variant="outline"
                   onClick={() => navigate("/login")}
                   className={cn(
-                    "hidden rounded-full px-3 text-sm font-bold",
+                    "hidden items-center gap-1.5 rounded-full border border-orange-500 bg-transparent px-3.5 text-sm font-bold text-orange-600 shadow-none transition-colors hover:border-orange-600 hover:bg-orange-600 hover:text-white dark:border-orange-400 dark:text-orange-400 dark:hover:border-orange-500 dark:hover:bg-orange-500 dark:hover:text-white md:inline-flex md:px-4",
                     overlayOnHero && "max-md:hidden",
-                    heroOverlay
-                      ? cn(
-                          landingHeaderInkClass,
-                          "hover:bg-transparent hover:text-orange-600 dark:hover:text-orange-400",
-                          heroWhiteInk &&
-                            "md:text-white md:hover:bg-white/10 md:hover:text-white",
-                        )
-                      : isLandingGlass
-                      ? "max-md:text-slate-900 max-md:hover:bg-slate-100 max-md:hover:text-slate-950 md:text-white md:hover:bg-white/10 md:hover:text-white"
-                      : isFeedChrome
-                        ? "text-zinc-800 hover:bg-transparent hover:text-orange-600 dark:text-zinc-100 dark:hover:bg-transparent dark:hover:text-orange-400"
-                        : signInBtnClass,
                   )}
                 >
-                  {t("siteNav.signIn")}
+                  <UserCircle2 className="h-4 w-4 shrink-0" strokeWidth={2.2} aria-hidden />
+                  <span>{t("siteNav.signIn")}</span>
                 </Button>
                 )}
                 <Button

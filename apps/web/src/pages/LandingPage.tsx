@@ -50,7 +50,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { useForceLightTheme } from "@/context/ThemeContext";
 import { useLandingPagePreview } from "@/hooks/data/useLandingPagePreview";
-import { LandingCreamHero, LandingHeroCategories } from "@/components/landing/LandingCreamHero";
+import { LandingCreamHero } from "@/components/landing/LandingCreamHero";
 import { LandingSignupAppPreview } from "@/components/landing/LandingSignupAppPreview";
 import { LandingOffersCarousel } from "@/components/landing/LandingOffersCarousel";
 import {
@@ -234,8 +234,8 @@ function SupportingConnectionsSection() {
   const active = SUPPORTING_FEATURES.find((feature) => feature.id === activeFeature) ?? SUPPORTING_FEATURES[0];
 
   return (
-    <section className="scroll-reveal px-5 py-20 opacity-0 translate-y-10 transition-all duration-1000 sm:px-8 md:py-28 lg:px-12">
-      <div className="relative mx-auto max-w-[82rem] px-0 py-6 sm:px-2 lg:py-10">
+    <section className="scroll-reveal px-5 py-14 opacity-0 translate-y-6 transition-all duration-700 sm:px-8 md:py-20 lg:px-12">
+      <div className="relative mx-auto max-w-[82rem] px-0 py-4 sm:px-2 lg:py-6">
         <div className="pointer-events-none absolute -right-24 -top-32 h-96 w-96 rounded-full bg-orange-300/42 blur-3xl" aria-hidden />
         <div className="pointer-events-none absolute bottom-[-12rem] right-[18%] h-96 w-96 rounded-full bg-emerald-300/38 blur-3xl" aria-hidden />
         <div className="pointer-events-none absolute right-[8%] top-[28%] h-[30rem] w-[30rem] rounded-full bg-violet-500/28 blur-2xl" aria-hidden />
@@ -245,11 +245,11 @@ function SupportingConnectionsSection() {
             <span className="h-px w-10 bg-orange-500" aria-hidden />
             <p className="text-xs font-black uppercase tracking-[0.3em] text-orange-600">{t("landing.supporting.eyebrow")}</p>
           </div>
-          <h2 className="mt-5 text-4xl font-black leading-[0.96] tracking-[-0.05em] text-zinc-950 md:text-6xl">{t("landing.supporting.title")}</h2>
-          <p className="mt-5 max-w-2xl text-lg font-medium leading-relaxed text-zinc-600">{t("landing.supporting.subtitle")}</p>
+          <h2 className="mt-5 text-4xl font-black leading-[0.96] tracking-[-0.05em] text-zinc-950 dark:text-white md:text-6xl">{t("landing.supporting.title")}</h2>
+          <p className="mt-5 max-w-2xl text-lg font-medium leading-relaxed text-zinc-600 dark:text-zinc-300">{t("landing.supporting.subtitle")}</p>
         </div>
 
-        <div className="relative mt-14 hidden items-stretch gap-10 md:grid md:grid-cols-[minmax(0,0.95fr)_minmax(25rem,1.05fr)] lg:gap-16">
+        <div className="relative mt-10 hidden items-stretch gap-10 md:grid md:grid-cols-[minmax(0,0.95fr)_minmax(25rem,1.05fr)] lg:gap-16">
           <div className="flex flex-col justify-center space-y-3">
             {SUPPORTING_FEATURES.map((feature) => {
               const Icon = feature.icon;
@@ -284,15 +284,15 @@ function SupportingConnectionsSection() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="mb-1 block text-sm font-black uppercase tracking-[0.18em] text-zinc-400">0{index}</span>
-                    <span className="block text-lg font-black tracking-[-0.025em] text-zinc-950 lg:text-xl">{t(`landing.supporting.${feature.id}.title`)}</span>
-                    <span className="mt-1.5 block max-w-xl text-sm font-medium leading-relaxed text-zinc-600">{t(`landing.supporting.${feature.id}.description`)}</span>
+                    <span className="block text-lg font-black tracking-[-0.025em] text-zinc-950 dark:text-white lg:text-xl">{t(`landing.supporting.${feature.id}.title`)}</span>
+                    <span className="mt-1.5 block max-w-xl text-sm font-medium leading-relaxed text-zinc-600 dark:text-zinc-300">{t(`landing.supporting.${feature.id}.description`)}</span>
                   </span>
                   <ChevronRight className={cn("h-5 w-5 shrink-0 transition-all", selected ? "translate-x-0 text-orange-500 opacity-100" : "-translate-x-2 text-zinc-300 opacity-0 group-hover:translate-x-0 group-hover:opacity-100")} />
                 </button>
               );
             })}
           </div>
-          <div className="relative flex min-h-[41rem] items-center justify-center overflow-visible p-8">
+          <div className="relative flex min-h-[37rem] items-center justify-center overflow-visible p-6">
             <div className="absolute left-8 top-8 flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.16em] text-zinc-500">
               <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
               {t(`landing.supporting.${active.id}.title`)}
@@ -748,7 +748,7 @@ export default function LandingPage() {
         <div className="w-full bg-[#FAF6EF] dark:bg-[#09090b]">
         <section
           ref={heroRef}
-          className="relative mx-auto w-full max-w-[76rem] md:grid md:grid-cols-[minmax(0,1fr)_minmax(18rem,min(22rem,32vw))] md:items-start lg:grid-cols-[minmax(0,1fr)_minmax(20rem,min(24rem,30vw))]"
+          className="relative w-full max-w-none md:grid md:grid-cols-[minmax(0,1fr)_minmax(19rem,24rem)] md:items-start lg:grid-cols-[minmax(0,1fr)_minmax(21rem,25.5rem)]"
         >
           <LandingCreamHero
             onFindHelp={handleHiringHelper}
@@ -756,15 +756,18 @@ export default function LandingPage() {
             showSignupForm={!isMdUp}
           />
           {isMdUp ? (
-            <aside className="relative z-30 flex w-full flex-col bg-[#FAF6EF] pb-8 md:pe-6 lg:pe-8 dark:bg-[#09090b]">
-              <OnboardingPage embedded />
-              <LandingHeroCategories className="mt-4 hidden justify-center px-2 lg:flex" />
+            <aside className="relative z-30 flex w-full flex-col items-end bg-[#FAF6EF] pb-8 md:pe-3 lg:pe-4 dark:bg-[#09090b]">
+              <div className="w-full max-w-[23.5rem]">
+                <OnboardingPage embedded />
+              </div>
             </aside>
           ) : null}
         </section>
         </div>
 
-        <section className="scroll-reveal hidden translate-y-10 px-5 pb-12 pt-8 opacity-0 transition-all duration-1000 sm:px-8 md:block md:pt-12 lg:px-12 lg:pt-16">
+        <LandingOffersCarousel />
+
+        <section className="scroll-reveal hidden translate-y-6 px-5 pb-8 pt-4 opacity-0 transition-all duration-700 sm:px-8 md:block md:pb-12 md:pt-6 lg:px-12">
           <div className="mx-auto max-w-[82rem]">
             <LandingSignupAppPreview
               wideBanner
@@ -773,10 +776,8 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <LandingOffersCarousel />
-
         <section
-          className="relative w-full scroll-reveal overflow-hidden px-0 py-20 opacity-0 translate-y-10 transition-all duration-1000 delay-200 md:py-28"
+          className="relative w-full scroll-reveal overflow-hidden px-0 py-14 opacity-0 translate-y-6 transition-all duration-700 md:py-20"
           aria-labelledby="how-it-works-heading"
         >
           <div className="pointer-events-none absolute left-[-12rem] top-12 h-96 w-96 rounded-full bg-orange-400/[0.34] blur-3xl" aria-hidden />
@@ -790,16 +791,16 @@ export default function LandingPage() {
               </span>
               <h2
                 id="how-it-works-heading"
-                className="mt-4 text-5xl font-black leading-[0.94] tracking-[-0.055em] text-zinc-950 md:text-7xl"
+                className="mt-3 text-4xl font-black leading-[0.94] tracking-[-0.055em] text-zinc-950 dark:text-white md:text-6xl"
               >
                 {t("landing.howItWorksTitle")}
               </h2>
-              <p className="mt-4 max-w-2xl text-lg font-medium leading-relaxed text-zinc-600 md:text-xl">
+              <p className="mt-3.5 max-w-2xl text-lg font-medium leading-relaxed text-zinc-600 dark:text-zinc-300 md:text-xl">
                 {t("landing.howItWorksSubtitle")}
               </p>
             </div>
 
-            <div className="relative mt-14 grid gap-14 md:grid-cols-3 md:gap-8 lg:mt-10 lg:gap-16">
+            <div className="relative mt-10 grid gap-12 md:grid-cols-3 md:gap-8 lg:mt-10 lg:gap-14">
               <svg
                 className="pointer-events-none absolute left-[17%] right-[17%] top-[42%] hidden h-24 w-[66%] md:block"
                 viewBox="0 0 1000 100"
@@ -807,7 +808,7 @@ export default function LandingPage() {
                 preserveAspectRatio="none"
                 aria-hidden
               >
-                <path d="M0 52 C150 98 350 3 500 52 C650 98 850 3 1000 52" stroke="#FB923C" strokeOpacity=".45" strokeWidth="2" strokeDasharray="8 10" />
+                <path className="landing-dash-flow" d="M0 52 C150 98 350 3 500 52 C650 98 850 3 1000 52" stroke="#FB923C" strokeOpacity=".55" strokeWidth="2.25" strokeDasharray="8 10" />
                 <circle cx="500" cy="52" r="7" fill="#F97316" />
               </svg>
               {HOW_IT_WORKS_STEPS.map((step) => (
@@ -829,7 +830,7 @@ export default function LandingPage() {
                       className="w-[13rem] transition-transform duration-700 group-hover:scale-[1.02] lg:w-[14.75rem]"
                     >
                       {step.step === 2 && (
-                        <div className="absolute left-3 right-3 top-10 z-20 rounded-[1.15rem] border border-white/70 bg-white/95 p-2.5 shadow-[0_12px_30px_rgba(24,24,27,0.28)] backdrop-blur-xl">
+                        <div className="landing-float absolute left-3 right-3 top-10 z-20 rounded-[1.15rem] border border-white/70 bg-white/95 p-2.5 shadow-[0_12px_30px_rgba(24,24,27,0.28)] backdrop-blur-xl">
                           <div className="flex items-start gap-2.5">
                             <div className="relative h-10 w-10 shrink-0">
                               <img
@@ -874,7 +875,7 @@ export default function LandingPage() {
                     >
                       {String(step.step).padStart(2, "0")}
                     </span>
-                    <h3 className="text-xl font-black leading-tight tracking-[-0.035em] text-zinc-950 lg:text-2xl">
+                    <h3 className="text-xl font-black leading-tight tracking-[-0.035em] text-zinc-950 dark:text-white lg:text-2xl">
                       {t(`landing.steps.${step.step}.title`)}
                     </h3>
                   </div>
@@ -884,8 +885,8 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section className="px-5 py-20 sm:px-8 md:py-28 lg:px-12">
-          <div className="relative mx-auto grid max-w-[82rem] overflow-hidden rounded-[2.75rem] bg-[#113D36] text-white shadow-[0_35px_90px_-60px_rgba(6,78,59,0.8)] md:grid-cols-[1.05fr_0.95fr]">
+        <section className="scroll-reveal px-5 py-14 opacity-0 translate-y-6 transition-all duration-700 sm:px-8 md:py-20 lg:px-12">
+          <div className="group relative mx-auto grid max-w-[82rem] overflow-hidden rounded-[2.75rem] bg-[#113D36] text-white shadow-[0_35px_90px_-60px_rgba(6,78,59,0.8)] md:grid-cols-[1.05fr_0.95fr]">
             <div className="relative z-10 flex flex-col justify-center px-7 py-12 sm:px-10 md:px-14 md:py-16 lg:px-16">
               <p className="text-xs font-black uppercase tracking-[0.28em] text-emerald-300">
                 {t("landing.helperJourney.eyebrow")}
@@ -929,10 +930,10 @@ export default function LandingPage() {
               <IphoneMockupFrame
                 image="/images/how-it-works/screen-offer-help.webp?v=2"
                 alt={t("landing.helperJourney.imageAlt")}
-                className="w-[15.75rem] translate-y-8"
+                className="w-[15.75rem] translate-y-8 transition-transform duration-500 ease-out group-hover:-translate-y-1.5"
               />
 
-              <div className="absolute left-4 top-24 w-[min(21rem,88%)] rounded-[1.35rem] border border-white/70 bg-white/95 p-3.5 text-zinc-950 shadow-[0_18px_45px_rgba(0,0,0,0.28)] backdrop-blur-xl sm:left-8">
+              <div className="landing-float absolute left-4 top-24 w-[min(21rem,88%)] rounded-[1.35rem] border border-white/70 bg-white/95 p-3.5 text-zinc-950 shadow-[0_18px_45px_rgba(0,0,0,0.28)] backdrop-blur-xl sm:left-8">
                 <div className="flex items-center gap-3">
                   <div className="relative h-11 w-11 shrink-0">
                     <img src="/images/how-it-works/helper-notification-avatar.webp" alt="" className="h-full w-full rounded-full object-cover" />
@@ -1413,13 +1414,13 @@ export default function LandingPage() {
         )}
 
         {/* About our helpers — full-width horizontal scroll on large screens */}
-        <div className="w-full py-20 scroll-reveal opacity-0 translate-y-10 transition-all duration-1000 md:py-28">
-          <div className="mb-10 flex w-full items-end justify-between gap-4 px-5 sm:px-8 lg:px-12 xl:px-16">
+        <div className="w-full py-14 scroll-reveal opacity-0 translate-y-6 transition-all duration-700 md:py-20">
+          <div className="mb-8 flex w-full items-end justify-between gap-4 px-5 sm:px-8 lg:px-12 xl:px-16">
             <div>
-              <span className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700">
+              <span className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-400">
                 {t("landing.verifiedUsers")}
               </span>
-              <h2 className="mt-3 text-3xl font-black tracking-[-0.035em] text-zinc-950 md:text-5xl">
+              <h2 className="mt-2.5 text-3xl font-black tracking-[-0.035em] text-zinc-950 dark:text-white md:text-5xl">
                 About our helpers
               </h2>
             </div>
@@ -1446,7 +1447,7 @@ export default function LandingPage() {
           <div
             ref={reviewsRef}
             data-nosnippet
-            className="flex w-full snap-x snap-mandatory gap-5 overflow-x-auto scroll-smooth px-5 pb-12 scrollbar-hide sm:gap-6 sm:px-8 lg:gap-7 lg:px-12 xl:px-16"
+            className="flex w-full snap-x snap-mandatory gap-5 overflow-x-auto scroll-smooth px-5 pb-6 scrollbar-hide sm:gap-6 sm:px-8 lg:gap-7 lg:px-12 xl:px-16"
           >
             {reviewsLoading ? (
               <div className="flex min-h-[240px] w-full items-center justify-center text-muted-foreground">
@@ -1467,7 +1468,7 @@ export default function LandingPage() {
                 return (
                   <article
                     key={review.id}
-                    className="group relative mt-10 w-[min(88vw,320px)] shrink-0 snap-start rounded-[1.5rem] border border-black/[0.06] bg-white p-7 pt-14 shadow-[0_18px_50px_-34px_rgba(24,24,27,0.38)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_24px_60px_-34px_rgba(24,24,27,0.38)] sm:w-[360px] md:w-[400px] lg:w-[420px]"
+                    className="group relative mt-10 w-[min(88vw,320px)] shrink-0 snap-start rounded-[1.5rem] border border-black/[0.06] bg-white p-7 pt-14 shadow-[0_18px_50px_-34px_rgba(24,24,27,0.38)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_24px_60px_-34px_rgba(24,24,27,0.38)] dark:border-white/10 dark:bg-zinc-900 sm:w-[360px] md:w-[400px] lg:w-[420px]"
                   >
                     <Link
                       to={`/profile/${helper.id}`}
@@ -1529,31 +1530,31 @@ export default function LandingPage() {
           </div>
         </div>
 
-        <section className="px-5 py-20 sm:px-8 md:py-28 lg:px-12">
+        <section className="scroll-reveal px-5 py-14 opacity-0 translate-y-6 transition-all duration-700 sm:px-8 md:py-20 lg:px-12">
           <div className="mx-auto grid max-w-[82rem] gap-10 lg:grid-cols-[0.75fr_1.25fr] lg:gap-20">
             <div>
-              <p className="text-xs font-black uppercase tracking-[0.28em] text-emerald-700">
+              <p className="text-xs font-black uppercase tracking-[0.28em] text-emerald-700 dark:text-emerald-400">
                 {t("landing.faq.eyebrow")}
               </p>
-              <h2 className="mt-4 text-4xl font-black leading-[0.98] tracking-[-0.045em] text-zinc-950 md:text-5xl">
+              <h2 className="mt-4 text-4xl font-black leading-[0.98] tracking-[-0.045em] text-zinc-950 dark:text-white md:text-5xl">
                 {t("landing.faq.title")}
               </h2>
-              <p className="mt-4 max-w-md text-base font-medium leading-relaxed text-zinc-600">
+              <p className="mt-4 max-w-md text-base font-medium leading-relaxed text-zinc-600 dark:text-zinc-300">
                 {t("landing.faq.subtitle")}
               </p>
             </div>
-            <div className="divide-y divide-zinc-200 border-y border-zinc-200">
+            <div className="divide-y divide-zinc-200 border-y border-zinc-200 dark:divide-white/10 dark:border-white/10">
               {(["free", "charge", "commitment", "verification", "payments"] as const).map((item) => (
                 <details key={item} className="group">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-5 py-5 text-left">
-                    <span className="text-lg font-black tracking-[-0.02em] text-zinc-950">
+                    <span className="text-lg font-black tracking-[-0.02em] text-zinc-950 dark:text-white">
                       {t(`landing.faq.items.${item}.question`)}
                     </span>
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-zinc-300 text-xl font-medium text-zinc-600 transition group-open:rotate-45 group-open:border-orange-300 group-open:text-orange-600">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-zinc-300 text-xl font-medium text-zinc-600 transition group-open:rotate-45 group-open:border-orange-300 group-open:text-orange-600 dark:border-white/20 dark:text-zinc-300">
                       +
                     </span>
                   </summary>
-                  <p className="max-w-3xl pb-6 pr-12 text-base font-medium leading-relaxed text-zinc-600">
+                  <p className="max-w-3xl pb-6 pr-12 text-base font-medium leading-relaxed text-zinc-600 dark:text-zinc-300">
                     {t(`landing.faq.items.${item}.answer`)}
                   </p>
                 </details>
@@ -1562,8 +1563,8 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section className="px-5 pb-20 pt-10 sm:px-8 md:pb-28 lg:px-12">
-          <div className="relative mx-auto grid max-w-[82rem] overflow-hidden rounded-[2.5rem] bg-[#F26822] shadow-[0_30px_80px_-45px_rgba(194,65,12,0.7)] md:min-h-[25rem] md:grid-cols-[1.05fr_0.95fr]">
+        <section className="scroll-reveal px-5 pb-14 pt-6 opacity-0 translate-y-6 transition-all duration-700 sm:px-8 md:pb-20 lg:px-12">
+          <div className="group relative mx-auto grid max-w-[82rem] overflow-hidden rounded-[2.5rem] bg-[#F26822] shadow-[0_30px_80px_-45px_rgba(194,65,12,0.7)] md:min-h-[25rem] md:grid-cols-[1.05fr_0.95fr]">
             <div className="relative z-10 flex flex-col justify-center px-7 py-12 text-white sm:px-10 md:px-14 md:py-16 md:pb-28">
               <p className="text-xs font-black uppercase tracking-[0.28em] text-orange-100">
                 {t("landing.communityCta.eyebrow")}
@@ -1596,7 +1597,7 @@ export default function LandingPage() {
               <img
                 src="/images/landing-delivery-helper.webp"
                 alt=""
-                className="absolute inset-0 h-full w-full object-cover object-center"
+                className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.03]"
                 loading="lazy"
               />
               <div className="absolute inset-0 bg-gradient-to-b from-[#F26822]/35 via-transparent to-[#F26822]/10 md:bg-gradient-to-r md:from-[#F26822] md:via-[#F26822]/20 md:to-transparent" />

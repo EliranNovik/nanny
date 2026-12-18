@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -166,7 +166,7 @@ function canActAsHelper(
 }
 
 const HOME_LISTING_GRID_CLASS =
-  "grid grid-cols-1 items-stretch gap-4 md:grid-cols-4 md:gap-x-4 md:gap-y-5";
+  "grid grid-cols-1 items-stretch gap-4 md:grid-cols-3 xl:grid-cols-4 md:gap-x-4 md:gap-y-5";
 
 function RequestCardSkeleton({
   stackOnMobile = false,
@@ -180,9 +180,9 @@ function RequestCardSkeleton({
       className={cn(
         "flex overflow-hidden rounded-[20px] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.06),0_12px_28px_-8px_rgba(15,23,42,0.18)] dark:bg-[#1d1f21] dark:shadow-none",
         carousel && stackOnMobile
-          ? "h-[10rem] w-full flex-row gap-2.5 pe-2 md:h-auto md:w-[calc((100%-3rem)/4)] md:shrink-0 md:snap-start md:flex-col md:gap-0 md:pe-0"
+          ? "h-[10rem] w-full flex-row gap-2.5 pe-2 md:h-auto md:w-[calc((100%-2rem)/3)] xl:w-[calc((100%-3rem)/4)] md:shrink-0 md:snap-start md:flex-col md:gap-0 md:pe-0"
           : carousel
-            ? "h-auto w-[19rem] shrink-0 snap-start flex-col md:w-[calc((100%-3rem)/4)]"
+            ? "h-auto w-[19rem] shrink-0 snap-start flex-col md:w-[calc((100%-2rem)/3)] xl:w-[calc((100%-3rem)/4)]"
             : "h-[10rem] w-full flex-row gap-2.5 pe-2 md:h-full md:flex-col md:gap-0 md:pe-0",
       )}
     >
@@ -385,7 +385,7 @@ export function DiscoverNearbyRequestCard({
           : cn(
               "cursor-pointer transition-all hover:-translate-y-0.5 hover:shadow-[0_2px_6px_rgba(15,23,42,0.07),0_18px_40px_-8px_rgba(15,23,42,0.22)] focus-visible:ring-2 focus-visible:ring-emerald-500/70 focus-visible:ring-offset-2",
               columnFromMd
-                ? "h-[10rem] gap-2.5 pe-2 md:!h-auto md:!w-[calc((100%-3rem)/4)] md:shrink-0 md:snap-start md:flex-col md:gap-0 md:pe-0"
+                ? "h-[10rem] gap-2.5 pe-2 md:!h-auto md:!w-[calc((100%-2rem)/3)] xl:!w-[calc((100%-3rem)/4)] md:shrink-0 md:snap-start md:flex-col md:gap-0 md:pe-0"
                 : isCarousel
                 ? "h-auto flex-col gap-0 pe-0"
                 : "h-[10rem] gap-2.5 pe-2 md:h-full md:flex-col md:gap-0 md:pe-0",
@@ -614,6 +614,9 @@ type Props = {
   sparseActions?: { categoryId: string; otherSub: string | null } | null;
   /** Phones: vertical list of row cards. md and up stay a horizontal carousel. */
   stackOnMobile?: boolean;
+  carouselRef?: RefObject<HTMLDivElement>;
+  /** Rendered inside the carousel row when 2 or fewer cards are shown. */
+  carouselEndSlot?: ReactNode;
 };
 
 export function DiscoverHomePostedHelpRequests({
@@ -632,6 +635,8 @@ export function DiscoverHomePostedHelpRequests({
   hideHeading = false,
   sparseActions = null,
   stackOnMobile = false,
+  carouselRef: externalCarouselRef,
+  carouselEndSlot = null,
 }: Props) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -640,7 +645,8 @@ export function DiscoverHomePostedHelpRequests({
   const isAdmin = profile?.is_admin === true;
   const { addToast } = useToast();
   const { openGuestAuthPrompt } = useGuestAuthPrompt();
-  const carouselRef = useRef<HTMLDivElement>(null);
+  const internalCarouselRef = useRef<HTMLDivElement>(null);
+  const carouselRef = externalCarouselRef ?? internalCarouselRef;
   const categoryRowRefs = useRef(new Map<string, HTMLDivElement>());
   const [acceptingJobId, setAcceptingJobId] = useState<string | null>(null);
   const [savingJobId, setSavingJobId] = useState<string | null>(null);
@@ -1228,7 +1234,7 @@ export function DiscoverHomePostedHelpRequests({
                   if (node) categoryRowRefs.current.set(row.id, node);
                   else categoryRowRefs.current.delete(row.id);
                 }}
-                className="flex items-stretch gap-4 overflow-x-auto pb-1 scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:w-[19rem] [&>*]:shrink-0 [&>*]:snap-start md:[&>*]:w-[calc((100%-3rem)/4)]"
+                className="flex items-stretch gap-4 overflow-x-auto pb-1 scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:w-[19rem] [&>*]:shrink-0 [&>*]:snap-start md:[&>*]:w-[calc((100%-2rem)/3)] xl:[&>*]:w-[calc((100%-3rem)/4)]"
               >
                 {row.rows.map((rowItem) => (
                   <DiscoverNearbyRequestCard
@@ -1265,8 +1271,8 @@ export function DiscoverHomePostedHelpRequests({
             className={
               layout === "carousel"
                 ? stackOnMobile
-                  ? "flex flex-col gap-4 md:flex-row md:items-stretch md:overflow-x-auto md:pb-2 md:scroll-smooth md:snap-x md:snap-mandatory md:[scrollbar-width:none] md:[&::-webkit-scrollbar]:hidden md:[&>*]:w-[calc((100%-3rem)/4)] md:[&>*]:shrink-0 md:[&>*]:snap-start"
-                  : "flex items-stretch gap-4 overflow-x-auto pb-2 scroll-smooth snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:w-[19rem] [&>*]:shrink-0 [&>*]:snap-start md:[&>*]:w-[calc((100%-3rem)/4)] lg:[&>*]:w-[calc((100%-3rem)/4)]"
+                  ? "flex flex-col gap-4 md:flex-row md:items-stretch md:overflow-x-auto md:pb-2 md:scroll-smooth md:snap-x md:snap-mandatory md:[scrollbar-width:none] md:[&::-webkit-scrollbar]:hidden md:[&>*]:w-[calc((100%-2rem)/3)] xl:[&>*]:w-[calc((100%-3rem)/4)] md:[&>*]:shrink-0 md:[&>*]:snap-start"
+                  : "flex items-stretch gap-4 overflow-x-auto pb-2 scroll-smooth snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:w-[19rem] [&>*]:shrink-0 [&>*]:snap-start md:[&>*]:w-[calc((100%-2rem)/3)] xl:[&>*]:w-[calc((100%-3rem)/4)]"
                 : HOME_LISTING_GRID_CLASS
             }
           >
@@ -1288,6 +1294,9 @@ export function DiscoverHomePostedHelpRequests({
                 stackOnMobile={stackOnMobile}
               />
             ))}
+            {layout === "carousel" && carouselEndSlot && sortedRequests.length <= 2
+              ? carouselEndSlot
+              : null}
             {sparseActions && layout === "carousel" && sortedRequests.length < 4 ? (
               <CategorySparseActions
                 categoryId={sparseActions.categoryId}

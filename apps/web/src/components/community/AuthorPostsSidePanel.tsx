@@ -326,7 +326,7 @@ export function AuthorPostsSidePanel({
     return true;
   });
 
-  if (!isPending && otherItems.length === 0) return null;
+  if (isPending || otherItems.length === 0) return null;
 
   return (
     <aside className={authorPostsAsideClass}>

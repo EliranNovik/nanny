@@ -3,7 +3,7 @@
  */
 export const DISCOVER_PRIMARY_HERO_IMAGES = {
   /** "Get help" — cleaning lifestyle photo for hire-mode hero */
-  hire: "/pexels-silverkblack-36715260.jpg",
+  hire: "/images/discover-hero-hire.jpg",
   /** Alternate / secondary hire art — babysitting */
   hireAlt: "/images/landing-hero-babysitting.jpg",
   /** "Help others" — babysitting / childcare photo for work-mode hero */

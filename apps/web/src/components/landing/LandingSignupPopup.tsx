@@ -111,10 +111,10 @@ export function LandingSignupDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        overlayClassName="z-[240] bg-zinc-950/45 backdrop-blur-[3px]"
-        className="z-[240] flex max-h-[min(92dvh,50rem)] w-[min(26.5rem,calc(100vw-1.25rem))] max-w-none flex-col gap-0 overflow-y-auto overflow-x-hidden rounded-[1.85rem] border-0 bg-white p-0 shadow-[0_32px_80px_-24px_rgba(24,24,27,0.55)]"
+        overlayClassName="z-[240] bg-zinc-950/60 backdrop-blur-[3px]"
+        className="z-[240] flex max-h-[min(92dvh,50rem)] w-[min(26.5rem,calc(100vw-1.25rem))] max-w-none flex-col gap-0 overflow-y-auto overflow-x-hidden rounded-[1.85rem] border-0 bg-white p-0 shadow-[0_32px_80px_-24px_rgba(24,24,27,0.55)] dark:border dark:border-white/10 dark:bg-zinc-900"
       >
-        <div className="relative shrink-0 bg-[#efe8dc]">
+        <div className="relative shrink-0 bg-[#efe8dc] dark:bg-zinc-800">
           <img
             src="/images/landing-signup-popup-hero.jpg"
             alt=""
@@ -123,7 +123,7 @@ export function LandingSignupDialog({
             className="block h-auto w-full object-cover object-center"
           />
           <DialogClose
-            className="absolute end-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-zinc-800 shadow-sm transition hover:bg-white"
+            className="absolute end-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-zinc-800 shadow-sm transition hover:bg-white dark:bg-zinc-900/90 dark:text-zinc-100 dark:hover:bg-zinc-900"
             aria-label={t("landing.signupPopup.close")}
           >
             <X className="h-4 w-4" strokeWidth={2.4} />
@@ -134,10 +134,10 @@ export function LandingSignupDialog({
           <p className="text-[11px] font-black uppercase tracking-[0.22em] text-orange-500">
             tebnu
           </p>
-          <DialogTitle className="mt-1 text-[1.7rem] font-black leading-[0.95] tracking-[-0.04em] text-zinc-950">
+          <DialogTitle className="mt-1 text-[1.7rem] font-black leading-[0.95] tracking-[-0.04em] text-zinc-950 dark:text-white">
             {t("landing.signupPopup.title")}
           </DialogTitle>
-          <DialogDescription className="mt-1.5 max-w-sm text-sm font-medium leading-snug text-zinc-600">
+          <DialogDescription className="mt-1.5 max-w-sm text-sm font-medium leading-snug text-zinc-600 dark:text-zinc-300">
             {t("landing.signupPopup.subtitle")}
           </DialogDescription>
         </div>

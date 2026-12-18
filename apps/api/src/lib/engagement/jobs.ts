@@ -149,7 +149,95 @@ const FORCE_SENDABLE = new Set(["blocked", "skipped", "cancelled", "failed", "po
  * Admin override: send a blocked / skipped / failed job immediately,
  * ignoring pause, caps, and the original skip reason.
  */
-export async function forceSendCommunicationJob(jobId: string): Promise<{
+export async function previewCommunicationJob(
+  jobId: string,
+  overrideTypeId?: string,
+): Promise<{
+  ok: boolean;
+  typeId?: string;
+  to?: string;
+  subject?: string;
+  html?: string;
+  availableTemplates?: Array<{ typeId: string; subject: string; isDefault: boolean }>;
+  error?: string;
+}> {
+  const { data: job, error: jobErr } = await supabaseAdmin
+    .from("communication_jobs")
+    .select("id, user_id, communication_type_id")
+    .eq("id", jobId)
+    .maybeSingle();
+
+  if (jobErr || !job) {
+    return { ok: false, error: "Job not found" };
+  }
+
+  const effectiveTypeId = overrideTypeId?.trim() || job.communication_type_id;
+  const template = await loadSendableTemplate(effectiveTypeId);
+  if (!template) {
+    return {
+      ok: false,
+      typeId: effectiveTypeId,
+      error: "No email template content for this type",
+    };
+  }
+
+  const [authRes, typesRes, templatesRes] = await Promise.all([
+    supabaseAdmin.auth.admin.getUserById(job.user_id),
+    supabaseAdmin.from("communication_types").select("id, name").order("id"),
+    supabaseAdmin
+      .from("email_templates")
+      .select("communication_type_id, subject, status, updated_at")
+      .order("updated_at", { ascending: false }),
+  ]);
+
+  const to = authRes.data.user?.email || "";
+  const unsubscribeUrl = to
+    ? buildRecipientUnsubscribeUrl(job.user_id, to)
+    : "#preview-unsubscribe";
+  const recipientParams = await loadRecipientTemplateParams(job.user_id, to);
+  const renderedHtml = interpolateEmailParams(template.html, recipientParams, {
+    escapeHtml: true,
+  });
+  const renderedSubject = interpolateEmailParams(template.subject, recipientParams);
+  const html = await wrapEngagementEmailHtml(renderedHtml, {
+    includeExploreCta: effectiveTypeId.startsWith("WELCOME_"),
+    unsubscribeUrl,
+  });
+
+  const subjectByType = new Map<string, string>();
+  for (const row of templatesRes.data ?? []) {
+    const tid = String(row.communication_type_id || "");
+    const subj = String(row.subject || "").trim();
+    if (!tid || !subj) continue;
+    if (row.status === "approved" || !subjectByType.has(tid)) {
+      subjectByType.set(tid, subj);
+    }
+  }
+  const availableTemplates = (typesRes.data ?? [])
+    .filter((t) => subjectByType.has(String(t.id)))
+    .map((t) => {
+      const tid = String(t.id);
+      return {
+        typeId: tid,
+        subject: subjectByType.get(tid) || String(t.name),
+        isDefault: tid === job.communication_type_id,
+      };
+    });
+
+  return {
+    ok: true,
+    typeId: effectiveTypeId,
+    to,
+    subject: renderedSubject,
+    html,
+    availableTemplates,
+  };
+}
+
+export async function forceSendCommunicationJob(
+  jobId: string,
+  overrideTypeId?: string,
+): Promise<{
   ok: boolean;
   to?: string;
   typeId?: string;
@@ -176,11 +264,12 @@ export async function forceSendCommunicationJob(jobId: string): Promise<{
     };
   }
 
-  const template = await loadSendableTemplate(job.communication_type_id);
+  const effectiveTypeId = overrideTypeId?.trim() || job.communication_type_id;
+  const template = await loadSendableTemplate(effectiveTypeId);
   if (!template) {
     return {
       ok: false,
-      typeId: job.communication_type_id,
+      typeId: effectiveTypeId,
       error: "No email template content for this type",
     };
   }
@@ -192,7 +281,7 @@ export async function forceSendCommunicationJob(jobId: string): Promise<{
   if (!to) {
     return {
       ok: false,
-      typeId: job.communication_type_id,
+      typeId: effectiveTypeId,
       error: "User has no email address",
     };
   }
@@ -209,7 +298,7 @@ export async function forceSendCommunicationJob(jobId: string): Promise<{
     ? interpolateEmailParams(template.text, recipientParams)
     : undefined;
   const html = await wrapEngagementEmailHtml(renderedHtml, {
-    includeExploreCta: job.communication_type_id.startsWith("WELCOME_"),
+    includeExploreCta: effectiveTypeId.startsWith("WELCOME_"),
     unsubscribeUrl,
   });
   const result = await provider.send({
@@ -225,7 +314,7 @@ export async function forceSendCommunicationJob(jobId: string): Promise<{
       "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
     },
     tags: [
-      { name: "type", value: job.communication_type_id.slice(0, 50) },
+      { name: "type", value: effectiveTypeId.slice(0, 50) },
       { name: "job_id", value: job.id },
       { name: "admin_force", value: "true" },
     ],
@@ -244,7 +333,7 @@ export async function forceSendCommunicationJob(jobId: string): Promise<{
     return {
       ok: false,
       to,
-      typeId: job.communication_type_id,
+      typeId: effectiveTypeId,
       error: result.error || "Send failed",
     };
   }
@@ -253,6 +342,7 @@ export async function forceSendCommunicationJob(jobId: string): Promise<{
   await supabaseAdmin
     .from("communication_jobs")
     .update({
+      communication_type_id: effectiveTypeId,
       status: "sent",
       last_error: null,
       provider_message_id: result.providerMessageId,
@@ -265,22 +355,22 @@ export async function forceSendCommunicationJob(jobId: string): Promise<{
   await supabaseAdmin.from("communication_logs").insert({
     job_id: job.id,
     user_id: job.user_id,
-    communication_type_id: job.communication_type_id,
+    communication_type_id: effectiveTypeId,
     channel: "email",
     provider: provider.name,
     provider_message_id: result.providerMessageId,
     to_email: to,
-    subject: template.subject,
+    subject: renderedSubject,
     status: "sent",
     sent_at: sentAt,
     scheduled_at: sentAt,
-    metadata: { admin_force_send: true },
+    metadata: { admin_force_send: true, override_type_id: overrideTypeId?.trim() || null },
   });
 
   await persistDecision(
     {
       userId: job.user_id,
-      communicationTypeId: job.communication_type_id,
+      communicationTypeId: effectiveTypeId,
       origin: "admin_force_send",
       enrollmentId: job.enrollment_id,
       stepId: job.step_id,

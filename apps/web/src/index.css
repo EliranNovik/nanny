@@ -39,7 +39,7 @@
 
   /** Desktop fixed side panel — content inset follows reading direction (LTR/RTL). */
   .app-side-panel-offset {
-    @apply md:ps-[156px];
+    @apply md:ps-[196px];
   }
 
   /* Signed-in pages: main column is a rounded card, inset like the messages chat. */
@@ -205,7 +205,7 @@
 
   .app-desktop-side-panel {
     /* Flush under the fixed desktop header (no floating card). */
-    @apply fixed bottom-0 start-0 z-[200] w-[156px];
+    @apply fixed bottom-0 start-0 z-[200] w-[196px];
     top: 4rem;
   }
 
@@ -638,7 +638,7 @@
       flex-direction: column;
       height: auto;
       /* Open sidebar on messages matches the signed-in rail. */
-      padding-inline-start: 156px;
+      padding-inline-start: 196px;
     }
 
     /* Admin on messages: the menu is a closed overlay, so the inbox uses the full width. */
@@ -2378,7 +2378,42 @@ input[type="range"].filter-range::-moz-range-thumb {
 }
 
 .landing-reveal {
-  animation: landing-reveal 0.95s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: landing-reveal 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes landing-float {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-5px); }
+}
+
+@keyframes landing-float-reverse {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(5px); }
+}
+
+@keyframes landing-dash-flow {
+  to { stroke-dashoffset: -36; }
+}
+
+.landing-float {
+  animation: landing-float 5.5s ease-in-out infinite;
+}
+
+.landing-float-reverse {
+  animation: landing-float-reverse 6.2s ease-in-out infinite;
+}
+
+.landing-dash-flow {
+  animation: landing-dash-flow 2.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-reveal,
+  .landing-float,
+  .landing-float-reverse,
+  .landing-dash-flow {
+    animation: none !important;
+  }
 }
 
 @keyframes landing-loader-out {

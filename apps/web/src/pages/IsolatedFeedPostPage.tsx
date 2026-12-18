@@ -4,10 +4,7 @@ import { cn } from "@/lib/utils";
 import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
 import { PageFrame } from "@/components/page-frame";
-import {
-  AuthorPostsSidePanel,
-  AuthorPostsSidePanelSkeleton,
-} from "@/components/community/AuthorPostsSidePanel";
+import { AuthorPostsSidePanel } from "@/components/community/AuthorPostsSidePanel";
 import { GuestCommunityFeedAside } from "@/components/GuestCommunityFeedAside";
 import { Footer } from "@/components/Footer";
 import { DiscoverHomeOffersForYou } from "@/components/discover/DiscoverHomeOffersForYou";
@@ -367,7 +364,7 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
           ref={scrollerRef}
           className="min-h-0 w-full flex-1 overflow-y-auto overscroll-y-contain [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
-          <div className={user ? "mx-auto w-full max-w-5xl px-1.5 pb-24 pt-4 md:px-6 md:pb-10" : "w-full px-4 pb-6 pt-4 md:px-8 md:pb-10"}>
+          <div className={user ? "mx-auto w-full max-w-5xl px-1.5 pb-24 pt-4 md:ps-6 md:pe-24 md:pb-10" : "w-full px-4 pb-6 pt-4 md:ps-8 md:pe-24 md:pb-10"}>
             {isOwnOffer && focusedPost ? (
               <OfferOwnerNextSteps
                 postId={focusedPost.id}
@@ -502,16 +499,12 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
           </button>
         ) : null}
 
-        {isTablet && sidePanelOpen ? (
-          focusedPost ? (
-            <AuthorPostsSidePanel
-              post={focusedPost}
-              selectedKey={selectedPanelKey}
-              onCollapse={() => setSidePanelOpen(false)}
-            />
-          ) : (
-            <AuthorPostsSidePanelSkeleton onCollapse={() => setSidePanelOpen(false)} />
-          )
+        {isTablet && sidePanelOpen && focusedPost ? (
+          <AuthorPostsSidePanel
+            post={focusedPost}
+            selectedKey={selectedPanelKey}
+            onCollapse={() => setSidePanelOpen(false)}
+          />
         ) : null}
 
         <ShareLinkModal

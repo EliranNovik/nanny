@@ -999,11 +999,11 @@ export default function OnboardingPage({
               embedded &&
                 step === "account" &&
                 !flush &&
-                "rounded-[1.6rem] border border-zinc-200/80 bg-white/90 p-5 shadow-[0_24px_48px_-24px_rgba(24,24,27,0.16)] backdrop-blur-xl dark:border-zinc-800/80 dark:bg-zinc-900/90",
+                "rounded-[1.6rem] border border-zinc-200/80 bg-white/90 p-5 shadow-[0_24px_48px_-24px_rgba(24,24,27,0.16)] backdrop-blur-xl dark:border-zinc-800/80 dark:bg-zinc-900/90 md:px-6 md:py-7",
             )}
           >
           {flush && step === "account" ? null : (
-          <div className={cn("text-center", step === "account" ? (embedded ? "mb-4" : "mb-6") : "mb-8 md:mb-10")}>
+          <div className={cn("text-center", step === "account" ? (embedded ? "mb-4 md:mb-6" : "mb-6") : "mb-8 md:mb-10")}>
             <h1
               className={cn(
                 "tracking-tight text-foreground",
@@ -1326,13 +1326,13 @@ export default function OnboardingPage({
             )}
 
             {step === "account" && (
-              <div className={cn(embedded ? "space-y-3" : "space-y-4")}>
+              <div className={cn(embedded ? "space-y-3 md:space-y-4" : "space-y-4")}>
                 <Button
                   type="button"
                   variant="ghost"
                   className={cn(
                     "w-full font-semibold transition",
-                    embedded ? "mb-1 h-11 rounded-xl" : "mb-2 rounded-full border shadow-none",
+                    embedded ? "mb-1 h-11 rounded-xl md:h-12" : "mb-2 rounded-full border shadow-none",
                     embedded
                       ? "border border-zinc-200/90 bg-white text-zinc-900 shadow-sm hover:bg-zinc-50 hover:text-zinc-950 active:scale-[0.99] dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
                       : "border-0 bg-zinc-100 text-black hover:bg-zinc-200 hover:text-black dark:bg-zinc-800 dark:text-white dark:hover:bg-zinc-700 dark:hover:text-white",
@@ -1343,12 +1343,12 @@ export default function OnboardingPage({
                   <GoogleIcon className="mr-2 h-5 w-5" />
                   {t("onboarding.googleContinue")}
                 </Button>
-                <div className={cn("relative", embedded ? "mb-3 mt-2.5" : "mb-6 mt-4")}>
+                <div className={cn("relative", embedded ? "mb-3 mt-2.5 md:my-4" : "mb-6 mt-4")}>
                   <div className="absolute inset-0 flex items-center">
                     <span className="w-full border-t border-zinc-200/80 dark:border-zinc-800" />
                   </div>
                   <div className="relative flex justify-center text-[10px] font-bold uppercase tracking-[0.14em]">
-                    <span className={cn("px-2.5 text-zinc-400", embedded ? (flush ? "bg-white" : "bg-white dark:bg-zinc-900") : "bg-card")}>{t("onboarding.orEmail")}</span>
+                    <span className={cn("px-2.5 text-zinc-400", embedded ? "bg-white dark:bg-zinc-900" : "bg-card")}>{t("onboarding.orEmail")}</span>
                   </div>
                 </div>
 
@@ -1445,7 +1445,7 @@ export default function OnboardingPage({
                   <Button
                     onClick={() => void handleRegister()}
                     disabled={loading || !email.trim() || !password.trim() || !agreeTerms}
-                    className="mt-1 h-11 w-full rounded-full bg-gradient-to-r from-[#F97316] to-[#EA580C] font-semibold text-white shadow-[0_14px_28px_-12px_rgba(249,115,22,0.8)] transition hover:brightness-105 active:scale-[0.99] disabled:opacity-85"
+                    className="mt-1 h-11 w-full rounded-full bg-gradient-to-r from-[#F97316] to-[#EA580C] font-semibold text-white shadow-[0_14px_28px_-12px_rgba(249,115,22,0.8)] transition hover:brightness-105 active:scale-[0.99] disabled:opacity-85 md:mt-2 md:h-12"
                   >
                     {loading ? t("onboarding.creatingAccount") : t("onboarding.createAccount")}
                     <ArrowRight className="ml-2 h-4 w-4" />

@@ -440,7 +440,7 @@ function WaitingForHelpers({
 
 function RowSkeleton() {
   return (
-    <div className="flex h-[114px] gap-3 rounded-2xl border border-zinc-200/80 bg-white p-[5px] dark:border-zinc-800 dark:bg-zinc-950">
+    <div className="flex h-[114px] gap-3 rounded-2xl bg-white p-[5px] dark:bg-zinc-950">
       <div className="h-[104px] w-[104px] animate-pulse rounded-xl bg-muted" />
       <div className="flex flex-1 flex-col gap-2 py-2">
         <div className="h-4 w-1/2 animate-pulse rounded bg-muted" />
@@ -492,7 +492,7 @@ function ApplicantRow({ helper, gallery, replyLabel, onClick }: { helper: Freela
       : `₪${fp.hourly_rate_min}/hr`
     : null;
   return (
-    <button type="button" onClick={onClick} className="relative flex w-full gap-3 rounded-2xl border border-zinc-200/80 bg-white p-[5px] pe-3 text-start transition hover:bg-zinc-50/80 active:opacity-80 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:bg-zinc-900">
+    <button type="button" onClick={onClick} className="relative flex w-full gap-3 rounded-2xl bg-white p-[5px] pe-3 text-start transition hover:bg-zinc-50/80 active:opacity-80 dark:bg-zinc-950 dark:hover:bg-zinc-900">
       <div className="relative h-[104px] w-[104px] shrink-0 overflow-hidden rounded-[15px] bg-muted">
         {image ? (
           <img src={image} alt="" className="h-full w-full object-cover" />
@@ -852,7 +852,7 @@ export default function ConfirmedListParity() {
           ) : null}
         </div>
       </div>
-      <div className="flex w-full flex-1 flex-col px-4 pt-4 md:px-8">
+      <div className="flex w-full flex-1 flex-col px-4 pb-6 pt-4 md:px-8">
         {showStatusChips ? (
           <section className="mb-3 flex flex-wrap items-center gap-2">
             {freelancers.length ? <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3 text-[12px] font-semibold text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"><Users className="h-3.5 w-3.5" />{freelancers.length} helper{freelancers.length === 1 ? "" : "s"}</span> : null}
@@ -874,7 +874,7 @@ export default function ConfirmedListParity() {
           </section>
         ) : null}
       </div>
-      <section className="mt-auto w-full border-t border-zinc-200/70 bg-white px-4 pb-2 pt-8 dark:border-zinc-800 dark:bg-black">
+      <section className="mt-auto w-full px-4 pb-2 pt-6 md:px-8">
         <DiscoverHomeOffersForYou
           layout="carousel"
           showSortButton={false}
