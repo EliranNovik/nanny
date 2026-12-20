@@ -476,7 +476,15 @@ export function SearchHelperProfilesPanel({ searchQuery = "" }: { searchQuery?: 
                     <span className="flex w-full items-center gap-3">
                       <span className={helperThumbClass}>
                         {photo ? (
-                          <img src={photo} alt="" className="h-full w-full object-cover" />
+                          <img
+                            src={photo}
+                            alt=""
+                            width={56}
+                            height={56}
+                            loading="lazy"
+                            decoding="async"
+                            className="h-full w-full object-cover"
+                          />
                         ) : (
                           <span
                             className="flex h-full w-full items-center justify-center text-lg font-black text-white"

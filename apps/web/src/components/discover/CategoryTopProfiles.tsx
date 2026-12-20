@@ -218,7 +218,7 @@ export function CategoryTopProfiles({
         </div>
       ) : (
         <div className="flex items-stretch snap-x snap-mandatory gap-4 overflow-x-auto pb-1 scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {visibleProfiles.map((profile) => {
+          {visibleProfiles.map((profile, idx) => {
             const photo = storageImageUrl(profile.photoUrl, {
               width: 360,
               height: 270,
@@ -238,7 +238,16 @@ export function CategoryTopProfiles({
               >
                 <div className="relative aspect-[4/3] w-full bg-zinc-200 dark:bg-zinc-800">
                   {photo ? (
-                    <img src={photo} alt="" className="h-full w-full object-cover" />
+                    <img
+                      src={photo}
+                      alt=""
+                      width={360}
+                      height={270}
+                      loading={idx < 2 ? "eager" : "lazy"}
+                      decoding="async"
+                      {...(idx === 0 ? { fetchpriority: "high" } : {})}
+                      className="h-full w-full object-cover"
+                    />
                   ) : (
                     <span className="flex h-full w-full items-center justify-center text-3xl font-black text-zinc-500">
                       {personInitials(profile.fullName || t("categoryBrowse.member"))}

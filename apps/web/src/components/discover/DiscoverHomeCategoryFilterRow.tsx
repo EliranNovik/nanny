@@ -55,6 +55,8 @@ function CategoryBadgeBox({
     <img
       src={categoryIllustrationSrc(categoryId)}
       alt=""
+      width={64}
+      height={64}
       className={cn("h-full w-full object-cover object-center", className)}
       loading="lazy"
       decoding="async"

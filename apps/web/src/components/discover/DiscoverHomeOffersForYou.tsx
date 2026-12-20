@@ -11,6 +11,7 @@ import { useToast } from "@/components/ui/toast";
 import { supabase } from "@/lib/supabase";
 import { queryKeys } from "@/hooks/data/keys";
 import { warmProfilePostDetail } from "@/lib/warmProfilePostDetail";
+import { storageImageUrl } from "@/lib/imageTransform";
 import { CategorySparseActions } from "@/components/discover/CategorySparseActions";
 import { ListingImageCornerBadges, ListingImageSaveButton } from "@/components/discover/ListingImageSaveButton";
 import {
@@ -136,6 +137,7 @@ function DiscoverNearbyOfferCard({
   onReport,
   canReport,
   stackOnMobile = false,
+  priority = false,
 }: {
   offer: DiscoverOfferForYou;
   layout: "grid" | "carousel";
@@ -152,6 +154,7 @@ function DiscoverNearbyOfferCard({
   canReport: boolean;
   /** Category page: row cards in a vertical list on phones, carousel from md up. */
   stackOnMobile?: boolean;
+  priority?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const postMediaUrl = trimUrl(offer.imageUrl);
@@ -160,7 +163,15 @@ function DiscoverNearbyOfferCard({
     offer.categoryId,
     offer.customCategory,
   );
-  const listingImageUrl = postMediaUrl || categoryArt;
+  const resizedMediaUrl = postMediaUrl
+    ? storageImageUrl(postMediaUrl, {
+        width: 480,
+        height: 360,
+        quality: 72,
+        resize: "cover",
+      }) || postMediaUrl
+    : null;
+  const listingImageUrl = resizedMediaUrl || categoryArt;
   const viewerLat = viewerLocation?.lat;
   const viewerLng = viewerLocation?.lng;
   const hasCoords =
@@ -262,17 +273,23 @@ function DiscoverNearbyOfferCard({
             src={categoryArt}
             alt=""
             aria-hidden
+            width={480}
+            height={360}
             className="absolute inset-0 h-full w-full object-cover object-center"
-            loading="eager"
+            loading={priority ? "eager" : "lazy"}
             decoding="async"
+            {...(priority ? { fetchpriority: "high" } : {})}
           />
         ) : (
           <img
             src={listingImageUrl}
             alt=""
+            width={480}
+            height={360}
             className="relative z-[1] h-full w-full object-cover object-center"
-            loading="eager"
+            loading={priority ? "eager" : "lazy"}
             decoding="async"
+            {...(priority ? { fetchpriority: "high" } : {})}
           />
         )}
         <ListingImageSaveButton
@@ -730,9 +747,10 @@ export function DiscoverHomeOffersForYou({
     }
   };
 
-  const renderOfferCard = (offer: (typeof sortedOffers)[number]) => (
+  const renderOfferCard = (offer: (typeof sortedOffers)[number], priority = false) => (
     <DiscoverNearbyOfferCard
       key={offer.id}
+      priority={priority}
       offer={offer}
       layout={groupByCategory ? "carousel" : layout}
       isLanding={isLanding}
@@ -868,7 +886,7 @@ export function DiscoverHomeOffersForYou({
         </div>
       ) : groupByCategory ? (
         <div className="flex flex-col gap-7">
-          {categoryRows.map((row) => (
+          {categoryRows.map((row, rowIdx) => (
             <div key={row.id}>
               <div className="mb-3 flex items-center justify-between gap-3">
                 <h3 className="min-w-0 truncate text-[22px] font-black tracking-tight text-zinc-900 dark:text-white">
@@ -918,7 +936,7 @@ export function DiscoverHomeOffersForYou({
                 }}
                 className="flex items-stretch gap-4 overflow-x-auto pb-1 scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
               >
-                {row.offers.map((offer) => renderOfferCard(offer))}
+                {row.offers.map((offer, idx) => renderOfferCard(offer, rowIdx === 0 && idx < 2))}
                 {row.offers.length < 4 ? (
                   <CategorySparseActions
                     categoryId={row.browseCategoryId}
@@ -947,7 +965,7 @@ export function DiscoverHomeOffersForYou({
               : HOME_LISTING_GRID_CLASS
           }
         >
-          {sortedOffers.map((offer) => renderOfferCard(offer))}
+          {sortedOffers.map((offer, idx) => renderOfferCard(offer, idx < 2))}
           {layout === "carousel" && carouselEndSlot && sortedOffers.length <= 2
             ? carouselEndSlot
             : null}
