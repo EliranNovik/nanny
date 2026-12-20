@@ -317,6 +317,39 @@ function buildCategoryMeta(categoryId, cityObj, lang) {
   };
 }
 
+async function fetchSearchPageSnippets() {
+  const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_ANON_KEY;
+  if (!supabaseUrl || !key) return { posts: [], helpers: [] };
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 3000);
+  try {
+    const base = supabaseUrl.replace(/\/$/, "");
+    const headers = { apikey: key, Authorization: `Bearer ${key}` };
+    const [postsRes, helpersRes] = await Promise.all([
+      fetch(
+        `${base}/rest/v1/profile_posts?select=id,caption,post_type_id&order=created_at.desc&limit=25`,
+        { headers, signal: controller.signal },
+      ),
+      fetch(
+        `${base}/rest/v1/profiles?full_name=not.is.null&select=id,full_name,city,bio&order=updated_at.desc.nullslast&limit=15`,
+        { headers, signal: controller.signal },
+      ),
+    ]);
+    const posts = postsRes.ok ? await postsRes.json() : [];
+    const helpers = helpersRes.ok ? await helpersRes.json() : [];
+    return {
+      posts: Array.isArray(posts) ? posts : [],
+      helpers: Array.isArray(helpers) ? helpers : [],
+    };
+  } catch {
+    return { posts: [], helpers: [] };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function fetchBrowseRequestsSnippets() {
   const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_ANON_KEY;
@@ -473,6 +506,39 @@ export default async function handler(req, res) {
       sections.push(`<section><h2>Open ${escapeHtml(meta.label)} Requests</h2><ul>${requestItems.join("")}</ul></section>`);
     }
     sections.push(`<section><h2>${escapeHtml(meta.label)} in Israeli Cities</h2><p>${cityLinks}</p></section>`);
+    dynamicListHtml = sections.join("\n");
+  } else if (
+    normalizedPath === "/searchpage" ||
+    normalizedPath === "/public/posts" ||
+    normalizedPath === "/community/feed"
+  ) {
+    const { posts, helpers } = await fetchSearchPageSnippets();
+    const postItems = posts
+      .filter((p) => p?.id)
+      .map((p) => {
+        const cat = String(p.post_type_id || "local help").replace(/[_-]+/g, " ");
+        const label = [p.caption, cat].filter(Boolean).join(" — ");
+        return `<li><a href="${SITE_ORIGIN}/posts/${encodeURIComponent(p.id)}">${escapeHtml(String(label).slice(0, 140))}</a></li>`;
+      });
+    const helperItems = helpers
+      .filter((h) => h?.id && h?.full_name)
+      .map((h) => {
+        const label = [h.full_name, h.city, h.bio].filter(Boolean).join(" — ");
+        return `<li><a href="${SITE_ORIGIN}/profile/${encodeURIComponent(h.id)}">${escapeHtml(String(label).slice(0, 140))}</a></li>`;
+      });
+    const catLinks = Object.entries(CATEGORY_LABELS)
+      .map(
+        ([id, labels]) =>
+          `<a href="${SITE_ORIGIN}/browse/${encodeURIComponent(id)}">${escapeHtml(labels[lang] || labels.en)}</a>`,
+      )
+      .join(" · ");
+    const sections = [`<section><h2>Browse by Category</h2><p>${catLinks}</p></section>`];
+    if (postItems.length > 0) {
+      sections.push(`<section><h2>Latest Local Help Offers</h2><ul>${postItems.join("")}</ul></section>`);
+    }
+    if (helperItems.length > 0) {
+      sections.push(`<section><h2>Featured Helpers in Israel</h2><ul>${helperItems.join("")}</ul></section>`);
+    }
     dynamicListHtml = sections.join("\n");
   } else if (normalizedPath === "/browse-requests") {
     const requests = await fetchBrowseRequestsSnippets();
