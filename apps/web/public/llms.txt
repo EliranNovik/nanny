@@ -1,50 +1,48 @@
 # Tebnu — Local Help Marketplace
-> Tebnu connects neighbors for trusted local help — home cleaning, cooking, pickup & delivery, childcare/nanny, home maintenance, and errands.
+> Tebnu connects neighbors across Israel for trusted local help — home cleaning, cooking, pickup & delivery, childcare/nanny, home maintenance, and errands.
 
-## Canonical Site
-- Homepage: https://www.tebnu.com/
-- Sitemap: https://www.tebnu.com/sitemap.xml
+## Core Pages
+- [Tebnu Homepage](https://www.tebnu.com/): Find trusted local helpers or offer your skills nearby.
+- [Sitemap](https://www.tebnu.com/sitemap.xml): Full XML sitemap of categories, Israeli cities, offers, requests, and profiles.
+- [Register on Tebnu](https://www.tebnu.com/register): Create a free account to ask for or offer local help.
+- [About Tebnu](https://www.tebnu.com/about): How Tebnu connects neighbors across Israel.
+- [Contact Tebnu](https://www.tebnu.com/contact): Support and inquiries (`info@tebnu.com`).
 
 ## Public Service Categories (Helpers, Offers & Requests)
-- Cleaning near me / Home cleaning: https://www.tebnu.com/browse/cleaning
-- Home cooking & meal prep: https://www.tebnu.com/browse/cooking
-- Pick up & delivery / Errands: https://www.tebnu.com/browse/pickup_delivery
-- Nanny & babysitting: https://www.tebnu.com/browse/nanny
-- Home maintenance & handyman repairs: https://www.tebnu.com/browse/home_maintenance
-- Beauty & personal care: https://www.tebnu.com/browse/beauty_personal_care
-- Heavy lifting & moving help: https://www.tebnu.com/browse/heavy_lifting_moving
-- Coaching & lessons: https://www.tebnu.com/browse/coaching_lessons
-- Shopping & errands: https://www.tebnu.com/browse/shopping_errands
-- Pet help (dog walking & pet sitting): https://www.tebnu.com/browse/pet_help
-- Elderly help: https://www.tebnu.com/browse/elderly_help
-- Paperwork & bureaucracy help: https://www.tebnu.com/browse/paperwork_bureaucracy
-- Event help: https://www.tebnu.com/browse/event_help
-- Technical help: https://www.tebnu.com/browse/technical_help
-- Digital & creative help: https://www.tebnu.com/browse/digital_creative
-- Religious / community help: https://www.tebnu.com/browse/religious_community
-- Other local help: https://www.tebnu.com/browse/other_help
+- [Cleaning near me / Home cleaning](https://www.tebnu.com/browse/cleaning)
+- [Home cooking & meal prep](https://www.tebnu.com/browse/cooking)
+- [Pick up & delivery / Errands](https://www.tebnu.com/browse/pickup_delivery)
+- [Nanny & babysitting](https://www.tebnu.com/browse/nanny)
+- [Home maintenance & handyman repairs](https://www.tebnu.com/browse/home_maintenance)
+- [Beauty & personal care](https://www.tebnu.com/browse/beauty_personal_care)
+- [Heavy lifting & moving help](https://www.tebnu.com/browse/heavy_lifting_moving)
+- [Coaching & lessons](https://www.tebnu.com/browse/coaching_lessons)
+- [Shopping & errands](https://www.tebnu.com/browse/shopping_errands)
+- [Pet help (dog walking & pet sitting)](https://www.tebnu.com/browse/pet_help)
+- [Elderly help](https://www.tebnu.com/browse/elderly_help)
+- [Paperwork & bureaucracy help](https://www.tebnu.com/browse/paperwork_bureaucracy)
+- [Event help](https://www.tebnu.com/browse/event_help)
+- [Technical help](https://www.tebnu.com/browse/technical_help)
+- [Digital & creative help](https://www.tebnu.com/browse/digital_creative)
+- [Religious / community help](https://www.tebnu.com/browse/religious_community)
+- [Other local help](https://www.tebnu.com/browse/other_help)
 
 ## Israeli Cities (Localized Category Pages)
-Append `/{city}` to any main category (supports `?lang=en|he|ru|fr`):
-- Cities: `tel-aviv`, `jerusalem`, `haifa`, `rishon-lezion`, `petah-tikva`, `netanya`, `ashdod`, `beer-sheva`, `herzliya`, `raanana`, `ramat-gan`, `holon`
-- Example: https://www.tebnu.com/browse/nanny/tel-aviv , https://www.tebnu.com/browse/cooking/netanya , https://www.tebnu.com/browse/cleaning/haifa
+Supports `?lang=en`, `?lang=he`, `?lang=ru`, and `?lang=fr`:
+- [Nanny & Babysitting in Tel Aviv](https://www.tebnu.com/browse/nanny/tel-aviv)
+- [Home Cleaning in Tel Aviv](https://www.tebnu.com/browse/cleaning/tel-aviv)
+- [Home Cooking in Netanya](https://www.tebnu.com/browse/cooking/netanya)
+- [Home Cleaning in Haifa](https://www.tebnu.com/browse/cleaning/haifa)
+- [Nanny & Babysitting in Jerusalem](https://www.tebnu.com/browse/nanny/jerusalem)
 
 ## Public Feeds & Content
-- Local help offers: https://www.tebnu.com/public/posts
-- Browse offers by category: https://www.tebnu.com/searchpage
-- Browse open help requests: https://www.tebnu.com/browse-requests
-- Community feed (offers & open help requests): https://www.tebnu.com/community/feed
-- Stories & community guides: https://www.tebnu.com/stories
+- [Local help offers](https://www.tebnu.com/public/posts)
+- [Browse offers by category](https://www.tebnu.com/searchpage)
+- [Browse open help requests](https://www.tebnu.com/browse-requests)
+- [Community feed (offers & open help requests)](https://www.tebnu.com/community/feed)
+- [Stories & community guides](https://www.tebnu.com/stories)
 
-## Individual Listing & Profile URLs
-- Offer post: https://www.tebnu.com/posts/{id}
-- Open help request: https://www.tebnu.com/requests/{id}
-- Helper / member profile: https://www.tebnu.com/profile/{id}
-
-## Company & Legal
-- Register / Create a free account: https://www.tebnu.com/register
-- About Tebnu: https://www.tebnu.com/about
-- Contact: https://www.tebnu.com/contact (info@tebnu.com)
-- Terms of Service: https://www.tebnu.com/terms
-- Privacy Policy: https://www.tebnu.com/privacy
-- Disclaimer: https://www.tebnu.com/disclaimer
+## Legal
+- [Terms of Service](https://www.tebnu.com/terms)
+- [Privacy Policy](https://www.tebnu.com/privacy)
+- [Disclaimer](https://www.tebnu.com/disclaimer)

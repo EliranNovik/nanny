@@ -1438,6 +1438,7 @@ export default function LandingPage() {
               <Button
                 variant="outline"
                 size="icon"
+                aria-label="Scroll reviews left"
                 className="h-10 w-10 rounded-full border-gray-200 bg-white/50 shadow-sm backdrop-blur-sm dark:border-zinc-700 dark:bg-zinc-800/70"
                 onClick={() => scrollLeft(reviewsRef)}
               >
@@ -1446,6 +1447,7 @@ export default function LandingPage() {
               <Button
                 variant="outline"
                 size="icon"
+                aria-label="Scroll reviews right"
                 className="h-10 w-10 rounded-full border-gray-200 bg-white/50 shadow-sm backdrop-blur-sm dark:border-zinc-700 dark:bg-zinc-800/70"
                 onClick={() => scrollRight(reviewsRef)}
               >
