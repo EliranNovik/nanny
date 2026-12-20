@@ -24,6 +24,7 @@ import {
 } from "@/lib/legalAcceptance";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { MAGIC_LINK_PASSWORD_PROMPT_KEY } from "@/components/MagicLinkPasswordPrompt";
 import { usePageSeo } from "@/lib/seo";
 
 export default function LoginPage({ oauthCallback = false }: { oauthCallback?: boolean }) {
@@ -40,6 +41,8 @@ export default function LoginPage({ oauthCallback = false }: { oauthCallback?: b
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [magicLinkSentTo, setMagicLinkSentTo] = useState<string | null>(null);
+  const [magicLoading, setMagicLoading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [pendingProfileResolved, setPendingProfileResolved] = useState(false);
@@ -56,11 +59,21 @@ export default function LoginPage({ oauthCallback = false }: { oauthCallback?: b
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
-  // Check if signup mode should be enabled from URL params
+  // Check if signup mode should be enabled or magic-link password prompt requested
   useEffect(() => {
     const signupParam = searchParams.get("signup");
     if (signupParam === "true" && !isSignUp) {
       setIsSignUp(true);
+    }
+    if (
+      searchParams.get("reset_password") === "1" ||
+      (typeof window !== "undefined" && window.location.hash.includes("type=magiclink"))
+    ) {
+      try {
+        sessionStorage.setItem(MAGIC_LINK_PASSWORD_PROMPT_KEY, "1");
+      } catch {
+        // Ignore storage errors
+      }
     }
   }, [searchParams, isSignUp]);
 
@@ -220,6 +233,39 @@ export default function LoginPage({ oauthCallback = false }: { oauthCallback?: b
     setLoading(false);
   }
 
+  async function handleSendMagicLink() {
+    const targetEmail = email.trim();
+    setError("");
+    setMagicLinkSentTo(null);
+    if (!targetEmail) {
+      setError(
+        t("login.forgotPasswordEnterEmail", {
+          defaultValue: "Enter your email address above first, then click Forgot password.",
+        }),
+      );
+      return;
+    }
+    setMagicLoading(true);
+    try {
+      const { error: otpError } = await supabase.auth.signInWithOtp({
+        email: targetEmail,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback?reset_password=1`,
+          shouldCreateUser: false,
+        },
+      });
+      if (otpError) {
+        setError(otpError.message);
+      } else {
+        setMagicLinkSentTo(targetEmail);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not send magic link.");
+    } finally {
+      setMagicLoading(false);
+    }
+  }
+
   async function handleGoogleLogin() {
     setError("");
     if (isSignUp && !agreeTerms) {
@@ -342,6 +388,14 @@ export default function LoginPage({ oauthCallback = false }: { oauthCallback?: b
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
+              {magicLinkSentTo && (
+                <div className="p-3.5 rounded-xl bg-emerald-50 text-emerald-700 text-[0.9rem] font-medium leading-snug border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/50 animate-in fade-in slide-in-from-top-1">
+                  {t("login.magicLinkSent", {
+                    email: magicLinkSentTo,
+                    defaultValue: `Check your inbox — a link was sent to ${magicLinkSentTo} to confirm your identity and sign you in.`,
+                  })}
+                </div>
+              )}
               {error && (
                 <div className="p-3.5 rounded-xl bg-red-50 text-red-600 text-[0.9rem] font-medium leading-snug border border-red-100 dark:bg-red-950/40 dark:text-red-400 dark:border-red-900/40 whitespace-pre-line animate-in fade-in slide-in-from-top-1">
                   {error}
@@ -365,9 +419,23 @@ export default function LoginPage({ oauthCallback = false }: { oauthCallback?: b
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="password" className="font-semibold text-slate-700 dark:text-slate-300">
-                  Password
-                </Label>
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="password" className="font-semibold text-slate-700 dark:text-slate-300">
+                    Password
+                  </Label>
+                  {!isSignUp ? (
+                    <button
+                      type="button"
+                      onClick={() => void handleSendMagicLink()}
+                      disabled={loading || magicLoading}
+                      className="text-xs font-semibold text-orange-600 transition-colors hover:text-orange-700 disabled:opacity-50 dark:text-orange-400 dark:hover:text-orange-300"
+                    >
+                      {magicLoading
+                        ? t("login.sendingMagicLink", { defaultValue: "Sending link..." })
+                        : t("login.forgotPassword", { defaultValue: "Forgot password?" })}
+                    </button>
+                  ) : null}
+                </div>
                 <div className="relative">
                   <Input
                     id="password"

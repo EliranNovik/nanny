@@ -29,6 +29,7 @@ import { ReportIssueModal } from "@/components/ReportIssueModal";
 import { AiFeaturesPopup } from "@/components/AiFeaturesPopup";
 import { CommunitySpotlightGuide } from "@/components/CommunitySpotlightGuide";
 import { NewUserFirstPostPopup } from "@/components/NewUserFirstPostPopup";
+import { MagicLinkPasswordPrompt } from "@/components/MagicLinkPasswordPrompt";
 import { SessionAnalyticsInit } from "@/components/SessionAnalyticsInit";
 import { AppBootSplash } from "@/components/AppBootSplash";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -1042,6 +1043,7 @@ export default function App() {
                       <ReportIssueModal />
                       <CommunitySpotlightGuide />
                       <NewUserFirstPostPopup />
+                      <MagicLinkPasswordPrompt />
                       <AiFeaturesPopup />
                     </ReportIssueProvider>
                     </DesktopSidePanelProvider>
