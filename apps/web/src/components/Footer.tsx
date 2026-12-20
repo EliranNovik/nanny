@@ -252,7 +252,7 @@ export function Footer({ showStoreQr = true }: { showStoreQr?: boolean }) {
               </li>
             </ul>
             <div className="mt-8 pt-8 border-t border-white/5">
-              <p className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] mb-3">
+              <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-3">
                 Supported by
               </p>
               <div className="flex items-center gap-2 grayscale opacity-50">
@@ -271,10 +271,10 @@ export function Footer({ showStoreQr = true }: { showStoreQr?: boolean }) {
 
         {/* Bottom Bar */}
         <div className="pt-8 border-t border-white/5 flex flex-col md:flex-row justify-between items-center gap-6">
-          <p className="text-slate-500 text-sm font-medium">
+          <p className="text-slate-400 text-sm font-medium">
             &copy; {currentYear} Tebnu. {t("footer.rights")}
           </p>
-          <div className="flex items-center gap-8 text-slate-500 text-xs font-bold uppercase tracking-widest">
+          <div className="flex items-center gap-8 text-slate-400 text-xs font-bold uppercase tracking-widest">
             <Link
               to="/terms"
               className="hover:text-white transition-colors"

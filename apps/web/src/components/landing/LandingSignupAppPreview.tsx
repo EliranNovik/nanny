@@ -108,7 +108,7 @@ export function LandingStoreBadges({
           <img
             src="/images/landing-qr-apple.svg?v=3"
             alt={t("landing.creamHero.appStoreName")}
-            className="hidden h-24 w-24 rounded-xl bg-white p-1 shadow-sm md:block"
+            className="hidden h-24 w-24 rounded-xl bg-white p-1 shadow-sm dark:bg-white md:block"
             loading="lazy"
           />
         </div>
@@ -117,7 +117,7 @@ export function LandingStoreBadges({
           <img
             src="/images/landing-qr-google.svg?v=2"
             alt={t("landing.creamHero.playName")}
-            className="hidden h-24 w-24 rounded-xl bg-white p-1 shadow-sm md:block"
+            className="hidden h-24 w-24 rounded-xl bg-white p-1 shadow-sm dark:bg-white md:block"
             loading="lazy"
           />
         </div>
@@ -298,7 +298,7 @@ export function LandingSignupAppPreview({
                 key={src}
                 src={src}
                 alt=""
-                className="h-9 w-9 rounded-full object-cover shadow-sm ring-2 ring-[#FAF6EF] dark:ring-[#09090b]"
+                className="h-9 w-9 rounded-full object-cover shadow-sm ring-2 ring-[#FAF6EF] dark:ring-background"
                 loading="lazy"
               />
             ))}

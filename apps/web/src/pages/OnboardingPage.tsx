@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { flushSync } from "react-dom";
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { applyPageSeo } from "@/lib/seo";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
@@ -92,7 +93,28 @@ export default function OnboardingPage({
 }) {
   const { user, profile, loading: authLoading, profileResolved, refreshProfile, applyProfile } = useAuth();
   const { t, i18n } = useTranslation();
+  const location = useLocation();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (embedded) return;
+    const isRegister = location.pathname.replace(/\/+$/, "") === "/register";
+    if (isRegister) {
+      applyPageSeo({
+        title: "Register on Tebnu · Create Your Free Account",
+        description:
+          "Create your free Tebnu account in 3 quick steps to find trusted local helpers or offer your skills nearby.",
+        path: "/register",
+      });
+    } else {
+      applyPageSeo({
+        title: "Onboarding",
+        description: "Complete your Tebnu account setup.",
+        path: "/onboarding",
+        noindex: true,
+      });
+    }
+  }, [embedded, location.pathname]);
   const [searchParams] = useSearchParams();
   const [step, setStep] = useState<FlowStep>("account");
   useEffect(() => {
@@ -428,7 +450,7 @@ export default function OnboardingPage({
       );
     }
     return (
-      <div className={cn("flex flex-col", embedded ? "min-h-full bg-[#FAF6EF] dark:bg-[#09090b]" : "min-h-screen bg-slate-50/50 bg-white dark:bg-background")}>
+      <div className={cn("flex flex-col", embedded ? "min-h-full bg-transparent" : "min-h-screen bg-slate-50/50 bg-white dark:bg-background")}>
         {embedded ? null : <OnboardingTopBar />}
         <main className="flex flex-1 items-center justify-center">
           <div className="flex flex-col items-center gap-3">
@@ -899,7 +921,7 @@ export default function OnboardingPage({
   const accentBarClass = isHelper ? "bg-emerald-600" : "bg-primary";
 
   return (
-    <div className={cn("flex flex-col", embedded ? (flush ? "min-h-0 bg-transparent" : "min-h-full bg-[#FAF6EF] dark:bg-[#09090b]") : "h-[100dvh] max-h-[100dvh] overflow-hidden bg-white dark:bg-background")}>
+    <div className={cn("flex flex-col", embedded ? (flush ? "min-h-0 bg-transparent" : "min-h-full bg-transparent") : "h-[100dvh] max-h-[100dvh] overflow-hidden bg-white dark:bg-background")}>
       <div className={cn("flex min-h-0", embedded ? "flex-none overflow-visible" : "flex-1 overflow-hidden")}>
       {embedded ? null : (
       <div
@@ -938,7 +960,7 @@ export default function OnboardingPage({
       <div className={cn("relative flex min-h-0 min-w-0 flex-col overflow-hidden", embedded ? "w-full flex-none self-start" : "h-full flex-1")}>
         {embedded ? null : <OnboardingTopBar />}
         {embedded && step === "account" ? null : (
-        <div className={cn("shrink-0 px-6 pb-3 md:px-10 lg:px-12", embedded ? "bg-[#FAF6EF] px-5 pt-28 dark:bg-[#09090b]" : "bg-white pt-4 dark:bg-background")}>
+        <div className={cn("shrink-0 px-6 pb-3 md:px-10 lg:px-12", embedded ? "bg-transparent px-5 pt-28" : "bg-white pt-4 dark:bg-background")}>
           <div className="mx-auto w-full max-w-[460px]">
             <div className="flex items-center">
               {Array.from({ length: totalSteps }, (_, i) => i + 1).map((s) => (
@@ -987,7 +1009,7 @@ export default function OnboardingPage({
         </div>
         )}
 
-        <main className={cn("min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain", embedded ? (hideAppPreview || flush ? "bg-transparent px-0 pb-0 pt-0" : "bg-[#FAF6EF] px-5 pb-6 dark:bg-[#09090b]") : "px-6 pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] md:px-10 md:pt-6", embedded && !hideAppPreview && !flush && step === "account" && "pt-[5.25rem]")}>
+        <main className={cn("min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain", embedded ? (hideAppPreview || flush ? "bg-transparent px-0 pb-0 pt-0" : "bg-transparent px-5 pb-6") : "px-6 pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] md:px-10 md:pt-6", embedded && !hideAppPreview && !flush && step === "account" && "pt-[5.25rem]")}>
           <div
             className={cn(
               "mx-auto w-full animate-fade-in",
@@ -999,7 +1021,7 @@ export default function OnboardingPage({
               embedded &&
                 step === "account" &&
                 !flush &&
-                "rounded-[1.6rem] border border-zinc-200/80 bg-white/90 p-5 shadow-[0_24px_48px_-24px_rgba(24,24,27,0.16)] backdrop-blur-xl dark:border-zinc-800/80 dark:bg-zinc-900/90 md:px-6 md:py-7",
+                "rounded-[1.6rem] border border-zinc-200/80 bg-white/90 p-5 shadow-[0_24px_48px_-24px_rgba(24,24,27,0.16)] backdrop-blur-xl dark:border-white/12 dark:bg-zinc-800/65 md:px-6 md:py-7",
             )}
           >
           {flush && step === "account" ? null : (
@@ -1348,7 +1370,7 @@ export default function OnboardingPage({
                     <span className="w-full border-t border-zinc-200/80 dark:border-zinc-800" />
                   </div>
                   <div className="relative flex justify-center text-[10px] font-bold uppercase tracking-[0.14em]">
-                    <span className={cn("px-2.5 text-zinc-400", embedded ? "bg-white dark:bg-zinc-900" : "bg-card")}>{t("onboarding.orEmail")}</span>
+                    <span className={cn("rounded-full px-2.5 text-zinc-600 dark:text-zinc-400", embedded ? "bg-white dark:bg-zinc-800" : "bg-card")}>{t("onboarding.orEmail")}</span>
                   </div>
                 </div>
 
@@ -1423,7 +1445,7 @@ export default function OnboardingPage({
                     <Link
                       to="/terms"
                       target="_blank"
-                      className="font-semibold text-orange-600 underline underline-offset-2"
+                      className="font-semibold text-orange-700 underline underline-offset-2 dark:text-orange-400"
                       onClick={(event) => event.stopPropagation()}
                     >
                       {t("legalHub.documents.terms")}
@@ -1432,7 +1454,7 @@ export default function OnboardingPage({
                     <Link
                       to="/privacy"
                       target="_blank"
-                      className="font-semibold text-orange-600 underline underline-offset-2"
+                      className="font-semibold text-orange-700 underline underline-offset-2 dark:text-orange-400"
                       onClick={(event) => event.stopPropagation()}
                     >
                       {t("legalHub.documents.privacy")}

@@ -192,7 +192,7 @@ export function DesktopSidePanel() {
       activeMatch: (p) =>
         profileUserId
           ? p === `/profile/${profileUserId}` ||
-            p.startsWith(`/profile/${profileUserId}/`)
+          p.startsWith(`/profile/${profileUserId}/`)
           : p.startsWith(profileHubHref),
     },
   ];
@@ -540,219 +540,219 @@ export function DesktopSidePanel() {
 
   return (
     <>
-    {adminDrawer ? (
-      <div
+      {adminDrawer ? (
+        <div
+          className={cn(
+            "fixed inset-0 z-[220] bg-black/40 transition-opacity duration-300",
+            isAdminPage ? "md:hidden" : "",
+            adminMenuOpen ? "opacity-100" : "pointer-events-none opacity-0",
+          )}
+          onClick={() => setAdminMenuOpen(false)}
+          aria-hidden
+        />
+      ) : null}
+      <aside
         className={cn(
-          "fixed inset-0 z-[220] bg-black/40 transition-opacity duration-300",
-          isAdminPage ? "md:hidden" : "",
-          adminMenuOpen ? "opacity-100" : "pointer-events-none opacity-0",
-        )}
-        onClick={() => setAdminMenuOpen(false)}
-        aria-hidden
-      />
-    ) : null}
-    <aside
-      className={cn(
-        "app-desktop-side-panel flex flex-col border-0 shadow-none",
-        railBg,
-        adminDrawer &&
+          "app-desktop-side-panel flex flex-col border-0 shadow-none",
+          railBg,
+          adminDrawer &&
           "app-admin-side-panel rounded-e-3xl transition-transform duration-300 ease-out max-md:z-[230] max-md:shadow-2xl md:overflow-hidden",
-        adminDrawer &&
+          adminDrawer &&
           isMessagesPage &&
           !adminMenuOpen &&
           "pointer-events-none -translate-x-full rtl:translate-x-full",
-        adminDrawer &&
+          adminDrawer &&
           !isMessagesPage &&
           !adminMenuOpen &&
           "max-md:pointer-events-none max-md:-translate-x-full max-md:rtl:translate-x-full",
-      )}
-    >
-      {isAdminPage && !memberNav ? (
-        <Link
-          to={homeHref}
-          className="hidden shrink-0 items-center gap-3 px-6 pb-1 pt-4 text-zinc-800 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10 md:flex"
-        >
-          <Home className="h-6 w-6 shrink-0 text-zinc-400" strokeWidth={2.15} />
-          <span className="text-[13px] font-semibold leading-none tracking-tight">
-            {t("common.home")}
-          </span>
-        </Link>
-      ) : null}
-      {adminDrawer ? (
-        <div className="flex shrink-0 items-center justify-between px-4 pb-1 pt-4 md:hidden">
-          <span className="text-sm font-black uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-            Admin
-          </span>
-          <button
-            type="button"
-            onClick={() => setAdminMenuOpen(false)}
-            className="flex h-10 w-10 items-center justify-center rounded-full text-zinc-600 transition-colors hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-white/10"
-            aria-label="Close menu"
-          >
-            <X className="h-6 w-6" strokeWidth={2.15} />
-          </button>
-        </div>
-      ) : null}
-      {/* Independent scroll: panel content scrolls without moving the page */}
-      <div
-        className={cn(
-          "min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-          insetFromHeader ? "pt-16" : "pt-3",
         )}
       >
+        {isAdminPage && !memberNav ? (
+          <Link
+            to={homeHref}
+            className="hidden shrink-0 items-center gap-3 px-6 pb-1 pt-4 text-zinc-800 hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10 md:flex"
+          >
+            <Home className="h-6 w-6 shrink-0 text-zinc-400" strokeWidth={2.15} />
+            <span className="text-[13px] font-semibold leading-none tracking-tight">
+              {t("common.home")}
+            </span>
+          </Link>
+        ) : null}
+        {adminDrawer ? (
+          <div className="flex shrink-0 items-center justify-between px-4 pb-1 pt-4 md:hidden">
+            <span className="text-sm font-black uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+              Admin
+            </span>
+            <button
+              type="button"
+              onClick={() => setAdminMenuOpen(false)}
+              className="flex h-10 w-10 items-center justify-center rounded-full text-zinc-600 transition-colors hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-white/10"
+              aria-label="Close menu"
+            >
+              <X className="h-6 w-6" strokeWidth={2.15} />
+            </button>
+          </div>
+        ) : null}
+        {/* Independent scroll: panel content scrolls without moving the page */}
+        <div
+          className={cn(
+            "min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+            insetFromHeader ? "pt-16" : "pt-3",
+          )}
+        >
 
-        <div className="mt-2 flex flex-col">
-          {memberNav ? (
-            <nav className="flex w-full flex-col items-stretch gap-1" aria-label="Member sections">
-              <Link
-                to="/admin/users"
-                className="mb-2 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
-              >
-                <ArrowLeft className="h-5 w-5 shrink-0 text-zinc-400 rtl-flip-icon" strokeWidth={2.15} />
-                <span className="text-[13px] font-semibold leading-none tracking-tight">Users registry</span>
-              </Link>
-              {MEMBER_SECTIONS.map((section) => {
-                const active = memberNav.rubric === section.id;
-                const Icon = section.icon;
-                const href =
-                  section.id === "overview"
-                    ? `/admin/members/${memberNav.userId}`
-                    : `/admin/members/${memberNav.userId}/${section.id}`;
+          <div className="mt-2 flex flex-col">
+            {memberNav ? (
+              <nav className="flex w-full flex-col items-stretch gap-1" aria-label="Member sections">
+                <Link
+                  to="/admin/users"
+                  className="mb-2 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
+                >
+                  <ArrowLeft className="h-5 w-5 shrink-0 text-zinc-400 rtl-flip-icon" strokeWidth={2.15} />
+                  <span className="text-[13px] font-semibold leading-none tracking-tight">Users registry</span>
+                </Link>
+                {MEMBER_SECTIONS.map((section) => {
+                  const active = memberNav.rubric === section.id;
+                  const Icon = section.icon;
+                  const href =
+                    section.id === "overview"
+                      ? `/admin/members/${memberNav.userId}`
+                      : `/admin/members/${memberNav.userId}/${section.id}`;
+                  return (
+                    <Link
+                      key={section.id}
+                      to={href}
+                      className={cn(
+                        "group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 transition-colors",
+                        navHover,
+                        active ? navActive : "text-zinc-800 dark:text-zinc-100",
+                      )}
+                      aria-current={active ? "page" : undefined}
+                    >
+                      {active ? (
+                        <span className="absolute inset-y-2 start-0 w-[3px] rounded-full bg-orange-500" aria-hidden />
+                      ) : null}
+                      <Icon
+                        className={cn(
+                          "h-5 w-5 shrink-0",
+                          active ? "text-orange-600 dark:text-orange-400" : "text-zinc-400",
+                        )}
+                        strokeWidth={2.15}
+                      />
+                      <span className="text-[13px] font-semibold leading-none tracking-tight">{section.label}</span>
+                    </Link>
+                  );
+                })}
+              </nav>
+            ) : null}
+            <nav className={cn("flex w-full flex-col items-stretch gap-1", memberNav && "hidden")}>
+              {items.filter((it) => !(isAdminPage && isMdUp && it.id === "home")).map((it) => {
+                const active = it.activeMatch(pathname);
+                const Icon = it.icon;
+                const label = t(it.labelKey);
                 return (
                   <Link
-                    key={section.id}
-                    to={href}
+                    key={it.id}
+                    to={it.href}
                     className={cn(
                       "group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 transition-colors",
                       navHover,
                       active ? navActive : "text-zinc-800 dark:text-zinc-100",
                     )}
                     aria-current={active ? "page" : undefined}
+                    title={label}
                   >
                     {active ? (
-                      <span className="absolute inset-y-2 start-0 w-[3px] rounded-full bg-orange-500" aria-hidden />
+                      <span
+                        className="absolute inset-y-2 start-0 w-[3px] rounded-full bg-orange-500"
+                        aria-hidden
+                      />
                     ) : null}
                     <Icon
                       className={cn(
-                        "h-5 w-5 shrink-0",
-                        active ? "text-orange-600 dark:text-orange-400" : "text-zinc-400",
+                        "h-6 w-6 shrink-0 transition-colors",
+                        active
+                          ? "text-orange-600 dark:text-orange-400"
+                          : "text-zinc-400 group-hover:text-zinc-600 dark:text-zinc-500 dark:group-hover:text-zinc-300",
                       )}
                       strokeWidth={2.15}
                     />
-                    <span className="text-[13px] font-semibold leading-none tracking-tight">{section.label}</span>
+                    <span
+                      className={cn(
+                        "text-[13px] font-semibold leading-none tracking-tight",
+                        active
+                          ? "text-foreground"
+                          : "text-zinc-800 dark:text-zinc-100",
+                      )}
+                    >
+                      {label}
+                    </span>
+                    {it.id === "messages" && unreadMessages > 0 && (
+                      <Badge
+                        variant="destructive"
+                        className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-black tabular-nums shadow-sm"
+                      >
+                        {unreadMessages > 9 ? "9+" : unreadMessages}
+                      </Badge>
+                    )}
                   </Link>
                 );
               })}
             </nav>
-          ) : null}
-          <nav className={cn("flex w-full flex-col items-stretch gap-1", memberNav && "hidden")}>
-            {items.filter((it) => !(isAdminPage && isMdUp && it.id === "home")).map((it) => {
-              const active = it.activeMatch(pathname);
-              const Icon = it.icon;
-              const label = t(it.labelKey);
-              return (
-                <Link
-                  key={it.id}
-                  to={it.href}
-                  className={cn(
-                    "group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 transition-colors",
-                    navHover,
-                    active ? navActive : "text-zinc-800 dark:text-zinc-100",
-                  )}
-                  aria-current={active ? "page" : undefined}
-                  title={label}
-                >
-                  {active ? (
-                    <span
-                      className="absolute inset-y-2 start-0 w-[3px] rounded-full bg-orange-500"
-                      aria-hidden
-                    />
-                  ) : null}
-                  <Icon
-                    className={cn(
-                      "h-6 w-6 shrink-0 transition-colors",
-                      active
-                        ? "text-orange-600 dark:text-orange-400"
-                        : "text-zinc-400 group-hover:text-zinc-600 dark:text-zinc-500 dark:group-hover:text-zinc-300",
-                    )}
-                    strokeWidth={2.15}
-                  />
-                  <span
-                    className={cn(
-                      "text-[13px] font-semibold leading-none tracking-tight",
-                      active
-                        ? "text-foreground"
-                        : "text-zinc-800 dark:text-zinc-100",
-                    )}
-                  >
-                    {label}
+
+            {profile?.is_admin && !memberNav && (
+              <div className="mt-4 pt-4 border-t border-border/40">
+                <div className="px-3 mb-2">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground/80">
+                    Administration
                   </span>
-                  {it.id === "messages" && unreadMessages > 0 && (
-                    <Badge
-                      variant="destructive"
-                      className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-black tabular-nums shadow-sm"
-                    >
-                      {unreadMessages > 9 ? "9+" : unreadMessages}
-                    </Badge>
-                  )}
-                </Link>
-              );
-            })}
-          </nav>
-
-          {profile?.is_admin && !memberNav && (
-            <div className="mt-4 pt-4 border-t border-border/40">
-              <div className="px-3 mb-2">
-                <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground/80">
-                  Administration
-                </span>
-              </div>
-              <nav className="flex w-full flex-col items-stretch gap-1">
-                {adminItems.map((it) => {
-                  const active = it.activeMatch(pathname);
-                  const Icon = it.icon;
-                  return (
-                    <Link
-                      key={it.id}
-                      to={it.href}
-                      className={cn(
-                        "group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 transition-colors",
-                        navHover,
-                        active ? navActive : "text-zinc-800 dark:text-zinc-100",
-                      )}
-                      title={it.label}
-                    >
-                      {active ? (
-                        <span
-                          className="absolute inset-y-2 start-0 w-[3px] rounded-full bg-orange-500"
-                          aria-hidden
-                        />
-                      ) : null}
-                      <Icon
+                </div>
+                <nav className="flex w-full flex-col items-stretch gap-1">
+                  {adminItems.map((it) => {
+                    const active = it.activeMatch(pathname);
+                    const Icon = it.icon;
+                    return (
+                      <Link
+                        key={it.id}
+                        to={it.href}
                         className={cn(
-                          "h-5 w-5 shrink-0 transition-colors",
-                          active
-                            ? "text-orange-600 dark:text-orange-400"
-                            : "text-zinc-400 group-hover:text-zinc-600 dark:text-zinc-500",
+                          "group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 transition-colors",
+                          navHover,
+                          active ? navActive : "text-zinc-800 dark:text-zinc-100",
                         )}
-                        strokeWidth={2.15}
-                      />
-                      <span
-                        className={cn(
-                          "text-[13px] font-semibold leading-none tracking-tight",
-                          active ? "text-foreground" : "text-zinc-800 dark:text-zinc-100",
-                        )}
+                        title={it.label}
                       >
-                        {it.label}
-                      </span>
-                    </Link>
-                  );
-                })}
-              </nav>
-            </div>
-          )}
+                        {active ? (
+                          <span
+                            className="absolute inset-y-2 start-0 w-[3px] rounded-full bg-orange-500"
+                            aria-hidden
+                          />
+                        ) : null}
+                        <Icon
+                          className={cn(
+                            "h-5 w-5 shrink-0 transition-colors",
+                            active
+                              ? "text-orange-600 dark:text-orange-400"
+                              : "text-zinc-400 group-hover:text-zinc-600 dark:text-zinc-500",
+                          )}
+                          strokeWidth={2.15}
+                        />
+                        <span
+                          className={cn(
+                            "text-[13px] font-semibold leading-none tracking-tight",
+                            active ? "text-foreground" : "text-zinc-800 dark:text-zinc-100",
+                          )}
+                        >
+                          {it.label}
+                        </span>
+                      </Link>
+                    );
+                  })}
+                </nav>
+              </div>
+            )}
 
-          <div className={cn("mt-auto pt-4", adminDrawer && "hidden")}>
+            <div className={cn("mt-auto pt-4", adminDrawer && "hidden")}>
               {/* Saved profiles */}
               <button
                 type="button"
@@ -875,36 +875,36 @@ export function DesktopSidePanel() {
                   )}
                 </div>
               ) : null}
-          </div>
-          {!isAdminPage && !memberNav ? (
-            <div className="mt-3 border-t border-zinc-200/70 pt-3 dark:border-white/10">
-              <p className="px-2 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
-                {t("discoverHome.categoriesTitle", { defaultValue: "Categories" })}
-              </p>
-              <HeaderCategoryMenus
-                mode={profile?.role === "freelancer" ? "work" : "hire"}
-                vertical
-                portalSideMenu
-              />
             </div>
-          ) : null}
+            {!isAdminPage && !memberNav ? (
+              <div className="mt-3 border-t border-zinc-200/70 pt-3 dark:border-white/10">
+                <p className="px-2 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                  {t("discoverHome.categoriesTitle", { defaultValue: "Categories" })}
+                </p>
+                <HeaderCategoryMenus
+                  mode={profile?.role === "freelancer" ? "work" : "hire"}
+                  vertical
+                  portalSideMenu
+                />
+              </div>
+            ) : null}
+          </div>
         </div>
-      </div>
-      {isAdminPage && !memberNav ? (
-      <div className="flex shrink-0 flex-col gap-1 border-t border-border/10 p-3">
-        <Link
-          to={homeHref}
-          className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
-          aria-label={t("common.back")}
-        >
-          <ArrowLeft className="h-6 w-6 shrink-0 text-zinc-400 rtl-flip-icon" strokeWidth={2.15} />
-          <span className="truncate text-[13px] font-semibold leading-none tracking-tight">
-            {t("common.back")}
-          </span>
-        </Link>
-      </div>
-      ) : null}
-    </aside>
+        {isAdminPage && !memberNav ? (
+          <div className="flex shrink-0 flex-col gap-1 border-t border-border/10 p-3">
+            <Link
+              to={homeHref}
+              className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
+              aria-label={t("common.back")}
+            >
+              <ArrowLeft className="h-6 w-6 shrink-0 text-zinc-400 rtl-flip-icon" strokeWidth={2.15} />
+              <span className="truncate text-[13px] font-semibold leading-none tracking-tight">
+                {t("common.back")}
+              </span>
+            </Link>
+          </div>
+        ) : null}
+      </aside>
     </>
   );
 }

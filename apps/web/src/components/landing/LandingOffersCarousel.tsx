@@ -218,7 +218,7 @@ export function LandingOffersCarousel() {
           <div className="min-w-0 max-w-3xl">
             <div className="flex items-center gap-3">
               <span className="h-px w-8 bg-orange-500" aria-hidden />
-              <p className="text-[11px] font-black uppercase tracking-[0.26em] text-orange-600">
+              <p className="text-[11px] font-black uppercase tracking-[0.26em] text-orange-700 dark:text-orange-400">
                 {t("landing.offersCarousel.eyebrow")}
               </p>
             </div>
@@ -236,7 +236,7 @@ export function LandingOffersCarousel() {
                 onClick={() =>
                   setActiveTab((prev) => (prev === "offers" ? "requests" : "offers"))
                 }
-                className="inline-flex items-center gap-1.5 rounded-full border border-orange-300/80 bg-orange-50/90 px-3.5 py-1 text-[12.5px] font-bold text-orange-600 transition-all duration-150 hover:-translate-y-0.5 hover:border-orange-400 hover:bg-[#F97316] hover:text-white active:scale-[0.98] dark:border-orange-500/35 dark:bg-orange-500/15 dark:text-orange-300 dark:hover:bg-[#F97316] dark:hover:text-white"
+                className="inline-flex items-center gap-1.5 rounded-full border border-orange-300/80 bg-orange-50/90 px-3.5 py-1 text-[12.5px] font-bold text-orange-700 transition-all duration-150 hover:-translate-y-0.5 hover:border-orange-400 hover:bg-orange-700 hover:text-white active:scale-[0.98] dark:border-orange-500/35 dark:bg-orange-500/15 dark:text-orange-300 dark:hover:bg-orange-700 dark:hover:text-white"
               >
                 <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden />
                 <span>
@@ -403,7 +403,7 @@ export function LandingOffersCarousel() {
               <button
                 type="button"
                 onClick={() => navigate(browsePath)}
-                className="group inline-flex h-12 items-center gap-2 rounded-full border border-orange-300/80 bg-orange-50/90 px-6 text-[14px] font-bold text-orange-600 transition-all duration-150 hover:-translate-y-0.5 hover:border-orange-400 hover:bg-[#F97316] hover:text-white active:scale-[0.98] dark:border-orange-500/35 dark:bg-orange-500/15 dark:text-orange-300 dark:hover:bg-[#F97316] dark:hover:text-white"
+                className="group inline-flex h-12 items-center gap-2 rounded-full border border-orange-300/80 bg-orange-50/90 px-6 text-[14px] font-bold text-orange-700 transition-all duration-150 hover:-translate-y-0.5 hover:border-orange-400 hover:bg-orange-700 hover:text-white active:scale-[0.98] dark:border-orange-500/35 dark:bg-orange-500/15 dark:text-orange-300 dark:hover:bg-orange-700 dark:hover:text-white"
               >
                 <span>{t("common.showMore", { defaultValue: "Show more" })}</span>
                 <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 rtl:-scale-x-100" aria-hidden />

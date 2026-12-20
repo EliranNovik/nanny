@@ -24,6 +24,12 @@ import {
 import { readDiscoverHomeIntent } from "@/lib/discoverHomeIntent";
 import { feedCategoryLabel, type ViewerLocation } from "@/lib/globalFeedPostUi";
 import { isServiceCategoryId } from "@/lib/serviceCategories";
+import { usePageSeo } from "@/lib/seo";
+import {
+  findIsraelSeoCity,
+  localizedCityName,
+  normalizeSeoLocale,
+} from "@/lib/israelLocalSeo";
 import { cn } from "@/lib/utils";
 
 const SORT_CHIPS: { id: DiscoverHomeListingSort; labelKey: string }[] = [
@@ -33,8 +39,8 @@ const SORT_CHIPS: { id: DiscoverHomeListingSort; labelKey: string }[] = [
 ];
 
 export default function DiscoverCategoryBrowsePage() {
-  const { t } = useTranslation();
-  const { categoryId: rawCategoryId = "" } = useParams();
+  const { t, i18n } = useTranslation();
+  const { categoryId: rawCategoryId = "", citySlug = "" } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { profile } = useAuth();
@@ -48,6 +54,24 @@ export default function DiscoverCategoryBrowsePage() {
     modeParam === "work" || modeParam === "hire"
       ? modeParam
       : readDiscoverHomeIntent(profile?.role === "freelancer" ? "work" : "hire");
+  const seoCity = findIsraelSeoCity(citySlug);
+  const seoLocale = normalizeSeoLocale(searchParams.get("lang") || i18n.language);
+  const seoCategoryLabel = rawCategoryId ? feedCategoryLabel(t, rawCategoryId) : "Local Help";
+  const seoCityLabel = seoCity ? localizedCityName(seoCity, seoLocale) : null;
+  const seoPath = rawCategoryId
+    ? seoCity
+      ? `/browse/${encodeURIComponent(rawCategoryId)}/${seoCity.slug}`
+      : `/browse/${encodeURIComponent(rawCategoryId)}`
+    : "/browse/cleaning";
+  usePageSeo({
+    title: seoCityLabel
+      ? `${seoCategoryLabel} in ${seoCityLabel}, Israel · Helpers & Offers`
+      : `${seoCategoryLabel} Helpers & Offers Near You`,
+    description: seoCityLabel
+      ? `Find trusted ${seoCategoryLabel.toLowerCase()} helpers, local offers, and open help requests in ${seoCityLabel}, Israel on Tebnu.`
+      : `Find trusted ${seoCategoryLabel.toLowerCase()} helpers, local service offers, and open help requests near you on Tebnu.`,
+    path: seoPath,
+  });
   const subParam = searchParams.get("sub");
   const isDirectSubcategory = isOtherHelpSubcategoryId(rawCategoryId);
   const categoryId = isDirectSubcategory ? "other_help" : rawCategoryId;
@@ -65,13 +89,20 @@ export default function DiscoverCategoryBrowsePage() {
     useState<DiscoverHomeListingFilters>(EMPTY_LISTING_FILTERS);
 
   const viewerLocation = useMemo<ViewerLocation | null>(() => {
+    if (seoCity) {
+      return {
+        city: seoCity.en,
+        lat: seoCity.lat,
+        lng: seoCity.lng,
+      };
+    }
     if (!profile) return null;
     return {
       city: profile.city ?? null,
       lat: profile.location_lat ?? null,
       lng: profile.location_lng ?? null,
     };
-  }, [profile]);
+  }, [profile, seoCity]);
 
   const tone = isHire ? "orange" : "emerald";
   const chipOn = isHire ? "bg-orange-500 text-white" : "bg-emerald-600 text-white";

@@ -9,7 +9,7 @@ import { SERVICE_CATEGORIES } from "@/lib/serviceCategories";
 import { LandingSignupAppPreview } from "@/components/landing/LandingSignupAppPreview";
 import OnboardingPage from "@/pages/OnboardingPage";
 
-export const LANDING_CREAM_BG = "bg-[#FAF6EF] dark:bg-[#09090b]";
+export const LANDING_CREAM_BG = "bg-[#FAF6EF] dark:bg-background";
 
 const STORY_PEOPLE = [
   {
@@ -60,6 +60,9 @@ export function LandingHeroCategories({ className }: { className?: string }) {
           <img
             src={HERO_CATEGORY_IMAGES[category.id]}
             alt=""
+            width={32}
+            height={32}
+            decoding="async"
             className="h-8 w-8 shrink-0 rounded-full bg-white/80 object-cover ring-1 ring-amber-950/[0.05] transition-transform duration-200 group-hover:scale-105 dark:bg-zinc-900 dark:ring-white/10"
           />
           <span>{t(`feed.categories.${category.id}`)}</span>
@@ -141,7 +144,7 @@ function StoryPersonCard({
               "relative rounded-[1.25rem] border px-3 py-2.5 sm:px-3.5",
               isDarkBubble
                 ? "border-zinc-800 bg-zinc-950 text-white shadow-[0_18px_38px_-14px_rgba(0,0,0,0.65)]"
-                : "border-zinc-200/80 bg-white text-zinc-950 shadow-[0_18px_38px_-14px_rgba(15,23,42,0.42)]",
+                : "border-zinc-200/80 bg-white text-zinc-950 shadow-[0_18px_38px_-14px_rgba(15,23,42,0.42)] dark:border-zinc-200/80 dark:bg-white dark:text-zinc-950",
             )}
           >
             {/* Bubble tail pointing toward the phone */}
@@ -150,7 +153,7 @@ function StoryPersonCard({
                 "pointer-events-none absolute h-3 w-3 rotate-45",
                 isDarkBubble
                   ? "-bottom-1.5 right-9 rounded-br-[3px] border-b border-r border-zinc-800 bg-zinc-950"
-                  : "-top-1.5 left-9 rounded-tl-[3px] border-l border-t border-zinc-200/80 bg-white",
+                  : "-top-1.5 left-9 rounded-tl-[3px] border-l border-t border-zinc-200/80 bg-white dark:border-zinc-200/80 dark:bg-white",
               )}
               aria-hidden
             />
@@ -178,7 +181,7 @@ function StoryPersonCard({
                   <p
                     className={cn(
                       "min-w-0 whitespace-nowrap text-[12px] font-bold leading-snug sm:text-[13.5px] lg:truncate",
-                      isDarkBubble ? "text-white" : "text-zinc-950",
+                      isDarkBubble ? "text-white" : "text-zinc-950 dark:text-zinc-950",
                     )}
                   >
                     {pushTitle}
@@ -194,7 +197,7 @@ function StoryPersonCard({
                     <span
                       className={cn(
                         "text-[11px] font-bold tabular-nums",
-                        isDarkBubble ? "text-white" : "text-zinc-900",
+                        isDarkBubble ? "text-white" : "text-zinc-900 dark:text-zinc-900",
                       )}
                     >
                       {person.rating.toFixed(1)}
@@ -202,7 +205,7 @@ function StoryPersonCard({
                     <span
                       className={cn(
                         "text-[11px] font-medium tabular-nums",
-                        isDarkBubble ? "text-zinc-400" : "text-zinc-500",
+                        isDarkBubble ? "text-zinc-400" : "text-zinc-500 dark:text-zinc-500",
                       )}
                     >
                       ({person.reviewCount})
@@ -213,7 +216,7 @@ function StoryPersonCard({
                   <p
                     className={cn(
                       "mt-0.5 whitespace-nowrap text-[11px] font-medium leading-snug sm:text-[12px] lg:truncate",
-                      isDarkBubble ? "text-zinc-300" : "text-zinc-600",
+                      isDarkBubble ? "text-zinc-300" : "text-zinc-600 dark:text-zinc-600",
                     )}
                   >
                     {pushBody}
@@ -234,7 +237,7 @@ export function LandingCreamHero({ onFindHelp, onOfferHelp, ctaRef, className, s
   const registerFormRef = useRef<HTMLDivElement>(null);
 
   return (
-    <div className={cn("relative overflow-x-hidden", LANDING_CREAM_BG, className)}>
+    <div className={cn("relative overflow-x-hidden bg-transparent", className)}>
       <div
         className="pointer-events-none absolute inset-0 overflow-hidden [mask-image:radial-gradient(ellipse_85%_80%_at_50%_45%,black_40%,transparent_100%)]"
         aria-hidden
@@ -300,7 +303,7 @@ export function LandingCreamHero({ onFindHelp, onOfferHelp, ctaRef, className, s
                 <button
                   type="button"
                   onClick={onFindHelp}
-                  className="inline-flex h-11 items-center gap-2 rounded-full bg-[#F97316] px-6 text-[14.5px] font-semibold text-white transition hover:-translate-y-0.5 hover:bg-orange-600 active:scale-[0.98]"
+                  className="inline-flex h-11 items-center gap-2 rounded-full bg-orange-700 px-6 text-[14.5px] font-semibold text-white transition hover:-translate-y-0.5 hover:bg-orange-800 active:scale-[0.98]"
                 >
                   {t("landing.creamHero.findHelp")}
                   <ArrowUpRight className="h-4 w-4 rtl:-scale-x-100" strokeWidth={2.25} />

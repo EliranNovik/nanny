@@ -638,6 +638,14 @@ export function LandingSiteHeader({
                       <span>{t("discoverHome.search.browseOffers", { defaultValue: "Browse offers" })}</span>
                     </Link>
                     <Link
+                      to="/browse-requests"
+                      onClick={() => setDesktopGuestMenuOpen(false)}
+                      className="flex items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-[15px] font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
+                    >
+                      <HeartHandshake className="h-6 w-6 shrink-0 text-emerald-500" strokeWidth={1.85} />
+                      <span>{t("discoverHome.search.browseRequests", { defaultValue: "Browse requests" })}</span>
+                    </Link>
+                    <Link
                       to="/about"
                       onClick={() => setDesktopGuestMenuOpen(false)}
                       className="flex items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-[15px] font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
@@ -982,7 +990,7 @@ export function LandingSiteHeader({
                     <button
                       type="button"
                       onClick={() => navigate("/login")}
-                      className="hidden h-9 items-center gap-1.5 rounded-full border border-orange-500 bg-transparent px-3.5 text-sm font-bold text-orange-600 transition-colors hover:border-orange-600 hover:bg-orange-600 hover:text-white dark:border-orange-400 dark:text-orange-400 dark:hover:border-orange-500 dark:hover:bg-orange-500 dark:hover:text-white md:inline-flex md:h-10 md:px-4"
+                      className="hidden h-9 items-center gap-1.5 rounded-full border border-orange-600 bg-transparent px-3.5 text-sm font-bold text-orange-700 transition-colors hover:border-orange-700 hover:bg-orange-700 hover:text-white dark:border-orange-400 dark:text-orange-400 dark:hover:border-orange-500 dark:hover:bg-orange-500 dark:hover:text-white md:inline-flex md:h-10 md:px-4"
                     >
                       <UserCircle2 className="h-4 w-4 shrink-0" strokeWidth={2.2} aria-hidden />
                       <span>{t("siteNav.signIn")}</span>
@@ -992,7 +1000,7 @@ export function LandingSiteHeader({
                     type="button"
                     onClick={() => navigate("/onboarding")}
                     className={cn(
-                      "inline-flex h-9 items-center gap-1.5 rounded-full border border-orange-500 bg-transparent px-3.5 text-sm font-bold text-orange-600 transition-colors hover:border-orange-600 hover:bg-orange-600 hover:text-white dark:border-orange-400 dark:text-orange-400 dark:hover:border-orange-500 dark:hover:bg-orange-500 dark:hover:text-white md:h-10 md:px-4",
+                      "inline-flex h-9 items-center gap-1.5 rounded-full border border-orange-600 bg-transparent px-3.5 text-sm font-bold text-orange-700 transition-colors hover:border-orange-700 hover:bg-orange-700 hover:text-white dark:border-orange-400 dark:text-orange-400 dark:hover:border-orange-500 dark:hover:bg-orange-500 dark:hover:text-white md:h-10 md:px-4",
                       hideRegisterCta && "md:hidden",
                     )}
                   >
@@ -1007,7 +1015,7 @@ export function LandingSiteHeader({
                   variant="outline"
                   onClick={() => navigate("/login")}
                   className={cn(
-                    "hidden items-center gap-1.5 rounded-full border border-orange-500 bg-transparent px-3.5 text-sm font-bold text-orange-600 shadow-none transition-colors hover:border-orange-600 hover:bg-orange-600 hover:text-white dark:border-orange-400 dark:text-orange-400 dark:hover:border-orange-500 dark:hover:bg-orange-500 dark:hover:text-white md:inline-flex md:px-4",
+                    "hidden items-center gap-1.5 rounded-full border border-orange-600 bg-transparent px-3.5 text-sm font-bold text-orange-700 shadow-none transition-colors hover:border-orange-700 hover:bg-orange-700 hover:text-white dark:border-orange-400 dark:text-orange-400 dark:hover:border-orange-500 dark:hover:bg-orange-500 dark:hover:text-white md:inline-flex md:px-4",
                     overlayOnHero && "max-md:hidden",
                   )}
                 >
@@ -1019,7 +1027,7 @@ export function LandingSiteHeader({
                   variant="outline"
                   onClick={() => navigate("/onboarding")}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full border border-orange-500 bg-transparent px-3.5 text-sm font-bold text-orange-600 shadow-none transition-colors hover:border-orange-600 hover:bg-orange-600 hover:text-white dark:border-orange-400 dark:text-orange-400 dark:hover:border-orange-500 dark:hover:bg-orange-500 dark:hover:text-white md:px-4",
+                    "inline-flex items-center gap-1.5 rounded-full border border-orange-600 bg-transparent px-3.5 text-sm font-bold text-orange-700 shadow-none transition-colors hover:border-orange-700 hover:bg-orange-700 hover:text-white dark:border-orange-400 dark:text-orange-400 dark:hover:border-orange-500 dark:hover:bg-orange-500 dark:hover:text-white md:px-4",
                     overlayOnHero && "max-md:hidden",
                   )}
                 >
@@ -1153,6 +1161,14 @@ export function LandingSiteHeader({
               >
                 <HeartHandshake className="w-6 h-6 text-primary" />{" "}
                 {t("discoverHome.search.browseOffers", { defaultValue: "Browse offers" })}
+              </Link>
+              <Link
+                to="/browse-requests"
+                className="flex items-center gap-4 text-xl font-black text-slate-900 dark:text-zinc-100"
+                onClick={() => setIsMenuOpen(false)}
+              >
+                <HeartHandshake className="w-6 h-6 text-emerald-500" />{" "}
+                {t("discoverHome.search.browseRequests", { defaultValue: "Browse requests" })}
               </Link>
               {postFeedLinkMobile}
               <Link

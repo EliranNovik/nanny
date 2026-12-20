@@ -288,7 +288,7 @@ function DiscoverNearbyOfferCard({
         />
         {offer.budgetLabel ? (
           <span className="absolute bottom-2.5 end-2.5 z-[2] hidden md:inline-flex">
-            <span className="inline-flex rounded-full bg-orange-600 px-3.5 py-1.5 text-[16px] font-bold leading-none text-white shadow-md">
+            <span className="inline-flex rounded-full bg-orange-700 px-3.5 py-1.5 text-[16px] font-bold leading-none text-white shadow-md">
               {offer.budgetLabel.endsWith("/hr")
                 ? t("categoryBrowse.perHour", { amount: offer.budgetLabel.slice(0, -3) })
                 : offer.budgetLabel}

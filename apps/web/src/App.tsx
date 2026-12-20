@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import {
   BrowserRouter,
   Routes,
@@ -43,91 +43,99 @@ const queryClient = new QueryClient({
   },
 });
 
-// Pages
+// Pages (Landing, Login, Onboarding kept eager for instant first-screen mount)
 import LoginPage from "@/pages/LoginPage";
 import LandingPage from "@/pages/LandingPage";
-import AboutPage from "@/pages/AboutPage";
-import ContactPage from "@/pages/ContactPage";
-import UnsubscribePage from "@/pages/UnsubscribePage";
-import StoriesLibraryPage from "@/pages/stories/StoriesLibraryPage";
-import StoryDetailPage from "@/pages/stories/StoryDetailPage";
-import WatchRedirectPage from "@/pages/stories/WatchRedirectPage";
-import LegalPage from "@/pages/LegalPage";
 import OnboardingPage from "@/pages/OnboardingPage";
-import CreateJobPage from "@/pages/client/CreateJobPage";
-import ConfirmedListPage from "@/pages/client/ConfirmedListPage";
-import FreelancerAvailabilityLivePage from "./pages/freelancer/FreelancerAvailabilityLivePage";
-import DashboardPage from "@/pages/client/DashboardPage";
-import RecentActivityPage from "@/pages/RecentActivityPage";
-import MyRequestsPage from "@/pages/MyRequestsPage";
-import MyOffersPage from "@/pages/MyOffersPage";
-import ClientHomePage from "@/pages/client/ClientHomePage";
-import HelpersPage from "@/pages/client/HelpersPage";
-import HelpersMatchPage from "@/pages/client/HelpersMatchPage";
-import ExplorePage from "@/pages/explore/ExplorePage";
-import FreelancerJobsMatchPage from "@/pages/freelancer/FreelancerJobsMatchPage";
-import LikedRedirectPage from "@/pages/LikedRedirectPage";
-import ClientProfileLayout from "@/pages/client/profile/ClientProfileLayout";
-import ClientProfileHub from "@/pages/client/profile/ClientProfileHub";
-import ClientProfilePersonalPage from "@/pages/client/profile/ClientProfilePersonalPage";
-import ClientProfileServicesPage from "@/pages/client/profile/ClientProfileServicesPage";
-import ClientProfileAppearancePage from "@/pages/client/profile/ClientProfileAppearancePage";
-import { ProfileAppLanguagePage } from "@/components/profile/ProfileAppLanguagePage";
-import { ProfileAccountPage } from "@/components/profile/ProfileAccountPage";
-import ClientProfileSavedPage from "@/pages/client/profile/ClientProfileSavedPage";
-import ClientProfileEventsPage from "@/pages/client/profile/ClientProfileEventsPage";
-import PublicProfileMediaManagePage from "@/pages/profile/PublicProfileMediaManagePage";
-import MessagesPage from "@/pages/MessagesPage";
-import FreelancerProfileLayout from "@/pages/freelancer/profile/FreelancerProfileLayout";
-import FreelancerProfileHub from "@/pages/freelancer/profile/FreelancerProfileHub";
-import FreelancerProfilePersonalPage from "@/pages/freelancer/profile/FreelancerProfilePersonalPage";
-import FreelancerProfileAvailabilityPage from "@/pages/freelancer/profile/FreelancerProfileAvailabilityPage";
-import FreelancerProfileAboutPage from "@/pages/freelancer/profile/FreelancerProfileAboutPage";
-import FreelancerProfileServicesPage from "@/pages/freelancer/profile/FreelancerProfileServicesPage";
-import FreelancerProfileLanguagesPage from "@/pages/freelancer/profile/FreelancerProfileLanguagesPage";
-import FreelancerProfileExperiencePage from "@/pages/freelancer/profile/FreelancerProfileExperiencePage";
-import FreelancerProfileRatesPage from "@/pages/freelancer/profile/FreelancerProfileRatesPage";
-import FreelancerProfileAppearancePage from "@/pages/freelancer/profile/FreelancerProfileAppearancePage";
-import FreelancerProfileSavedPage from "@/pages/freelancer/profile/FreelancerProfileSavedPage";
-import FreelancerProfileEventsPage from "@/pages/freelancer/profile/FreelancerProfileEventsPage";
-import FreelancerDashboardPage from "@/pages/freelancer/DashboardPage";
-import FreelancerHomePage from "@/pages/freelancer/FreelancerHomePage";
-import UnifiedJobsPage from "@/pages/jobs/UnifiedJobsPage";
-import CommunityPostsPage from "@/pages/CommunityPostsPage";
-import PostAvailabilityNowPage from "@/pages/PostAvailabilityNowPage";
-import CommunityPostHireInterestsPage from "@/pages/CommunityPostHireInterestsPage";
-import PublicCommunityPostsPage from "@/pages/PublicCommunityPostsPage";
-import ChatPage from "@/pages/ChatPage";
-import CalendarPage from "@/pages/CalendarPage";
-import AdminPage from "@/pages/admin/AdminPage";
-import AdminActiveJobsPage from "@/pages/admin/AdminActiveJobsPage";
-import AdminRequestedJobsPage from "@/pages/admin/AdminRequestedJobsPage";
-import AdminCompletedJobsPage from "@/pages/admin/AdminCompletedJobsPage";
-import AdminUsersPage from "@/pages/admin/AdminUsersPage";
-import AdminStatisticsPage from "@/pages/admin/AdminStatisticsPage";
-import AdminPostsPage from "@/pages/admin/AdminPostsPage";
-import AdminAiBotPage from "@/pages/admin/AdminAiBotPage";
-import AdminFlaggedPostsPage from "@/pages/admin/AdminFlaggedPostsPage";
-import AdminEngagementPage from "@/pages/admin/engagement/AdminEngagementPage";
-import AdminEngagementJourneyPage from "@/pages/admin/engagement/AdminEngagementJourneyPage";
-import AdminEngagementUserPage from "@/pages/admin/engagement/AdminEngagementUserPage";
-import AdminMemberPage from "@/pages/admin/AdminMemberPage";
-import AdminMemberJobsPage from "@/pages/admin/AdminMemberJobsPage";
-import AdminMemberFlagsPage from "@/pages/admin/AdminMemberFlagsPage";
-import PaymentsPage from "@/pages/PaymentsPage";
-import PastJobDetailsPage from "@/pages/jobs/PastJobDetailsPage";
-import PublicProfilePage from "@/pages/PublicProfilePage";
-import GlobalPostsPage from "@/pages/GlobalPostsPage";
-import IsolatedFeedPostPage from "@/pages/IsolatedFeedPostPage";
-import DiscoverCategoryBrowsePage from "@/pages/DiscoverCategoryBrowsePage";
-import SearchPage from "@/pages/SearchPage";
-import EditFeedPostPage from "@/pages/EditFeedPostPage";
-import {
-  LegacySharedPostRedirect,
-  LegacySharedRequestRedirect,
-} from "@/pages/SharedContentLandingPage";
-import GroupInviteLandingPage from "@/pages/GroupInviteLandingPage";
-import KycVerificationPage from "@/pages/KycVerificationPage";
+
+const AboutPage = lazy(() => import("@/pages/AboutPage"));
+const ContactPage = lazy(() => import("@/pages/ContactPage"));
+const UnsubscribePage = lazy(() => import("@/pages/UnsubscribePage"));
+const StoriesLibraryPage = lazy(() => import("@/pages/stories/StoriesLibraryPage"));
+const StoryDetailPage = lazy(() => import("@/pages/stories/StoryDetailPage"));
+const WatchRedirectPage = lazy(() => import("@/pages/stories/WatchRedirectPage"));
+const LegalPage = lazy(() => import("@/pages/LegalPage"));
+const CreateJobPage = lazy(() => import("@/pages/client/CreateJobPage"));
+const ConfirmedListPage = lazy(() => import("@/pages/client/ConfirmedListPage"));
+const FreelancerAvailabilityLivePage = lazy(() => import("./pages/freelancer/FreelancerAvailabilityLivePage"));
+const DashboardPage = lazy(() => import("@/pages/client/DashboardPage"));
+const RecentActivityPage = lazy(() => import("@/pages/RecentActivityPage"));
+const MyRequestsPage = lazy(() => import("@/pages/MyRequestsPage"));
+const MyOffersPage = lazy(() => import("@/pages/MyOffersPage"));
+const ClientHomePage = lazy(() => import("@/pages/client/ClientHomePage"));
+const HelpersPage = lazy(() => import("@/pages/client/HelpersPage"));
+const HelpersMatchPage = lazy(() => import("@/pages/client/HelpersMatchPage"));
+const ExplorePage = lazy(() => import("@/pages/explore/ExplorePage"));
+const FreelancerJobsMatchPage = lazy(() => import("@/pages/freelancer/FreelancerJobsMatchPage"));
+const LikedRedirectPage = lazy(() => import("@/pages/LikedRedirectPage"));
+const ClientProfileLayout = lazy(() => import("@/pages/client/profile/ClientProfileLayout"));
+const ClientProfileHub = lazy(() => import("@/pages/client/profile/ClientProfileHub"));
+const ClientProfilePersonalPage = lazy(() => import("@/pages/client/profile/ClientProfilePersonalPage"));
+const ClientProfileServicesPage = lazy(() => import("@/pages/client/profile/ClientProfileServicesPage"));
+const ClientProfileAppearancePage = lazy(() => import("@/pages/client/profile/ClientProfileAppearancePage"));
+const ProfileAppLanguagePage = lazy(() =>
+  import("@/components/profile/ProfileAppLanguagePage").then((m) => ({ default: m.ProfileAppLanguagePage })),
+);
+const ProfileAccountPage = lazy(() =>
+  import("@/components/profile/ProfileAccountPage").then((m) => ({ default: m.ProfileAccountPage })),
+);
+const ClientProfileSavedPage = lazy(() => import("@/pages/client/profile/ClientProfileSavedPage"));
+const ClientProfileEventsPage = lazy(() => import("@/pages/client/profile/ClientProfileEventsPage"));
+const PublicProfileMediaManagePage = lazy(() => import("@/pages/profile/PublicProfileMediaManagePage"));
+const MessagesPage = lazy(() => import("@/pages/MessagesPage"));
+const FreelancerProfileLayout = lazy(() => import("@/pages/freelancer/profile/FreelancerProfileLayout"));
+const FreelancerProfileHub = lazy(() => import("@/pages/freelancer/profile/FreelancerProfileHub"));
+const FreelancerProfilePersonalPage = lazy(() => import("@/pages/freelancer/profile/FreelancerProfilePersonalPage"));
+const FreelancerProfileAvailabilityPage = lazy(() => import("@/pages/freelancer/profile/FreelancerProfileAvailabilityPage"));
+const FreelancerProfileAboutPage = lazy(() => import("@/pages/freelancer/profile/FreelancerProfileAboutPage"));
+const FreelancerProfileServicesPage = lazy(() => import("@/pages/freelancer/profile/FreelancerProfileServicesPage"));
+const FreelancerProfileLanguagesPage = lazy(() => import("@/pages/freelancer/profile/FreelancerProfileLanguagesPage"));
+const FreelancerProfileExperiencePage = lazy(() => import("@/pages/freelancer/profile/FreelancerProfileExperiencePage"));
+const FreelancerProfileRatesPage = lazy(() => import("@/pages/freelancer/profile/FreelancerProfileRatesPage"));
+const FreelancerProfileAppearancePage = lazy(() => import("@/pages/freelancer/profile/FreelancerProfileAppearancePage"));
+const FreelancerProfileSavedPage = lazy(() => import("@/pages/freelancer/profile/FreelancerProfileSavedPage"));
+const FreelancerProfileEventsPage = lazy(() => import("@/pages/freelancer/profile/FreelancerProfileEventsPage"));
+const FreelancerDashboardPage = lazy(() => import("@/pages/freelancer/DashboardPage"));
+const FreelancerHomePage = lazy(() => import("@/pages/freelancer/FreelancerHomePage"));
+const UnifiedJobsPage = lazy(() => import("@/pages/jobs/UnifiedJobsPage"));
+const CommunityPostsPage = lazy(() => import("@/pages/CommunityPostsPage"));
+const PostAvailabilityNowPage = lazy(() => import("@/pages/PostAvailabilityNowPage"));
+const CommunityPostHireInterestsPage = lazy(() => import("@/pages/CommunityPostHireInterestsPage"));
+const PublicCommunityPostsPage = lazy(() => import("@/pages/PublicCommunityPostsPage"));
+const ChatPage = lazy(() => import("@/pages/ChatPage"));
+const CalendarPage = lazy(() => import("@/pages/CalendarPage"));
+const AdminPage = lazy(() => import("@/pages/admin/AdminPage"));
+const AdminActiveJobsPage = lazy(() => import("@/pages/admin/AdminActiveJobsPage"));
+const AdminRequestedJobsPage = lazy(() => import("@/pages/admin/AdminRequestedJobsPage"));
+const AdminCompletedJobsPage = lazy(() => import("@/pages/admin/AdminCompletedJobsPage"));
+const AdminUsersPage = lazy(() => import("@/pages/admin/AdminUsersPage"));
+const AdminStatisticsPage = lazy(() => import("@/pages/admin/AdminStatisticsPage"));
+const AdminPostsPage = lazy(() => import("@/pages/admin/AdminPostsPage"));
+const AdminAiBotPage = lazy(() => import("@/pages/admin/AdminAiBotPage"));
+const AdminFlaggedPostsPage = lazy(() => import("@/pages/admin/AdminFlaggedPostsPage"));
+const AdminEngagementPage = lazy(() => import("@/pages/admin/engagement/AdminEngagementPage"));
+const AdminEngagementJourneyPage = lazy(() => import("@/pages/admin/engagement/AdminEngagementJourneyPage"));
+const AdminEngagementUserPage = lazy(() => import("@/pages/admin/engagement/AdminEngagementUserPage"));
+const AdminMemberPage = lazy(() => import("@/pages/admin/AdminMemberPage"));
+const AdminMemberJobsPage = lazy(() => import("@/pages/admin/AdminMemberJobsPage"));
+const AdminMemberFlagsPage = lazy(() => import("@/pages/admin/AdminMemberFlagsPage"));
+const PaymentsPage = lazy(() => import("@/pages/PaymentsPage"));
+const PastJobDetailsPage = lazy(() => import("@/pages/jobs/PastJobDetailsPage"));
+const PublicProfilePage = lazy(() => import("@/pages/PublicProfilePage"));
+const GlobalPostsPage = lazy(() => import("@/pages/GlobalPostsPage"));
+const IsolatedFeedPostPage = lazy(() => import("@/pages/IsolatedFeedPostPage"));
+const DiscoverCategoryBrowsePage = lazy(() => import("@/pages/DiscoverCategoryBrowsePage"));
+const SearchPage = lazy(() => import("@/pages/SearchPage"));
+const BrowseRequestsPage = lazy(() => import("@/pages/BrowseRequestsPage"));
+const EditFeedPostPage = lazy(() => import("@/pages/EditFeedPostPage"));
+const LegacySharedPostRedirect = lazy(() =>
+  import("@/pages/SharedContentLandingPage").then((m) => ({ default: m.LegacySharedPostRedirect })),
+);
+const LegacySharedRequestRedirect = lazy(() =>
+  import("@/pages/SharedContentLandingPage").then((m) => ({ default: m.LegacySharedRequestRedirect })),
+);
+const GroupInviteLandingPage = lazy(() => import("@/pages/GroupInviteLandingPage"));
+const KycVerificationPage = lazy(() => import("@/pages/KycVerificationPage"));
 import { KycGateProvider } from "@/context/KycGateContext";
 import { GuestAuthPromptProvider } from "@/context/GuestAuthPromptContext";
 import { KycRestrictedRoute } from "@/components/KycRestrictedRoute";
@@ -358,11 +366,17 @@ function PageLayoutWithHeader() {
     pathname.startsWith("/browse/") ||
     pathname === "/searchpage" ||
     pathname.startsWith("/searchpage/") ||
+    pathname === "/browse-requests" ||
+    pathname.startsWith("/browse-requests/") ||
     pathname.startsWith("/p/") ||
     pathname.startsWith("/r/");
   const isHomePath =
     pathname === "/client/home" || pathname === "/freelancer/home";
-  const isSearchPage = pathname === "/searchpage" || pathname.startsWith("/searchpage/");
+  const isSearchPage =
+    pathname === "/searchpage" ||
+    pathname.startsWith("/searchpage/") ||
+    pathname === "/browse-requests" ||
+    pathname.startsWith("/browse-requests/");
   const isCategoryBrowse = pathname.startsWith("/browse/");
   /** Search, category browse, and guest post detail stay public, with the same framed card as signed-in pages. */
   const guestBrowseShell =
@@ -459,7 +473,8 @@ function PageLayoutWithHeader() {
 
 function AppRoutes() {
   return (
-    <Routes>
+    <Suspense fallback={<AppBootSplash />}>
+      <Routes>
       {/* Landing & marketing — landing-style header, no app layout padding */}
       <Route path="/" element={<RootRoute />} />
       <Route path="/about" element={<AboutPage />} />
@@ -473,6 +488,8 @@ function AppRoutes() {
       <Route path="/privacy" element={<LegalPage />} />
       <Route path="/cookies" element={<LegalPage />} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<OnboardingPage />} />
+      <Route path="/signup" element={<Navigate to="/register" replace />} />
       <Route path="/auth/callback" element={<LoginPage oauthCallback />} />
       <Route path="/onboarding" element={<OnboardingPage />} />
       <Route
@@ -566,7 +583,9 @@ function AppRoutes() {
           }
         />
         <Route path="/browse/:categoryId" element={<DiscoverCategoryBrowsePage />} />
+        <Route path="/browse/:categoryId/:citySlug" element={<DiscoverCategoryBrowsePage />} />
         <Route path="/searchpage" element={<SearchPage />} />
+        <Route path="/browse-requests" element={<BrowseRequestsPage />} />
         <Route
           path="/dashboard"
           element={
@@ -986,6 +1005,7 @@ function AppRoutes() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
+    </Suspense>
   );
 }
 

@@ -1,10 +1,21 @@
 import { useEffect } from "react";
+import { useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { isRtlLocale, normalizeAppLocale } from "@/i18n";
 
-/** Keeps `<html lang dir>` in sync with the active i18n locale (Hebrew → RTL). */
+/** Keeps `<html lang dir>` in sync with the active i18n locale (Hebrew → RTL) and honors `?lang=`. */
 export function DocumentLocaleSync() {
   const { i18n } = useTranslation();
+  const { search } = useLocation();
+
+  useEffect(() => {
+    const raw = new URLSearchParams(search).get("lang");
+    if (!raw) return;
+    const normalized = normalizeAppLocale(raw);
+    if (normalizeAppLocale(i18n.language) !== normalized) {
+      void i18n.changeLanguage(normalized);
+    }
+  }, [i18n, search]);
 
   useEffect(() => {
     const apply = (lng: string) => {

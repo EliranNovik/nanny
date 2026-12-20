@@ -55,11 +55,13 @@ export function applyPageSeo({
   description,
   path,
   image,
+  noindex,
 }: {
   title: string;
   description?: string;
   path: string;
   image?: string;
+  noindex?: boolean;
 }) {
   const nextTitle = formatPageTitle(title);
   const nextDescription = description?.trim() || DEFAULT_DESCRIPTION;
@@ -67,6 +69,7 @@ export function applyPageSeo({
 
   document.title = nextTitle;
   setMetaByName("description", nextDescription);
+  setMetaByName("robots", noindex ? "noindex, nofollow" : "index, follow");
   setMetaByProperty("og:title", nextTitle);
   setMetaByProperty("og:description", nextDescription);
   setMetaByProperty("og:url", url);
@@ -88,13 +91,15 @@ export function usePageSeo({
   description,
   path,
   image,
+  noindex,
 }: {
   title: string;
   description?: string;
   path: string;
   image?: string;
+  noindex?: boolean;
 }) {
   useEffect(() => {
-    applyPageSeo({ title, description, path, image });
-  }, [title, description, path, image]);
+    applyPageSeo({ title, description, path, image, noindex });
+  }, [title, description, path, image, noindex]);
 }

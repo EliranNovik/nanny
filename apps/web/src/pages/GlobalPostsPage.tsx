@@ -8,6 +8,7 @@ import { useMobileScrollDirectionHeaderHide } from "@/hooks/useMobileScrollDirec
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
+import { usePageSeo } from "@/lib/seo";
 import { PanelRightClose, PanelRightOpen, Search, SlidersHorizontal, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { debugProfilePostDeepLink } from "@/lib/profilePostDeepLinkDebug";
@@ -414,6 +415,12 @@ function FeedMainContent({
 }
 
 export default function GlobalPostsPage() {
+  usePageSeo({
+    title: "Community Feed · Local Offers & Help Requests",
+    description:
+      "Explore local help offers and open requests from neighbors on Tebnu — cooking, cleaning, babysitting, home repairs, errands, and more.",
+    path: "/community/feed",
+  });
   const { user, profile } = useAuth();
   useScrollToTopOnPathnameChange();
   useMobileScrollDirectionHeaderHide(!!user);

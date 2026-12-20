@@ -403,8 +403,8 @@
   }
 
   /* Landing page is cream; the notch band uses this same fill instead of the app white. */
-  html.landing-cream,
-  html.landing-cream::before {
+  html.landing-cream:not(.dark),
+  html.landing-cream:not(.dark)::before {
     background-color: #FAF6EF;
   }
 

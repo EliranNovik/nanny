@@ -48,7 +48,7 @@ import {
   globalFeedPrimaryCtaClass,
 } from "@/lib/globalFeedPostUi";
 import { useTranslation } from "react-i18next";
-import { useForceLightTheme } from "@/context/ThemeContext";
+import { useTheme } from "@/context/ThemeContext";
 import { useLandingPagePreview } from "@/hooks/data/useLandingPagePreview";
 import { LandingCreamHero } from "@/components/landing/LandingCreamHero";
 import { LandingSignupAppPreview } from "@/components/landing/LandingSignupAppPreview";
@@ -550,16 +550,23 @@ export default function LandingPage() {
   const navigate = useNavigate();
   const isMdUp = useIsMinMd();
   const { t, i18n } = useTranslation();
-  // Dark mode is intentionally disabled on the landing page for now.
-  useForceLightTheme();
+  const { theme } = useTheme();
   useEffect(() => {
     const root = document.documentElement;
-    root.classList.add("landing-cream", "landing-force-light");
-    root.style.backgroundColor = "#FAF6EF";
-    document.body.style.backgroundColor = "#FAF6EF";
     const metas = Array.from(document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'));
     const previous = metas.map((el) => el.getAttribute("content"));
-    metas.forEach((el) => el.setAttribute("content", "#FAF6EF"));
+    if (theme === "dark") {
+      root.classList.remove("landing-cream", "landing-force-light");
+      root.style.backgroundColor = "";
+      document.body.style.backgroundColor = "";
+      metas.forEach((el) => el.setAttribute("content", "#0f1116"));
+    } else {
+      root.classList.remove("landing-force-light");
+      root.classList.add("landing-cream");
+      root.style.backgroundColor = "#FAF6EF";
+      document.body.style.backgroundColor = "#FAF6EF";
+      metas.forEach((el) => el.setAttribute("content", "#FAF6EF"));
+    }
     return () => {
       root.classList.remove("landing-cream", "landing-force-light");
       root.style.backgroundColor = "";
@@ -569,7 +576,7 @@ export default function LandingPage() {
         if (content) el.setAttribute("content", content);
       });
     };
-  }, []);
+  }, [theme]);
   const reviewsRef = useRef<HTMLDivElement>(null);
   const activityRef = useRef<HTMLDivElement>(null);
   const showcaseSwipeRef = useRef({
@@ -725,7 +732,7 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="landing-page flex min-h-[100dvh] min-h-[-webkit-fill-available] flex-col bg-[#FAF6EF] text-slate-900 dark:bg-[#09090b] dark:text-zinc-100">
+    <div className="landing-page flex min-h-[100dvh] min-h-[-webkit-fill-available] flex-col bg-[#FAF6EF] text-slate-900 dark:bg-background dark:text-zinc-100">
       <LandingSiteHeader
         hideLeftLogo
         hideBackButton
@@ -734,7 +741,6 @@ export default function LandingPage() {
         heroOverlayScrolled={heroScrolledPast}
         heroOverlayLightSurface
         hideBrandMobile
-        hideThemeToggle
         mobileSearch
         hideRegisterCta={signupPanelOnScreen}
         hideContactAndLegal
@@ -745,7 +751,7 @@ export default function LandingPage() {
       <ContactUsButton />
 
       <main className="flex-1 overflow-hidden">
-        <div className="w-full bg-[#FAF6EF] dark:bg-[#09090b]">
+        <div className="w-full bg-[radial-gradient(ellipse_80%_55%_at_25%_0%,rgba(249,115,22,0.14),transparent_65%),radial-gradient(ellipse_60%_50%_at_80%_8%,rgba(16,185,129,0.10),transparent_60%),linear-gradient(180deg,#FFF5E6_0%,#FBF5EA_55%,#FAF6EF_100%)] dark:bg-[radial-gradient(ellipse_80%_55%_at_25%_0%,rgba(234,88,12,0.16),transparent_65%),radial-gradient(ellipse_60%_50%_at_80%_8%,rgba(16,185,129,0.10),transparent_60%),linear-gradient(180deg,#171a24_0%,#11141b_55%,#0f1116_100%)]">
         <section
           ref={heroRef}
           className="relative w-full max-w-none md:grid md:grid-cols-[minmax(0,1fr)_minmax(19rem,24rem)] md:items-start lg:grid-cols-[minmax(0,1fr)_minmax(21rem,25.5rem)]"
@@ -756,7 +762,7 @@ export default function LandingPage() {
             showSignupForm={!isMdUp}
           />
           {isMdUp ? (
-            <aside className="relative z-30 flex w-full flex-col items-end bg-[#FAF6EF] pb-8 md:pe-3 lg:pe-4 dark:bg-[#09090b]">
+            <aside className="relative z-30 flex w-full flex-col items-end bg-transparent pb-8 md:pe-3 lg:pe-4">
               <div className="w-full max-w-[23.5rem]">
                 <OnboardingPage embedded />
               </div>
@@ -782,7 +788,7 @@ export default function LandingPage() {
         >
           <div className="pointer-events-none absolute left-[-12rem] top-12 h-96 w-96 rounded-full bg-orange-400/[0.34] blur-3xl" aria-hidden />
           <div className="pointer-events-none absolute right-[-10rem] top-1/3 h-96 w-96 rounded-full bg-emerald-400/[0.32] blur-3xl" aria-hidden />
-          <div className="pointer-events-none absolute left-1/2 top-[58%] h-[28rem] w-[44rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-300/[0.18] blur-3xl" aria-hidden />
+          <div className="pointer-events-none absolute left-1/2 top-[58%] h-[28rem] w-[44rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-300/[0.18] blur-3xl dark:bg-orange-500/[0.10]" aria-hidden />
 
           <div className="relative mx-auto max-w-[90rem] px-5 sm:px-8 lg:px-12">
             <div className="max-w-5xl">
@@ -830,15 +836,17 @@ export default function LandingPage() {
                       className="w-[13rem] transition-transform duration-700 group-hover:scale-[1.02] lg:w-[14.75rem]"
                     >
                       {step.step === 2 && (
-                        <div className="landing-float absolute left-3 right-3 top-10 z-20 rounded-[1.15rem] border border-white/70 bg-white/95 p-2.5 shadow-[0_12px_30px_rgba(24,24,27,0.28)] backdrop-blur-xl">
+                        <div className="landing-float absolute left-3 right-3 top-10 z-20 rounded-[1.15rem] border border-white/70 bg-white/95 p-2.5 shadow-[0_12px_30px_rgba(24,24,27,0.28)] backdrop-blur-xl dark:border-white/10 dark:bg-zinc-900/95">
                           <div className="flex items-start gap-2.5">
                             <div className="relative h-10 w-10 shrink-0">
                               <img
                                 src="/images/how-it-works/helper-notification-avatar-2.webp"
                                 alt=""
+                                loading="lazy"
+                                decoding="async"
                                 className="h-full w-full rounded-full object-cover ring-1 ring-black/10"
                               />
-                              <span className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-white bg-white shadow-sm">
+                              <span className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-white bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
                                 <img
                                   src={BRAND_LOGO_SRC}
                                   alt=""
@@ -848,14 +856,14 @@ export default function LandingPage() {
                             </div>
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center justify-between gap-2">
-                                <p className="truncate text-[11px] font-black leading-tight text-zinc-950">
+                                <p className="truncate text-[11px] font-black leading-tight text-zinc-950 dark:text-white">
                                   {t("landing.helperResponseNotification.title")}
                                 </p>
                                 <span className="text-[8px] font-semibold text-zinc-400">
                                   {t("landing.helperResponseNotification.time")}
                                 </span>
                               </div>
-                              <p className="mt-0.5 line-clamp-2 text-[9px] font-medium leading-tight text-zinc-600">
+                              <p className="mt-0.5 line-clamp-2 text-[9px] font-medium leading-tight text-zinc-600 dark:text-zinc-400">
                                 {t("landing.helperResponseNotification.body")}
                               </p>
                             </div>
@@ -933,17 +941,17 @@ export default function LandingPage() {
                 className="w-[15.75rem] translate-y-8 transition-transform duration-500 ease-out group-hover:-translate-y-1.5"
               />
 
-              <div className="landing-float absolute left-4 top-24 w-[min(21rem,88%)] rounded-[1.35rem] border border-white/70 bg-white/95 p-3.5 text-zinc-950 shadow-[0_18px_45px_rgba(0,0,0,0.28)] backdrop-blur-xl sm:left-8">
+              <div className="landing-float absolute left-4 top-24 w-[min(21rem,88%)] rounded-[1.35rem] border border-white/70 bg-white/95 p-3.5 text-zinc-950 shadow-[0_18px_45px_rgba(0,0,0,0.28)] backdrop-blur-xl dark:border-white/10 dark:bg-zinc-900/95 dark:text-zinc-50 sm:left-8">
                 <div className="flex items-center gap-3">
                   <div className="relative h-11 w-11 shrink-0">
-                    <img src="/images/how-it-works/helper-notification-avatar.webp" alt="" className="h-full w-full rounded-full object-cover" />
-                    <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-white shadow-sm">
+                    <img src="/images/how-it-works/helper-notification-avatar.webp" alt="" loading="lazy" decoding="async" className="h-full w-full rounded-full object-cover" />
+                    <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
                       <img src={BRAND_LOGO_SRC} alt="" className="h-5 w-5 object-cover" />
                     </span>
                   </div>
                   <div className="min-w-0">
                     <p className="text-xs font-black">{t("landing.helperJourney.notificationTitle")}</p>
-                    <p className="mt-1 text-[11px] font-medium leading-snug text-zinc-600">{t("landing.helperJourney.notificationBody")}</p>
+                    <p className="mt-1 text-[11px] font-medium leading-snug text-zinc-600 dark:text-zinc-400">{t("landing.helperJourney.notificationBody")}</p>
                   </div>
                   <span className="ml-auto self-start text-[9px] font-semibold text-zinc-400">{t("landing.helperResponseNotification.time")}</span>
                 </div>
@@ -958,7 +966,7 @@ export default function LandingPage() {
         {false && (
           <section className="w-full scroll-reveal py-20 opacity-0 transition-all delay-300 duration-1000 translate-y-10 md:py-28">
             <div className="mb-10 space-y-4 px-5 text-center sm:px-8 lg:px-12 xl:px-16">
-              <h2 className="text-4xl font-black leading-tight tracking-[-0.035em] text-zinc-950 md:text-6xl">
+              <h2 className="text-4xl font-black leading-tight tracking-[-0.035em] text-zinc-950 dark:text-white md:text-6xl">
                 {t("landing.experienceTitleBefore")}
                 <span className="text-primary italic">{t("landing.experienceTitleBrand")}</span>
                 {t("landing.experienceTitleAfter")}
@@ -1020,7 +1028,7 @@ export default function LandingPage() {
                                 }
                             }
                             className={cn(
-                              "group relative overflow-hidden rounded-[1.5rem] border border-black/[0.06] bg-slate-100 text-left shadow-[0_22px_55px_-30px_rgba(24,24,27,0.42)] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                              "group relative overflow-hidden rounded-[1.5rem] border border-black/[0.06] bg-slate-100 text-left shadow-[0_22px_55px_-30px_rgba(24,24,27,0.42)] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] dark:border-white/10 dark:bg-zinc-900",
                               isCenter
                                 ? "z-20 w-[min(72vw,28rem)] sm:w-[30rem] md:w-[32rem] lg:w-[34rem]"
                                 : "z-10 w-[min(28vw,15rem)] cursor-pointer sm:w-[16.5rem] md:w-[18rem] lg:w-[20rem]",
@@ -1049,6 +1057,8 @@ export default function LandingPage() {
                                 <img
                                   src={cat.image}
                                   alt={copy.title}
+                                  loading="lazy"
+                                  decoding="async"
                                   className="h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-105"
                                 />
                               )}
@@ -1135,7 +1145,7 @@ export default function LandingPage() {
 
               {/* Details Revealed Below Active Card */}
               <div className="mt-10 w-full animate-in fade-in slide-in-from-top-4 duration-700 px-5 sm:px-8 lg:px-12 xl:px-16">
-                <div className="mx-auto max-h-[700px] max-w-6xl space-y-12 overflow-y-auto rounded-[1.5rem] border border-black/[0.06] bg-white/70 px-6 py-8 shadow-[0_20px_60px_-44px_rgba(24,24,27,0.3)] backdrop-blur-sm scrollbar-hide md:px-9">
+                <div className="mx-auto max-h-[700px] max-w-6xl space-y-12 overflow-y-auto rounded-[1.5rem] border border-black/[0.06] bg-white/70 px-6 py-8 shadow-[0_20px_60px_-44px_rgba(24,24,27,0.3)] backdrop-blur-sm scrollbar-hide dark:border-white/10 dark:bg-zinc-900/75 md:px-9">
                   <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-2">
                     <div className="space-y-4">
                       <div className="hidden h-1 w-12 rounded-full bg-primary sm:block" />
@@ -1243,7 +1253,7 @@ export default function LandingPage() {
                           : communityFeedScrollState(item.id)
                       }
                       className={cn(
-                        "group flex min-h-[320px] w-[min(84vw,22.5rem)] shrink-0 snap-start flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-[0_22px_44px_-20px_rgba(15,23,42,0.32)] ring-1 ring-slate-100/90 transition-shadow duration-300 hover:shadow-xl hover:shadow-slate-900/15 dark:bg-zinc-800 dark:shadow-black/40 dark:ring-0 dark:hover:shadow-black/50 md:w-[22.5rem] md:shadow-lg md:shadow-slate-900/10 lg:w-[23.5rem]",
+                        "group flex min-h-[320px] w-[min(84vw,22.5rem)] shrink-0 snap-start flex-col overflow-hidden rounded-[1.75rem] bg-white shadow-[0_22px_44px_-20px_rgba(15,23,42,0.32)] ring-1 ring-slate-100/90 transition-shadow duration-300 hover:shadow-xl hover:shadow-slate-900/15 dark:border dark:border-white/10 dark:bg-zinc-900 dark:shadow-black/40 dark:ring-0 dark:hover:shadow-black/50 md:w-[22.5rem] md:shadow-lg md:shadow-slate-900/10 lg:w-[23.5rem]",
                       )}
                     >
                       <div className="flex items-start gap-3 px-4 pt-3.5 pb-5">
@@ -1321,16 +1331,16 @@ export default function LandingPage() {
                             kind={item.mediaKind === "video" ? "video" : "image"}
                           >
                             {mediaBadgePoints.length > 0 ? (
-                              <div className="absolute right-2 top-2 max-w-[72%] rounded-xl bg-white/40 px-2.5 py-1.5 shadow-sm ring-1 ring-white/50 backdrop-blur-md">
+                              <div className="absolute right-2 top-2 max-w-[72%] rounded-xl bg-white/40 px-2.5 py-1.5 shadow-sm ring-1 ring-white/50 backdrop-blur-md dark:bg-zinc-900/80 dark:ring-white/15">
                                 <ul className="space-y-1">
                                   {mediaBadgePoints.map((point) => (
                                     <li
                                       key={point.key}
-                                      className="flex items-center gap-1.5 text-xs font-semibold leading-tight text-slate-800 md:text-[11px]"
+                                      className="flex items-center gap-1.5 text-xs font-semibold leading-tight text-slate-800 dark:text-zinc-100 md:text-[11px]"
                                     >
                                       <LandingActivityDetailIcon
                                         kind={point.kind}
-                                        className="text-slate-700"
+                                        className="text-slate-700 dark:text-zinc-300"
                                       />
                                       <span className="min-w-0 truncate">
                                         {landingActivityDetailValue(point, t, i18n.language)}

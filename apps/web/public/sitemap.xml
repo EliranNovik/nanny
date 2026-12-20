@@ -2,19 +2,103 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://www.tebnu.com/</loc>
-    <lastmod>2026-08-26</lastmod>
+    <lastmod>2026-12-20</lastmod>
+  </url>
+  <url>
+    <loc>https://www.tebnu.com/browse/cleaning</loc>
+    <lastmod>2026-12-20</lastmod>
+  </url>
+  <url>
+    <loc>https://www.tebnu.com/browse/cooking</loc>
+    <lastmod>2026-12-20</lastmod>
+  </url>
+  <url>
+    <loc>https://www.tebnu.com/browse/pickup_delivery</loc>
+    <lastmod>2026-12-20</lastmod>
+  </url>
+  <url>
+    <loc>https://www.tebnu.com/browse/nanny</loc>
+    <lastmod>2026-12-20</lastmod>
+  </url>
+  <url>
+    <loc>https://www.tebnu.com/browse/home_maintenance</loc>
+    <lastmod>2026-12-20</lastmod>
+  </url>
+  <url>
+    <loc>https://www.tebnu.com/browse/beauty_personal_care</loc>
+    <lastmod>2026-12-20</lastmod>
+  </url>
+  <url>
+    <loc>https://www.tebnu.com/browse/heavy_lifting_moving</loc>
+    <lastmod>2026-12-20</lastmod>
+  </url>
+  <url>
+    <loc>https://www.tebnu.com/browse/coaching_lessons</loc>
+    <lastmod>2026-12-20</lastmod>
+  </url>
+  <url>
+    <loc>https://www.tebnu.com/browse/shopping_errands</loc>
+    <lastmod>2026-12-20</lastmod>
+  </url>
+  <url>
+    <loc>https://www.tebnu.com/browse/pet_help</loc>
+    <lastmod>2026-12-20</lastmod>
+  </url>
+  <url>
+    <loc>https://www.tebnu.com/browse/elderly_help</loc>
+    <lastmod>2026-12-20</lastmod>
+  </url>
+  <url>
+    <loc>https://www.tebnu.com/browse/paperwork_bureaucracy</loc>
+    <lastmod>2026-12-20</lastmod>
+  </url>
+  <url>
+    <loc>https://www.tebnu.com/browse/event_help</loc>
+    <lastmod>2026-12-20</lastmod>
+  </url>
+  <url>
+    <loc>https://www.tebnu.com/browse/technical_help</loc>
+    <lastmod>2026-12-20</lastmod>
+  </url>
+  <url>
+    <loc>https://www.tebnu.com/browse/digital_creative</loc>
+    <lastmod>2026-12-20</lastmod>
+  </url>
+  <url>
+    <loc>https://www.tebnu.com/browse/religious_community</loc>
+    <lastmod>2026-12-20</lastmod>
+  </url>
+  <url>
+    <loc>https://www.tebnu.com/browse/other_help</loc>
+    <lastmod>2026-12-20</lastmod>
+  </url>
+  <url>
+    <loc>https://www.tebnu.com/public/posts</loc>
+    <lastmod>2026-12-20</lastmod>
+  </url>
+  <url>
+    <loc>https://www.tebnu.com/browse-requests</loc>
+    <lastmod>2026-12-20</lastmod>
+  </url>
+  <url>
+    <loc>https://www.tebnu.com/community/feed</loc>
+    <lastmod>2026-12-20</lastmod>
+  </url>
+  <url>
+    <loc>https://www.tebnu.com/stories</loc>
+    <lastmod>2026-12-20</lastmod>
+  </url>
+  <url>
+    <loc>https://www.tebnu.com/register</loc>
+    <lastmod>2026-12-20</lastmod>
   </url>
   <url>
     <loc>https://www.tebnu.com/about</loc>
-    <lastmod>2026-08-26</lastmod>
+    <lastmod>2026-12-20</lastmod>
   </url>
   <url>
     <loc>https://www.tebnu.com/contact</loc>
-    <lastmod>2026-08-26</lastmod>
-  </url>
-  <url>
-    <loc>https://www.tebnu.com/login</loc>
-    <lastmod>2026-08-26</lastmod>
+    <lastmod>2026-12-20</lastmod>
   </url>
   <url>
     <loc>https://www.tebnu.com/terms</loc>
@@ -27,13 +111,5 @@
   <url>
     <loc>https://www.tebnu.com/disclaimer</loc>
     <lastmod>2026-10-27</lastmod>
-  </url>
-  <url>
-    <loc>https://www.tebnu.com/cookies</loc>
-    <lastmod>2026-10-27</lastmod>
-  </url>
-  <url>
-    <loc>https://www.tebnu.com/public/posts</loc>
-    <lastmod>2026-08-26</lastmod>
   </url>
 </urlset>

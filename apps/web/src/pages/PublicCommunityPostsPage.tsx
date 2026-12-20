@@ -28,6 +28,7 @@ import {
 import { useCommunityPostsLive } from "@/hooks/useCommunityPostsLive";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/hooks/data/keys";
+import { usePageSeo } from "@/lib/seo";
 
 /** Mobile snap: directly under fixed header + horizontal category chips */
 const MOBILE_SNAP_TOP_LOGGED_IN =
@@ -39,6 +40,12 @@ const MOBILE_SNAP_BOTTOM =
   "bottom-[var(--app-mobile-sheet-bottom)]";
 
 export default function PublicCommunityPostsPage() {
+  usePageSeo({
+    title: "Local Help Offers & Posts",
+    description:
+      "Browse local help offers from trusted neighbors on Tebnu — home maintenance, cooking, cleaning, childcare, pickup & delivery, and more.",
+    path: "/public/posts",
+  });
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const categoryFilter = searchParams.get("category");

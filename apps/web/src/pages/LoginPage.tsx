@@ -24,9 +24,16 @@ import {
 } from "@/lib/legalAcceptance";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { usePageSeo } from "@/lib/seo";
 
 export default function LoginPage({ oauthCallback = false }: { oauthCallback?: boolean }) {
   const { t } = useTranslation();
+  usePageSeo({
+    title: "Sign in",
+    description: "Sign in or create your Tebnu account.",
+    path: "/login",
+    noindex: true,
+  });
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -352,7 +359,7 @@ export default function LoginPage({ oauthCallback = false }: { oauthCallback?: b
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
-                  className="h-12 rounded-xl border-slate-200 shadow-sm focus-visible:ring-offset-0 focus-visible:ring-primary/50 text-base dark:border-white/10 dark:bg-zinc-900/50"
+                  className="h-12 rounded-xl border-slate-200 shadow-sm focus-visible:ring-offset-0 focus-visible:ring-primary/50 text-base dark:border-white/15 dark:bg-zinc-800/80"
                   disabled={loading}
                 />
               </div>
@@ -370,7 +377,7 @@ export default function LoginPage({ oauthCallback = false }: { oauthCallback?: b
                     onChange={(e) => setPassword(e.target.value)}
                     required
                     minLength={6}
-                    className="h-12 rounded-xl border-slate-200 pe-12 shadow-sm focus-visible:ring-offset-0 focus-visible:ring-primary/50 text-base dark:border-white/10 dark:bg-zinc-900/50"
+                    className="h-12 rounded-xl border-slate-200 pe-12 shadow-sm focus-visible:ring-offset-0 focus-visible:ring-primary/50 text-base dark:border-white/15 dark:bg-zinc-800/80"
                     disabled={loading}
                   />
                   <button
@@ -397,7 +404,7 @@ export default function LoginPage({ oauthCallback = false }: { oauthCallback?: b
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     required
                     minLength={6}
-                    className="h-12 rounded-xl border-slate-200 shadow-sm focus-visible:ring-offset-0 focus-visible:ring-primary/50 text-base dark:border-white/10 dark:bg-zinc-900/50"
+                    className="h-12 rounded-xl border-slate-200 shadow-sm focus-visible:ring-offset-0 focus-visible:ring-primary/50 text-base dark:border-white/15 dark:bg-zinc-800/80"
                     disabled={loading}
                   />
                 </div>

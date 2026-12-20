@@ -34,7 +34,11 @@ export function useAuthenticatedShellLayout({
     pathname.startsWith("/open-requests/") ||
     /^\/requests\/[^/]+\/?$/.test(pathname);
   const isCategoryBrowse = pathname.startsWith("/browse/");
-  const isSearchPage = pathname === "/searchpage" || pathname.startsWith("/searchpage/");
+  const isSearchPage =
+    pathname === "/searchpage" ||
+    pathname.startsWith("/searchpage/") ||
+    pathname === "/browse-requests" ||
+    pathname.startsWith("/browse-requests/");
   const isLiveRequest =
     /^\/client\/jobs\/[^/]+\/(live|confirmed)\/?$/.test(pathname) ||
     /^\/requests\/[^/]+\/live\/?$/.test(pathname) ||

@@ -641,6 +641,8 @@ export function BottomNav() {
     !user &&
     (path === "/searchpage" ||
       path.startsWith("/searchpage/") ||
+      path === "/browse-requests" ||
+      path.startsWith("/browse-requests/") ||
       path.startsWith("/browse/") ||
       path.startsWith("/offers/") ||
       path.startsWith("/open-requests/") ||
@@ -1489,6 +1491,17 @@ export function BottomNav() {
                     type="button"
                     onClick={() => {
                       setGuestDesktopMenuOpen(false);
+                      navigate("/browse-requests");
+                    }}
+                    className="flex w-full items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-start text-[15px] font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
+                  >
+                    <HeartHandshake className="h-6 w-6 shrink-0 text-emerald-500" strokeWidth={1.85} />
+                    <span>{t("discoverHome.search.browseRequests", { defaultValue: "Browse requests" })}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGuestDesktopMenuOpen(false);
                       navigate("/community/feed");
                     }}
                     className="flex w-full items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-start text-[15px] font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
@@ -1640,7 +1653,7 @@ export function BottomNav() {
                   />
                 </div>
               )}
-              {!isAdminPage && location.pathname === "/searchpage" ? (
+              {!isAdminPage && (location.pathname === "/searchpage" || location.pathname === "/browse-requests") ? (
                 <UserSearch
                   size="lg"
                   openOnAutoFocus={false}

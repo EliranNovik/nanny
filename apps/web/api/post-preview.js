@@ -338,7 +338,7 @@ export default async function handler(req, res) {
   const flatDescription = truncate(description, 180) || flatTitle;
   const ua = String(req.headers["user-agent"] || "");
   const isBot =
-    /bot|crawler|spider|facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|TelegramBot|Discordbot|Applebot|Googlebot|bingbot|Embedly|Iframely|redditbot|Google-InspectionTool|Google-PageRenderer|WhatsApp/i.test(
+    /bot|crawler|spider|GPTBot|ChatGPT-User|OAI-SearchBot|ClaudeBot|Claude-Web|anthropic-ai|PerplexityBot|Google-Extended|Applebot-Extended|DuckAssistBot|Bytespider|facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|TelegramBot|Discordbot|Applebot|Googlebot|bingbot|Embedly|Iframely|redditbot|Google-InspectionTool|Google-PageRenderer|WhatsApp/i.test(
       ua,
     ) && !/iPhone|iPad|iPod|Android/i.test(ua);
   const isMobile = /iPhone|iPad|iPod|Android/i.test(ua);
@@ -359,10 +359,22 @@ export default async function handler(req, res) {
     : appUrl
       ? `<script>(function(){var a=${JSON.stringify(appUrl)},w=${JSON.stringify(viewUrl)};try{location.href=a;}catch(e){}setTimeout(function(){if(document.visibilityState==="visible")location.replace(w);},900);})();</script>`
       : `<script>location.replace(${JSON.stringify(viewUrl)})</script>`;
+  const postJsonLd = {
+    "@context": "https://schema.org",
+    "@type": kind === "request" ? "Demand" : "Service",
+    name: flatTitle,
+    description: flatDescription,
+    url: canonical,
+    areaServed: { "@type": "Country", name: "Israel" },
+    provider: { "@type": "Organization", name: siteName, url: origin },
+  };
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.setHeader("Cache-Control", "public, max-age=60, s-maxage=60");
-  res.send(`<!doctype html><html><head>
+  res.send(`<!doctype html><html lang="en"><head>
+<meta charset="utf-8" />
 <title>${escapeHtml(flatTitle)}</title>
+<meta name="description" content="${escapeHtml(flatDescription)}" />
+<meta name="robots" content="index, follow" />
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="${escapeHtml(siteName)}">
 <meta property="og:title" content="${escapeHtml(flatTitle)}">
@@ -379,7 +391,19 @@ ${videoUrl ? `<meta property="og:video" content="${escapeHtml(videoUrl)}">` : ""
 <meta name="twitter:description" content="${escapeHtml(flatDescription)}">
 <meta name="twitter:image" content="${escapeHtml(image)}">
 <link rel="canonical" href="${canonical}">
+<script type="application/ld+json">${JSON.stringify(postJsonLd)}</script>
 ${refreshTag}
 ${landingScript}
-</head><body><a href="${viewUrl}">${escapeHtml(flatTitle)}</a></body></html>`);
+</head><body>
+  <main>
+    <h1>${escapeHtml(flatTitle)}</h1>
+    <p>${escapeHtml(flatDescription)}</p>
+    <p><a href="${viewUrl}">${escapeHtml(flatTitle)}</a></p>
+    <nav>
+      <a href="${origin}/">Tebnu Home</a> ·
+      <a href="${origin}/searchpage">Browse Offers</a> ·
+      <a href="${origin}/browse-requests">Browse Requests</a>
+    </nav>
+  </main>
+</body></html>`);
 }
