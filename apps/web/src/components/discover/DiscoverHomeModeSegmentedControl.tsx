@@ -14,6 +14,7 @@ type Props = {
 export function DiscoverHomeModeSegmentedControl({
   mode,
   onModeChange,
+  variant = "page",
   className,
 }: Props) {
   const { t } = useTranslation();
@@ -30,6 +31,42 @@ export function DiscoverHomeModeSegmentedControl({
       Icon: UsersRound,
     },
   ];
+
+  if (variant === "header") {
+    return (
+      <div
+        role="tablist"
+        aria-label="Mode"
+        className={cn("inline-flex max-w-full items-center gap-5", className)}
+      >
+        {options.map((option) => {
+          const active = mode === option.id;
+          return (
+            <button
+              key={option.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => onModeChange(option.id)}
+              className={cn(
+                "min-w-0 truncate py-1 text-[14px] font-bold tracking-[-0.01em] transition-colors",
+                active
+                  ? cn(
+                      "text-zinc-900 underline decoration-2 underline-offset-[6px] dark:text-white",
+                      option.id === "hire"
+                        ? "decoration-orange-500"
+                        : "decoration-emerald-500",
+                    )
+                  : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200",
+              )}
+            >
+              {option.label}
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
 
   return (
     <div

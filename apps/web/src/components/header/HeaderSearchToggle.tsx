@@ -78,7 +78,7 @@ export function HeaderSearchToggle({
       ) : compactBar ? (
         <div
           className={cn(
-            "inline-flex h-11 w-60 items-center justify-between gap-2 rounded-full border border-zinc-300/90 bg-transparent ps-4 text-[13.5px] font-medium text-zinc-600 transition-all duration-200 hover:w-[17rem] hover:border-orange-400/80 hover:bg-black/[0.025] hover:text-zinc-900 dark:border-white/20 dark:bg-transparent dark:text-zinc-300 dark:hover:border-orange-400/60 dark:hover:bg-white/[0.04] dark:hover:text-white lg:w-72 lg:hover:w-80",
+            "inline-flex h-11 w-60 items-center justify-between gap-2 rounded-full border border-zinc-300 bg-white/95 ps-4 text-[13.5px] font-medium text-zinc-700 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.10)] transition-all duration-200 hover:w-[17rem] hover:border-orange-400 hover:bg-white hover:text-zinc-950 dark:border-white/20 dark:bg-transparent dark:text-zinc-300 dark:shadow-none dark:hover:border-orange-400/60 dark:hover:bg-white/[0.04] dark:hover:text-white lg:w-72 lg:hover:w-80",
             rightSlot ? "pe-1.5" : "pe-2",
           )}
         >
@@ -108,7 +108,7 @@ export function HeaderSearchToggle({
                 onOpenChange(true);
               }}
               aria-label="Categories"
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-zinc-300/80 bg-transparent text-zinc-600 transition-colors hover:border-orange-400 hover:bg-orange-50 hover:text-orange-600 dark:border-white/20 dark:text-zinc-300 dark:hover:border-orange-400/60 dark:hover:text-orange-400"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-zinc-300/90 bg-zinc-100/90 text-zinc-700 transition-colors hover:border-orange-400 hover:bg-orange-50 hover:text-orange-600 dark:border-white/20 dark:bg-transparent dark:text-zinc-300 dark:hover:border-orange-400/60 dark:hover:text-orange-400"
             >
               <Plus className="h-4 w-4" strokeWidth={2.3} />
             </button>

@@ -90,22 +90,18 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
   }, [rawId]);
 
   useEffect(() => {
-    const scroller = scrollerRef.current;
-    if (!scroller) return;
     const onScroll = () => {
       const related = relatedRef.current;
       if (!related) {
         setShowJumpTop(false);
         return;
       }
-      const reachedOffers =
-        related.getBoundingClientRect().top <
-        scroller.getBoundingClientRect().top + 96;
-      setShowJumpTop(reachedOffers && scroller.scrollTop > 280);
+      const reachedOffers = related.getBoundingClientRect().top < 96;
+      setShowJumpTop(reachedOffers && window.scrollY > 280);
     };
     onScroll();
-    scroller.addEventListener("scroll", onScroll, { passive: true });
-    return () => scroller.removeEventListener("scroll", onScroll);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
   }, [focusedPost, rawId]);
 
   useEffect(() => {
@@ -348,21 +344,22 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
       frameName="isolated-feed-post"
       data-guest-post-detail={!user ? "" : undefined}
       className={cn(
-        "flex flex-col md:h-full md:min-h-0 md:flex-1 md:overflow-hidden",
+        "flex flex-col",
         !user && "bg-white dark:bg-[#101214]",
       )}
     >
-      <div className="relative flex w-full flex-1 flex-col bg-white dark:bg-[#101214] md:min-h-0 md:flex-row md:overflow-hidden">
+      <div className="relative flex w-full flex-1 flex-col bg-white dark:bg-[#101214] md:flex-row">
         {!user ? (
           <GuestCommunityFeedAside
             expanded
+            showSiteNav={false}
             onFindHelp={() => openGuestAuthPrompt({ variant: "create" })}
             onOfferHelp={() => openGuestAuthPrompt({ variant: "engage" })}
           />
         ) : null}
         <main
           ref={scrollerRef}
-          className="w-full md:min-h-0 md:flex-1 md:overflow-y-auto md:overscroll-y-contain [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="w-full min-w-0 md:flex-1"
         >
           <div className={user ? "mx-auto w-full max-w-5xl px-1.5 pb-24 pt-4 md:px-6 md:pb-10" : "mx-auto w-full max-w-5xl px-4 pb-6 pt-4 md:px-8 md:pb-10"}>
             {isOwnOffer && focusedPost ? (
@@ -473,6 +470,7 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
                   layout="grid"
                   listingSort="newest"
                   preferredCategoryId={focusedOfferCategoryId}
+                  gridClassName="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 md:gap-x-4 md:gap-y-5"
                 />
               )}
             </div>
@@ -485,9 +483,9 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
         {showJumpTop ? (
           <button
             type="button"
-            onClick={() => scrollerRef.current?.scrollTo({ top: 0, behavior: "smooth" })}
+            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
             className={cn(
-              "absolute bottom-24 z-40 inline-flex h-11 items-center gap-1.5 rounded-full bg-zinc-950 px-4 text-sm font-bold text-white shadow-[0_10px_24px_rgba(15,23,42,0.28)] transition hover:-translate-y-0.5 active:scale-[0.98] md:bottom-5 dark:bg-white dark:text-zinc-950",
+              "fixed bottom-24 z-40 inline-flex h-11 items-center gap-1.5 rounded-full bg-zinc-950 px-4 text-sm font-bold text-white shadow-[0_10px_24px_rgba(15,23,42,0.28)] transition hover:-translate-y-0.5 active:scale-[0.98] md:bottom-5 dark:bg-white dark:text-zinc-950",
               isTablet && sidePanelOpen
                 ? "end-[212px] lg:end-[244px] xl:end-[276px]"
                 : "end-5",

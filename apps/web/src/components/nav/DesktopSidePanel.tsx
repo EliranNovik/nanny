@@ -105,7 +105,7 @@ export function DesktopSidePanel() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [adminMenuOpen, setAdminMenuOpen]);
-  const { showRail, isMdUp } = useAuthenticatedShellLayout({
+  const { isMdUp } = useAuthenticatedShellLayout({
     pathname,
     search,
     isAdmin: isAdminPage,
@@ -386,7 +386,7 @@ export function DesktopSidePanel() {
   // After all hooks: decide whether to render.
   if (!user || !profile) return null;
   if (isDesktopSidePanelExcludedRoute(pathname)) return null;
-  if (!adminDrawer && !showRail) return null;
+  if (!adminDrawer) return null;
 
   if (iconRail) {
     return (

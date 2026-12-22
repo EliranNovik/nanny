@@ -51,7 +51,7 @@
       margin-inline-end: 0.75rem;
       border-radius: 1.75rem;
       background: #ffffff;
-      overflow: hidden;
+      overflow: clip;
       min-height: calc(100dvh - 4rem - 1.5rem);
       box-shadow: 0 10px 30px -18px rgba(24, 24, 27, 0.28);
     }
@@ -61,15 +61,58 @@
       box-shadow: none;
     }
 
+    .app-main-card-corner-tl,
+    .app-main-card-corner-tr {
+      position: absolute;
+      top: 0;
+      width: 1.75rem;
+      height: 1.75rem;
+      pointer-events: none;
+    }
+
+    .app-main-card-corner-tl {
+      left: 0;
+      background: radial-gradient(
+        circle at 100% 100%,
+        transparent calc(1.75rem - 0.5px),
+        #f4f4f5 1.75rem
+      );
+    }
+
+    .app-main-card-corner-tr {
+      right: 0;
+      background: radial-gradient(
+        circle at 0% 100%,
+        transparent calc(1.75rem - 0.5px),
+        #f4f4f5 1.75rem
+      );
+    }
+
+    .dark .app-main-card-corner-tl {
+      background: radial-gradient(
+        circle at 100% 100%,
+        transparent calc(1.75rem - 0.5px),
+        #0c0a09 1.75rem
+      );
+    }
+
+    .dark .app-main-card-corner-tr {
+      background: radial-gradient(
+        circle at 0% 100%,
+        transparent calc(1.75rem - 0.5px),
+        #0c0a09 1.75rem
+      );
+    }
+
     /* Let the rounded main card sit clear of the frosted header so its top corners stay visible. */
     .app-content-below-fixed-header:has([data-discover-home-page]),
     .app-content-below-fixed-header:has([data-page-frame="isolated-feed-post"]) {
-      padding-top: 0;
+      padding-top: 5.5rem;
     }
 
     .app-main-card:has([data-discover-home-page]),
     .app-main-card:has([data-page-frame="isolated-feed-post"]) {
-      margin-top: 5.5rem;
+      margin-top: 0;
       background: #ffffff;
     }
 
@@ -91,9 +134,8 @@
       border-bottom-right-radius: 0;
     }
 
-    /* Profile, home, and explore: the rounded box stays put; only the page inside it scrolls. */
+    /* Profile and find helpers: the rounded box stays put; only the page inside it scrolls. */
     .app-main-scroll-pad:has(.app-main-card [data-profile-page]),
-    .app-main-scroll-pad:has(.app-main-card [data-discover-home-page]),
     .app-main-scroll-pad:has(.app-main-card [data-community-feed-page]),
     .app-main-scroll-pad:has(.app-main-card [data-confirmed-live-request-page]),
     .app-main-scroll-pad:has(.app-main-card > div:not([aria-hidden="true"]) > [data-find-helpers-page]) {
@@ -104,7 +146,6 @@
     }
 
     .app-main-scroll-pad:has(.app-main-card [data-profile-page]) > div,
-    .app-main-scroll-pad:has(.app-main-card [data-discover-home-page]) > div,
     .app-main-scroll-pad:has(.app-main-card [data-community-feed-page]) > div,
     .app-main-scroll-pad:has(.app-main-card [data-confirmed-live-request-page]) > div,
     .app-main-scroll-pad:has(.app-main-card > div:not([aria-hidden="true"]) > [data-find-helpers-page]) > div {
@@ -115,12 +156,13 @@
 
     .app-main-scroll-pad:has(.app-main-card [data-profile-page]) > div > .app-side-panel-offset,
     .app-main-scroll-pad:has(.app-main-card [data-profile-page]) > div > .app-tablet-rail-offset,
-    .app-main-scroll-pad:has(.app-main-card [data-discover-home-page]) > div > .app-side-panel-offset,
-    .app-main-scroll-pad:has(.app-main-card [data-discover-home-page]) > div > .app-tablet-rail-offset,
+    .app-main-scroll-pad:has(.app-main-card [data-profile-page]) > div > .app-mobile-scroll-top-clearance,
     .app-main-scroll-pad:has(.app-main-card [data-community-feed-page]) > div > .app-side-panel-offset,
     .app-main-scroll-pad:has(.app-main-card [data-community-feed-page]) > div > .app-tablet-rail-offset,
+    .app-main-scroll-pad:has(.app-main-card [data-community-feed-page]) > div > .app-mobile-scroll-top-clearance,
     .app-main-scroll-pad:has(.app-main-card [data-confirmed-live-request-page]) > div > .app-side-panel-offset,
     .app-main-scroll-pad:has(.app-main-card [data-confirmed-live-request-page]) > div > .app-tablet-rail-offset,
+    .app-main-scroll-pad:has(.app-main-card [data-confirmed-live-request-page]) > div > .app-mobile-scroll-top-clearance,
     .app-main-scroll-pad:has(.app-main-card > div:not([aria-hidden="true"]) > [data-find-helpers-page]) > div > .app-side-panel-offset,
     .app-main-scroll-pad:has(.app-main-card > div:not([aria-hidden="true"]) > [data-find-helpers-page]) > div > .app-tablet-rail-offset,
     .app-main-scroll-pad:has(.app-main-card > div:not([aria-hidden="true"]) > [data-find-helpers-page]) > div > .app-mobile-scroll-top-clearance {
@@ -131,7 +173,6 @@
     }
 
     .app-main-card:has([data-profile-page]),
-    .app-main-card:has([data-discover-home-page]),
     .app-main-card:has([data-community-feed-page]),
     .app-main-card:has([data-confirmed-live-request-page]),
     .app-main-card:has(> div:not([aria-hidden="true"]) > [data-find-helpers-page]) {
@@ -159,7 +200,6 @@
     }
 
     .app-main-card [data-profile-page],
-    .app-main-card [data-discover-home-page],
     .app-main-card [data-find-helpers-page],
     .app-main-card [data-community-feed-page],
     .app-main-card [data-confirmed-live-request-page] {
@@ -174,7 +214,6 @@
     }
 
     .app-main-card [data-profile-page]::-webkit-scrollbar,
-    .app-main-card [data-discover-home-page]::-webkit-scrollbar,
     .app-main-card [data-find-helpers-page]::-webkit-scrollbar,
     .app-main-card [data-community-feed-page]::-webkit-scrollbar,
     .app-main-card [data-confirmed-live-request-page]::-webkit-scrollbar,
@@ -631,14 +670,15 @@
     .app-main-scroll-pad:has(div:not([aria-hidden="true"]) > [data-messages-page])
       .app-tablet-rail-offset,
     .app-main-scroll-pad:has(div:not([aria-hidden="true"]) > [data-messages-page])
-      .app-side-panel-offset {
+      .app-side-panel-offset,
+    .app-main-scroll-pad:has(div:not([aria-hidden="true"]) > [data-messages-page])
+      .app-mobile-scroll-top-clearance {
       display: flex;
       min-height: 0;
       flex: 1 1 auto;
       flex-direction: column;
       height: auto;
-      /* Open sidebar on messages matches the signed-in rail. */
-      padding-inline-start: 196px;
+      padding-inline-start: 0;
     }
 
     /* Admin on messages: the menu is a closed overlay, so the inbox uses the full width. */
@@ -661,6 +701,9 @@
       > div,
     .app-main-scroll-pad:has(div:not([aria-hidden="true"]) > [data-messages-page])
       .app-tablet-rail-offset
+      > div,
+    .app-main-scroll-pad:has(div:not([aria-hidden="true"]) > [data-messages-page])
+      .app-mobile-scroll-top-clearance
       > div {
       display: flex;
       min-height: 0;
@@ -676,13 +719,6 @@
       height: 100% !important;
       max-height: 100% !important;
     }
-  }
-
-  /**
-   * Messages: no BottomNav DesktopHeader — don't reserve header clearance.
-   */
-  .app-content-below-fixed-header:has(div:not([aria-hidden="true"]) > [data-messages-page]) {
-    padding-top: 0 !important;
   }
 
   [data-messages-page] {
@@ -1160,16 +1196,6 @@
     }
   }
 
-  @media (min-width: 768px) {
-    .app-main-scroll-pad:has(div:not([aria-hidden="true"]) > [data-discover-home-page]) {
-      height: 100dvh;
-      max-height: 100dvh;
-      min-height: 0;
-      overflow: hidden;
-      display: block;
-    }
-  }
-
   /**
    * Client confirmed live request: map + sheet — no full-page scroll on mobile;
    * details live in a dialog / expanded sections (see ConfirmedListPage).
@@ -1384,58 +1410,6 @@
    * Desktop post detail: the page itself does not scroll. The post column and
    * the author panel each scroll on their own.
    */
-  @media (min-width: 768px) {
-  html:has([data-page-frame="isolated-feed-post"]),
-  html:has([data-page-frame="isolated-feed-post"]) body {
-    overflow: hidden;
-  }
-
-  .app-main-scroll-pad:has([data-page-frame="isolated-feed-post"]) {
-    display: flex;
-    height: 100dvh;
-    max-height: 100dvh;
-    min-height: 0;
-    flex-direction: column;
-    overflow: hidden;
-    padding-bottom: 0;
-  }
-
-  .app-main-scroll-pad:has([data-page-frame="isolated-feed-post"]) > div,
-  .app-main-scroll-pad:has([data-page-frame="isolated-feed-post"]) .app-mobile-scroll-top-clearance,
-  .app-main-scroll-pad:has([data-page-frame="isolated-feed-post"]) [data-page-frame="isolated-feed-post"] {
-    display: flex;
-    min-height: 0 !important;
-    height: auto !important;
-    flex: 1 1 auto;
-    flex-direction: column;
-    overflow: hidden;
-  }
-
-  .app-main-scroll-pad:has([data-page-frame="isolated-feed-post"]) .app-mobile-scroll-top-clearance {
-    padding-bottom: 0;
-    margin-bottom: 0;
-  }
-
-  .app-main-scroll-pad:has([data-page-frame="isolated-feed-post"]) .app-main-card,
-  .app-main-scroll-pad:has([data-guest-post-detail]) .app-mobile-scroll-top-clearance > div {
-    display: flex;
-    min-height: 0;
-    height: auto;
-    max-height: none;
-    flex: 1 1 auto;
-    flex-direction: column;
-    overflow: hidden;
-  }
-
-  [data-page-frame="isolated-feed-post"] main {
-    min-height: 0;
-    overflow-x: hidden;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    -webkit-overflow-scrolling: touch;
-  }
-  }
-
   /*
    * Feed media frame: width is the largest size that fits the column and the
    * height cap while keeping the real aspect ratio. Landscape fills the column.
@@ -1480,8 +1454,7 @@
     }
 
     /* Find helpers / job match: desktop header hidden — no reserved top bar */
-    .app-content-below-fixed-header:has([data-community-feed-guest]),
-    .app-content-below-fixed-header:has([data-guest-post-detail]) {
+    .app-content-below-fixed-header:has([data-community-feed-guest]) {
       padding-top: 0;
     }
 
@@ -2010,54 +1983,7 @@
   /* Chrome, Safari and Opera */
 }
 
-/* Phone post detail (signed-in): one scroll column under the header. Guests scroll on window so iOS browser bar stays see-through. */
-@media (max-width: 767.98px) {
-  html:has([data-page-frame="isolated-feed-post"]):not(:has(.app-guest-no-bottom-pad)),
-  html:has([data-page-frame="isolated-feed-post"]):not(:has(.app-guest-no-bottom-pad)) body,
-  #root:has([data-page-frame="isolated-feed-post"]):not(:has(.app-guest-no-bottom-pad)) {
-    height: 100% !important;
-    max-height: 100dvh !important;
-    min-height: 0 !important;
-    overflow: hidden !important;
-  }
 
-  .app-main-scroll-pad:not(.app-guest-no-bottom-pad):has([data-page-frame="isolated-feed-post"]) {
-    display: flex !important;
-    flex-direction: column !important;
-    height: 100dvh !important;
-    max-height: 100dvh !important;
-    min-height: 0 !important;
-    overflow: hidden !important;
-    padding-bottom: 0 !important;
-  }
-
-  .app-main-scroll-pad:not(.app-guest-no-bottom-pad):has([data-page-frame="isolated-feed-post"]) > div,
-  .app-main-scroll-pad:not(.app-guest-no-bottom-pad):has([data-page-frame="isolated-feed-post"]) .app-mobile-scroll-top-clearance,
-  .app-main-scroll-pad:not(.app-guest-no-bottom-pad):has([data-page-frame="isolated-feed-post"]) .app-mobile-scroll-top-clearance > div,
-  .app-main-scroll-pad:not(.app-guest-no-bottom-pad):has([data-page-frame="isolated-feed-post"]) .app-main-card,
-  .app-main-scroll-pad:not(.app-guest-no-bottom-pad) [data-page-frame="isolated-feed-post"],
-  .app-main-scroll-pad:not(.app-guest-no-bottom-pad) [data-page-frame="isolated-feed-post"] > div {
-    display: flex !important;
-    flex: 1 1 auto !important;
-    flex-direction: column !important;
-    height: auto !important;
-    max-height: none !important;
-    min-height: 0 !important;
-    overflow: hidden !important;
-  }
-
-  .app-main-scroll-pad:not(.app-guest-no-bottom-pad) [data-page-frame="isolated-feed-post"] main {
-    flex: 1 1 auto !important;
-    height: auto !important;
-    max-height: none !important;
-    min-height: 0 !important;
-    overflow-x: hidden !important;
-    overflow-y: auto !important;
-    -webkit-overflow-scrolling: touch;
-    overscroll-behavior: contain;
-    touch-action: pan-y;
-  }
-}
 
 /* Chat thread background + desktop scrollbar */
 .chat-screen {

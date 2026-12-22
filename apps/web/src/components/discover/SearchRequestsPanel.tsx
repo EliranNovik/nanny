@@ -139,7 +139,7 @@ export function SearchRequestsPanel() {
 
   return (
     <aside
-      className="hidden h-full min-h-0 w-[22rem] shrink-0 flex-col overflow-hidden border-s border-zinc-200/80 bg-white dark:border-white/10 dark:bg-[#09090b] lg:flex xl:w-[24rem]"
+      className="hidden min-h-0 w-[22rem] shrink-0 flex-col self-start overflow-hidden border-s border-zinc-200/80 bg-transparent dark:border-white/10 lg:sticky lg:top-[5.5rem] lg:flex lg:max-h-[calc(100dvh-5.5rem)] xl:w-[24rem]"
       aria-label={t("discoverHome.search.browseRequests", { defaultValue: "Requests" })}
     >
       <div className="relative z-20 flex items-center justify-between gap-2 px-3.5 pb-2 pt-5">

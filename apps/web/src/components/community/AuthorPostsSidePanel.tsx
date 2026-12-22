@@ -78,7 +78,7 @@ function firstName(name: string) {
 }
 
 const authorPostsAsideClass =
-  "flex h-full min-h-0 w-[196px] lg:w-[228px] xl:w-[260px] shrink-0 flex-col self-stretch overflow-hidden border-s border-zinc-200/80 bg-white transition-[width] duration-200 dark:border-white/[0.08] dark:bg-[#101214]";
+  "flex min-h-0 w-[196px] lg:w-[228px] xl:w-[260px] shrink-0 flex-col self-start overflow-hidden border-s border-zinc-200/80 bg-transparent transition-[width] duration-200 md:sticky md:top-[5.5rem] md:max-h-[calc(100dvh-5.5rem)] dark:border-white/[0.08]";
 
 /** Holds the right column while the post detail is still loading. */
 export function AuthorPostsSidePanelSkeleton({

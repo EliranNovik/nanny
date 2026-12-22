@@ -617,6 +617,7 @@ type Props = {
   carouselRef?: RefObject<HTMLDivElement>;
   /** Rendered inside the carousel row when 2 or fewer cards are shown. */
   carouselEndSlot?: ReactNode;
+  excludeOwn?: boolean;
 };
 
 export function DiscoverHomePostedHelpRequests({
@@ -637,6 +638,7 @@ export function DiscoverHomePostedHelpRequests({
   stackOnMobile = false,
   carouselRef: externalCarouselRef,
   carouselEndSlot = null,
+  excludeOwn = false,
 }: Props) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -759,17 +761,23 @@ export function DiscoverHomePostedHelpRequests({
   );
   const { data: ownOpenRequests = [] } = useQuery({
     queryKey: [...queryKeys.jobs, "ownOpenDiscover", user?.id ?? "anon"],
-    enabled: Boolean(enabled && user?.id),
+    enabled: Boolean(enabled && user?.id && !excludeOwn),
     staleTime: 30 * 1000,
     queryFn: () => fetchClientOpenJobRequestsForFeed(user!.id),
   });
   const loading = loadingDiscover && openRequests.length === 0;
   const mergedOpenRequests = useMemo(() => {
+    const ownIds = new Set(ownOpenRequests.map((r) => r.id));
     const byId = new Map<string, DiscoverOpenHelpRequestRow>();
-    for (const row of openRequests) byId.set(row.id, row);
-    for (const row of ownOpenRequests) byId.set(row.id, row);
+    for (const row of openRequests) {
+      if (excludeOwn && ownIds.has(row.id)) continue;
+      byId.set(row.id, row);
+    }
+    if (!excludeOwn) {
+      for (const row of ownOpenRequests) byId.set(row.id, row);
+    }
     return [...byId.values()];
-  }, [openRequests, ownOpenRequests]);
+  }, [excludeOwn, openRequests, ownOpenRequests, user?.id]);
 
   const undismissedRequests = useMemo(
     () =>

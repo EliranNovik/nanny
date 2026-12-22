@@ -33,6 +33,17 @@ function matchesLangScript(query: string, lang: string): boolean {
   return !hasCyrillic && !hasHebrew;
 }
 
+function filterCompleteQueries(items: DbSearchHistoryItem[]): DbSearchHistoryItem[] {
+  const valid = items.filter((item) => normalizeSearchQuery(item.query).length >= 3);
+  return valid.filter((item) => {
+    const norm = normalizeSearchQuery(item.query);
+    return !valid.some((other) => {
+      const otherNorm = normalizeSearchQuery(other.query);
+      return otherNorm.length > norm.length && otherNorm.startsWith(norm);
+    });
+  });
+}
+
 function readLocalHistory(userId: string | undefined, lang: string): DbSearchHistoryItem[] {
   if (typeof window === "undefined") return [];
   try {
@@ -154,12 +165,25 @@ export function useDbSearchHistory(userId: string | undefined, language?: string
   }, [userId, lang]);
 
   const refresh = useCallback(async () => {
-    if (!userId) {
-      setItems(readLocalHistory(undefined, lang));
-      return;
-    }
     setLoading(true);
     try {
+      const { data: sharedData, error: sharedError } = await supabase.rpc(
+        "get_recent_community_searches",
+        { p_lang: lang, p_limit: 10 },
+      );
+
+      if (!sharedError && Array.isArray(sharedData)) {
+        const cleaned = filterCompleteQueries(sharedData as DbSearchHistoryItem[]).slice(0, 10);
+        setItems(cleaned);
+        writeLocalHistory(userId, lang, cleaned);
+        return;
+      }
+
+      if (!userId) {
+        setItems(filterCompleteQueries(readLocalHistory(undefined, lang)));
+        return;
+      }
+
       const { data, error } = await supabase
         .from("user_search_history")
         .select("id, query, lang, offers_count, profiles_count, last_searched_at")
@@ -170,8 +194,8 @@ export function useDbSearchHistory(userId: string | undefined, language?: string
         .limit(10);
 
       if (!error && Array.isArray(data)) {
-        const rows = data as DbSearchHistoryItem[];
-        const localRows = readLocalHistory(userId, lang);
+        const rows = filterCompleteQueries(data as DbSearchHistoryItem[]);
+        const localRows = filterCompleteQueries(readLocalHistory(userId, lang));
         if (rows.length > 0) {
           setItems(rows);
           writeLocalHistory(userId, lang, rows);
@@ -197,10 +221,10 @@ export function useDbSearchHistory(userId: string | undefined, language?: string
           setItems([]);
         }
       } else {
-        setItems(readLocalHistory(userId, lang));
+        setItems(filterCompleteQueries(readLocalHistory(userId, lang)));
       }
     } catch {
-      setItems(readLocalHistory(userId, lang));
+      setItems(filterCompleteQueries(readLocalHistory(userId, lang)));
     } finally {
       setLoading(false);
     }
@@ -216,11 +240,28 @@ export function useDbSearchHistory(userId: string | undefined, language?: string
       counts: { offersCount: number; profilesCount: number },
     ) => {
       const trimmed = rawQuery.trim();
-      if (trimmed.length < 2) return;
+      if (trimmed.length < 3) return;
       if (counts.offersCount <= 0 && counts.profilesCount <= 0) return;
 
-      const nextLocal = upsertLocalHistory(userId, lang, trimmed, counts);
+      const nextLocal = filterCompleteQueries(
+        upsertLocalHistory(userId, lang, trimmed, counts),
+      );
       setItems(nextLocal);
+
+      try {
+        const { error: rpcError } = await supabase.rpc("record_community_search", {
+          p_lang: lang,
+          p_query: trimmed,
+          p_offers_count: counts.offersCount,
+          p_profiles_count: counts.profilesCount,
+        });
+        if (!rpcError) {
+          void refresh();
+          return;
+        }
+      } catch {
+        // Fall back to direct user_search_history upsert for signed-in users
+      }
 
       if (!userId) return;
 

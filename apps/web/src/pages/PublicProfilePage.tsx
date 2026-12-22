@@ -1,11 +1,10 @@
-import { useState, useEffect, useRef, useMemo, type ReactNode } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { formatDistanceToNow } from "date-fns";
 import { useParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/context/AuthContext";
 import {
   MessageSquare,
-  ChevronLeft,
   ChevronRight,
   BadgeCheck,
   Star,
@@ -700,9 +699,9 @@ function ProfileLanguagesSection({
               {languages.map((lang) => (
                 <span
                   key={lang}
-                  className="inline-flex items-center rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-[12px] font-bold text-zinc-800 shadow-sm dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-100"
+                  className="inline-flex items-center rounded-full border-0 bg-zinc-100 px-3.5 py-1.5 text-[12px] font-bold text-zinc-800 dark:bg-zinc-800 dark:text-zinc-100"
                 >
-                  <span className="me-1.5" aria-hidden>
+                  <span className="me-1.5 text-[16px] leading-none" aria-hidden>
                     {profileLanguageFlag(lang)}
                   </span>
                   {lang}
@@ -1177,65 +1176,6 @@ function ProfileBioHeader({
         Add bio
       </Button>
     )
-  );
-}
-
-function ProfileAboutMediaCarousel({
-  children,
-}: {
-  children: ReactNode;
-}) {
-  const scrollerRef = useRef<HTMLDivElement>(null);
-  const [canPrev, setCanPrev] = useState(false);
-  const [canNext, setCanNext] = useState(false);
-
-  const syncEnds = () => {
-    const el = scrollerRef.current;
-    if (!el) return;
-    const max = el.scrollWidth - el.clientWidth;
-    const left = Math.abs(el.scrollLeft);
-    setCanPrev(left > 8);
-    setCanNext(max > 8 && left < max - 8);
-  };
-
-  useEffect(() => {
-    syncEnds();
-  }, [children]);
-
-  const scrollByTile = (direction: -1 | 1) => {
-    scrollerRef.current?.scrollBy({ left: direction * 133, behavior: "smooth" });
-  };
-
-  return (
-    <div className="relative">
-      <button
-        type="button"
-        aria-label="Previous media"
-        disabled={!canPrev}
-        onClick={() => scrollByTile(-1)}
-        className="absolute start-2 top-1/2 z-10 hidden h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-black/10 bg-white text-zinc-700 shadow-sm transition hover:bg-zinc-50 disabled:pointer-events-none disabled:opacity-35 md:flex dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
-      >
-        <ChevronLeft className="h-4 w-4 rtl-flip-icon" aria-hidden />
-      </button>
-      <button
-        type="button"
-        aria-label="Next media"
-        disabled={!canNext}
-        onClick={() => scrollByTile(1)}
-        className="absolute end-2 top-1/2 z-10 hidden h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-black/10 bg-white text-zinc-700 shadow-sm transition hover:bg-zinc-50 disabled:pointer-events-none disabled:opacity-35 md:flex dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
-      >
-        <ChevronRight className="h-4 w-4 rtl-flip-icon" aria-hidden />
-      </button>
-      <div
-        ref={scrollerRef}
-        dir="ltr"
-        onScroll={syncEnds}
-        className="grid grid-flow-col grid-rows-1 auto-cols-[131px] gap-[2px] overflow-x-auto pb-[max(0px,env(safe-area-inset-bottom,0px))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        aria-label="Profile media"
-      >
-        {children}
-      </div>
-    </div>
   );
 }
 
@@ -2187,9 +2127,6 @@ export default function PublicProfilePage() {
   const galleryImageUrls = imageRows.map((r) =>
     publicProfileMediaPublicUrl(r.storage_path),
   );
-  const allProfileMediaUrls = mediaItems.map((row) =>
-    publicProfileMediaPublicUrl(row.storage_path),
-  );
 
   const photoInitials = personInitials(profile?.full_name, "??");
 
@@ -2527,7 +2464,7 @@ export default function PublicProfilePage() {
         <div className="app-desktop-shell relative px-4">
           <div className="flex flex-col gap-6 md:flex-row md:items-start">
             {/* Avatar block — hidden on mobile hero layout to move it below header */}
-            <div className="hidden h-[180px] w-[180px] shrink-0 md:block">
+            <div className="hidden h-[136px] w-[136px] shrink-0 md:block">
               <button
                 type="button"
                 className="relative block h-full w-full rounded-full transition hover:scale-[1.02] active:scale-[0.98]"
@@ -2538,7 +2475,7 @@ export default function PublicProfilePage() {
                   photoUrl={profile.photo_url}
                   name={profile.full_name ?? "Profile"}
                   helper={showHelperBadges}
-                  size={180}
+                  size={136}
                 />
                 {profileLiveNowDot}
               </button>
@@ -2655,9 +2592,6 @@ export default function PublicProfilePage() {
               variant="desktop"
               profileEditPath={isOwnProfile ? ownProfileEditPath : null}
             />
-            </div>
-            <div className="mt-3 max-w-2xl">
-              <AvailabilityCard value={publicAvailability} />
             </div>
             {helperBadgesRow}
           </div>
@@ -3085,6 +3019,7 @@ export default function PublicProfilePage() {
           </TabsContent>
 
           <TabsContent value="about" className="m-0 px-5 py-8 focus-visible:outline-none space-y-12">
+            <AvailabilityCard value={publicAvailability} />
             <HourlyRateCard rate={publicRate} />
             <section className={profileSidebarPanelClass}>
               <h2 className="text-[10px] font-black uppercase tracking-[.25em] text-slate-400 mb-4 ml-0.5">About Me</h2>
@@ -3284,7 +3219,8 @@ export default function PublicProfilePage() {
             )}
             {profileMediaTab === "about" && (
               <div className="space-y-4">
-              <HourlyRateCard rate={publicRate} />
+              <AvailabilityCard value={publicAvailability} />
+            <HourlyRateCard rate={publicRate} />
               <div className={cn(profileSidebarPanelClass, "rounded-[2.5rem] p-10")}>
                 <div className="max-w-2xl">
                   <h2 className="text-[11px] font-black uppercase tracking-[.25em] text-slate-400 mb-6">Introduction</h2>
@@ -3367,6 +3303,7 @@ export default function PublicProfilePage() {
                 </div>
               </details>
             </div>
+            <AvailabilityCard value={publicAvailability} />
             <HourlyRateCard rate={publicRate} />
             <div className="py-2">
               <ProfileLanguagesSection
@@ -3399,7 +3336,7 @@ export default function PublicProfilePage() {
                 <button
                   type="button"
                   onClick={() => setReviewsSheetOpen(true)}
-                  className="mb-5 flex w-full items-center gap-2.5 text-left outline-none transition-opacity hover:opacity-80 active:opacity-70 focus-visible:ring-2 focus-visible:ring-orange-500/50"
+                  className="mb-2 flex w-full items-center gap-2.5 text-left outline-none transition-opacity hover:opacity-80 active:opacity-70 focus-visible:ring-2 focus-visible:ring-orange-500/50"
                   aria-label={`View all ${reviews.length} reviews`}
                 >
                   <Star className="h-4 w-4 shrink-0 fill-amber-500 text-amber-500" />
@@ -3417,84 +3354,6 @@ export default function PublicProfilePage() {
               </div>
             ) : null}
             </div>
-
-            {mediaItems.length > 0 ? (
-              <section className="shrink-0 border-t border-black/10 bg-white pt-4 dark:border-white/10 dark:bg-background">
-                <div className="mb-3 flex items-center gap-2 px-5">
-                  <h3 className="text-[17px] font-extrabold text-foreground">
-                    Media
-                  </h3>
-                  <span className="text-[15px] font-semibold text-muted-foreground">
-                    {mediaItems.length}
-                  </span>
-                  <button
-                    type="button"
-                    className="ms-auto text-[13px] font-bold text-orange-600 transition-opacity hover:opacity-75 dark:text-orange-400"
-                    onClick={() =>
-                      setProfileMediaLightbox({
-                        urls: allProfileMediaUrls,
-                        initialIndex: 0,
-                      })
-                    }
-                  >
-                    See all
-                  </button>
-                </div>
-                <ProfileAboutMediaCarousel>
-                  {mediaItems.map((row) => {
-                    const src = publicProfileMediaPublicUrl(row.storage_path);
-                    const mediaIndex = mediaItems.findIndex(
-                      (media) => media.id === row.id,
-                    );
-                    return (
-                      <button
-                        key={row.id}
-                        type="button"
-                        className="relative h-[131px] w-[131px] overflow-hidden bg-black outline-none focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-orange-500"
-                        onClick={() =>
-                          setProfileMediaLightbox({
-                            urls: allProfileMediaUrls,
-                            initialIndex: Math.max(0, mediaIndex),
-                          })
-                        }
-                        aria-label={
-                          row.media_type === "image"
-                            ? "View photo full screen"
-                            : "View video full screen"
-                        }
-                      >
-                        {row.media_type === "image" ? (
-                          <img
-                            src={publicProfileMediaUrl(
-                              row.storage_path,
-                              profileGalleryThumbTransform,
-                            )}
-                            alt=""
-                            className="h-full w-full object-cover transition-transform duration-200 hover:scale-[1.03]"
-                            loading="lazy"
-                          />
-                        ) : (
-                          <>
-                            <video
-                              src={src}
-                              muted
-                              playsInline
-                              preload="metadata"
-                              className="pointer-events-none h-full w-full object-cover"
-                            />
-                            <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/10">
-                              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm">
-                                <Video className="h-5 w-5" aria-hidden />
-                              </span>
-                            </span>
-                          </>
-                        )}
-                      </button>
-                    );
-                  })}
-                </ProfileAboutMediaCarousel>
-              </section>
-            ) : null}
           </aside>
           ) : null}
 

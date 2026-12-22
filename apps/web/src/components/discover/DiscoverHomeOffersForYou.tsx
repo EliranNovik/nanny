@@ -430,6 +430,8 @@ export function DiscoverHomeOffersForYou({
   sparseActions = null,
   stackOnMobile = false,
   carouselEndSlot = null,
+  gridClassName = HOME_LISTING_GRID_CLASS,
+  excludeOwn = false,
 }: {
   className?: string;
   categoryFilter?: DiscoverHomeCategoryFilter;
@@ -457,6 +459,8 @@ export function DiscoverHomeOffersForYou({
   stackOnMobile?: boolean;
   /** Rendered inside the carousel row when 2 or fewer cards are shown. */
   carouselEndSlot?: ReactNode;
+  gridClassName?: string;
+  excludeOwn?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
@@ -623,6 +627,9 @@ export function DiscoverHomeOffersForYou({
       ) {
         return false;
       }
+      if (excludeOwn && user?.id && offer.authorId === user.id) {
+        return false;
+      }
       if (!query) return true;
       const haystack = [
         offer.title,
@@ -636,7 +643,7 @@ export function DiscoverHomeOffersForYou({
         .toLowerCase();
       return haystack.includes(query);
     });
-  }, [listingFilters, searchQuery, viewerLocation, visibleOffers]);
+  }, [excludeOwn, listingFilters, searchQuery, user?.id, viewerLocation, visibleOffers]);
 
   const sortedOffers = useMemo(() => {
     const postedAt = (offer: (typeof visibleOffers)[number]) =>
@@ -799,7 +806,7 @@ export function DiscoverHomeOffersForYou({
               ? stackOnMobile
                 ? "flex flex-col gap-4 md:flex-row md:overflow-hidden"
                 : "flex gap-4 overflow-hidden"
-              : HOME_LISTING_GRID_CLASS
+              : gridClassName
           }
         >
           {Array.from({ length: skeletonCount }, (_, i) => (
@@ -962,7 +969,7 @@ export function DiscoverHomeOffersForYou({
                     ? "w-full snap-x snap-proximity gap-5 px-5 scroll-ps-5 sm:px-8 sm:scroll-ps-8 lg:px-12 lg:scroll-ps-12"
                     : "snap-x snap-mandatory items-stretch gap-4",
                 )
-              : HOME_LISTING_GRID_CLASS
+              : gridClassName
           }
         >
           {sortedOffers.map((offer, idx) => renderOfferCard(offer, idx < 2))}

@@ -151,7 +151,7 @@ export function ChatComposer({
   };
 
   /** Chat input inside floating glass composer shell */
-  const messageFieldClass = chatComposerFieldClass;
+  const messageFieldClass = cn(chatComposerFieldClass, "!ps-1");
 
   const phrasesPanelBase =
     "absolute bottom-[calc(100%+10px)] z-40 overflow-y-auto rounded-2xl border border-border/50 bg-background/95 shadow-lg backdrop-blur-lg dark:bg-zinc-900/95 p-2";
@@ -366,65 +366,67 @@ export function ChatComposer({
             }
             handleSend(event);
           }}
-          className="flex w-full max-w-none items-end gap-1.5 rounded-[22px] border border-transparent bg-[#F5F5F7] p-1.5 shadow-none dark:bg-zinc-900"
+          className="flex w-full max-w-none items-end gap-2"
         >
-          <input
-            ref={fileInputRef}
-            type="file"
-            tabIndex={-1}
-            aria-hidden="true"
-            onChange={handleFileSelect}
-            accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.txt"
-            className="absolute w-0 h-0 opacity-0 overflow-hidden pointer-events-none"
-          />
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className={composerActionBtnClass}
-            onClick={() => setShowAttachMenu((open) => !open)}
-            disabled={sending || uploading}
-            aria-label={t("messagesPage.attachFile")}
-          >
-            <Paperclip className={composerIconClass} strokeWidth={1.75} />
-          </Button>
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className={composerActionBtnClass}
-            onClick={() => setShowPhrases(!showPhrases)}
-            disabled={sending || uploading}
-            aria-label={t("messagesPage.quickReplies")}
-          >
-            <MessageSquarePlus className={composerIconClass} strokeWidth={1.75} />
-          </Button>
-
-          <div className={chatComposerFieldWrapClass}>
-            <Textarea
-              ref={mobileComposerRef}
-              rows={1}
-              placeholder={captionPlaceholder}
-              value={newMessage}
-              onChange={(e) => setNewMessage(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  (e.currentTarget.form as HTMLFormElement | null)?.requestSubmit();
-                }
-              }}
-              {...messageInputProps}
-              disabled={sending || uploading}
-              aria-label={
-                selectedFile ? t("messagesPage.caption") : t("messagesPage.message")
-              }
+          <div className="flex min-w-0 flex-1 items-end gap-0.5 rounded-[22px] border border-transparent bg-[#F5F5F7] p-1.5 shadow-none dark:bg-zinc-900">
+            <input
+              ref={fileInputRef}
+              type="file"
+              tabIndex={-1}
+              aria-hidden="true"
+              onChange={handleFileSelect}
+              accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.txt"
+              className="absolute w-0 h-0 opacity-0 overflow-hidden pointer-events-none"
             />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className={composerActionBtnClass}
+              onClick={() => setShowAttachMenu((open) => !open)}
+              disabled={sending || uploading}
+              aria-label={t("messagesPage.attachFile")}
+            >
+              <Paperclip className={composerIconClass} strokeWidth={1.75} />
+            </Button>
+
+            <div className={chatComposerFieldWrapClass}>
+              <Textarea
+                ref={mobileComposerRef}
+                rows={1}
+                placeholder={captionPlaceholder}
+                value={newMessage}
+                onChange={(e) => setNewMessage(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    (e.currentTarget.form as HTMLFormElement | null)?.requestSubmit();
+                  }
+                }}
+                {...messageInputProps}
+                disabled={sending || uploading}
+                aria-label={
+                  selectedFile ? t("messagesPage.caption") : t("messagesPage.message")
+                }
+              />
+            </div>
+
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className={composerActionBtnClass}
+              onClick={() => setShowPhrases(!showPhrases)}
+              disabled={sending || uploading}
+              aria-label={t("messagesPage.quickReplies")}
+            >
+              <MessageSquarePlus className={composerIconClass} strokeWidth={1.75} />
+            </Button>
           </div>
           <Button
             type={hasSendContent ? "submit" : "button"}
             size="icon"
-            className={composerSendBtnClass}
+            className={cn(composerSendBtnClass, "mb-1")}
             onClick={
               hasSendContent ? undefined : () => void startRecording()
             }
@@ -520,65 +522,67 @@ export function ChatComposer({
             }
             handleSend(event);
           }}
-          className="flex w-full max-w-none items-end gap-1.5 rounded-[22px] border border-transparent bg-[#F5F5F7] p-1.5 shadow-none dark:bg-zinc-900"
+          className="flex w-full max-w-none items-end gap-2"
         >
-          <input
-            ref={fileInputRef}
-            type="file"
-            tabIndex={-1}
-            aria-hidden="true"
-            onChange={handleFileSelect}
-            accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.txt"
-            className="absolute w-0 h-0 opacity-0 overflow-hidden pointer-events-none"
-          />
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className={composerActionBtnClass}
-            onClick={() => setShowAttachMenu((open) => !open)}
-            disabled={sending || uploading}
-            aria-label={t("messagesPage.attachFile")}
-          >
-            <Paperclip className={composerIconClass} strokeWidth={1.75} />
-          </Button>
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className={composerActionBtnClass}
-            onClick={() => setShowPhrases(!showPhrases)}
-            disabled={sending || uploading}
-            aria-label={t("messagesPage.quickReplies")}
-          >
-            <MessageSquarePlus className={composerIconClass} strokeWidth={1.75} />
-          </Button>
-
-          <div className={chatComposerFieldWrapClass}>
-            <Textarea
-              ref={desktopComposerRef}
-              rows={1}
-              placeholder={captionPlaceholder}
-              value={newMessage}
-              onChange={(e) => setNewMessage(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  (e.currentTarget.form as HTMLFormElement | null)?.requestSubmit();
-                }
-              }}
-              {...messageInputProps}
-              disabled={sending || uploading}
-              aria-label={
-                selectedFile ? t("messagesPage.caption") : t("messagesPage.message")
-              }
+          <div className="flex min-w-0 flex-1 items-end gap-0.5 rounded-[22px] border border-transparent bg-[#F5F5F7] p-1.5 shadow-none dark:bg-zinc-900">
+            <input
+              ref={fileInputRef}
+              type="file"
+              tabIndex={-1}
+              aria-hidden="true"
+              onChange={handleFileSelect}
+              accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.txt"
+              className="absolute w-0 h-0 opacity-0 overflow-hidden pointer-events-none"
             />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className={composerActionBtnClass}
+              onClick={() => setShowAttachMenu((open) => !open)}
+              disabled={sending || uploading}
+              aria-label={t("messagesPage.attachFile")}
+            >
+              <Paperclip className={composerIconClass} strokeWidth={1.75} />
+            </Button>
+
+            <div className={chatComposerFieldWrapClass}>
+              <Textarea
+                ref={desktopComposerRef}
+                rows={1}
+                placeholder={captionPlaceholder}
+                value={newMessage}
+                onChange={(e) => setNewMessage(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    (e.currentTarget.form as HTMLFormElement | null)?.requestSubmit();
+                  }
+                }}
+                {...messageInputProps}
+                disabled={sending || uploading}
+                aria-label={
+                  selectedFile ? t("messagesPage.caption") : t("messagesPage.message")
+                }
+              />
+            </div>
+
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className={composerActionBtnClass}
+              onClick={() => setShowPhrases(!showPhrases)}
+              disabled={sending || uploading}
+              aria-label={t("messagesPage.quickReplies")}
+            >
+              <MessageSquarePlus className={composerIconClass} strokeWidth={1.75} />
+            </Button>
           </div>
           <Button
             type={hasSendContent ? "submit" : "button"}
             size="icon"
-            className={composerSendBtnClass}
+            className={cn(composerSendBtnClass, "mb-1")}
             onClick={
               hasSendContent ? undefined : () => void startRecording()
             }

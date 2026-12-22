@@ -132,9 +132,9 @@ export function GuestCommunityFeedAside({
             </p>
             <div className="mt-3 h-64 overflow-hidden">
               <img
-                src="/images/how-it-works/phone-find-help.webp"
+                src="/images/landing-app-home-screenshot.png"
                 alt="Tebnu mobile app"
-                className="mx-auto w-[168px] object-contain object-top drop-shadow-lg"
+                className="mx-auto w-[168px] rounded-[24px] object-contain object-top drop-shadow-lg"
                 loading="lazy"
               />
             </div>
@@ -143,25 +143,19 @@ export function GuestCommunityFeedAside({
                 href="https://apps.apple.com/il/app/tebnu/id6811976369"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex h-10 items-center gap-1.5 rounded-lg bg-black px-2 text-left text-white transition hover:bg-zinc-900 active:scale-[0.98]"
+                className="flex h-10 items-center justify-center gap-1.5 rounded-lg bg-black px-2 text-white transition hover:bg-zinc-900 active:scale-[0.98]"
               >
-                <img src="/app-store-apple.svg" alt="" className="h-5 w-5 shrink-0" />
-                <span className="min-w-0 leading-none">
-                  <span className="block truncate text-[7px] font-medium">{t("landing.creamHero.appStoreOn")}</span>
-                  <span className="mt-0.5 block truncate text-[11px] font-semibold">{t("landing.creamHero.appStoreName")}</span>
-                </span>
+                <img src="/app-store-apple.svg" alt="" className="h-4 w-4 shrink-0" />
+                <span className="text-[12px] font-semibold">Apple</span>
               </a>
               <a
                 href="https://play.google.com/store/apps/details?id=com.tebnu.app"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex h-10 items-center gap-1.5 rounded-lg border-2 border-white bg-black px-2 text-left text-white transition hover:bg-zinc-900 active:scale-[0.98]"
+                className="flex h-10 items-center justify-center gap-1.5 rounded-lg border-2 border-white bg-black px-2 text-white transition hover:bg-zinc-900 active:scale-[0.98]"
               >
                 <img src="/google-play-logo.svg" alt="" className="h-4 w-4 shrink-0" />
-                <span className="min-w-0 leading-none">
-                  <span className="block truncate text-[7px] font-medium uppercase">{t("landing.creamHero.playOn")}</span>
-                  <span className="mt-0.5 block truncate text-[11px] font-semibold">{t("landing.creamHero.playName")}</span>
-                </span>
+                <span className="text-[12px] font-semibold">Android</span>
               </a>
             </div>
           </section>

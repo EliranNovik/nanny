@@ -6698,7 +6698,7 @@ function PostCard({
           onOpen={openPostFromCard}
         />
         {canShowOwnerMenu || canReportPost || canSharePost ? (
-          <div className="absolute end-3 top-3 z-10">
+          <div className="absolute bottom-3 end-3 z-10">
             <PostOverflowMenu
               size="sm"
               onEdit={canShowOwnerMenu ? openEditPostPage : undefined}

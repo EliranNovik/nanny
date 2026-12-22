@@ -151,7 +151,7 @@ export function ProfileOfferRequestListRow({
             globalFeedPostTypeOutlineBadgeClass(
               isOffer ? "offer_service" : "request_help",
             ),
-            "absolute start-2 top-2 z-[2] bg-white/90 shadow-sm backdrop-blur-md dark:bg-zinc-950/80",
+            "absolute start-2 top-2 z-[2] !border-white/40 !bg-white/45 shadow-sm !backdrop-blur-md backdrop-saturate-150 dark:!border-white/20 dark:!bg-zinc-900/45",
           )}
         >
           {kindLabel}
@@ -185,7 +185,7 @@ export function ProfileOfferRequestListRow({
             {locationRaw}
           </p>
         ) : null}
-        <p className="mt-0.5 truncate text-[15px] font-medium text-zinc-500 dark:text-zinc-400 sm:text-[13px]">
+        <p className="mt-0.5 truncate pe-8 text-[15px] font-medium text-zinc-500 dark:text-zinc-400 sm:text-[13px]">
           {timeAgo}
         </p>
       </div>

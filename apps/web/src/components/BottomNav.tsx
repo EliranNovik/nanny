@@ -26,6 +26,7 @@ import {
   HeartHandshake,
   HelpingHand,
   Home,
+  MessageCircle,
   Bell,
   Bot,
   ChevronDown,
@@ -47,7 +48,6 @@ import {
   Sun,
   Moon,
   Menu,
-  Newspaper,
   GalleryHorizontal,
   ArrowUpRight,
 } from "lucide-react";
@@ -368,7 +368,7 @@ export function BottomNav() {
     (isFreelancerJobsMatch && !matchSearchChromeVisible);
   const isMessagesDesktopRoute =
     pathnameNorm === "/messages" || pathnameNorm.startsWith("/messages/");
-  const hideDesktopAppHeader = isMessagesDesktopRoute;
+  const hideDesktopAppHeader = false;
   const desktopBrandCollapsed =
     desktopSidePanelCollapsed || isMessagesDesktopRoute;
   /** Own availability, legacy /posts, and public board — category + back live in header */
@@ -430,10 +430,10 @@ export function BottomNav() {
 
   const composeAuthorProfile: ProfileSnippet | null = user
     ? {
-        id: user.id,
-        full_name: profile?.full_name ?? null,
-        photo_url: profile?.photo_url ?? null,
-      }
+      id: user.id,
+      full_name: profile?.full_name ?? null,
+      photo_url: profile?.photo_url ?? null,
+    }
     : null;
 
   const openSharePostCompose = () => {
@@ -650,6 +650,8 @@ export function BottomNav() {
       path.startsWith("/requests/") ||
       path.startsWith("/p/") ||
       path.startsWith("/r/") ||
+      path === "/community/feed" ||
+      path.startsWith("/community/feed/") ||
       path === "/client/helpers");
   if (
     path === "/" ||
@@ -1101,7 +1103,7 @@ export function BottomNav() {
           className={cn(
             plusMenuItemClassName,
             isLiveNow &&
-              "cursor-not-allowed opacity-55 hover:bg-transparent dark:hover:bg-transparent active:scale-100",
+            "cursor-not-allowed opacity-55 hover:bg-transparent dark:hover:bg-transparent active:scale-100",
           )}
           onClick={() => {
             if (isLiveNow) return;
@@ -1136,7 +1138,7 @@ export function BottomNav() {
       <CreateActionButton
         label={t("common.create")}
         expanded={plusMenuOpen}
-        className="h-8 py-0.5 pl-3 pr-0.5 text-xs shadow-sm"
+        className="h-8 px-3.5 text-[13px] shadow-sm"
         onClick={() => {
           setPlusMenuOpen((v) => !v);
         }}
@@ -1157,10 +1159,7 @@ export function BottomNav() {
     </div>
   ) : null;
 
-  const languageInBrand =
-    showDesktopBrandChrome &&
-    !isAdminPage &&
-    !(desktopBrandCollapsed && isMessagesDesktopRoute);
+  const languageInBrand = false;
 
   async function openHeaderAiChat() {
     if (!user?.id) return;
@@ -1233,18 +1232,6 @@ export function BottomNav() {
           >
             <Home className="h-4 w-4 shrink-0 text-zinc-400 transition-colors group-hover:text-orange-500 dark:text-zinc-500" />
             <span>{t("common.backToHome", { defaultValue: "Back to home" })}</span>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              close();
-              navigate(viewerId ? `/profile/${viewerId}` : headerBackHomeFallback);
-            }}
-            className="group flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13.5px] font-medium text-zinc-800 transition-colors hover:bg-zinc-100/90 dark:text-zinc-100 dark:hover:bg-white/[0.07]"
-          >
-            <User className="h-4 w-4 shrink-0 text-zinc-400 transition-colors group-hover:text-orange-500 dark:text-zinc-500" />
-            <span>{t("common.publicProfile")}</span>
           </button>
           <button
             type="button"
@@ -1361,7 +1348,7 @@ export function BottomNav() {
     <header
       data-desktop-header-strip=""
       className={cn(
-        "hidden md:block fixed inset-x-0 top-0 z-[210] w-full border-0 bg-[#F4F4F5] shadow-none dark:bg-[#0c0a09]",
+        "hidden md:block fixed inset-x-0 top-0 z-[210] w-full border-0 bg-[#F4F4F5]/75 shadow-none backdrop-blur-xl dark:bg-[#0c0a09]/75",
       )}
     >
       <div className="flex h-16 w-full items-center gap-2 pe-3 sm:pe-5 lg:pe-6">
@@ -1380,7 +1367,7 @@ export function BottomNav() {
             />
           </div>
         ) : null}
-        {!user && !isAdminPage ? (
+        {!isAdminPage && (!user || showDesktopBrandChrome) ? (
           <div ref={guestDesktopMenuRef} className="relative flex shrink-0 items-center gap-2.5 ps-5">
             <button
               type="button"
@@ -1401,18 +1388,60 @@ export function BottomNav() {
                 <Menu className="h-5 w-5" strokeWidth={2.2} />
               )}
             </button>
-            <button
-              type="button"
-              onClick={() => setGuestSignupOpen(true)}
-              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-orange-500 bg-transparent px-4 text-sm font-semibold text-orange-600 transition-colors hover:border-orange-600 hover:bg-orange-600 hover:text-white dark:border-orange-400 dark:text-orange-400 dark:hover:border-orange-500 dark:hover:bg-orange-500 dark:hover:text-white"
-            >
-              <User className="h-4 w-4 shrink-0" strokeWidth={2.2} aria-hidden />
-              <span>{t("siteNav.register")}</span>
-            </button>
+            {!user ? (
+              <button
+                type="button"
+                onClick={() => setGuestSignupOpen(true)}
+                className="inline-flex h-10 items-center gap-1.5 rounded-full border border-orange-500 bg-transparent px-4 text-sm font-semibold text-orange-600 transition-colors hover:border-orange-600 hover:bg-orange-600 hover:text-white dark:border-orange-400 dark:text-orange-400 dark:hover:border-orange-500 dark:hover:bg-orange-500 dark:hover:text-white"
+              >
+                <User className="h-4 w-4 shrink-0" strokeWidth={2.2} aria-hidden />
+                <span>{t("siteNav.register")}</span>
+              </button>
+            ) : (
+              <div ref={brandMenuRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setBrandMenuOpen((open) => !open)}
+                  className="relative inline-flex h-10 items-center gap-2 rounded-full border border-zinc-200 bg-white py-1 pe-2.5 ps-1 shadow-2xs transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800"
+                  aria-haspopup="menu"
+                  aria-expanded={brandMenuOpen}
+                  aria-label={`${appMenuUserLabel} account`}
+                >
+                  <span className="relative shrink-0">
+                    <Avatar className="h-7 w-7 border border-black/10 dark:border-white/15">
+                      <AvatarImage src={profile?.photo_url ?? undefined} alt="" className="object-cover" />
+                      <AvatarFallback className="bg-white text-[10px] font-bold text-zinc-900 dark:bg-zinc-800 dark:text-white">
+                        {personInitials(profile?.full_name, personInitials(user?.email, "U"))}
+                      </AvatarFallback>
+                    </Avatar>
+                    {listingActivityDots.requests || listingActivityDots.offers ? (
+                      <span
+                        className="absolute -end-0.5 -top-0.5 z-10 h-2.5 w-2.5 rounded-full bg-red-600 ring-2 ring-white dark:ring-zinc-900"
+                        aria-hidden
+                      />
+                    ) : null}
+                  </span>
+                  {desktopBrandCollapsed ? null : (
+                    <span className="max-w-[10rem] truncate text-[14px] font-semibold tracking-tight text-zinc-900 dark:text-white">
+                      {appMenuUserLabel}
+                    </span>
+                  )}
+                  <ChevronDown className={cn("h-3.5 w-3.5 text-zinc-500 transition-transform", brandMenuOpen && "rotate-180")} />
+                </button>
+                {brandMenuOpen ? (
+                  <div
+                    role="menu"
+                    className="origin-top-left animate-in fade-in zoom-in-95 duration-150 absolute start-0 top-full z-[120] mt-2 w-64 overflow-hidden rounded-2xl border-0 bg-white p-2 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.22)] dark:bg-zinc-900 dark:shadow-[0_20px_50px_-12px_rgba(0,0,0,0.65)]"
+                  >
+                    {renderHeaderAccountMenu(() => setBrandMenuOpen(false))}
+                  </div>
+                ) : null}
+              </div>
+            )}
             {guestDesktopMenuOpen ? (
               <div
                 role="menu"
-                className="origin-top-left animate-in fade-in zoom-in-95 duration-150 absolute start-5 top-full z-[130] mt-2 max-h-[calc(100dvh-5.5rem)] w-[21rem] overflow-y-auto overscroll-contain rounded-2xl border border-zinc-200/90 bg-white/95 p-2.5 shadow-2xl backdrop-blur-xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:border-zinc-700 dark:bg-zinc-900/95"
+                className="origin-top-left animate-in fade-in zoom-in-95 duration-150 absolute start-5 top-full z-[130] mt-2 max-h-[calc(100dvh-5.5rem)] w-[21rem] overflow-y-auto overscroll-contain rounded-2xl border-0 bg-white p-2.5 shadow-2xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:bg-zinc-900"
               >
                 <div className="mb-1.5 flex items-center justify-between rounded-xl border border-zinc-100 bg-zinc-50/80 px-3 py-2 dark:border-white/10 dark:bg-white/[0.04]">
                   <span className="flex items-center gap-2 text-xs font-semibold text-zinc-700 dark:text-zinc-200">
@@ -1454,181 +1483,135 @@ export function BottomNav() {
                     </span>
                   </button>
                 </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setGuestDesktopMenuOpen(false);
-                      navigate("/");
-                    }}
-                    className="flex w-full items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-start text-[15px] font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
-                  >
-                    <Home className="h-6 w-6 shrink-0 text-orange-500" strokeWidth={1.85} />
-                    <span>{t("siteNav.home")}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setGuestDesktopMenuOpen(false);
-                      navigate("/client/helpers");
-                    }}
-                    className="flex w-full items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-start text-[15px] font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
-                  >
-                    <UsersRound className="h-6 w-6 shrink-0 text-orange-500" strokeWidth={1.85} />
-                    <span>{t("nav.findHelpers", "Find helpers")}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setGuestDesktopMenuOpen(false);
-                      navigate("/searchpage");
-                    }}
-                    className="flex w-full items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-start text-[15px] font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
-                  >
-                    <HeartHandshake className="h-6 w-6 shrink-0 text-orange-500" strokeWidth={1.85} />
-                    <span>{t("discoverHome.search.browseOffers", { defaultValue: "Browse offers" })}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setGuestDesktopMenuOpen(false);
-                      navigate("/browse-requests");
-                    }}
-                    className="flex w-full items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-start text-[15px] font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
-                  >
-                    <HeartHandshake className="h-6 w-6 shrink-0 text-emerald-500" strokeWidth={1.85} />
-                    <span>{t("discoverHome.search.browseRequests", { defaultValue: "Browse requests" })}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setGuestDesktopMenuOpen(false);
-                      navigate("/community/feed");
-                    }}
-                    className="flex w-full items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-start text-[15px] font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
-                  >
-                    <GalleryHorizontal className="h-6 w-6 shrink-0 text-orange-500" strokeWidth={1.85} />
-                    <span>{t("siteNav.postFeed")}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setGuestDesktopMenuOpen(false);
-                      navigate("/stories");
-                    }}
-                    className="flex w-full items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-start text-[15px] font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
-                  >
-                    <Newspaper className="h-6 w-6 shrink-0 text-orange-500" strokeWidth={1.85} />
-                    <span>{t("siteNav.newsletter")}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setGuestDesktopMenuOpen(false);
-                      navigate("/about");
-                    }}
-                    className="flex w-full items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-start text-[15px] font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
-                  >
-                    <User className="h-6 w-6 shrink-0 text-orange-500" strokeWidth={1.85} />
-                    <span>{t("siteNav.aboutUs")}</span>
-                  </button>
-                  <div className="my-2 h-px bg-zinc-200/80 dark:bg-white/10" />
-                  <p className="px-3.5 pb-1.5 pt-0.5 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
-                    {t("discoverHome.categoriesTitle", { defaultValue: "Categories" })}
-                  </p>
-                  <HeaderCategoryMenus
-                    mode="hire"
-                    vertical
-                    portalSideMenu
-                    onActionDone={() => setGuestDesktopMenuOpen(false)}
-                  />
-                  <div className="my-2 h-px bg-zinc-200/80 dark:bg-white/10" />
-                  <div className="px-2.5 py-1.5">
-                    <p className="mb-2.5 text-[13px] leading-snug text-zinc-600 dark:text-zinc-300">
-                      {t("siteNav.signInPrompt", {
-                        defaultValue: "Sign in to post requests, message helpers, and save favorites.",
-                      })}
-                    </p>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setGuestDesktopMenuOpen(false);
-                          navigate("/login");
-                        }}
-                        className="inline-flex items-center gap-2 rounded-full border border-orange-500/80 bg-transparent px-4 py-1.5 text-sm font-semibold text-orange-600 transition-colors hover:bg-orange-500/10 dark:border-orange-400/70 dark:text-orange-400 dark:hover:bg-orange-400/10"
-                      >
-                        <UserCircle2 className="h-5 w-5 shrink-0" strokeWidth={1.8} aria-hidden />
-                        <span>{t("siteNav.signIn")}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setGuestDesktopMenuOpen(false);
-                          setGuestSignupOpen(true);
-                        }}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-orange-500 px-4 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-orange-600"
-                      >
-                        <User className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
-                        <span>{t("siteNav.register")}</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ) : null}
-          </div>
-        ) : null}
-        {showDesktopBrandChrome && !isAdminPage ? (
-          <div
-            className={cn(
-              "flex shrink-0 items-center justify-start gap-4",
-              desktopBrandCollapsed
-                ? isMessagesDesktopRoute
-                  ? "w-[76px] justify-center ps-0"
-                  : "min-w-[108px] ps-4"
-                : "min-w-[236px] ps-5",
-              isDiscoverHome && "pe-2",
-            )}
-          >
-            <div ref={brandMenuRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGuestDesktopMenuOpen(false);
+                    navigate(user ? (profile?.role === "freelancer" ? "/freelancer/home" : "/client/home") : "/");
+                  }}
+                  className="flex w-full items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-start text-[15px] font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
+                >
+                  <Home className="h-6 w-6 shrink-0 text-orange-500" strokeWidth={1.85} />
+                  <span>{t("siteNav.home")}</span>
+                </button>
+                {user ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGuestDesktopMenuOpen(false);
+                        navigate("/messages");
+                      }}
+                      className="flex w-full items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-start text-[15px] font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
+                    >
+                      <MessageCircle className="h-6 w-6 shrink-0 text-orange-500" strokeWidth={1.85} />
+                      <span>{t("nav.messages", "Messages")}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGuestDesktopMenuOpen(false);
+                        navigate(profile?.role === "freelancer" ? "/freelancer/profile" : "/client/profile");
+                      }}
+                      className="flex w-full items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-start text-[15px] font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
+                    >
+                      <UserCircle2 className="h-6 w-6 shrink-0 text-orange-500" strokeWidth={1.85} />
+                      <span>{t("nav.profile", "Profile")}</span>
+                    </button>
+                  </>
+                ) : null}
               <button
                 type="button"
-                onClick={() => setBrandMenuOpen((open) => !open)}
-                className="relative inline-flex h-11 items-center gap-2 rounded-full border border-zinc-200 bg-zinc-50 py-1 pe-2.5 ps-1 shadow-sm transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800"
-                aria-haspopup="menu"
-                aria-expanded={brandMenuOpen}
-                aria-label={`${appMenuUserLabel} account`}
+                onClick={() => {
+                  setGuestDesktopMenuOpen(false);
+                  navigate("/client/helpers");
+                }}
+                className="flex w-full items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-start text-[15px] font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
               >
-                <span className="relative shrink-0">
-                  <Avatar className="h-8 w-8 border border-black/10 dark:border-white/15">
-                    <AvatarImage src={profile?.photo_url ?? undefined} alt="" className="object-cover" />
-                    <AvatarFallback className="bg-white text-[10px] font-bold text-zinc-900 dark:bg-zinc-800 dark:text-white">
-                      {personInitials(profile?.full_name, personInitials(user?.email, "U"))}
-                    </AvatarFallback>
-                  </Avatar>
-                  {listingActivityDots.requests || listingActivityDots.offers ? (
-                    <span
-                      className="absolute -end-0.5 -top-0.5 z-10 h-2.5 w-2.5 rounded-full bg-red-600 ring-2 ring-white dark:ring-zinc-900"
-                      aria-hidden
-                    />
-                  ) : null}
-                </span>
-                {desktopBrandCollapsed ? null : (
-                  <span className="max-w-[10rem] truncate text-[15px] font-semibold tracking-tight text-zinc-900 dark:text-white">
-                    {appMenuUserLabel}
-                  </span>
-                )}
-                <ChevronDown className={cn("h-3.5 w-3.5 text-zinc-500 transition-transform", brandMenuOpen && "rotate-180")} />
+                <UsersRound className="h-6 w-6 shrink-0 text-orange-500" strokeWidth={1.85} />
+                <span>{t("nav.findHelpers", "Find helpers")}</span>
               </button>
-              {brandMenuOpen ? (
-                <div
-                  role="menu"
-                  className="origin-top-left animate-in fade-in zoom-in-95 duration-150 absolute start-0 top-full z-[120] mt-2 w-64 overflow-hidden rounded-2xl border border-zinc-200/90 bg-white/95 p-2 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.22)] backdrop-blur-xl dark:border-white/10 dark:bg-zinc-900/95 dark:shadow-[0_20px_50px_-12px_rgba(0,0,0,0.65)]"
-                >
-                  {renderHeaderAccountMenu(() => setBrandMenuOpen(false))}
-                </div>
-              ) : null}
-            </div>
-            {languageInBrand ? <LanguageSwitcher className="-ms-3" menuAlign="start" /> : null}
+              <button
+                type="button"
+                onClick={() => {
+                  setGuestDesktopMenuOpen(false);
+                  navigate("/searchpage");
+                }}
+                className="flex w-full items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-start text-[15px] font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
+              >
+                <HeartHandshake className="h-6 w-6 shrink-0 text-orange-500" strokeWidth={1.85} />
+                <span>{t("discoverHome.search.browseOffers", { defaultValue: "Browse offers" })}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setGuestDesktopMenuOpen(false);
+                  navigate("/browse-requests");
+                }}
+                className="flex w-full items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-start text-[15px] font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
+              >
+                <HeartHandshake className="h-6 w-6 shrink-0 text-emerald-500" strokeWidth={1.85} />
+                <span>{t("discoverHome.search.browseRequests", { defaultValue: "Browse requests" })}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setGuestDesktopMenuOpen(false);
+                  navigate("/community/feed");
+                }}
+                className="flex w-full items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-start text-[15px] font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
+              >
+                <GalleryHorizontal className="h-6 w-6 shrink-0 text-orange-500" strokeWidth={1.85} />
+                <span>{t("siteNav.postFeed")}</span>
+              </button>
+              <div className="my-2 h-px bg-zinc-200/80 dark:bg-white/10" />
+              <p className="px-3.5 pb-1.5 pt-0.5 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                {t("discoverHome.categoriesTitle", { defaultValue: "Categories" })}
+              </p>
+              <HeaderCategoryMenus
+                mode="hire"
+                vertical
+                portalSideMenu
+                onActionDone={() => setGuestDesktopMenuOpen(false)}
+              />
+                {!user ? (
+                  <>
+                    <div className="my-2 h-px bg-zinc-200/80 dark:bg-white/10" />
+                    <div className="px-2.5 py-1.5">
+                      <p className="mb-2.5 text-[13px] leading-snug text-zinc-600 dark:text-zinc-300">
+                        {t("siteNav.signInPrompt", {
+                          defaultValue: "Sign in to post requests, message helpers, and save favorites.",
+                        })}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setGuestDesktopMenuOpen(false);
+                            navigate("/login");
+                          }}
+                          className="inline-flex items-center gap-2 rounded-full border border-orange-500/80 bg-transparent px-4 py-1.5 text-sm font-semibold text-orange-600 transition-colors hover:bg-orange-500/10 dark:border-orange-400/70 dark:text-orange-400 dark:hover:bg-orange-400/10"
+                        >
+                          <UserCircle2 className="h-5 w-5 shrink-0" strokeWidth={1.8} aria-hidden />
+                          <span>{t("siteNav.signIn")}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setGuestDesktopMenuOpen(false);
+                            setGuestSignupOpen(true);
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-full bg-orange-500 px-4 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-orange-600"
+                        >
+                          <User className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
+                          <span>{t("siteNav.register")}</span>
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         ) : null}
         <div className="grid h-full min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
@@ -1801,7 +1784,7 @@ export function BottomNav() {
             />
           ) : null}
           {showCommunityFeedHeaderLeft ? (
-              <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={handleCommunityFeedCompose}
@@ -1811,8 +1794,8 @@ export function BottomNav() {
                 <Plus className="h-7 w-7" strokeWidth={2.25} aria-hidden />
               </button>
               <GlobalFeedMobileTebnuMenu viewerUserId={viewerId!} />
-              </div>
-            ) : !isDiscoverHome && !isAdminUser ? (
+            </div>
+          ) : !isDiscoverHome && !isAdminUser ? (
             <button
               type="button"
               onClick={handleHeaderBack}
@@ -1857,9 +1840,9 @@ export function BottomNav() {
             />
           </div>
         ) : !(isDiscoverHome && !mobileSearchOpen) &&
-        !discoverHomeFixedChrome &&
-        showCommunityHeaderCategoryDropdown &&
-        !mobileSearchOpen ? (
+          !discoverHomeFixedChrome &&
+          showCommunityHeaderCategoryDropdown &&
+          !mobileSearchOpen ? (
           <div className="flex min-w-0 flex-1 justify-center px-0.5">
             <div className="w-full max-w-[min(10.5rem,calc(100vw-8rem))]">
               <CommunityPostsCategoryNativeSelect
@@ -1915,19 +1898,19 @@ export function BottomNav() {
           ) : (
             <>
               {isPublicProfilePage ? null : (
-              <button
-                type="button"
-                onClick={() => setMobileSearchOpen((v) => !v)}
-                className={mobileHeaderIconClass}
-                aria-label={mobileSearchOpen ? "Close search" : "Search helpers"}
-                aria-expanded={mobileSearchOpen}
-              >
-                {mobileSearchOpen ? (
-                  <X className={mobileHeaderIconSize} strokeWidth={2} />
-                ) : (
-                  <Search className={mobileHeaderIconSize} strokeWidth={2} />
-                )}
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileSearchOpen((v) => !v)}
+                  className={mobileHeaderIconClass}
+                  aria-label={mobileSearchOpen ? "Close search" : "Search helpers"}
+                  aria-expanded={mobileSearchOpen}
+                >
+                  {mobileSearchOpen ? (
+                    <X className={mobileHeaderIconSize} strokeWidth={2} />
+                  ) : (
+                    <Search className={mobileHeaderIconSize} strokeWidth={2} />
+                  )}
+                </button>
               )}
               {!mobileSearchOpen ? (
                 isOwnPublicProfilePage ? (
@@ -2147,21 +2130,21 @@ export function BottomNav() {
         {DesktopAppMenuModal}
         {!hideMobileBottomNav &&
           createPortal(
-          <nav className={mobileNavPortalClass}>
-            <div className={cn(mobileNavShellClass, "md:max-w-xs")}>
-              {mobileNavGlowLayer}
-              {mobileNavReadableLayer}
-              <div className={mobileNavItemsRowClass}>
-                <div className={mobileTabLinkClass}>
-                  <MobileTabItem active label={t("common.home")}>
-                    <BottomNavHomeIcon className="h-7 w-7 text-zinc-950 dark:text-white" />
-                  </MobileTabItem>
+            <nav className={mobileNavPortalClass}>
+              <div className={cn(mobileNavShellClass, "md:max-w-xs")}>
+                {mobileNavGlowLayer}
+                {mobileNavReadableLayer}
+                <div className={mobileNavItemsRowClass}>
+                  <div className={mobileTabLinkClass}>
+                    <MobileTabItem active label={t("common.home")}>
+                      <BottomNavHomeIcon className="h-7 w-7 text-zinc-950 dark:text-white" />
+                    </MobileTabItem>
+                  </div>
                 </div>
               </div>
-            </div>
-          </nav>,
-          document.body,
-        )}
+            </nav>,
+            document.body,
+          )}
         <NotificationsModal
           open={notificationsOpen}
           onOpenChange={setNotificationsOpen}
@@ -2208,197 +2191,197 @@ export function BottomNav() {
         ) : null}
         {!hideMobileBottomNav &&
           createPortal(
-          <nav
-            className={cn(
-              mobileNavPortalClass,
-              isTablet && "bottom-nav-tablet-portal",
-              tabletChatDock && "bottom-nav-tablet-chat-dock",
-            )}
-          >
-          <div
-            className={cn(
-              mobileNavShellClass,
-              isTablet && "bottom-nav-tablet-glass",
-            )}
-          >
-            {mobileNavGlowLayer}
-            {mobileNavReadableLayer}
-            <div className={mobileNavItemsRowClass}>
-              {/* Home */}
-              {(() => {
-                const isActive = location.pathname.startsWith(homePath);
-                return (
+            <nav
+              className={cn(
+                mobileNavPortalClass,
+                isTablet && "bottom-nav-tablet-portal",
+                tabletChatDock && "bottom-nav-tablet-chat-dock",
+              )}
+            >
+              <div
+                className={cn(
+                  mobileNavShellClass,
+                  isTablet && "bottom-nav-tablet-glass",
+                )}
+              >
+                {mobileNavGlowLayer}
+                {mobileNavReadableLayer}
+                <div className={mobileNavItemsRowClass}>
+                  {/* Home */}
+                  {(() => {
+                    const isActive = location.pathname.startsWith(homePath);
+                    return (
+                      <Link
+                        to={homePath}
+                        className={cn(
+                          mobileTabLinkClass,
+                          isActive
+                            ? "text-zinc-950 dark:text-white"
+                            : "text-zinc-950/85 hover:text-zinc-950 dark:text-white dark:hover:text-white",
+                        )}
+                        aria-label={t("common.home")}
+                        aria-current={isActive ? "page" : undefined}
+                      >
+                        <MobileTabItem active={isActive} label={t("common.home")}>
+                          <BottomNavHomeIcon
+                            active={isActive}
+                            className={bottomNavTabGlyphClass(isActive)}
+                          />
+                        </MobileTabItem>
+                      </Link>
+                    );
+                  })()}
+
+                  {/* Explore (moved into old Liked slot) */}
                   <Link
-                    to={homePath}
+                    to={explorePath}
                     className={cn(
                       mobileTabLinkClass,
-                      isActive
+                      isExploreActive
                         ? "text-zinc-950 dark:text-white"
                         : "text-zinc-950/85 hover:text-zinc-950 dark:text-white dark:hover:text-white",
                     )}
-                    aria-label={t("common.home")}
-                    aria-current={isActive ? "page" : undefined}
+                    aria-current={isExploreActive ? "page" : undefined}
+                    aria-label="Explore live feed"
                   >
-                    <MobileTabItem active={isActive} label={t("common.home")}>
-                      <BottomNavHomeIcon
-                        active={isActive}
-                        className={bottomNavTabGlyphClass(isActive)}
+                    <MobileTabItem active={isExploreActive} label={t("common.feed")}>
+                      <BottomNavFeedIcon
+                        active={isExploreActive}
+                        className={bottomNavTabGlyphClass(isExploreActive)}
                       />
                     </MobileTabItem>
                   </Link>
-                );
-              })()}
 
-              {/* Explore (moved into old Liked slot) */}
-              <Link
-                to={explorePath}
-                className={cn(
-                  mobileTabLinkClass,
-                  isExploreActive
-                    ? "text-zinc-950 dark:text-white"
-                    : "text-zinc-950/85 hover:text-zinc-950 dark:text-white dark:hover:text-white",
-                )}
-                aria-current={isExploreActive ? "page" : undefined}
-                aria-label="Explore live feed"
-              >
-                <MobileTabItem active={isExploreActive} label={t("common.feed")}>
-                  <BottomNavFeedIcon
-                    active={isExploreActive}
-                    className={bottomNavTabGlyphClass(isExploreActive)}
-                  />
-                </MobileTabItem>
-              </Link>
+                  <div className="bottom-nav-plus-spacer w-10 shrink-0 md:hidden" aria-hidden />
 
-              <div className="bottom-nav-plus-spacer w-10 shrink-0 md:hidden" aria-hidden />
+                  {/* Messages */}
+                  {(() => {
+                    const isActive = location.pathname.startsWith("/messages");
+                    const inboxBadgeCount = unreadMessages;
+                    const showMessageBadge = inboxBadgeCount > 0;
+                    return (
+                      <Link
+                        to="/messages"
+                        className={cn(
+                          mobileTabLinkClass,
+                          isActive
+                            ? "text-zinc-950 dark:text-white"
+                            : "text-zinc-950/85 hover:text-zinc-950 dark:text-white dark:hover:text-white",
+                        )}
+                        aria-label={t("common.messages")}
+                        aria-current={isActive ? "page" : undefined}
+                      >
+                        <MobileTabItem active={isActive} label={t("common.messages")}>
+                          <div className="relative inline-flex h-8 w-8 shrink-0 items-center justify-center">
+                            <BottomNavMessagesTabIcon
+                              active={isActive}
+                              size={30}
+                              className={cn(
+                                isActive
+                                  ? "text-zinc-950 dark:text-white"
+                                  : "text-zinc-950/78 dark:text-white/75",
+                              )}
+                            />
+                            {showMessageBadge && (
+                              <span className="absolute -right-1.5 -top-[3px] z-10 flex h-[17px] min-w-[17px] items-center justify-center rounded-full border-[1.5px] border-white bg-red-600 px-1 text-[9px] font-extrabold leading-none text-white dark:border-zinc-950">
+                                {inboxBadgeCount > 9 ? "9+" : inboxBadgeCount}
+                              </span>
+                            )}
+                          </div>
+                        </MobileTabItem>
+                      </Link>
+                    );
+                  })()}
 
-              {/* Messages */}
-              {(() => {
-                const isActive = location.pathname.startsWith("/messages");
-                const inboxBadgeCount = unreadMessages;
-                const showMessageBadge = inboxBadgeCount > 0;
-                return (
-                  <Link
-                    to="/messages"
-                    className={cn(
-                      mobileTabLinkClass,
-                      isActive
-                        ? "text-zinc-950 dark:text-white"
-                        : "text-zinc-950/85 hover:text-zinc-950 dark:text-white dark:hover:text-white",
-                    )}
-                    aria-label={t("common.messages")}
-                    aria-current={isActive ? "page" : undefined}
-                  >
-                    <MobileTabItem active={isActive} label={t("common.messages")}>
-                      <div className="relative inline-flex h-8 w-8 shrink-0 items-center justify-center">
-                        <BottomNavMessagesTabIcon
-                          active={isActive}
-                          size={30}
+                  {/* Profile: mobile + desktop avatar → own public profile */}
+                  {(() => {
+                    const isActive = location.pathname === publicProfilePath;
+                    return (
+                      <>
+                        <Link
+                          to={publicProfilePath}
                           className={cn(
+                            "md:hidden",
+                            mobileTabLinkClass,
                             isActive
                               ? "text-zinc-950 dark:text-white"
-                              : "text-zinc-950/78 dark:text-white/75",
+                              : "text-zinc-950/85 hover:text-zinc-950 dark:text-white dark:hover:text-white",
                           )}
-                        />
-                        {showMessageBadge && (
-                          <span className="absolute -right-1.5 -top-[3px] z-10 flex h-[17px] min-w-[17px] items-center justify-center rounded-full border-[1.5px] border-white bg-red-600 px-1 text-[9px] font-extrabold leading-none text-white dark:border-zinc-950">
-                            {inboxBadgeCount > 9 ? "9+" : inboxBadgeCount}
-                          </span>
-                        )}
-                      </div>
-                    </MobileTabItem>
-                  </Link>
-                );
-              })()}
+                          aria-label="View your public profile"
+                        >
+                          <MobileTabItem active={isActive} label={t("common.profile")}>
+                            <BottomNavProfileIcon
+                              active={isActive}
+                              className={bottomNavTabGlyphClass(isActive)}
+                            />
+                          </MobileTabItem>
+                        </Link>
 
-              {/* Profile: mobile + desktop avatar → own public profile */}
-              {(() => {
-                const isActive = location.pathname === publicProfilePath;
-                return (
-                  <>
-                    <Link
-                      to={publicProfilePath}
-                      className={cn(
-                        "md:hidden",
-                        mobileTabLinkClass,
-                        isActive
-                          ? "text-zinc-950 dark:text-white"
-                          : "text-zinc-950/85 hover:text-zinc-950 dark:text-white dark:hover:text-white",
-                      )}
-                      aria-label="View your public profile"
-                    >
-                      <MobileTabItem active={isActive} label={t("common.profile")}>
-                        <BottomNavProfileIcon
-                          active={isActive}
-                          className={bottomNavTabGlyphClass(isActive)}
-                        />
-                      </MobileTabItem>
-                    </Link>
+                        <Link
+                          to={publicProfilePath}
+                          className={cn(
+                            "group hidden md:flex flex-col items-center justify-center p-1 rounded-2xl transition-all relative",
+                            isActive
+                              ? "text-zinc-950 dark:text-white"
+                              : "text-zinc-950/65 hover:text-zinc-950 dark:text-white/70 dark:hover:text-white",
+                          )}
+                          aria-label="View your public profile"
+                        >
+                          <div className="relative flex h-[48px] w-[48px] shrink-0 items-center justify-center">
+                            <BottomNavProfileIcon
+                              active={isActive}
+                              className={bottomNavTabGlyphClass(isActive)}
+                            />
+                          </div>
+                        </Link>
+                      </>
+                    );
+                  })()}
+                </div>
 
-                    <Link
-                      to={publicProfilePath}
-                      className={cn(
-                        "group hidden md:flex flex-col items-center justify-center p-1 rounded-2xl transition-all relative",
-                        isActive
-                          ? "text-zinc-950 dark:text-white"
-                          : "text-zinc-950/65 hover:text-zinc-950 dark:text-white/70 dark:hover:text-white",
-                      )}
-                      aria-label="View your public profile"
-                    >
-                      <div className="relative flex h-[48px] w-[48px] shrink-0 items-center justify-center">
-                        <BottomNavProfileIcon
-                          active={isActive}
-                          className={bottomNavTabGlyphClass(isActive)}
-                        />
-                      </div>
-                    </Link>
-                  </>
-                );
-              })()}
-            </div>
-
-            <div ref={plusMenuRef} className="bottom-nav-plus-anchor md:hidden">
-              <button
-                ref={plusButtonRef}
-                type="button"
-                data-guide={CREATE_GUIDE_ATTR}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setPlusMenuOpen((v) => !v);
-                }}
-                className={plusButtonClassName}
-                aria-expanded={plusMenuOpen}
-                aria-label="Open quick actions"
-              >
-                <Plus
-                  className="bottom-nav-plus-glyph h-5 w-5 shrink-0"
-                  strokeWidth={2.5}
-                  aria-hidden
-                />
-                <span className="sr-only">{t("common.create")}</span>
-              </button>
-            </div>
-
-            {plusMenuOpen
-              ? createPortal(
-                  <div
-                    ref={plusMenuPanelRef}
-                    role="menu"
-                    className={cn(plusMenuPanelClassName, "md:hidden")}
+                <div ref={plusMenuRef} className="bottom-nav-plus-anchor md:hidden">
+                  <button
+                    ref={plusButtonRef}
+                    type="button"
+                    data-guide={CREATE_GUIDE_ATTR}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setPlusMenuOpen((v) => !v);
+                    }}
+                    className={plusButtonClassName}
+                    aria-expanded={plusMenuOpen}
+                    aria-label="Open quick actions"
                   >
-                    <div className="bottom-nav-plus-menu-glow" aria-hidden />
-                    <div className="bottom-nav-plus-menu-readable" aria-hidden />
-                    {renderPlusMenuItems()}
-                  </div>,
-                  document.body,
-                )
-              : null}
+                    <Plus
+                      className="bottom-nav-plus-glyph h-5 w-5 shrink-0"
+                      strokeWidth={2.5}
+                      aria-hidden
+                    />
+                    <span className="sr-only">{t("common.create")}</span>
+                  </button>
+                </div>
 
-            {/* Safe area padding (desktop bar only; mobile uses nav pb) */}
-            <div className="hidden h-[env(safe-area-inset-bottom,0px)] w-full md:block" />
-          </div>
-        </nav>,
-          document.body,
-        )}
+                {plusMenuOpen
+                  ? createPortal(
+                    <div
+                      ref={plusMenuPanelRef}
+                      role="menu"
+                      className={cn(plusMenuPanelClassName, "md:hidden")}
+                    >
+                      <div className="bottom-nav-plus-menu-glow" aria-hidden />
+                      <div className="bottom-nav-plus-menu-readable" aria-hidden />
+                      {renderPlusMenuItems()}
+                    </div>,
+                    document.body,
+                  )
+                  : null}
+
+                {/* Safe area padding (desktop bar only; mobile uses nav pb) */}
+                <div className="hidden h-[env(safe-area-inset-bottom,0px)] w-full md:block" />
+              </div>
+            </nav>,
+            document.body,
+          )}
         {ProfileMenuModal}
         {DesktopAppMenuModal}
         <MobileSmartSearchOverlay
@@ -2432,19 +2415,19 @@ export function BottomNav() {
         ) : null}
         {!hideMobileBottomNav &&
           createPortal(
-          <nav className={mobileNavPortalClass}>
-            <div className={cn(mobileNavShellClass, "md:max-w-xs")}>
-              {mobileNavGlowLayer}
-              {mobileNavReadableLayer}
-              <div className={mobileNavItemsRowClass}>
-                <div className={cn(mobileTabTouchClass, "rounded-2xl bg-slate-100/80 text-slate-400 dark:bg-zinc-800/80 dark:text-zinc-500 animate-pulse")}>
-                  <Home className="h-7 w-7" />
+            <nav className={mobileNavPortalClass}>
+              <div className={cn(mobileNavShellClass, "md:max-w-xs")}>
+                {mobileNavGlowLayer}
+                {mobileNavReadableLayer}
+                <div className={mobileNavItemsRowClass}>
+                  <div className={cn(mobileTabTouchClass, "rounded-2xl bg-slate-100/80 text-slate-400 dark:bg-zinc-800/80 dark:text-zinc-500 animate-pulse")}>
+                    <Home className="h-7 w-7" />
+                  </div>
                 </div>
               </div>
-            </div>
-          </nav>,
-          document.body,
-        )}
+            </nav>,
+            document.body,
+          )}
         {ProfileMenuModal}
         {DesktopAppMenuModal}
         <MobileSmartSearchOverlay

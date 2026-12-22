@@ -578,31 +578,52 @@ export function DiscoverHomeActionFirst({
       "border-zinc-200/80 bg-white text-zinc-900 shadow-sm hover:border-white hover:bg-white/95";
     if (isHire) {
       return (
-        <div className="pointer-events-auto absolute bottom-5 start-6 z-[22] hidden w-[min(420px,46%)] grid-cols-2 gap-2.5 md:grid">
-          <button
-            type="button"
-            data-guide="post-request"
-            onClick={() => {
-              trackEvent("discover_hero_quick_post_request", { mode: "hire" });
-              guardKycAction("start_request", () => navigate(createRequestPath));
-            }}
-            className={cn(buttonBase, primary)}
-          >
-            <Plus className="h-5 w-5 shrink-0 transition-transform duration-200 group-hover/btn:scale-110" strokeWidth={2.25} />
-            {t("discoverHome.actions.postRequest")}
-          </button>
-          <button
-            type="button"
-            data-guide="find-helpers"
-            onClick={() => {
-              trackEvent("discover_hero_quick_find_helpers", { mode: "hire" });
-              navigate("/client/helpers");
-            }}
-            className={cn(buttonBase, secondary, "hover:text-orange-700")}
-          >
-            <Search className="h-5 w-5 shrink-0 transition-transform duration-200 group-hover/btn:scale-110" strokeWidth={2.25} />
-            {t("discoverHome.actions.findHelpers")}
-          </button>
+        <div className="pointer-events-auto absolute bottom-5 start-6 end-6 z-[50] hidden items-center md:flex">
+          <div className="flex w-full max-w-[48rem] items-center rounded-2xl bg-white p-1.5 shadow-[0_14px_34px_-12px_rgba(0,0,0,0.35)] ring-1 ring-black/5 dark:bg-zinc-900 dark:ring-white/10">
+            <UserSearch
+              size="lg"
+              guideId="search"
+              placeholder={t("discoverHome.searchPlaceholder")}
+              className="relative z-[30] min-w-0 flex-1"
+              inputClassName="!h-10 !border-0 !bg-transparent !shadow-none !ring-0 focus:!ring-0 text-zinc-900 dark:text-white"
+              endSlot={
+                <HomeListingSortButton
+                  value={listingSort}
+                  onChange={setListingSort}
+                  filters={listingFilters}
+                  onFiltersChange={setListingFilters}
+                  tone="orange"
+                />
+              }
+            />
+            <div className="mx-1.5 h-7 w-px shrink-0 bg-zinc-200 dark:bg-white/15" aria-hidden />
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                data-guide="post-request"
+                onClick={() => {
+                  trackEvent("discover_hero_quick_post_request", { mode: "hire" });
+                  guardKycAction("start_request", () => navigate(createRequestPath));
+                }}
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-orange-600 px-3.5 text-[13px] font-semibold text-white shadow-sm transition hover:bg-orange-700 active:scale-[0.98]"
+              >
+                <Plus className="h-4 w-4 shrink-0" strokeWidth={2.5} />
+                <span className="whitespace-nowrap">{t("discoverHome.actions.postRequest")}</span>
+              </button>
+              <button
+                type="button"
+                data-guide="find-helpers"
+                onClick={() => {
+                  trackEvent("discover_hero_quick_find_helpers", { mode: "hire" });
+                  navigate("/client/helpers");
+                }}
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-zinc-100 px-3.5 text-[13px] font-semibold text-zinc-900 transition hover:bg-zinc-200 active:scale-[0.98] dark:bg-white/10 dark:text-white dark:hover:bg-white/20"
+              >
+                <Search className="h-4 w-4 shrink-0 text-orange-600 dark:text-orange-400" strokeWidth={2.25} />
+                <span className="whitespace-nowrap">{t("discoverHome.actions.findHelpers")}</span>
+              </button>
+            </div>
+          </div>
         </div>
       );
     }
@@ -794,20 +815,22 @@ export function DiscoverHomeActionFirst({
           <div className={cn("flex min-h-0 min-w-0 flex-col gap-4 md:h-full", !isHire && "hidden")}>
             <section
               className={cn(
-                "relative mx-auto flex min-h-0 w-full max-w-full flex-1 flex-col overflow-hidden rounded-2xl text-left text-white shadow-sm ring-1 ring-white/15 md:mx-auto md:max-w-[66rem] group md:min-h-0",
+                "relative mx-auto flex min-h-0 w-full max-w-full flex-1 flex-col rounded-2xl text-left text-white shadow-sm ring-1 ring-white/15 md:mx-auto md:max-w-[66rem] group md:min-h-0",
                 "bg-orange-700 transition-all duration-500",
               )}
             >
               {renderDesktopHeroQuickActions()}
               <div className={cn(heroInnerClassName, "min-h-0 md:h-full")}>
-                <img
-                  src={DISCOVER_PRIMARY_HERO_IMAGES.hire}
-                  alt=""
-                  className="pointer-events-none absolute inset-y-0 end-0 h-full w-[58%] object-cover object-[center_15%] transition-transform duration-700 group-hover:scale-[1.02]"
-                  style={heroPhotoMaskStyle(isRtl)}
-                  decoding="async"
-                  {...{ fetchpriority: "high" }}
-                />
+                <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl">
+                  <img
+                    src={DISCOVER_PRIMARY_HERO_IMAGES.hire}
+                    alt=""
+                    className="pointer-events-none absolute inset-y-0 end-0 h-full w-[58%] object-cover object-[center_15%] transition-transform duration-700 group-hover:scale-[1.02]"
+                    style={heroPhotoMaskStyle(isRtl)}
+                    decoding="async"
+                    {...{ fetchpriority: "high" }}
+                  />
+                </div>
                 <DiscoverHeroBrandMark className="absolute end-5 top-5 z-[26]" />
                 <div className={heroStackClassName}>
                   <div
@@ -878,23 +901,6 @@ export function DiscoverHomeActionFirst({
 
         <div className={cn("flex items-start gap-6 pt-2", !isHire && "hidden")}>
           <div className="min-w-0 flex-1 px-0.5 pt-3">
-            <div className="mb-5 flex justify-center">
-              <UserSearch
-                size="lg"
-                guideId="search"
-                placeholder={t("discoverHome.searchPlaceholder")}
-                className="relative z-[30] w-full max-w-xl"
-                endSlot={
-                  <HomeListingSortButton
-                    value={listingSort}
-                    onChange={setListingSort}
-                    filters={listingFilters}
-                    onFiltersChange={setListingFilters}
-                    tone="orange"
-                  />
-                }
-              />
-            </div>
             <div data-discover-results="" className="scroll-mt-24">
               <DiscoverHomeOffersForYou
                 categoryFilter="all"

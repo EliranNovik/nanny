@@ -15,7 +15,6 @@ import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { DiscoverHomeScrollHeaderProvider } from "@/context/DiscoverHomeScrollHeaderContext";
 import {
   DesktopSidePanelProvider,
-  useDesktopSidePanel,
 } from "@/context/DesktopSidePanelContext";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { ReportIssueProvider } from "@/context/ReportIssueContext";
@@ -322,7 +321,6 @@ function KeepAlivePages() {
 function PageLayoutWithHeader() {
   const { pathname, search } = useLocation();
   const { user } = useAuth();
-  const { collapsed: desktopSidePanelCollapsed } = useDesktopSidePanel();
   const isAdminPath = pathname === "/admin" || pathname.startsWith("/admin/");
   useEffect(() => {
     if (!user?.id || isAdminPath) return;
@@ -335,7 +333,6 @@ function PageLayoutWithHeader() {
   });
   const isMessagesPath =
     pathname === "/messages" || pathname.startsWith("/messages/");
-  const railNarrow = desktopSidePanelCollapsed && !isMessagesPath;
   // Sidebar "Explore" opens /community/feed (dedicated /explore routes also count).
   const isExplorePath =
     pathname === "/community/feed" ||
@@ -379,12 +376,14 @@ function PageLayoutWithHeader() {
     pathname === "/browse-requests" ||
     pathname.startsWith("/browse-requests/");
   const isCategoryBrowse = pathname.startsWith("/browse/");
-  /** Search, category browse, and guest post detail stay public, with the same framed card as signed-in pages. */
+  /** Search, category browse, guest post feed, and guest post detail stay public, with the same framed card as signed-in pages. */
   const guestBrowseShell =
     isSearchPage ||
     isCategoryBrowse ||
     (!user &&
-      (pathname === "/client/helpers" ||
+      (pathname === "/community/feed" ||
+        pathname.startsWith("/community/feed/") ||
+        pathname === "/client/helpers" ||
         pathname.startsWith("/offers/") ||
         pathname.startsWith("/open-requests/") ||
         pathname.startsWith("/posts/") ||
@@ -437,13 +436,7 @@ function PageLayoutWithHeader() {
           className={cn(
             "min-w-0 app-mobile-scroll-top-clearance",
             isAdminPath && "md:h-full md:min-h-0 md:overflow-hidden",
-            !isAdminPath && showRail && !guestPostDetail && !!user
-              ? railNarrow
-                ? "app-tablet-rail-offset"
-                : "app-side-panel-offset"
-              : isAdminPath
-                ? "app-side-panel-offset"
-                : "",
+            isAdminPath ? "app-side-panel-offset" : "",
           )}
         >
           <div
@@ -451,6 +444,17 @@ function PageLayoutWithHeader() {
               (signedInAppCard || guestBrowseShell) && "app-main-card",
             )}
           >
+            {(signedInAppCard || guestBrowseShell) ? (
+              <div
+                aria-hidden
+                className="pointer-events-none sticky top-16 z-[45] hidden h-0 w-full md:block"
+              >
+                <div className="relative h-7 w-full">
+                  <div className="app-main-card-corner-tl" />
+                  <div className="app-main-card-corner-tr" />
+                </div>
+              </div>
+            ) : null}
             {/* Always-mounted keep-alive pages */}
             <KeepAlivePages />
             {/* Normal outlet — hidden when a keep-alive route is active */}

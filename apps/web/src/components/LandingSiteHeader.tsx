@@ -272,10 +272,9 @@ export function LandingSiteHeader({
     ? "max-md:border-0 max-md:bg-transparent max-md:shadow-none max-md:ring-0 md:border-0 md:shadow-none md:ring-0 md:bg-white dark:md:bg-background"
     : isFeedChrome
     ? cn(
-        "border-0 bg-white shadow-none ring-0 dark:bg-background",
-        "md:bg-white dark:md:bg-background",
+        "border-0 bg-[#F4F4F5]/75 shadow-none ring-0 backdrop-blur-xl backdrop-saturate-150 dark:bg-[#0c0a09]/75",
         headerScrolled &&
-          "md:bg-white/85 md:backdrop-blur-xl md:backdrop-saturate-150 dark:md:bg-background dark:md:backdrop-blur-none",
+          "bg-[#F4F4F5]/75 dark:bg-[#0c0a09]/75",
       )
     : cn(
         isLandingGlass
@@ -801,7 +800,7 @@ export function LandingSiteHeader({
               type="button"
               onClick={() => setMobileSearchOpen(true)}
               aria-label={t("common.search", { defaultValue: "Search" })}
-              className="mx-1 flex h-9 w-[min(12.5rem,42vw)] shrink-0 items-center justify-between gap-2 rounded-full border border-zinc-300/90 bg-transparent pe-1.5 ps-3 text-start text-[13px] font-medium text-zinc-600 transition-colors hover:border-orange-400/80 hover:bg-black/[0.025] hover:text-zinc-900 dark:border-white/20 dark:bg-transparent dark:text-zinc-300 dark:hover:border-orange-400/60 dark:hover:bg-white/[0.04] dark:hover:text-white md:hidden"
+              className="mx-1 flex h-9 w-[min(12.5rem,42vw)] shrink-0 items-center justify-between gap-2 rounded-full border border-zinc-300 bg-white/95 pe-1.5 ps-3 text-start text-[13px] font-medium text-zinc-700 shadow-[0_2px_10px_-3px_rgba(15,23,42,0.10)] transition-colors hover:border-orange-400 hover:bg-white hover:text-zinc-950 dark:border-white/20 dark:bg-transparent dark:text-zinc-300 dark:shadow-none dark:hover:border-orange-400/60 dark:hover:bg-white/[0.04] dark:hover:text-white md:hidden"
             >
               <span className="flex min-w-0 items-center gap-2">
                 <Search className="h-3.5 w-3.5 shrink-0 text-orange-500" strokeWidth={2.2} />
@@ -809,7 +808,7 @@ export function LandingSiteHeader({
                   {t("common.search", { defaultValue: "Search" })}
                 </span>
               </span>
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-zinc-300/80 bg-transparent text-zinc-600 dark:border-white/20 dark:text-zinc-300" aria-hidden>
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-zinc-300/90 bg-zinc-100/90 text-zinc-700 dark:border-white/20 dark:bg-transparent dark:text-zinc-300" aria-hidden>
                 +
               </span>
             </button>

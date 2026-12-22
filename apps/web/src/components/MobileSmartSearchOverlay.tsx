@@ -131,9 +131,9 @@ export function MobileSmartSearchOverlay({
   }, [open, refreshSearchHistory]);
 
   useEffect(() => {
-    if (!open || trimmedQuery.length < 2) return;
+    if (!open || loading || trimmedQuery.length < 3) return;
     if (offersCount <= 0 && profilesCount <= 0) {
-      if (!loading) latestPendingSearchRef.current = null;
+      latestPendingSearchRef.current = null;
       return;
     }
     latestPendingSearchRef.current = {
@@ -143,7 +143,7 @@ export function MobileSmartSearchOverlay({
     };
     const timer = window.setTimeout(() => {
       commitRecordedSearch(trimmedQuery, { offersCount, profilesCount });
-    }, 1400);
+    }, 1800);
     return () => window.clearTimeout(timer);
   }, [open, loading, trimmedQuery, offersCount, profilesCount, commitRecordedSearch]);
 

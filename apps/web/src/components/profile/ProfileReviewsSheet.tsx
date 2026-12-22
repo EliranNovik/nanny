@@ -158,15 +158,13 @@ export function ProfileReviewCarousel({
   return (
     <div className="relative">
       {showArrows ? (
-        <>
+        <div className="mb-2 flex items-center justify-end gap-1.5">
           <button
             type="button"
             aria-label="Previous review"
             disabled={!canPrev}
             onClick={() => scrollByCard(-1)}
-            className={cn(
-              "absolute start-1 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-black/10 bg-white text-zinc-700 shadow-sm transition hover:bg-zinc-50 disabled:pointer-events-none disabled:opacity-35 dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700",
-            )}
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-black/10 bg-white text-zinc-700 shadow-sm transition hover:bg-zinc-50 disabled:pointer-events-none disabled:opacity-35 dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
           >
             <ChevronLeft className="h-4 w-4 rtl-flip-icon" aria-hidden />
           </button>
@@ -175,13 +173,11 @@ export function ProfileReviewCarousel({
             aria-label="Next review"
             disabled={!canNext}
             onClick={() => scrollByCard(1)}
-            className={cn(
-              "absolute end-1 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-black/10 bg-white text-zinc-700 shadow-sm transition hover:bg-zinc-50 disabled:pointer-events-none disabled:opacity-35 dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700",
-            )}
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-black/10 bg-white text-zinc-700 shadow-sm transition hover:bg-zinc-50 disabled:pointer-events-none disabled:opacity-35 dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
           >
             <ChevronRight className="h-4 w-4 rtl-flip-icon" aria-hidden />
           </button>
-        </>
+        </div>
       ) : null}
       <div
         ref={scrollerRef}

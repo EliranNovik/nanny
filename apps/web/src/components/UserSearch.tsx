@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
@@ -121,7 +122,7 @@ export function UserSearch({
       counts: { offersCount: number; profilesCount: number },
     ) => {
       const trimmed = raw.trim();
-      if (trimmed.length < 2 || (counts.offersCount <= 0 && counts.profilesCount <= 0)) return;
+      if (trimmed.length < 3 || (counts.offersCount <= 0 && counts.profilesCount <= 0)) return;
       const normalized = trimmed.toLowerCase().replace(/\s+/g, " ");
       const prev = sessionRecordedRef.current;
       if (prev && prev !== normalized && normalized.startsWith(prev)) {
@@ -177,9 +178,9 @@ export function UserSearch({
   }, [isOpen, refreshSearchHistory]);
 
   useEffect(() => {
-    if (!isOpen || trimmedQuery.length < 2) return;
+    if (!isOpen || loading || trimmedQuery.length < 3) return;
     if (offersCount <= 0 && profilesCount <= 0) {
-      if (!loading) latestPendingSearchRef.current = null;
+      latestPendingSearchRef.current = null;
       return;
     }
     latestPendingSearchRef.current = {
@@ -189,7 +190,7 @@ export function UserSearch({
     };
     const timer = window.setTimeout(() => {
       commitRecordedSearch(trimmedQuery, { offersCount, profilesCount });
-    }, 1400);
+    }, 1800);
     return () => window.clearTimeout(timer);
   }, [isOpen, loading, trimmedQuery, offersCount, profilesCount, commitRecordedSearch]);
 
@@ -330,13 +331,16 @@ export function UserSearch({
         showPanel && !hideResults && !activatePath && !resultsBeside && "z-[60]",
       )}
     >
-      {showPanel && !hideResults && !activatePath && !resultsBeside ? (
-        <div
-          aria-hidden
-          onMouseDown={() => setIsOpen(false)}
-          className="fixed inset-0 z-40 bg-zinc-950/35 backdrop-blur-[6px] transition-opacity duration-200 animate-in fade-in dark:bg-black/55"
-        />
-      ) : null}
+      {showPanel && !hideResults && !activatePath && !resultsBeside && typeof document !== "undefined"
+        ? createPortal(
+            <div
+              aria-hidden
+              onMouseDown={() => setIsOpen(false)}
+              className="fixed inset-0 z-40 bg-zinc-950/35 backdrop-blur-[6px] transition-opacity duration-200 animate-in fade-in dark:bg-black/55"
+            />,
+            document.getElementById("root") ?? document.body,
+          )
+        : null}
       <div className={cn("relative", showPanel && !hideResults && !activatePath && !resultsBeside && "z-50 animate-in fade-in duration-150")}>
         <Search
           className={cn(

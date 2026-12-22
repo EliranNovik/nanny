@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ProfilePostsFeed, ComposeModal, type ProfileSnippet } from "@/components/profile/ProfilePostsFeed";
 import { PageFrame } from "@/components/page-frame";
 import { useAuth } from "@/context/AuthContext";
@@ -15,7 +15,6 @@ import { debugProfilePostDeepLink } from "@/lib/profilePostDeepLinkDebug";
 import { isolatedOfferPostPath, parseProfilePostShareId } from "@/lib/profilePostShare";
 import { warmProfilePostDetail } from "@/lib/warmProfilePostDetail";
 import { parseJobRequestShareId } from "@/lib/jobRequestShare";
-import { LandingSiteHeader } from "@/components/LandingSiteHeader";
 import { GuestCommunityFeedAside } from "@/components/GuestCommunityFeedAside";
 import { Footer } from "@/components/Footer";
 import type { User } from "@supabase/supabase-js";
@@ -153,60 +152,17 @@ function GuestFeedSearchBar({
 
 /** Reserves the column in the centered row, while the list itself stays fixed and scrolls alone. */
 function GuestFixedInsightsColumn({ children }: { children: ReactNode }) {
-  const slotRef = useRef<HTMLDivElement>(null);
-  const [frame, setFrame] = useState({ left: 0, width: 0, ready: false });
-
-  useLayoutEffect(() => {
-    const slot = slotRef.current;
-    if (!slot) return;
-    const measure = () => {
-      const rect = slot.getBoundingClientRect();
-      setFrame((current) => {
-        const next = { left: rect.left, width: rect.width, ready: rect.width > 0 };
-        if (
-          current.ready === next.ready &&
-          Math.abs(current.left - next.left) < 0.5 &&
-          Math.abs(current.width - next.width) < 0.5
-        ) {
-          return current;
-        }
-        return next;
-      });
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(slot);
-    window.addEventListener("resize", measure);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", measure);
-    };
-  }, []);
-
   return (
-    <>
-      <div
-        ref={slotRef}
-        className={cn("hidden shrink-0 md:block", FAVORITES_SIDE_PANEL_WIDTH_CLASS)}
-        aria-hidden
-      />
-      <div
-        className={cn(
-          "fixed z-30 hidden min-h-0 flex-col overflow-x-hidden overflow-y-auto overscroll-contain md:flex",
-          "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-          "bg-white px-1 pb-6 pt-3 dark:bg-[#101214]",
-          !frame.ready && "invisible",
-        )}
-        style={{
-          top: "4.5rem",
-          height: "calc(100dvh - 4.5rem)",
-          left: frame.left,
-          width: frame.width,
-        }}
-      >
-        {children}
-      </div>
-    </>
+    <aside
+      className={cn(
+        "hidden min-h-0 shrink-0 flex-col self-start overflow-x-hidden overflow-y-auto overscroll-contain bg-transparent px-1 pb-6 pt-1",
+        "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+        "md:sticky md:top-[5.5rem] md:flex md:max-h-[calc(100dvh-5.5rem)]",
+        FAVORITES_SIDE_PANEL_WIDTH_CLASS,
+      )}
+    >
+      {children}
+    </aside>
   );
 }
 
@@ -275,76 +231,76 @@ function FeedMainContent({
               : "contents",
           )}
         >
-        <div
-          className={cn(
-            "min-w-0 w-full",
-            guestDesktopLightLayout
-              ? "md:w-[42rem] md:max-w-full md:shrink lg:w-[46rem] xl:w-[50rem] 2xl:w-[54rem]"
-              : "md:flex-1 md:max-w-[42rem] lg:max-w-[46rem] xl:max-w-[50rem] 2xl:max-w-[54rem]",
-            !guestDesktopLightLayout && globalFeedMobileFeedAreaClass,
-          )}
-        >
           <div
-            data-guest-feed-search="flow"
             className={cn(
-              "grid w-full px-2 transition-[grid-template-rows,opacity,margin] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] [overflow-anchor:none] motion-reduce:transition-none md:px-0",
-              guestDesktopLightLayout && searchDockedInHeader
-                ? "mb-5 md:pointer-events-none md:mb-0 md:grid-rows-[0fr] md:opacity-0"
-                : "mb-5 grid-rows-[1fr] opacity-100",
+              "min-w-0 w-full",
+              guestDesktopLightLayout
+                ? "md:w-[42rem] md:max-w-full md:shrink lg:w-[46rem] xl:w-[50rem] 2xl:w-[54rem]"
+                : "md:flex-1 md:max-w-[42rem] lg:max-w-[46rem] xl:max-w-[50rem] 2xl:max-w-[54rem]",
+              !guestDesktopLightLayout && globalFeedMobileFeedAreaClass,
             )}
-            aria-hidden={guestDesktopLightLayout && searchDockedInHeader ? true : undefined}
           >
-            <div className="overflow-hidden">
-              <GuestFeedSearchBar
-                value={searchQuery}
-                onChange={(value) => onSearchQueryChange?.(value)}
-                onClear={() => onSearchQueryChange?.("")}
-                onOpenSort={onOpenSort}
-                className="h-14 gap-3 px-5"
-              />
+            <div
+              data-guest-feed-search="flow"
+              className={cn(
+                "grid w-full px-2 transition-[grid-template-rows,opacity,margin] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] [overflow-anchor:none] motion-reduce:transition-none md:px-0",
+                guestDesktopLightLayout && searchDockedInHeader
+                  ? "mb-5 md:pointer-events-none md:mb-0 md:grid-rows-[0fr] md:opacity-0"
+                  : "mb-5 grid-rows-[1fr] opacity-100",
+              )}
+              aria-hidden={guestDesktopLightLayout && searchDockedInHeader ? true : undefined}
+            >
+              <div className="overflow-hidden">
+                <GuestFeedSearchBar
+                  value={searchQuery}
+                  onChange={(value) => onSearchQueryChange?.(value)}
+                  onClear={() => onSearchQueryChange?.("")}
+                  onOpenSort={onOpenSort}
+                  className="h-14 gap-3 px-5"
+                />
+              </div>
+            </div>
+
+            <ProfilePostsFeed
+              appearance="discover"
+              discoverSidePanel="favorites"
+              focusPostId={focusPostId}
+              focusRequestId={focusRequestId}
+              expandDiscoverLayout={expandDiscoverLayout}
+              filterPostTypeId={
+                feedPostTypeIds?.length || postTypeFilter === "all"
+                  ? null
+                  : postTypeFilter
+              }
+              filterPostTypeIds={feedPostTypeIds}
+              sidePanelPostTypeIds={[]}
+              filterCommentedOwnPosts={commentedFilterActive}
+              filterAcceptedRequests={acceptedFilterActive}
+              filterAuthorId={favoriteAuthorFilterId ?? undefined}
+              authorNameFilter={searchQuery || undefined}
+              searchFilter={searchQuery || undefined}
+              sortOrder={feedSortOrder}
+              rankingSort={rankingSort}
+              feedAdvancedFilters={advancedFilters}
+              excludeOwnJobRequests={false}
+              fixedFavoritesSidePanel={false}
+              externalFavoritesSidePanel
+              scrollToPostId={scrollToPostId}
+              onScrollToPostDone={onScrollToPostDone}
+              plainCards
+              globalFeedLayout
+              viewerLocation={viewerLocation}
+              filterCategoryId={categoryFilter}
+              filterOtherSubcategoryId={
+                categoryFilter === "other_help" ? otherSubFilter : null
+              }
+              onSidePanelPostOpen={onSidePanelPostOpen}
+              guestDesktopLightLayout={guestDesktopLightLayout}
+            />
+            <div className="mt-10 hidden overflow-hidden rounded-2xl md:block">
+              <Footer />
             </div>
           </div>
-
-          <ProfilePostsFeed
-            appearance="discover"
-            discoverSidePanel="favorites"
-            focusPostId={focusPostId}
-            focusRequestId={focusRequestId}
-            expandDiscoverLayout={expandDiscoverLayout}
-            filterPostTypeId={
-              feedPostTypeIds?.length || postTypeFilter === "all"
-                ? null
-                : postTypeFilter
-            }
-            filterPostTypeIds={feedPostTypeIds}
-            sidePanelPostTypeIds={[]}
-            filterCommentedOwnPosts={commentedFilterActive}
-            filterAcceptedRequests={acceptedFilterActive}
-            filterAuthorId={favoriteAuthorFilterId ?? undefined}
-            authorNameFilter={searchQuery || undefined}
-            searchFilter={searchQuery || undefined}
-            sortOrder={feedSortOrder}
-            rankingSort={rankingSort}
-            feedAdvancedFilters={advancedFilters}
-            excludeOwnJobRequests={false}
-            fixedFavoritesSidePanel={false}
-            externalFavoritesSidePanel
-            scrollToPostId={scrollToPostId}
-            onScrollToPostDone={onScrollToPostDone}
-            plainCards
-            globalFeedLayout
-            viewerLocation={viewerLocation}
-            filterCategoryId={categoryFilter}
-            filterOtherSubcategoryId={
-              categoryFilter === "other_help" ? otherSubFilter : null
-            }
-            onSidePanelPostOpen={onSidePanelPostOpen}
-            guestDesktopLightLayout={guestDesktopLightLayout}
-          />
-          <div className="mt-10 hidden overflow-hidden rounded-2xl md:block">
-            <Footer />
-          </div>
-        </div>
 
         {guestDesktopLightLayout ? (
           <GuestFixedInsightsColumn>
@@ -356,58 +312,46 @@ function FeedMainContent({
             />
           </GuestFixedInsightsColumn>
         ) : insightsPanelOpen ? (
-          <>
-            {/* Width spacer so the feed column doesn't sit under the fixed panel */}
-            <div
-              className={cn(
-                "hidden shrink-0 md:block",
-                FAVORITES_SIDE_PANEL_WIDTH_CLASS,
-              )}
-              aria-hidden
+          <div
+            className={cn(
+              "relative hidden min-h-0 shrink-0 flex-col self-start overflow-hidden bg-transparent md:sticky md:top-[5.5rem] md:z-30 md:flex md:max-h-[calc(100dvh-5.5rem)]",
+              FAVORITES_SIDE_PANEL_WIDTH_CLASS,
+            )}
+          >
+            {!insightsPanelLocked ? (
+              <button
+                type="button"
+                onClick={() => onInsightsPanelOpenChange?.(false)}
+                className="absolute end-2 top-2 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-white/70 bg-white/80 text-zinc-700 shadow-sm backdrop-blur-xl transition-colors hover:bg-white dark:border-white/10 dark:bg-zinc-900/80 dark:text-zinc-100"
+                aria-label={t("feed.sidePanel.close", {
+                  defaultValue: "Hide insights",
+                })}
+              >
+                <PanelRightClose className="h-5 w-5" strokeWidth={2.25} />
+              </button>
+            ) : null}
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <FavoritesPostsSidePanel
+              embedded
+              postTypeIds={user ? null : ["community", "event"]}
+              onPostOpen={onSidePanelPostOpen}
             />
-            <div
-              className={cn(
-                "relative hidden min-h-0 flex-col overflow-hidden md:fixed md:end-3 md:top-[4.75rem] md:bottom-0 md:z-30 md:flex",
-                "md:rounded-se-[1.75rem]",
-                FAVORITES_SIDE_PANEL_WIDTH_CLASS,
-                "bg-white dark:bg-[#09090b]",
-              )}
-            >
-              {!insightsPanelLocked ? (
-                <button
-                  type="button"
-                  onClick={() => onInsightsPanelOpenChange?.(false)}
-                  className="absolute end-2 top-2 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-white/70 bg-white/80 text-zinc-700 shadow-sm backdrop-blur-xl transition-colors hover:bg-white dark:border-white/10 dark:bg-zinc-900/80 dark:text-zinc-100"
-                  aria-label={t("feed.sidePanel.close", {
-                    defaultValue: "Hide insights",
-                  })}
-                >
-                  <PanelRightClose className="h-5 w-5" strokeWidth={2.25} />
-                </button>
-              ) : null}
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              <FavoritesPostsSidePanel
-                embedded
-                postTypeIds={user ? null : ["community", "event"]}
-                onPostOpen={onSidePanelPostOpen}
-              />
-              </div>
             </div>
-          </>
+          </div>
         ) : null}
 
-        {!guestDesktopLightLayout && tabletLayout && !insightsPanelOpen ? (
-          <button
-            type="button"
-            onClick={() => onInsightsPanelOpenChange?.(true)}
-            className="fixed end-5 top-20 z-40 flex h-12 w-12 items-center justify-center rounded-full border border-white/70 bg-white/80 text-zinc-700 shadow-lg backdrop-blur-xl hover:bg-white dark:border-white/10 dark:bg-zinc-900/80 dark:text-zinc-100"
-            aria-label={t("feed.sidePanel.open", {
-              defaultValue: "Show insights",
-            })}
-          >
-            <PanelRightOpen className="h-6 w-6" strokeWidth={2.25} />
-          </button>
-        ) : null}
+          {!guestDesktopLightLayout && tabletLayout && !insightsPanelOpen ? (
+            <button
+              type="button"
+              onClick={() => onInsightsPanelOpenChange?.(true)}
+              className="fixed end-5 top-20 z-40 flex h-12 w-12 items-center justify-center rounded-full border border-white/70 bg-white/80 text-zinc-700 shadow-lg backdrop-blur-xl hover:bg-white dark:border-white/10 dark:bg-zinc-900/80 dark:text-zinc-100"
+              aria-label={t("feed.sidePanel.open", {
+                defaultValue: "Show insights",
+              })}
+            >
+              <PanelRightOpen className="h-6 w-6" strokeWidth={2.25} />
+            </button>
+          ) : null}
         </div>
       </div>
     </div>
@@ -687,35 +631,8 @@ export default function GlobalPostsPage() {
       className={cn(
         "bg-white dark:bg-[#101214]",
       )}
-      frameName="community-feed"
-      data-community-feed-page={user ? "" : undefined}
-      data-community-feed-guest={!user ? "" : undefined}
+      frameName="isolated-feed-post"
     >
-      {!user ? (
-        <LandingSiteHeader
-          hideLeftLogo
-          hideBackButton
-          hideBackButtonMobile
-          hideContactAndLegal
-          hideThemeToggle
-          mobileSearch
-          hideDesktopNavLinks={guestHeaderCompact}
-          centerContent={
-            <div data-guest-feed-search="header">
-              <GuestFeedSearchBar
-                value={feedSearchQuery}
-                onChange={setFeedSearchQuery}
-                onClear={() => setFeedSearchQuery("")}
-                onOpenSort={() => setSortDrawerOpen(true)}
-                className="w-[min(34rem,100%)]"
-              />
-            </div>
-          }
-          fullBleedTop
-          className="!bg-white dark:!bg-[#101214]"
-          onBrandClick={() => setAboutOpen(true)}
-        />
-      ) : null}
 
       <div
         className={cn(
@@ -753,7 +670,7 @@ export default function GlobalPostsPage() {
             onSidePanelPostOpen={handleSidePanelPostOpen}
             guestDesktopLightLayout={!user}
             guestSidebarOpen={guestSidebarOpen}
-            guestSidebarSiteNavVisible={guestHeaderCompact}
+            guestSidebarSiteNavVisible={false}
             insightsPanelOpen={insightsPanelOpen}
             insightsPanelLocked={insightsPanelLocked}
             tabletLayout={isTablet}
@@ -761,7 +678,7 @@ export default function GlobalPostsPage() {
             searchQuery={feedSearchQuery}
             onSearchQueryChange={setFeedSearchQuery}
             onOpenSort={() => setSortDrawerOpen(true)}
-            searchDockedInHeader={!user && guestHeaderCompact}
+            searchDockedInHeader={false}
             feedSortOrder={feedSortMode === "oldest" ? "oldest" : "newest"}
             rankingSort={
               feedSortMode === "newest" || feedSortMode === "oldest"
