@@ -8,9 +8,32 @@ export function isVideoMediaUrl(url: string): boolean {
   return /\.(mp4|webm|mov|m4v|ogv|ogg)(\?|#|$)/i.test(url);
 }
 
+const loadedLightboxUrls = new Set<string>();
+const inFlightPreloads = new Set<string>();
+
 function lightboxSrc(url: string): string {
   if (isVideoMediaUrl(url)) return url;
   return mediaUrl.full(url) || url;
+}
+
+export function preloadLightboxImages(urls: string[]) {
+  if (typeof window === "undefined") return;
+  for (const raw of urls) {
+    if (!raw || isVideoMediaUrl(raw)) continue;
+    const src = lightboxSrc(raw);
+    if (loadedLightboxUrls.has(src) || inFlightPreloads.has(src)) continue;
+    inFlightPreloads.add(src);
+    const img = new Image();
+    img.decoding = "async";
+    img.onload = () => {
+      inFlightPreloads.delete(src);
+      loadedLightboxUrls.add(src);
+    };
+    img.onerror = () => {
+      inFlightPreloads.delete(src);
+    };
+    img.src = src;
+  }
 }
 
 interface ImageLightboxModalProps {
@@ -28,15 +51,27 @@ export function ImageLightboxModal({
   onClose,
 }: ImageLightboxModalProps) {
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
-  const [loaded, setLoaded] = useState(false);
+  const [, setLoadVersion] = useState(0);
+
+  const currentRaw = images[currentIndex] ?? "";
+  const currentSrc = currentRaw ? lightboxSrc(currentRaw) : "";
+  const currentIsVideo = currentRaw ? isVideoMediaUrl(currentRaw) : false;
+  const loaded = Boolean(currentSrc && loadedLightboxUrls.has(currentSrc));
+
+  const markLoaded = useCallback((src: string) => {
+    if (!src || loadedLightboxUrls.has(src)) return;
+    loadedLightboxUrls.add(src);
+    setLoadVersion((v) => v + 1);
+  }, []);
 
   useEffect(() => {
     setCurrentIndex(initialIndex);
   }, [initialIndex, isOpen]);
 
   useEffect(() => {
-    setLoaded(false);
-  }, [currentIndex, isOpen]);
+    if (!isOpen || images.length === 0) return;
+    preloadLightboxImages(images);
+  }, [isOpen, images]);
 
   const goNext = useCallback(() => {
     setCurrentIndex((prev) => (prev + 1) % images.length);
@@ -67,9 +102,6 @@ export function ImageLightboxModal({
   }, [isOpen]);
 
   if (!isOpen || images.length === 0) return null;
-
-  const currentSrc = lightboxSrc(images[currentIndex]);
-  const currentIsVideo = isVideoMediaUrl(images[currentIndex]);
 
   const el = (
     <div
@@ -125,7 +157,11 @@ export function ImageLightboxModal({
               <Loader2 className="absolute h-10 w-10 animate-spin text-white/70" />
             ) : null}
             <img
-              key={currentSrc}
+              ref={(el) => {
+                if (el && el.complete && el.naturalWidth > 0) {
+                  markLoaded(currentSrc);
+                }
+              }}
               src={currentSrc}
               alt={`Job photo ${currentIndex + 1}`}
               className={cn(
@@ -133,8 +169,8 @@ export function ImageLightboxModal({
                 loaded ? "opacity-100" : "opacity-0",
               )}
               draggable={false}
-              onLoad={() => setLoaded(true)}
-              onError={() => setLoaded(true)}
+              onLoad={() => markLoaded(currentSrc)}
+              onError={() => markLoaded(currentSrc)}
             />
           </>
         )}

@@ -1423,6 +1423,40 @@
       "getHelp": "Trouver de l’aide",
       "helpOthers": "Aider les autres"
     },
+    "reviews": {
+      "reviewedBy": "Avis de {{name}}",
+      "samples": [
+        {
+          "helperName": "Noa",
+          "reviewerName": "Yaël",
+          "text": "Arrivée à l’heure et appartement impeccable. Très chaleureuse, minutieuse et facile à joindre."
+        },
+        {
+          "helperName": "Daniel",
+          "reviewerName": "Michal",
+          "text": "A réparé notre évier qui fuyait et posé deux étagères en moins d’une heure. Travail propre et tarif juste."
+        },
+        {
+          "helperName": "Tamar",
+          "reviewerName": "David",
+          "text": "Nos enfants l’ont adorée dès la première minute. Jeux, patience et coucher tout en douceur."
+        },
+        {
+          "helperName": "Omer",
+          "reviewerName": "Shira",
+          "text": "A préparé un dîner incroyable pour six personnes avec salades fraîches et plats dignes d’un restaurant."
+        },
+        {
+          "helperName": "Maya",
+          "reviewerName": "Avi",
+          "text": "A récupéré et livré nos cartons le jour même. Soigneuse, polie et vraiment fiable."
+        }
+      ]
+    },
+    "liveBadge": {
+      "offers": "{{count}} offres en ligne",
+      "requests": "{{count}} demandes en ligne"
+    },
     "faq": {
       "eyebrow": "Bon à savoir",
       "title": "Des réponses aux questions pratiques.",

@@ -348,11 +348,11 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
       frameName="isolated-feed-post"
       data-guest-post-detail={!user ? "" : undefined}
       className={cn(
-        "flex min-h-0 flex-1 flex-col overflow-hidden max-md:!min-h-0 md:h-full",
+        "flex flex-col md:h-full md:min-h-0 md:flex-1 md:overflow-hidden",
         !user && "bg-white dark:bg-[#101214]",
       )}
     >
-      <div className="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-white dark:bg-[#101214] md:flex-row">
+      <div className="relative flex w-full flex-1 flex-col bg-white dark:bg-[#101214] md:min-h-0 md:flex-row md:overflow-hidden">
         {!user ? (
           <GuestCommunityFeedAside
             expanded
@@ -362,9 +362,9 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
         ) : null}
         <main
           ref={scrollerRef}
-          className="min-h-0 w-full flex-1 overflow-y-auto overscroll-y-contain [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="w-full md:min-h-0 md:flex-1 md:overflow-y-auto md:overscroll-y-contain [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
-          <div className={user ? "mx-auto w-full max-w-5xl px-1.5 pb-24 pt-4 md:px-6 md:pb-10" : "w-full px-4 pb-6 pt-4 md:px-8 md:pb-10"}>
+          <div className={user ? "mx-auto w-full max-w-5xl px-1.5 pb-24 pt-4 md:px-6 md:pb-10" : "mx-auto w-full max-w-5xl px-4 pb-6 pt-4 md:px-8 md:pb-10"}>
             {isOwnOffer && focusedPost ? (
               <OfferOwnerNextSteps
                 postId={focusedPost.id}

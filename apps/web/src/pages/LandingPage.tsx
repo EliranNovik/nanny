@@ -5,7 +5,6 @@ import {
   Users,
   Baby,
   Sparkles,
-  Star,
   BadgeCheck,
   CheckCircle2,
   Soup,
@@ -27,7 +26,9 @@ import {
   MessageCircle,
 } from "lucide-react";
 import React, { useState, useRef, useEffect, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { StarRating } from "@/components/StarRating";
 import { LandingSiteHeader } from "@/components/LandingSiteHeader";
 import { BRAND_LOGO_SRC } from "@/lib/brandLogo";
 import { WhatIsTebnuDialog } from "@/components/WhatIsTebnuDialog";
@@ -37,6 +38,7 @@ import OnboardingPage from "@/pages/OnboardingPage";
 import { useIsMinMd } from "@/hooks/useIsMinMd";
 import { cn } from "@/lib/utils";
 import { DEFAULT_DESCRIPTION, DEFAULT_TITLE, usePageSeo } from "@/lib/seo";
+import { supabase } from "@/lib/supabase";
 import {
   communityFeedRequestScrollState,
   communityFeedScrollState,
@@ -540,6 +542,73 @@ function helperInitials(name: string | null | undefined): string {
     .slice(0, 2);
 }
 
+function LandingBottomRightDock() {
+  const { t } = useTranslation();
+  const { data } = useQuery({
+    queryKey: ["landing-live-counts"],
+    staleTime: 30_000,
+    queryFn: async () => {
+      const [offersRes, requestsRes] = await Promise.all([
+        supabase
+          .from("profile_posts")
+          .select("id", { count: "exact", head: true })
+          .eq("post_type_id", "offer_service"),
+        supabase.rpc("get_discover_open_help_requests", { p_limit: 500 }),
+      ]);
+      const offersCount = offersRes.count ?? 0;
+      const requestsCount = Array.isArray(requestsRes.data)
+        ? requestsRes.data.length
+        : 0;
+      return { offersCount, requestsCount };
+    },
+  });
+
+  const offersCount = data?.offersCount ?? 0;
+  const requestsCount = data?.requestsCount ?? 0;
+  const showCounts = offersCount > 0 || requestsCount > 0;
+
+  return (
+    <div className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-4 z-[100] flex items-center gap-2 md:bottom-8 md:right-6">
+      {showCounts ? (
+        <div className="flex items-center rounded-xl border border-zinc-200/80 bg-white/95 p-1 text-[12px] font-medium text-zinc-600 shadow-[0_12px_32px_-12px_rgba(15,23,42,0.18)] backdrop-blur-xl dark:border-white/10 dark:bg-zinc-900/95 dark:text-zinc-300">
+          <Link
+            to="/searchpage"
+            className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-2.5 py-1.5 transition-colors hover:bg-zinc-100/90 hover:text-zinc-950 dark:hover:bg-white/[0.06] dark:hover:text-white"
+          >
+            <span className="relative flex h-1.5 w-1.5 shrink-0" aria-hidden>
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            </span>
+            <span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
+              {t("landing.liveBadge.offers", {
+                count: offersCount,
+                defaultValue: `${offersCount} offers live`,
+              })}
+            </span>
+          </Link>
+          <span className="mx-0.5 h-4 w-px shrink-0 bg-zinc-200/80 dark:bg-white/10" aria-hidden />
+          <Link
+            to="/browse-requests"
+            className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-2.5 py-1.5 transition-colors hover:bg-zinc-100/90 hover:text-zinc-950 dark:hover:bg-white/[0.06] dark:hover:text-white"
+          >
+            <span className="relative flex h-1.5 w-1.5 shrink-0" aria-hidden>
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-orange-400 opacity-75" />
+              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-orange-500" />
+            </span>
+            <span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
+              {t("landing.liveBadge.requests", {
+                count: requestsCount,
+                defaultValue: `${requestsCount} requests live`,
+              })}
+            </span>
+          </Link>
+        </div>
+      ) : null}
+      <ContactUsButton className="!static" />
+    </div>
+  );
+}
+
 export default function LandingPage() {
   usePageSeo({
     title: DEFAULT_TITLE,
@@ -748,10 +817,10 @@ export default function LandingPage() {
       />
 
       <WhatIsTebnuDialog open={aboutOpen} onOpenChange={setAboutOpen} />
-      <ContactUsButton />
+      <LandingBottomRightDock />
 
       <main className="flex-1 overflow-hidden">
-        <div className="w-full bg-[radial-gradient(ellipse_80%_55%_at_25%_0%,rgba(249,115,22,0.14),transparent_65%),radial-gradient(ellipse_60%_50%_at_80%_8%,rgba(16,185,129,0.10),transparent_60%),linear-gradient(180deg,#FFF5E6_0%,#FBF5EA_55%,#FAF6EF_100%)] dark:bg-[radial-gradient(ellipse_80%_55%_at_25%_0%,rgba(234,88,12,0.16),transparent_65%),radial-gradient(ellipse_60%_50%_at_80%_8%,rgba(16,185,129,0.10),transparent_60%),linear-gradient(180deg,#171a24_0%,#11141b_55%,#0f1116_100%)]">
+        <div className="w-full max-md:bg-[radial-gradient(ellipse_95%_36%_at_18%_0%,rgba(249,115,22,0.22),transparent_68%),radial-gradient(ellipse_85%_32%_at_85%_2%,rgba(16,185,129,0.16),transparent_65%),linear-gradient(180deg,#FFF2DE_0%,#FBF5EA_35%,#FAF6EF_100%)] max-md:dark:bg-[radial-gradient(ellipse_95%_36%_at_18%_0%,rgba(234,88,12,0.24),transparent_68%),radial-gradient(ellipse_85%_32%_at_85%_2%,rgba(16,185,129,0.16),transparent_65%),linear-gradient(180deg,#1a1f2c_0%,#131620_35%,#0f1116_100%)] md:bg-[radial-gradient(ellipse_80%_55%_at_25%_0%,rgba(249,115,22,0.14),transparent_65%),radial-gradient(ellipse_60%_50%_at_80%_8%,rgba(16,185,129,0.10),transparent_60%),linear-gradient(180deg,#FFF5E6_0%,#FBF5EA_55%,#FAF6EF_100%)] md:dark:bg-[radial-gradient(ellipse_80%_55%_at_25%_0%,rgba(234,88,12,0.16),transparent_65%),radial-gradient(ellipse_60%_50%_at_80%_8%,rgba(16,185,129,0.10),transparent_60%),linear-gradient(180deg,#171a24_0%,#11141b_55%,#0f1116_100%)]">
         <section
           ref={heroRef}
           className="relative w-full max-w-none md:grid md:grid-cols-[minmax(0,1fr)_minmax(19rem,24rem)] md:items-start lg:grid-cols-[minmax(0,1fr)_minmax(21rem,25.5rem)]"
@@ -765,13 +834,32 @@ export default function LandingPage() {
             <aside className="relative z-30 flex w-full flex-col items-end bg-transparent pb-8 md:pe-3 lg:pe-4">
               <div className="w-full max-w-[23.5rem]">
                 <OnboardingPage embedded />
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-4">
+                  <button
+                    type="button"
+                    onClick={handleHiringHelper}
+                    className="inline-flex h-11 items-center gap-2 rounded-full bg-orange-700 px-6 text-[14.5px] font-semibold text-white transition hover:-translate-y-0.5 hover:bg-orange-800 active:scale-[0.98]"
+                  >
+                    {t("landing.creamHero.findHelp")}
+                    <ArrowUpRight className="h-4 w-4 rtl:-scale-x-100" strokeWidth={2.25} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSearchingForJob}
+                    className="text-[14.5px] font-semibold text-zinc-950 underline decoration-zinc-950 decoration-[1.5px] underline-offset-[7px] transition hover:text-orange-600 hover:decoration-orange-600 dark:text-zinc-100 dark:decoration-zinc-100"
+                  >
+                    {t("landing.creamHero.offerHelp")}
+                  </button>
+                </div>
               </div>
             </aside>
           ) : null}
         </section>
         </div>
 
-        <LandingOffersCarousel />
+        <div className="md:pt-10 lg:pt-14">
+          <LandingOffersCarousel />
+        </div>
 
         <section className="scroll-reveal hidden translate-y-6 px-5 pb-8 pt-4 opacity-0 transition-all duration-700 sm:px-8 md:block md:pb-12 md:pt-6 lg:px-12">
           <div className="mx-auto max-w-[82rem]">
@@ -1465,61 +1553,141 @@ export default function LandingPage() {
               <div className="flex min-h-[240px] w-full items-center justify-center text-muted-foreground">
                 <Loader2 className="h-8 w-8 animate-spin text-primary" />
               </div>
-            ) : reviews.length === 0 ? (
-              <div className="px-2 py-10 text-sm font-medium text-slate-500">
-                Reviews from completed jobs will appear here as the community grows.
-              </div>
-            ) : (
-              reviews.map((review) => {
+            ) : (() => {
+              const sampleAvatars = [
+                "/images/helper_profile_1.png",
+                "/images/helper_profile_2.png",
+                "/images/landing-review-tamar.jpg",
+                "/images/helper_profile_3.png",
+                "/images/helper_profile_4.png",
+              ];
+              const sampleRatings = [4, 5, 5, 4, 5];
+              const rawSamples = t("landing.reviews.samples", {
+                returnObjects: true,
+              }) as Array<{ helperName: string; reviewerName: string; text: string }>;
+              const sampleReviews = (Array.isArray(rawSamples) ? rawSamples : []).map(
+                (sample, idx) => ({
+                  id: `landing-sample-review-${idx}`,
+                  rating: sampleRatings[idx % sampleRatings.length],
+                  review_text: sample.text,
+                  created_at: "",
+                  isSample: true as const,
+                  reviewer: {
+                    id: `sample-reviewer-${idx}`,
+                    full_name: sample.reviewerName,
+                    photo_url: null,
+                    is_verified: true,
+                  },
+                  reviewee: {
+                    id: `sample-helper-${idx}`,
+                    full_name: sample.helperName,
+                    photo_url: sampleAvatars[idx % sampleAvatars.length],
+                    is_verified: true,
+                  },
+                }),
+              );
+              const seenReviewers = new Set<string>(
+                sampleReviews.map((s) => s.reviewer.full_name.trim().toLowerCase()),
+              );
+              const mergedReviews = [
+                ...sampleReviews,
+                ...reviews
+                  .filter((r) => {
+                    const key =
+                      r.reviewer?.id ||
+                      r.reviewer?.full_name?.trim().toLowerCase() ||
+                      "";
+                    if (!key) return true;
+                    if (seenReviewers.has(key)) return false;
+                    seenReviewers.add(key);
+                    return true;
+                  })
+                  .map((r) => ({ ...r, isSample: false as const })),
+              ];
+
+              if (mergedReviews.length === 0) {
+                return (
+                  <div className="px-2 py-10 text-sm font-medium text-slate-500">
+                    Reviews from completed jobs will appear here as the community grows.
+                  </div>
+                );
+              }
+
+              return mergedReviews.map((review) => {
                 const helper = review.reviewee!;
                 const helperName = helper.full_name?.trim() || "Helper";
                 const reviewerName =
                   review.reviewer?.full_name?.trim() || "Community member";
                 const reviewText = review.review_text?.trim() || "";
+                const reviewerFirst = reviewerName.split(" ")[0];
 
                 return (
                   <article
                     key={review.id}
-                    className="group relative mt-10 w-[min(88vw,320px)] shrink-0 snap-start rounded-[1.5rem] border border-black/[0.06] bg-white p-7 pt-14 shadow-[0_18px_50px_-34px_rgba(24,24,27,0.38)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_24px_60px_-34px_rgba(24,24,27,0.38)] dark:border-white/10 dark:bg-zinc-900 sm:w-[360px] md:w-[400px] lg:w-[420px]"
+                    className="group relative mt-10 flex w-[min(88vw,320px)] shrink-0 snap-start flex-col rounded-[1.5rem] border border-black/[0.06] bg-white p-7 pt-14 shadow-[0_18px_50px_-34px_rgba(24,24,27,0.38)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_24px_60px_-34px_rgba(24,24,27,0.38)] dark:border-white/10 dark:bg-zinc-900 sm:w-[360px] md:w-[400px] lg:w-[420px]"
                   >
-                    <Link
-                      to={`/profile/${helper.id}`}
-                      className="absolute -top-10 left-8 block h-20 w-20 rounded-full bg-gradient-to-br from-orange-400 to-red-500 p-1.5 shadow-xl transition-transform duration-500 group-hover:scale-110"
-                      aria-label={`View ${helperName}'s profile`}
-                    >
-                      <Avatar className="h-full w-full">
-                        <AvatarImage
-                          src={helper.photo_url || undefined}
-                          alt=""
-                          className="object-cover"
-                        />
-                        <AvatarFallback className="bg-transparent text-2xl font-bold text-white">
-                          {helperInitials(helperName)}
-                        </AvatarFallback>
-                      </Avatar>
-                    </Link>
+                    {review.isSample ? (
+                      <div className="absolute -top-10 left-8 block h-20 w-20 rounded-full bg-gradient-to-br from-orange-400 to-red-500 p-1.5 shadow-xl transition-transform duration-500 group-hover:scale-110">
+                        <Avatar className="h-full w-full">
+                          <AvatarImage
+                            src={helper.photo_url || undefined}
+                            alt=""
+                            className="object-cover"
+                          />
+                          <AvatarFallback className="bg-transparent text-2xl font-bold text-white">
+                            {helperInitials(helperName)}
+                          </AvatarFallback>
+                        </Avatar>
+                      </div>
+                    ) : (
+                      <Link
+                        to={`/profile/${helper.id}`}
+                        className="absolute -top-10 left-8 block h-20 w-20 rounded-full bg-gradient-to-br from-orange-400 to-red-500 p-1.5 shadow-xl transition-transform duration-500 group-hover:scale-110"
+                        aria-label={`View ${helperName}'s profile`}
+                      >
+                        <Avatar className="h-full w-full">
+                          <AvatarImage
+                            src={helper.photo_url || undefined}
+                            alt=""
+                            className="object-cover"
+                          />
+                          <AvatarFallback className="bg-transparent text-2xl font-bold text-white">
+                            {helperInitials(helperName)}
+                          </AvatarFallback>
+                        </Avatar>
+                      </Link>
+                    )}
 
-                    <div className="flex flex-col">
+                    <div className="flex flex-1 flex-col">
                       <div className="mb-4 flex items-center justify-between gap-4">
-                        <Link
-                          to={`/profile/${helper.id}`}
-                          className="text-xl font-bold text-gray-900 transition-colors group-hover:text-primary dark:text-zinc-100"
-                        >
-                          {helperName}
-                        </Link>
-                        <div className="flex items-center gap-1.5 rounded-full border border-yellow-400/20 bg-yellow-400/10 px-3 py-1">
-                          <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-                          <span className="text-[13px] font-black text-yellow-700 dark:text-yellow-400">
-                            {Number(review.rating).toFixed(1)}
+                        {review.isSample ? (
+                          <span className="text-xl font-bold text-gray-900 dark:text-zinc-100">
+                            {helperName}
                           </span>
-                        </div>
+                        ) : (
+                          <Link
+                            to={`/profile/${helper.id}`}
+                            className="text-xl font-bold text-gray-900 transition-colors group-hover:text-primary dark:text-zinc-100"
+                          >
+                            {helperName}
+                          </Link>
+                        )}
+                        <StarRating
+                          rating={Number(review.rating)}
+                          size="md"
+                          showCount={false}
+                          className="shrink-0"
+                          starClassName="h-5 w-5"
+                          emptyStarClassName="h-5 w-5"
+                          numberClassName="text-base font-extrabold"
+                        />
                       </div>
                       {reviewText ? (
-                        <p className="text-base italic leading-relaxed text-gray-700 dark:text-zinc-300 md:text-lg">
+                        <p className="text-lg italic leading-relaxed text-gray-700 dark:text-zinc-300 md:text-xl">
                           &ldquo;{reviewText}&rdquo;
                         </p>
                       ) : null}
-                      <div className="mt-4 flex items-center gap-2">
+                      <div className="mt-auto flex items-center gap-2 pt-5">
                         <Avatar className="h-7 w-7 ring-1 ring-slate-200 dark:ring-zinc-700">
                           <AvatarImage
                             src={review.reviewer?.photo_url || undefined}
@@ -1530,15 +1698,18 @@ export default function LandingPage() {
                             {helperInitials(reviewerName)}
                           </AvatarFallback>
                         </Avatar>
-                        <p className="text-xs font-semibold text-slate-500 dark:text-zinc-400">
-                          Reviewed by {reviewerName.split(" ")[0]}
+                        <p className="text-sm font-semibold text-slate-500 dark:text-zinc-400">
+                          {t("landing.reviews.reviewedBy", {
+                            name: reviewerFirst,
+                            defaultValue: `Reviewed by ${reviewerFirst}`,
+                          })}
                         </p>
                       </div>
                     </div>
                   </article>
                 );
-              })
-            )}
+              });
+            })()}
           </div>
         </div>
 

@@ -45,12 +45,11 @@ type ProfileReviewPreviewCardProps = {
 
 export function ProfileReviewPreviewCard({
   review,
-  index,
+  index: _index,
   onClick,
   className,
   compact = false,
 }: ProfileReviewPreviewCardProps) {
-  const gradient = reviewGradient(index);
   const CardTag = onClick ? "button" : "div";
 
   return (
@@ -59,55 +58,55 @@ export function ProfileReviewPreviewCard({
       onClick={onClick}
       role={onClick ? undefined : "listitem"}
       className={cn(
-        "group relative flex w-[min(19rem,calc(100vw-2.5rem))] max-w-sm shrink-0 snap-start snap-always flex-col bg-[#FAFAFB] text-left shadow-sm transition-all duration-500 dark:border dark:border-white/15 dark:bg-zinc-800/95 dark:shadow-black/30",
-        compact ? "rounded-2xl p-4 pt-9" : "rounded-3xl p-6 pt-12",
+        "group relative flex w-[min(19rem,calc(100vw-2.5rem))] max-w-sm shrink-0 snap-start snap-always flex-col rounded-2xl bg-zinc-50 text-left transition-colors duration-200 dark:bg-zinc-800/70",
+        compact ? "p-4" : "p-5",
         onClick &&
-          "cursor-pointer outline-none hover:shadow-lg active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-orange-500/50",
+        "cursor-pointer outline-none hover:bg-zinc-100/80 dark:hover:bg-zinc-800 active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-orange-500/50",
         className,
       )}
     >
-      <div
-        className={cn(
-          "absolute rounded-full bg-gradient-to-br shadow-xl transition-transform duration-500 group-hover:scale-110",
-          compact ? "-top-7 left-4 h-14 w-14 p-1" : "-top-10 left-6 h-20 w-20 p-1.5",
-          gradient,
-        )}
-      >
-        <Avatar className="h-full w-full border-4 border-[#FAFAFB] dark:border-zinc-800">
-          <AvatarImage
-            src={avatarUrl.xs(review.reviewer.photo_url)}
-            className="object-cover"
-          />
-          <AvatarFallback className={cn("bg-transparent font-bold text-white", compact ? "text-sm" : "text-2xl")}>
-            {review.reviewer.full_name?.slice(0, 2).toUpperCase() || "??"}
-          </AvatarFallback>
-        </Avatar>
-      </div>
       <div className="flex min-h-0 flex-1 flex-col">
-        <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-          <div className="min-w-0 pr-2">
-            <h4 className={cn("truncate font-bold text-gray-900 transition-colors group-hover:text-primary dark:text-white", compact ? "text-sm" : "text-lg")}>
-              {review.reviewer.full_name}
-            </h4>
-            <p className="mt-0.5 text-[11px] font-medium text-slate-400">
-              {new Date(review.created_at).toLocaleDateString()}
-            </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-1.5 self-start rounded-full border border-yellow-400/20 bg-yellow-400/10 px-2.5 py-1">
-            <Star className="h-3.5 w-3.5 fill-yellow-400 text-yellow-400" />
-            <span className="text-[12px] font-black text-yellow-700 dark:text-yellow-500">
-              {review.rating}
-            </span>
-          </div>
+        <div className="flex items-center justify-between gap-2">
+          <StarRating
+            rating={review.rating}
+            size={compact ? "sm" : "md"}
+            showCount={false}
+          />
+          <span className="shrink-0 text-[11px] font-medium text-zinc-400 dark:text-zinc-500">
+            {new Date(review.created_at).toLocaleDateString()}
+          </span>
         </div>
-        <p className={cn("flex-1 italic leading-relaxed text-gray-700 dark:text-slate-300", compact ? "line-clamp-3 text-sm" : "line-clamp-4 text-base")}>
+
+        <p
+          className={cn(
+            "mt-3 flex-1 leading-relaxed text-zinc-700 dark:text-zinc-300",
+            compact ? "line-clamp-3 text-[13px]" : "line-clamp-4 text-[14.5px]",
+          )}
+        >
           {reviewQuote(review.review_text)}
         </p>
-        {review.categoryLabel ? (
-          <p className={cn("truncate font-semibold text-slate-500 dark:text-slate-400", compact ? "mt-2 text-xs" : "mt-4 text-[13px]")}>
-            {review.categoryLabel}
-          </p>
-        ) : null}
+
+        <div className={cn("flex items-center gap-2.5 border-t border-zinc-200/70 dark:border-white/[0.06]", compact ? "mt-3 pt-2.5" : "mt-4 pt-3")}>
+          <Avatar className={cn("shrink-0 ring-1 ring-black/5 dark:ring-white/10", compact ? "h-8 w-8" : "h-9 w-9")}>
+            <AvatarImage
+              src={avatarUrl.xs(review.reviewer.photo_url)}
+              className="object-cover"
+            />
+            <AvatarFallback className="bg-zinc-200 text-xs font-bold text-zinc-700 dark:bg-zinc-700 dark:text-zinc-200">
+              {review.reviewer.full_name?.slice(0, 2).toUpperCase() || "??"}
+            </AvatarFallback>
+          </Avatar>
+          <div className="min-w-0 flex-1">
+            <h4 className={cn("truncate font-semibold text-zinc-900 dark:text-zinc-50", compact ? "text-[13px]" : "text-sm")}>
+              {review.reviewer.full_name}
+            </h4>
+            {review.categoryLabel ? (
+              <p className="truncate text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                {review.categoryLabel}
+              </p>
+            ) : null}
+          </div>
+        </div>
       </div>
     </CardTag>
   );
@@ -166,8 +165,7 @@ export function ProfileReviewCarousel({
             disabled={!canPrev}
             onClick={() => scrollByCard(-1)}
             className={cn(
-              "absolute start-1 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-black/10 bg-white text-zinc-700 shadow-sm transition hover:bg-zinc-50 disabled:pointer-events-none disabled:opacity-35 dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700",
-              compact ? "top-[3.25rem]" : "top-[4.75rem]",
+              "absolute start-1 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-black/10 bg-white text-zinc-700 shadow-sm transition hover:bg-zinc-50 disabled:pointer-events-none disabled:opacity-35 dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700",
             )}
           >
             <ChevronLeft className="h-4 w-4 rtl-flip-icon" aria-hidden />
@@ -178,8 +176,7 @@ export function ProfileReviewCarousel({
             disabled={!canNext}
             onClick={() => scrollByCard(1)}
             className={cn(
-              "absolute end-1 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-black/10 bg-white text-zinc-700 shadow-sm transition hover:bg-zinc-50 disabled:pointer-events-none disabled:opacity-35 dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700",
-              compact ? "top-[3.25rem]" : "top-[4.75rem]",
+              "absolute end-1 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-black/10 bg-white text-zinc-700 shadow-sm transition hover:bg-zinc-50 disabled:pointer-events-none disabled:opacity-35 dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700",
             )}
           >
             <ChevronRight className="h-4 w-4 rtl-flip-icon" aria-hidden />
@@ -191,7 +188,7 @@ export function ProfileReviewCarousel({
         onScroll={syncEnds}
         className={cn(
           "flex snap-x snap-mandatory items-stretch overflow-x-auto scroll-smooth pb-3 [scrollbar-width:none] [-webkit-overflow-scrolling:touch] [&::-webkit-scrollbar]:hidden",
-          compact ? "gap-3 pt-10" : "gap-4 pt-16",
+          compact ? "gap-3 pt-2" : "gap-4 pt-3",
           className,
         )}
         role="list"
@@ -218,9 +215,9 @@ export function ProfileReviewCarousel({
               className={
                 fill
                   ? cn(
-                      "h-full w-full max-w-none min-w-0 shrink",
-                      compact ? "min-h-[168px]" : "min-h-[240px]",
-                    )
+                    "h-full w-full max-w-none min-w-0 shrink",
+                    compact ? "min-h-[140px]" : "min-h-[176px]",
+                  )
                   : undefined
               }
             />

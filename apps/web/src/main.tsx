@@ -8,6 +8,20 @@ import "./index.css";
 document.documentElement.style.removeProperty("overflow-y");
 document.body.style.removeProperty("overflow-y");
 
+// Recover automatically if a new deploy replaces hashed chunks while a tab is open.
+window.addEventListener("vite:preloadError", () => {
+  try {
+    const key = "tebnu:chunk-reload-ts";
+    const last = Number(sessionStorage.getItem(key) || "0");
+    if (Date.now() - last > 15_000) {
+      sessionStorage.setItem(key, String(Date.now()));
+      window.location.reload();
+    }
+  } catch {
+    window.location.reload();
+  }
+});
+
 // PWA: register the service worker in all environments so the media cache
 // (Supabase images) works during dev testing on mobile as well as production.
 // updateViaCache: 'none' ensures mobile browsers re-fetch sw.js on each update check.

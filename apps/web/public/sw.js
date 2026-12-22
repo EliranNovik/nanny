@@ -1,5 +1,5 @@
 // ─── Cache names — bump STATIC_CACHE when fetch logic changes ────────────────
-const STATIC_CACHE   = 'tebnu-static-v6';
+const STATIC_CACHE   = 'tebnu-static-v7';
 const MEDIA_CACHE    = 'tebnu-media-v3';    // Supabase storage images & videos
 
 // ─── Supabase project URL prefix (cross-origin images / videos) ───────────────
@@ -39,6 +39,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(STATIC_CACHE)
       .then((cache) => cache.addAll(['/manifest.json']).catch(() => {}))
+      .catch(() => {})
   );
   self.skipWaiting();
 });
@@ -74,9 +75,9 @@ self.addEventListener('fetch', (event) => {
 
   if (url.origin !== location.origin) return;
 
-  // Hashed Vite bundles — immutable, cache-first.
-  if (isHashedBuildAsset(url)) {
-    event.respondWith(cacheFirst(request, STATIC_CACHE));
+  // Let browser/CDN handle hashed Vite chunks (/assets/*) directly so stale
+  // SW intercepts never break dynamic imports across deploys.
+  if (isHashedBuildAsset(url) || url.pathname.startsWith('/assets/')) {
     return;
   }
 

@@ -4242,10 +4242,11 @@ function PostMediaCarousel({
                 >
                   <FeedPostImage
                     src={url}
-                    placeholderSrc={eagerFirst ? null : optimizedMediaUrl.thumb(rawUrl)}
+                    placeholderSrc={optimizedMediaUrl.thumb(rawUrl)}
                     className={cn(mediaObjectClass(index), "h-full w-full object-contain")}
                     eager={eagerFirst && index === 0}
                     onLoad={(e) => {
+                      if (eagerFirst) return;
                       const el = e.currentTarget;
                       const w = el.naturalWidth || 0;
                       const h = el.naturalHeight || 0;
@@ -5024,7 +5025,9 @@ function PostCard({
   const singleMediaFillClass = fallbackCategoryMediaUrl
     ? "mx-auto h-full w-auto max-w-[360px] object-contain [mask-image:linear-gradient(to_right,transparent,black_16%,black_84%,transparent)]"
     : frameRatio
-      ? "h-full w-full object-cover"
+      ? isolateFocusedPost
+        ? "h-full w-full object-contain"
+        : "h-full w-full object-cover"
       : cn(
           "block h-auto w-full max-w-full object-contain object-center",
           mobileMediaMaxH,
@@ -5803,24 +5806,18 @@ function PostCard({
           });
         }
       }
-      const rest = visible.filter(
-        (item) =>
-          !(isEventOrCommunity && placeKinds.has(item.kind)) &&
-          !((postTypeId === "request_help" || isJobRequest) && item.kind === "schedule"),
-      );
+      const rest = visible
+        .filter(
+          (item) =>
+            !(isEventOrCommunity && placeKinds.has(item.kind)) &&
+            !((postTypeId === "request_help" || isJobRequest) && item.kind === "schedule") &&
+            item.kind !== "rate",
+        )
+        .sort((a, b) => (a.kind === "task" ? 1 : 0) - (b.kind === "task" ? 1 : 0));
       return (
         <>
           {placeItems.length > 0 || rest.length > 0 ? (
-            <p
-              className={cn(
-                "col-span-2 text-sm font-extrabold uppercase tracking-wider",
-                postTypeId === "request_help" || isJobRequest
-                  ? "text-orange-600 dark:text-orange-400"
-                  : postTypeId === "offer_service"
-                    ? "text-emerald-600 dark:text-emerald-400"
-                    : "text-muted-foreground",
-              )}
-            >
+            <p className="col-span-2 text-sm font-extrabold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
               {t("common.moreDetails", { defaultValue: "More details" })}
             </p>
           ) : null}
@@ -5840,7 +5837,7 @@ function PostCard({
               className={cn(
                 "flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5",
                 ink,
-                item.kind === "notes" && "col-span-2",
+                (item.kind === "notes" || item.kind === "task") && "col-span-2",
                 item.kind === "budget" &&
                   (onLightGlass ? "text-orange-700" : requestPostBudgetTextClass),
                 item.kind === "rate" &&
@@ -5851,17 +5848,50 @@ function PostCard({
               <span className="shrink-0 text-xs font-bold uppercase tracking-wide text-muted-foreground">
                 {isolatedDetailLabel(item.kind, item.key)}:
               </span>
-              <span
-                className={cn(
-                  "min-w-0 text-[15px] font-semibold leading-snug sm:text-[16px]",
-                  item.kind === "notes" && "whitespace-pre-wrap",
-                  whenExpired && item.kind === "when" && "font-bold",
-                )}
-              >
-                {item.kind === "notes"
-                  ? postTranslation.displayBody ?? item.value
-                  : item.value}
-              </span>
+              {item.kind === "task" ? (
+                <div className="flex min-w-0 flex-wrap gap-1.5">
+                  {item.value
+                    .split(/[,\u2022·]+/)
+                    .map((part) => part.trim())
+                    .filter(Boolean)
+                    .map((part, idx) => (
+                      <span
+                        key={`${part}-${idx}`}
+                        className={cn(
+                          "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[13px] font-semibold leading-snug",
+                          onLightGlass
+                            ? "border-black/10 bg-white/80 text-zinc-900"
+                            : "border-zinc-200/80 bg-white text-zinc-800 dark:border-white/10 dark:bg-zinc-800/80 dark:text-zinc-100",
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "me-0.5 font-bold",
+                            postTypeId === "request_help" || isJobRequest
+                              ? "text-orange-600 dark:text-orange-400"
+                              : "text-emerald-600 dark:text-emerald-400",
+                          )}
+                          aria-hidden
+                        >
+                          #
+                        </span>
+                        {part}
+                      </span>
+                    ))}
+                </div>
+              ) : (
+                <span
+                  className={cn(
+                    "min-w-0 text-[15px] font-semibold leading-snug sm:text-[16px]",
+                    item.kind === "notes" && "whitespace-pre-wrap",
+                    whenExpired && item.kind === "when" && "font-bold",
+                  )}
+                >
+                  {item.kind === "notes"
+                    ? postTranslation.displayBody ?? item.value
+                    : item.value}
+                </span>
+              )}
             </div>
           ))}
         </>
@@ -6513,11 +6543,18 @@ function PostCard({
   const useSimpleSocialMediaOverlay =
     isEventPost || postTypeId === "community";
 
-  const listingPriceLabel =
+  const rawListingPriceLabel =
     isolateFocusedPost &&
     (postTypeId === "offer_service" || postTypeId === "request_help" || isJobRequest)
       ? isolatedDetails.find((item) => item.kind === "budget" || item.kind === "rate")?.value ?? null
       : null;
+  const fixedPriceLabel = t("feed.budget.fixedPrice");
+  const listingPriceLabel = rawListingPriceLabel
+    ? rawListingPriceLabel.replace(
+        fixedPriceLabel,
+        t("feed.budget.fixedShort", { defaultValue: "fixed" }),
+      )
+    : null;
 
   const globalFeedCtaButton = showFeedActionButton ? (
     <button
@@ -7262,7 +7299,7 @@ function PostCard({
             {!detailMediaSizing ? (
             <FeedPostImage
               src={mediaUrl}
-              placeholderSrc={isolateFocusedPost ? null : mediaPlaceholderUrl}
+              placeholderSrc={mediaPlaceholderUrl}
               className={cn(singleMediaFillClass, isolateFocusedPost && "rounded-2xl")}
               eager={priority || isolateFocusedPost}
               onLoad={(e) => {
@@ -7618,75 +7655,31 @@ function PostCard({
                   <>
                   <aside className="mt-6 w-full shrink-0 md:mt-0 md:w-[260px] lg:w-[290px] xl:w-[320px]">
                     <div className="rounded-2xl bg-white p-4 shadow-lg shadow-zinc-900/[0.07] dark:bg-zinc-800/90 dark:shadow-none">
-                      {postStatusBadgesRow ? (
-                        <div className="mb-3 flex justify-end">{postStatusBadgesRow}</div>
-                      ) : null}
-
-                      <div className="flex items-start justify-between gap-2.5">
-                        <div className="flex min-w-0 flex-1 items-center gap-3">
-                          <Avatar className="h-11 w-11 shrink-0 ring-1 ring-black/5">
-                            <AvatarImage src={post.author?.photo_url ?? undefined} alt="" />
-                            <AvatarFallback className="text-sm font-bold">
-                              {authorName.charAt(0).toUpperCase()}
-                            </AvatarFallback>
-                          </Avatar>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5 leading-tight">
-                              <span className="truncate text-[15px] font-bold leading-tight text-zinc-950 dark:text-zinc-50">
-                                {authorName}
-                              </span>
-                              {post.author?.is_verified === true ? (
-                                <BadgeCheck
-                                  className="h-4 w-4 shrink-0"
-                                  fill="#0ea5e9"
-                                  color="#ffffff"
-                                  aria-label="Verified"
-                                />
-                              ) : null}
-                            </div>
-                            {boxLocation ? (
-                              <p className="truncate text-xs leading-tight text-zinc-500 dark:text-zinc-400">
-                                {boxLocation}
-                              </p>
-                            ) : null}
-                          </div>
+                      {postStatusBadgesRow || listingPriceLabel ? (
+                        <div className="flex items-center justify-between gap-2.5">
+                          {listingPriceLabel ? (
+                            <span
+                              className={cn(
+                                "text-[18px] font-extrabold leading-tight tracking-tight",
+                                postTypeId === "offer_service"
+                                  ? "text-emerald-700 dark:text-emerald-400"
+                                  : requestPostBudgetTextClass,
+                              )}
+                            >
+                              {listingPriceLabel}
+                            </span>
+                          ) : <span />}
+                          {postStatusBadgesRow ? (
+                            <div className="flex shrink-0 justify-end">{postStatusBadgesRow}</div>
+                          ) : null}
                         </div>
-                        {(listingPriceLabel || boxRating != null) ? (
-                          <div className="flex shrink-0 flex-col items-end gap-1.5">
-                            {listingPriceLabel ? (
-                              <span
-                                className={cn(
-                                  "text-[17px] font-extrabold leading-tight tracking-tight",
-                                  postTypeId === "offer_service"
-                                    ? "text-emerald-700 dark:text-emerald-400"
-                                    : requestPostBudgetTextClass,
-                                )}
-                              >
-                                {listingPriceLabel}
-                              </span>
-                            ) : null}
-                            {boxRating != null ? (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50/90 px-2.5 py-0.5 text-[13px] font-bold text-zinc-900 ring-1 ring-amber-400/30 dark:bg-amber-500/15 dark:text-zinc-50 dark:ring-amber-400/25">
-                                <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
-                                <span>{boxRating.toFixed(1)}</span>
-                                <span className="text-[11.5px] font-medium text-zinc-500 dark:text-zinc-400">
-                                  ({boxRatingCount})
-                                </span>
-                              </span>
-                            ) : null}
-                          </div>
-                        ) : null}
-                      </div>
-
-                      {summaryText ? (
-                        <p className="mt-3 line-clamp-2 text-xs font-medium text-zinc-600 sm:text-[13px] dark:text-zinc-300">
-                          {summaryText}
-                        </p>
                       ) : null}
 
                       {ownerOfferActions || globalFeedCtaButton || waHref || tgHref || callHref || guestContactTeaser ? (
                         <>
-                          <div className="my-3.5 border-t border-zinc-200/80 dark:border-zinc-700/80" />
+                          {postStatusBadgesRow || listingPriceLabel ? (
+                            <div className="my-3.5 border-t border-zinc-200/80 dark:border-zinc-700/80" />
+                          ) : null}
                           <div className="flex flex-col gap-2">
                             {ownerOfferActions ? (
                               <div className="flex w-full items-center gap-2 [&>div]:w-full [&>div>button]:h-11 [&>div>button]:min-w-0 [&>div>button]:flex-1 [&>div>button]:max-w-none [&>div>button]:rounded-full [&>div>button]:px-4 [&>div>button]:text-[14px]">
@@ -7801,6 +7794,65 @@ function PostCard({
                           </div>
                         </>
                       ) : null}
+
+                      <div
+                        className={cn(
+                          (postStatusBadgesRow ||
+                            listingPriceLabel ||
+                            ownerOfferActions ||
+                            globalFeedCtaButton ||
+                            waHref ||
+                            tgHref ||
+                            callHref ||
+                            guestContactTeaser) &&
+                            "mt-4 border-t border-zinc-200/80 pt-3.5 dark:border-zinc-700/80",
+                        )}
+                      >
+                        <div className="flex items-start justify-between gap-2.5">
+                          <div className="flex min-w-0 flex-1 items-center gap-3">
+                            <Avatar className="h-11 w-11 shrink-0 ring-1 ring-black/5">
+                              <AvatarImage src={post.author?.photo_url ?? undefined} alt="" />
+                              <AvatarFallback className="text-sm font-bold">
+                                {authorName.charAt(0).toUpperCase()}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5 leading-tight">
+                                <span className="truncate text-[15px] font-bold leading-tight text-zinc-950 dark:text-zinc-50">
+                                  {authorName}
+                                </span>
+                                {post.author?.is_verified === true ? (
+                                  <BadgeCheck
+                                    className="h-4 w-4 shrink-0"
+                                    fill="#0ea5e9"
+                                    color="#ffffff"
+                                    aria-label="Verified"
+                                  />
+                                ) : null}
+                              </div>
+                              {boxLocation ? (
+                                <p className="truncate text-xs leading-tight text-zinc-500 dark:text-zinc-400">
+                                  {boxLocation}
+                                </p>
+                              ) : null}
+                            </div>
+                          </div>
+                          {boxRating != null ? (
+                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50/90 px-2.5 py-0.5 text-[13px] font-bold text-zinc-900 ring-1 ring-amber-400/30 dark:bg-amber-500/15 dark:text-zinc-50 dark:ring-amber-400/25">
+                              <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+                              <span>{boxRating.toFixed(1)}</span>
+                              <span className="text-[11.5px] font-medium text-zinc-500 dark:text-zinc-400">
+                                ({boxRatingCount})
+                              </span>
+                            </span>
+                          ) : null}
+                        </div>
+                        {summaryText ? (
+                          <p className="mt-2.5 line-clamp-2 text-xs font-medium text-zinc-600 sm:text-[13px] dark:text-zinc-300">
+                            {summaryText}
+                          </p>
+                        ) : null}
+                      </div>
                     </div>
                     {post.author_id ? (
                       <GuestAwareProfileLink
@@ -7900,9 +7952,10 @@ function PostCard({
                 focusedContactBox && "pt-4 md:flex md:items-start md:gap-6",
               )}
             >
+              <div className="min-w-0 flex-1 w-full space-y-5">
               <div
                 className={cn(
-                  "min-w-0 flex-1 w-full",
+                  "min-w-0 w-full",
                   focusedContactBox
                     ? "rounded-2xl bg-zinc-50 p-5 dark:bg-zinc-900/75"
                     : cn(
@@ -7969,9 +8022,13 @@ function PostCard({
                     />
                   </div>
                 ) : null}
+              </div>
                 <div
                   className={cn(
-                    "mt-6 grid grid-cols-2 gap-x-4 gap-y-4 border-t border-zinc-200/75 pt-5 text-[14px] font-medium text-foreground/85 dark:border-zinc-800",
+                    "grid grid-cols-2 gap-x-4 gap-y-4 text-[14px] font-medium text-foreground/85",
+                    !focusedContactBox &&
+                      "mt-6 border-t border-zinc-200/75 px-4 pt-5 dark:border-zinc-800",
+                    focusedContactBox && "px-1 pt-1",
                     globalFeedContentLayout?.className,
                   )}
                   dir={globalFeedContentLayout?.dir}
@@ -7988,9 +8045,10 @@ function PostCard({
                   cn(cardPadX, "pt-6 md:flex md:items-start md:gap-6"),
               )}
             >
+              <div className={cn("min-w-0 flex-1", focusedContactBox && "space-y-5")}>
               <div
                 className={cn(
-                  "min-w-0 flex-1",
+                  "min-w-0",
                   focusedContactBox &&
                     "rounded-2xl bg-zinc-50 p-5 dark:bg-zinc-900/75",
                 )}
@@ -8126,11 +8184,17 @@ function PostCard({
                   ) : null}
                 </div>
               )}
+              </div>
               {showPortraitMediaMeta && !showPortraitMediaOverlay ? (
                 <div
                   className={cn(
-                    !focusedContactBox && cardPadX,
-                    "mt-6 grid grid-cols-2 gap-x-4 gap-y-4 border-t border-zinc-200/75 pt-5 text-[14px] font-medium text-foreground/90 dark:border-zinc-800",
+                    !focusedContactBox &&
+                      cn(
+                        cardPadX,
+                        "mt-6 border-t border-zinc-200/75 pt-5 dark:border-zinc-800",
+                      ),
+                    focusedContactBox && "px-1 pt-1",
+                    "grid grid-cols-2 gap-x-4 gap-y-4 text-[14px] font-medium text-foreground/90",
                     globalFeedContentLayout?.className,
                   )}
                   dir={globalFeedContentLayout?.dir}

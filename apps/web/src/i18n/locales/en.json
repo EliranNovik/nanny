@@ -1443,6 +1443,40 @@
       "getHelp": "Get help",
       "helpOthers": "Help others"
     },
+    "reviews": {
+      "reviewedBy": "Reviewed by {{name}}",
+      "samples": [
+        {
+          "helperName": "Noa",
+          "reviewerName": "Yael",
+          "text": "Arrived right on time and left our apartment spotless. Warm, thorough, and super easy to communicate with."
+        },
+        {
+          "helperName": "Daniel",
+          "reviewerName": "Michal",
+          "text": "Fixed our leaking sink and mounted two shelves in under an hour. Clean work and very fair pricing."
+        },
+        {
+          "helperName": "Tamar",
+          "reviewerName": "David",
+          "text": "Our kids adored her from the first minute. She kept them busy with games and handled bedtime smoothly."
+        },
+        {
+          "helperName": "Omer",
+          "reviewerName": "Shira",
+          "text": "Cooked an incredible Shabbat dinner for six with fresh salads and mains. Everything tasted restaurant-level."
+        },
+        {
+          "helperName": "Maya",
+          "reviewerName": "Avi",
+          "text": "Picked up and delivered our boxes across town the same afternoon. Careful, polite, and super reliable."
+        }
+      ]
+    },
+    "liveBadge": {
+      "offers": "{{count}} offers live",
+      "requests": "{{count}} requests live"
+    },
     "faq": {
       "eyebrow": "Good to know",
       "title": "Practical questions, answered.",

@@ -32,7 +32,7 @@ export function useLandingPagePreview() {
   const [activityLoading, setActivityLoading] = useState(true);
   const [activityItems, setActivityItems] = useState<LandingActivityItem[]>([]);
   const { loading: reviewsLoading, rows: reviewRows } =
-    useDiscoverLatestJobReviews(12, ready);
+    useDiscoverLatestJobReviews(20, ready);
 
   useEffect(() => {
     if (!ready) return;
@@ -55,12 +55,19 @@ export function useLandingPagePreview() {
     };
   }, [ready]);
 
-  const reviews: DiscoverLatestJobReview[] = reviewRows.filter(
-    (r) =>
-      r.reviewee?.id &&
-      Number(r.rating) >= 4 &&
-      (r.review_text?.trim() || r.rating),
-  );
+  const seenReviewers = new Set<string>();
+  const reviews: DiscoverLatestJobReview[] = reviewRows.filter((r) => {
+    if (!r.reviewee?.id || Number(r.rating) < 4 || !(r.review_text?.trim() || r.rating)) {
+      return false;
+    }
+    const reviewerKey =
+      r.reviewer?.id || r.reviewer?.full_name?.trim().toLowerCase() || "";
+    if (reviewerKey) {
+      if (seenReviewers.has(reviewerKey)) return false;
+      seenReviewers.add(reviewerKey);
+    }
+    return true;
+  });
 
   return {
     activityLoading: !ready || activityLoading,

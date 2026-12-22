@@ -2,11 +2,10 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Star, Video } from "lucide-react";
-import { ImageLightboxModal } from "@/components/ImageLightboxModal";
+import { ImageLightboxModal, preloadLightboxImages } from "@/components/ImageLightboxModal";
 import { VideoLightboxModal } from "@/components/VideoLightboxModal";
 import {
   ProfileReviewCarousel,
-  ProfileReviewsSheet,
   type ProfileReviewItem,
 } from "@/components/profile/ProfileReviewsSheet";
 import {
@@ -36,7 +35,15 @@ function asReviewer(value: unknown): ProfileReviewItem["reviewer"] {
   };
 }
 
-function MediaStrip({ items, onOpen }: { items: MediaRow[]; onOpen: (index: number) => void }) {
+function MediaStrip({
+  items,
+  onOpen,
+  onWarm,
+}: {
+  items: MediaRow[];
+  onOpen: (index: number) => void;
+  onWarm?: () => void;
+}) {
   const visibleItems = items.slice(0, 6);
   const extraCount = items.length > 6 ? items.length - 6 : 0;
   const count = visibleItems.length;
@@ -53,10 +60,13 @@ function MediaStrip({ items, onOpen }: { items: MediaRow[]; onOpen: (index: numb
   return (
     <div
       className={cn(
-        "grid gap-1.5 overflow-hidden rounded-2xl",
+        "mx-auto grid w-full gap-1.5 overflow-hidden rounded-2xl",
         gridClass,
       )}
       aria-label="Profile media"
+      onMouseEnter={onWarm}
+      onFocus={onWarm}
+      onTouchStart={onWarm}
     >
       {visibleItems.map((row, index) => {
         const src = publicProfileMediaPublicUrl(row.storage_path);
@@ -130,7 +140,6 @@ function MediaStrip({ items, onOpen }: { items: MediaRow[]; onOpen: (index: numb
 /** Author reviews, then profile media, shown above comments on offer and request details. */
 export function PostDetailAuthorStrips({ authorId }: { authorId: string }) {
   const { t, i18n } = useTranslation();
-  const [reviewsOpen, setReviewsOpen] = useState(false);
   const [imageLightbox, setImageLightbox] = useState<{ urls: string[]; index: number } | null>(null);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
 
@@ -209,27 +218,15 @@ export function PostDetailAuthorStrips({ authorId }: { authorId: string }) {
   return (
     <div className="mt-6 w-full min-w-0 space-y-6">
       <section aria-label="User reviews">
-        <button
-          type="button"
-          onClick={() => reviews.length > 0 && setReviewsOpen(true)}
-          disabled={reviews.length === 0}
-          className="mb-1 flex w-full items-center gap-2 px-1 text-left outline-none transition-opacity enabled:hover:opacity-80 focus-visible:ring-2 focus-visible:ring-orange-500/50 disabled:cursor-default"
-          aria-label={reviews.length > 0 ? `View all ${reviews.length} reviews` : "User reviews"}
-        >
+        <div className="mb-1 flex w-full items-center gap-2 px-1 text-left">
           <Star className="h-4 w-4 shrink-0 fill-amber-500 text-amber-500" aria-hidden />
           <h3 className="text-[11px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
             User Reviews
           </h3>
-          {reviews.length > 0 ? (
-            <span className="ms-auto text-[10px] font-bold uppercase tracking-widest text-slate-400">
-              View all
-            </span>
-          ) : null}
-        </button>
+        </div>
         {reviews.length > 0 ? (
           <ProfileReviewCarousel
             reviews={reviews}
-            onSelect={() => setReviewsOpen(true)}
             fill
           />
         ) : (
@@ -240,13 +237,14 @@ export function PostDetailAuthorStrips({ authorId }: { authorId: string }) {
       </section>
 
       {media.length > 0 ? (
-      <section aria-label="Profile media">
+      <section aria-label="Profile media" className="mx-auto w-full max-w-4xl">
         <div className="mb-2 flex items-center gap-2 px-1">
           <h3 className={cn("text-[17px] font-extrabold text-foreground")}>Media</h3>
           <span className="text-[15px] font-semibold text-muted-foreground">{media.length}</span>
         </div>
         <MediaStrip
           items={media}
+          onWarm={() => preloadLightboxImages(imageUrls)}
           onOpen={(index) => {
             const row = media[index];
             if (!row) return;
@@ -265,11 +263,6 @@ export function PostDetailAuthorStrips({ authorId }: { authorId: string }) {
       </section>
       ) : null}
 
-      <ProfileReviewsSheet
-        open={reviewsOpen}
-        onOpenChange={setReviewsOpen}
-        reviews={reviews}
-      />
       <ImageLightboxModal
         images={imageLightbox?.urls ?? []}
         initialIndex={imageLightbox?.index ?? 0}

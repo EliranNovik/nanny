@@ -262,7 +262,7 @@ export function LandingSiteHeader({
           "border-0 shadow-none ring-0",
           heroOverPhoto
             ? "bg-transparent"
-            : "bg-[#FAF6EF]/95 backdrop-blur-md dark:bg-background/95",
+            : "bg-[#FFF5E6]/90 backdrop-blur-md dark:bg-[#171a24]/90",
         )
       : cn(
           landingSolidBarClass,
