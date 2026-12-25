@@ -85,7 +85,7 @@ function formatLastmod(raw) {
 
 async function fetchRows(supabaseUrl, key, path) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 3500);
+  const timer = setTimeout(() => controller.abort(), 7000);
   try {
     const res = await fetch(`${supabaseUrl.replace(/\/$/, "")}/rest/v1/${path}`, {
       headers: { apikey: key, Authorization: `Bearer ${key}` },
@@ -150,12 +150,12 @@ export default async function handler(_req, res) {
       fetchRows(
         supabaseUrl,
         key,
-        "profile_posts?select=id,updated_at,created_at&order=created_at.desc&limit=2500",
+        "profile_posts?select=id,created_at&order=created_at.desc&limit=2500",
       ),
       fetchRows(
         supabaseUrl,
         key,
-        "job_requests?status=eq.open&select=id,updated_at,created_at&order=created_at.desc&limit=2500",
+        "job_requests?status=in.(ready,notifying,confirmations_closed)&select=id,updated_at,created_at&order=created_at.desc&limit=2500",
       ),
       fetchRows(
         supabaseUrl,
@@ -166,7 +166,7 @@ export default async function handler(_req, res) {
     hasDynamicRows = posts.length > 0 || requests.length > 0 || profiles.length > 0;
 
     const newestTs = formatLastmod(
-      posts[0]?.updated_at || posts[0]?.created_at || requests[0]?.updated_at || requests[0]?.created_at,
+      posts[0]?.created_at || requests[0]?.updated_at || requests[0]?.created_at,
     );
     if (newestTs) latestFeedDate = newestTs;
     for (const entry of entries) {
@@ -184,7 +184,7 @@ export default async function handler(_req, res) {
       if (!post?.id) continue;
       entries.push({
         loc: `${SITE_ORIGIN}/offers/${encodeURIComponent(post.id)}`,
-        lastmod: formatLastmod(post.updated_at || post.created_at),
+        lastmod: formatLastmod(post.created_at),
         changefreq: "weekly",
         priority: "0.7",
       });

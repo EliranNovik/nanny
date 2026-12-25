@@ -371,7 +371,7 @@ async function fetchSearchPageSnippets({ includeRequests = false } = {}) {
     if (includeRequests) {
       reqs.push(
         fetch(
-          `${base}/rest/v1/job_requests?status=eq.open&select=id,notes,service_type,location_city,ai_generated_copy&order=created_at.desc&limit=100`,
+          `${base}/rest/v1/job_requests?status=in.(ready,notifying,confirmations_closed)&select=id,notes,service_type,location_city,ai_generated_copy&order=created_at.desc&limit=100`,
           { headers, signal: controller.signal },
         ),
       );
@@ -402,7 +402,7 @@ async function fetchBrowseRequestsSnippets() {
   try {
     const base = supabaseUrl.replace(/\/$/, "");
     const res = await fetch(
-      `${base}/rest/v1/job_requests?status=eq.open&select=id,notes,service_type,location_city&order=created_at.desc&limit=25`,
+      `${base}/rest/v1/job_requests?status=in.(ready,notifying,confirmations_closed)&select=id,notes,service_type,location_city&order=created_at.desc&limit=25`,
       { headers: { apikey: key, Authorization: `Bearer ${key}` }, signal: controller.signal },
     );
     const data = res.ok ? await res.json() : [];
@@ -440,7 +440,7 @@ async function fetchCategorySnippets(categoryId, cityEn) {
         { headers, signal: controller.signal },
       ),
       fetch(
-        `${base}/rest/v1/job_requests?status=eq.open&service_type=eq.${safeCat}${reqCityFilter}&select=id,notes,location_city,ai_generated_copy&order=created_at.desc&limit=40`,
+        `${base}/rest/v1/job_requests?status=in.(ready,notifying,confirmations_closed)&service_type=eq.${safeCat}${reqCityFilter}&select=id,notes,location_city,ai_generated_copy&order=created_at.desc&limit=40`,
         { headers, signal: controller.signal },
       ),
     ]);
