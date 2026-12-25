@@ -363,29 +363,38 @@ export function firstRequestImageUrl(
 }
 
 export function buildShareOgHtml(meta: ShareOgMeta): string {
-  const title = escapeHtml(
-    truncateOgText(stripLegacyNotSureWhen(meta.title) || meta.title, 90),
-  );
-  const descriptionBody = escapeHtml(
-    truncateOgText(
-      stripLegacyNotSureWhen(meta.description) || meta.description,
-      180,
-    ),
-  );
+  const rawTitle = stripLegacyNotSureWhen(meta.title) || meta.title;
+  const rawDescription = stripLegacyNotSureWhen(meta.description) || meta.description;
+  const title = escapeHtml(truncateOgText(rawTitle, 90));
+  const descriptionBody = escapeHtml(truncateOgText(rawDescription, 180));
+  const fullBodyHtml = escapeHtml(rawDescription || rawTitle);
   const ogDescription = descriptionBody || title;
   const imageUrl = escapeHtml(meta.imageUrl);
   const canonicalUrl = escapeHtml(meta.canonicalUrl);
   const imageType = escapeHtml(meta.imageType || "image/jpeg");
   const imageWidth = meta.imageWidth || 1200;
   const imageHeight = meta.imageHeight || 630;
+  const isHebrew = /[\u0590-\u05FF]/.test(`${rawTitle} ${rawDescription}`);
+  const htmlLang = isHebrew ? "he" : /[\u0400-\u04FF]/.test(`${rawTitle} ${rawDescription}`) ? "ru" : "en";
+  const htmlDir = isHebrew ? "rtl" : "ltr";
+  const jsonLd = JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "Service",
+    name: rawTitle,
+    description: rawDescription || rawTitle,
+    url: meta.canonicalUrl,
+    areaServed: { "@type": "Country", name: "Israel" },
+    provider: { "@type": "Organization", name: "Tebnu", url: "https://www.tebnu.com" },
+  });
 
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${htmlLang}" dir="${htmlDir}">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${title}</title>
   <meta name="description" content="${ogDescription}" />
+  <meta name="robots" content="index, follow" />
   <meta property="og:type" content="article" />
   <meta property="og:site_name" content="tebnu" />
   <meta property="og:title" content="${title}" />
@@ -401,10 +410,22 @@ export function buildShareOgHtml(meta: ShareOgMeta): string {
   <meta name="twitter:description" content="${ogDescription}" />
   <meta name="twitter:image" content="${imageUrl}" />
   <link rel="canonical" href="${canonicalUrl}" />
-  <meta http-equiv="refresh" content="0;url=${canonicalUrl}" />
+  <script type="application/ld+json">${jsonLd}</script>
 </head>
 <body>
-  <p><a href="${canonicalUrl}">View on tebnu</a></p>
+  <main>
+    <article>
+      <h1>${title}</h1>
+      <p>${fullBodyHtml}</p>
+      <p><a href="${canonicalUrl}">View on tebnu</a></p>
+    </article>
+    <nav>
+      <a href="https://www.tebnu.com/">Tebnu Home</a> ·
+      <a href="https://www.tebnu.com/community/feed">Community Feed</a> ·
+      <a href="https://www.tebnu.com/searchpage">Browse Offers</a> ·
+      <a href="https://www.tebnu.com/browse-requests">Browse Requests</a>
+    </nav>
+  </main>
 </body>
 </html>`;
 }
