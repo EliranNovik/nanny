@@ -100,14 +100,11 @@ export async function fetchProfilePostOgMeta(
     }),
     90,
   );
-  const description = truncateOgText(
-    resolveShareDescription({
-      generatedCopy,
-      caption,
-      title,
-    }),
-    180,
-  );
+  const description = resolveShareDescription({
+    generatedCopy,
+    caption,
+    title,
+  });
 
   const origin = publicSiteOrigin(opts?.pageOrigin);
   const imagePath = firstOgImagePath({
