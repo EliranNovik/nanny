@@ -68,6 +68,7 @@ import {
   BigRadiusSlider,
 } from "@/components/search/BigRadiusSlider";
 import { setMatchSearchChromeVisible } from "@/lib/matchSearchHeaderState";
+import { usePageSeo } from "@/lib/seo";
 
 const DEFAULT_CENTER = { lat: 32.0853, lng: 34.7818 };
 const MAP_CONTAINER_STYLE = { width: "100%", height: "100%" };
@@ -752,6 +753,12 @@ function HelperRailAvatar({
 
 /** App route `/client/helpers` — same as {@link CLIENT_HELPERS_PAGE_PATH} in `@/lib/clientAppPaths`. */
 export default function HelpersPage() {
+  usePageSeo({
+    title: "Find Trusted Local Helpers Near You",
+    description:
+      "Search and filter verified local helpers near you in Israel for cleaning, cooking, babysitting, home repairs, and delivery on Tebnu.",
+    path: "/client/helpers",
+  });
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { t } = useTranslation();
@@ -1347,6 +1354,33 @@ export default function HelpersPage() {
       return helperMatchesDesktopFilters({ ...h, distanceKm: km }, desktopFilters);
     });
   }, [desktopFilters, displayedHelpers, distanceViewer]);
+
+  const [desktopVisibleCount, setDesktopVisibleCount] = useState(12);
+  const desktopLoadMoreRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setDesktopVisibleCount(12);
+  }, [desktopFilters, selectedCategories, selectedOtherSubs, quickFilter, searchQuery]);
+
+  useEffect(() => {
+    const el = desktopLoadMoreRef.current;
+    if (!el || desktopVisibleCount >= desktopHelpers.length) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setDesktopVisibleCount((prev) => Math.min(prev + 12, desktopHelpers.length));
+        }
+      },
+      { rootMargin: "450px 0px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [desktopVisibleCount, desktopHelpers.length]);
+
+  const visibleDesktopHelpers = useMemo(
+    () => desktopHelpers.slice(0, desktopVisibleCount),
+    [desktopHelpers, desktopVisibleCount],
+  );
 
   const galleryFetchKey = useMemo(
     () =>
@@ -2145,7 +2179,13 @@ export default function HelpersPage() {
                 </div>
               ) : (
                 <div ref={resultsAnchorRef} className="mx-auto flex w-full max-w-3xl flex-col gap-4">
-                  {desktopHelpers.map((h) => {
+                  <div className="flex items-center justify-end">
+                    <span className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+                      {desktopHelpers.length}{" "}
+                      {t("findHelpersPage.helpersCount", { defaultValue: "helpers" })}
+                    </span>
+                  </div>
+                  {visibleDesktopHelpers.map((h) => {
                     const { km, fromViewerPin } = resolveHelperDistanceKmForViewer(h, distanceViewer);
                     return (
                       <div key={h.id} id={`helper-result-${h.id}`}>
@@ -2164,6 +2204,22 @@ export default function HelpersPage() {
                       </div>
                     );
                   })}
+                  {desktopVisibleCount < desktopHelpers.length ? (
+                    <div ref={desktopLoadMoreRef} className="flex justify-center py-4">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() =>
+                          setDesktopVisibleCount((prev) =>
+                            Math.min(prev + 12, desktopHelpers.length),
+                          )
+                        }
+                        className="rounded-full px-6 font-bold"
+                      >
+                        {t("common.showMore", { defaultValue: "Show more helpers" })}
+                      </Button>
+                    </div>
+                  ) : null}
                 </div>
               )}
               <div className="mt-8 border-t border-zinc-200/75 pt-8 dark:border-zinc-800">

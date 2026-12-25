@@ -211,6 +211,14 @@ export default async function handler(req, res) {
   const headers = { apikey: key, Authorization: `Bearer ${key}` };
   let title = siteName;
   let description = "";
+  let fullBodyText = "";
+  let categoryLabel = "";
+  let cityLabel = "";
+  let priceLabel = "";
+  let priceNumber = null;
+  let authorName = "";
+  let authorId = "";
+  let datePublished = "";
   let image = `${origin}/tebnu-mark.png`;
   let videoUrl = null;
   let canonicalPath =
@@ -220,7 +228,7 @@ export default async function handler(req, res) {
     let row = null;
     if (supabaseUrl && key) {
       try {
-        const reqUrl = `${supabaseUrl.replace(/\/$/, "")}/rest/v1/job_requests?id=eq.${encodeURIComponent(id)}&select=id,notes,service_type,service_details,location_city,client_id,ai_generated_copy&limit=1`;
+        const reqUrl = `${supabaseUrl.replace(/\/$/, "")}/rest/v1/job_requests?id=eq.${encodeURIComponent(id)}&select=id,notes,service_type,service_details,location_city,client_id,ai_generated_copy,created_at,budget_min,budget_max,hourly_rate&limit=1`;
         const r = await fetch(reqUrl, { headers });
         [row] = r.ok ? await r.json() : [];
       } catch {
@@ -230,13 +238,39 @@ export default async function handler(req, res) {
     const copy = generatedCopy(row?.ai_generated_copy) || { title: "", short: "", preview: "" };
     const serviceLabel = String(row?.service_type || "help").replace(/_/g, " ");
     const prettyService = serviceLabel.charAt(0).toUpperCase() + serviceLabel.slice(1);
-    const notes = flatten(row?.notes);
+    categoryLabel = prettyService;
+    const notes = stripNotSureWhen(row?.notes);
     const details =
       row?.service_details && typeof row.service_details === "object"
         ? row.service_details
         : {};
-    const taskSummary = flatten(details.task_summary);
+    const taskSummary = stripNotSureWhen(details.task_summary);
     const city = flatten(row?.location_city);
+    cityLabel = city;
+    authorId = row?.client_id ? String(row.client_id) : "";
+    datePublished = row?.created_at ? String(row.created_at) : "";
+    const rateVal = row?.hourly_rate ?? details?.hourly_rate ?? details?.rate;
+    const budgetMin = row?.budget_min ?? details?.budget_min;
+    const budgetMax = row?.budget_max ?? details?.budget_max;
+    if (typeof rateVal === "number" && rateVal > 0) {
+      priceNumber = rateVal;
+      priceLabel = `₪${rateVal}/hr`;
+    } else if (typeof budgetMin === "number" && budgetMin > 0) {
+      priceNumber = budgetMin;
+      priceLabel = budgetMax && budgetMax > budgetMin ? `₪${budgetMin}–₪${budgetMax}` : `₪${budgetMin}`;
+    }
+    if (authorId && supabaseUrl && key) {
+      try {
+        const pr = await fetch(
+          `${supabaseUrl.replace(/\/$/, "")}/rest/v1/profiles?id=eq.${encodeURIComponent(authorId)}&select=full_name&limit=1`,
+          { headers },
+        );
+        const [clientProf] = pr.ok ? await pr.json() : [];
+        if (clientProf?.full_name) authorName = flatten(clientProf.full_name);
+      } catch {
+        // ignore
+      }
+    }
     const freeTextTitle = stripNotSureWhen(notes.split("\n")[0] || taskSummary);
     title = truncate(
       freeTextTitle || copy.title || `Help with ${prettyService}`,
@@ -252,6 +286,9 @@ export default async function handler(req, res) {
       ),
       180,
     );
+    fullBodyText = [notes, taskSummary, copy.short, copy.preview]
+      .filter((part, idx, arr) => part && arr.indexOf(part) === idx)
+      .join("\n\n");
 
     const attachedImage = firstImageFromDetails(supabaseUrl, row?.service_details, jobMediaPublicUrl);
     const categoryImage = row?.service_type
@@ -262,7 +299,7 @@ export default async function handler(req, res) {
     let post = null;
     if (supabaseUrl && key) {
       try {
-        const postUrl = `${supabaseUrl.replace(/\/$/, "")}/rest/v1/profile_posts?id=eq.${encodeURIComponent(id)}&select=id,caption,storage_path,media_type,post_metadata,author_id,post_type_id,custom_category,ai_generated_copy&limit=1`;
+        const postUrl = `${supabaseUrl.replace(/\/$/, "")}/rest/v1/profile_posts?id=eq.${encodeURIComponent(id)}&select=id,caption,storage_path,media_type,post_metadata,author_id,post_type_id,custom_category,ai_generated_copy,created_at&limit=1`;
         const r = await fetch(postUrl, { headers });
         [post] = r.ok ? await r.json() : [];
       } catch {
@@ -272,18 +309,34 @@ export default async function handler(req, res) {
 
     let author = null;
     if (post?.author_id && supabaseUrl && key) {
+      authorId = String(post.author_id);
       const pr = await fetch(
-        `${supabaseUrl.replace(/\/$/, "")}/rest/v1/profiles?id=eq.${encodeURIComponent(post.author_id)}&select=full_name,photo_url&limit=1`,
+        `${supabaseUrl.replace(/\/$/, "")}/rest/v1/profiles?id=eq.${encodeURIComponent(post.author_id)}&select=full_name,photo_url,city&limit=1`,
         { headers },
       );
       [author] = pr.ok ? await pr.json() : [];
     }
 
-    const authorName = author?.full_name?.trim() || "Member";
+    authorName = author?.full_name?.trim() || "Member";
     const meta = post?.post_metadata && typeof post.post_metadata === "object" ? post.post_metadata : {};
     const copy = generatedCopy(post?.ai_generated_copy);
     const eventName = flatten(meta.event_name);
     const caption = flatten(post?.caption || meta.title || "");
+    const rawCat = String(
+      meta.category || meta.service_type || post?.custom_category || post?.post_type_id || "",
+    )
+      .replace(/[_-]+/g, " ")
+      .trim();
+    categoryLabel = rawCat === "offer service" ? "Local Help Offer" : rawCat ? rawCat.charAt(0).toUpperCase() + rawCat.slice(1) : "";
+    cityLabel = flatten(meta.city || meta.location_city || meta.location || author?.city || "");
+    datePublished = post?.created_at ? String(post.created_at) : "";
+    const metaRate = meta.hourly_rate ?? meta.rate ?? meta.price;
+    if (typeof metaRate === "number" && metaRate > 0) {
+      priceNumber = metaRate;
+      priceLabel = `₪${metaRate}`;
+    } else if (typeof metaRate === "string" && metaRate.trim()) {
+      priceLabel = metaRate.trim();
+    }
     title = truncate(
       copy?.title ||
         eventName ||
@@ -295,6 +348,9 @@ export default async function handler(req, res) {
       copy?.short || copy?.preview || caption || eventName || `${siteName} community post`,
       180,
     );
+    fullBodyText = [caption, flatten(meta.description || meta.details || ""), copy?.short, copy?.preview]
+      .filter((part, idx, arr) => part && arr.indexOf(part) === idx)
+      .join("\n\n");
 
     const imagePath = firstPostImagePath(post);
     const resolvedImage = mediaPublicUrl(supabaseUrl, imagePath);
@@ -330,10 +386,7 @@ export default async function handler(req, res) {
   }
 
   const canonical = `${origin}${canonicalPath}`;
-  const viewUrl =
-    kind === "request"
-      ? `${origin}/open-requests/${encodeURIComponent(id)}`
-      : canonical;
+  const viewUrl = canonical;
   const flatTitle = truncate(title, 90);
   const flatDescription = truncate(description, 180) || flatTitle;
   const ua = String(req.headers["user-agent"] || "");
@@ -359,18 +412,60 @@ export default async function handler(req, res) {
     : appUrl
       ? `<script>(function(){var a=${JSON.stringify(appUrl)},w=${JSON.stringify(viewUrl)};try{location.href=a;}catch(e){}setTimeout(function(){if(document.visibilityState==="visible")location.replace(w);},900);})();</script>`
       : `<script>location.replace(${JSON.stringify(viewUrl)})</script>`;
+  const combinedText = `${flatTitle} ${fullBodyText || flatDescription}`;
+  const htmlLang = /[\u0590-\u05FF]/.test(combinedText)
+    ? "he"
+    : /[\u0400-\u04FF]/.test(combinedText)
+      ? "ru"
+      : "en";
+  const htmlDir = htmlLang === "he" ? "rtl" : "ltr";
   const postJsonLd = {
     "@context": "https://schema.org",
     "@type": kind === "request" ? "Demand" : "Service",
     name: flatTitle,
-    description: flatDescription,
+    description: fullBodyText || flatDescription,
     url: canonical,
-    areaServed: { "@type": "Country", name: "Israel" },
-    provider: { "@type": "Organization", name: siteName, url: origin },
+    ...(categoryLabel ? { serviceType: categoryLabel } : {}),
+    ...(datePublished ? { datePublished } : {}),
+    areaServed: cityLabel
+      ? {
+          "@type": "City",
+          name: cityLabel,
+          containedInPlace: { "@type": "Country", name: "Israel" },
+        }
+      : { "@type": "Country", name: "Israel" },
+    ...(priceNumber
+      ? {
+          offers: {
+            "@type": "Offer",
+            price: String(priceNumber),
+            priceCurrency: "ILS",
+            url: canonical,
+          },
+        }
+      : {}),
+    provider: authorName && authorId
+      ? { "@type": "Person", name: authorName, url: `${origin}/profile/${encodeURIComponent(authorId)}` }
+      : { "@type": "Organization", name: siteName, url: origin },
   };
+  const bodyParagraphs = (fullBodyText || flatDescription)
+    .split(/\n{2,}/)
+    .filter(Boolean)
+    .map((p) => `<p>${escapeHtml(p)}</p>`)
+    .join("\n    ");
+  const metaItems = [
+    categoryLabel ? `<span>Category: ${escapeHtml(categoryLabel)}</span>` : "",
+    cityLabel ? `<span>Location: ${escapeHtml(cityLabel)}, Israel</span>` : "",
+    priceLabel ? `<span>Rate: ${escapeHtml(priceLabel)}</span>` : "",
+    authorName && authorId
+      ? `<span>Posted by: <a href="${origin}/profile/${encodeURIComponent(authorId)}">${escapeHtml(authorName)}</a></span>`
+      : authorName
+        ? `<span>Posted by: ${escapeHtml(authorName)}</span>`
+        : "",
+  ].filter(Boolean);
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.setHeader("Cache-Control", "public, max-age=60, s-maxage=60");
-  res.send(`<!doctype html><html lang="en"><head>
+  res.send(`<!doctype html><html lang="${htmlLang}" dir="${htmlDir}"><head>
 <meta charset="utf-8" />
 <title>${escapeHtml(flatTitle)}</title>
 <meta name="description" content="${escapeHtml(flatDescription)}" />
@@ -396,11 +491,15 @@ ${refreshTag}
 ${landingScript}
 </head><body>
   <main>
-    <h1>${escapeHtml(flatTitle)}</h1>
-    <p>${escapeHtml(flatDescription)}</p>
-    <p><a href="${viewUrl}">${escapeHtml(flatTitle)}</a></p>
+    <article>
+      <h1>${escapeHtml(flatTitle)}</h1>
+      ${metaItems.length > 0 ? `<p>${metaItems.join(" · ")}</p>` : ""}
+      ${bodyParagraphs}
+      <p><a href="${viewUrl}">${escapeHtml(flatTitle)}</a></p>
+    </article>
     <nav>
       <a href="${origin}/">Tebnu Home</a> ·
+      <a href="${origin}/community/feed">Community Feed</a> ·
       <a href="${origin}/searchpage">Browse Offers</a> ·
       <a href="${origin}/browse-requests">Browse Requests</a>
     </nav>

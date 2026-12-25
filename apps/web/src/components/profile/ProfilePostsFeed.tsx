@@ -5,6 +5,11 @@ import type { TFunction } from "i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/hooks/data/keys";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { FeedOfferMediaCarousel } from "@/components/community/FeedOfferMediaCarousel";
+import {
+  FeedHelpersCarousel,
+  type FeedCarouselHelperProfile,
+} from "@/components/community/FeedHelpersCarousel";
 import { GuestAwareProfileLink } from "@/components/GuestAwareProfileLink";
 import { GuestCategoryComposeDialog, type GuestComposeKind } from "@/components/header/GuestCategoryComposeDialog";
 import { LandingSignupDialog } from "@/components/landing/LandingSignupPopup";
@@ -6080,6 +6085,29 @@ function PostCard({
     [post.created_at, i18n.language],
   );
 
+  const postDetailHref =
+    post.source === "job_request"
+      ? `/requests/${encodeURIComponent(post.id)}`
+      : isolatedOfferPostPath(post.id);
+
+  const postedTimeNode =
+    isGlobalFeed && canOpenPostDetail && !isolateFocusedPost ? (
+      <Link
+        to={postDetailHref}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (post.source === "post") {
+            queryClient.setQueryData(queryKeys.profilePostCore(post.id), post);
+          }
+        }}
+        className="hover:underline"
+      >
+        <time className="tabular-nums">{postedLabel}</time>
+      </Link>
+    ) : (
+      <time className="tabular-nums">{postedLabel}</time>
+    );
+
   useEffect(() => {
     if (!mediaUrl || post.media_type !== "video") return;
     const el = videoRef.current;
@@ -6199,7 +6227,9 @@ function PostCard({
                 engagementUnderMedia
                   ? isolateFocusedPost
                     ? "mt-3 pb-0 pt-0"
-                    : "mt-0 pb-1 pt-0.5"
+                    : !hasMedia
+                      ? "mt-3 pb-3 pt-1"
+                      : "mt-0 pb-1 pt-0.5"
                   : "mt-1 pb-3.5 pt-2",
                 !isolateFocusedPost && globalFeedMobileEngagementRowClassForMedia(hasMedia),
               )
@@ -6776,7 +6806,7 @@ function PostCard({
             headerRowClass,
             !isolateFocusedPost && "items-center",
             headerPadX,
-            !hasMedia && !isolateFocusedPost ? "pt-2 pb-0.5" : "pt-3.5 pb-1",
+            !hasMedia && !isolateFocusedPost ? "pt-4 pb-1" : "pt-3.5 pb-1",
             isVideoHeaderOverlay && "hidden",
           )}
         >
@@ -6820,7 +6850,7 @@ function PostCard({
                   "font-medium text-muted-foreground",
                   isolateFocusedPost ? "text-[15px] leading-tight" : "mt-0.5 text-[13px] leading-tight",
                 )}>
-                  <time className="tabular-nums">{postedLabel}</time>
+                  {postedTimeNode}
                   {postLocationLine ? (
                     <>
                       <span aria-hidden> · </span>
@@ -6940,7 +6970,7 @@ function PostCard({
             />
           </div>
           <p className="text-[14px] font-medium leading-tight text-muted-foreground">
-            <time className="tabular-nums">{postedLabel}</time>
+            {postedTimeNode}
             {postLocationLine ? (
               <>
                 <span aria-hidden> · </span>
@@ -7170,7 +7200,7 @@ function PostCard({
                       />
                     </div>
                     <p className="text-[14px] font-medium leading-tight text-white/80 md:text-[15px]">
-                      <time className="tabular-nums">{postedLabel}</time>
+                      {postedTimeNode}
                       {postLocationLine ? (
                         <>
                           <span aria-hidden> · </span>
@@ -7378,13 +7408,15 @@ function PostCard({
             />
           ) : null}
           {!detailMediaSizing && (!mediaAspectRatio || !isLandscape) ? (
-            <video
+            <PosterVideo
               src={mediaUrl}
               muted
               playsInline
-              preload="metadata"
+              autoPlay
+              loop
+              preload="auto"
               aria-hidden
-              className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-2xl dark:opacity-45"
+              className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-75 blur-2xl dark:opacity-65"
             />
           ) : null}
           <div
@@ -7494,7 +7526,7 @@ function PostCard({
                       />
                     </div>
                     <p className="text-[14px] font-medium leading-tight text-white/80 md:text-[15px]">
-                      <time className="tabular-nums">{postedLabel}</time>
+                      {postedTimeNode}
                       {postLocationLine ? (
                         <>
                           <span aria-hidden> · </span>
@@ -9004,6 +9036,52 @@ export function ProfilePostsFeed({
     photo_url: currentProfile?.photo_url ?? null,
   };
 
+  const { data: fetchedOfferCarouselPosts = [] } = useQuery({
+    queryKey: ["feed-offer-carousel-posts"],
+    enabled: globalFeedLayout && !isolateFocusedPost,
+    staleTime: 5 * 60 * 1000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("profile_posts")
+        .select(
+          "id, caption, storage_path, media_type, post_type_id, custom_category, post_metadata, ai_generated_copy, created_at, author_id",
+        )
+        .eq("post_type_id", "offer_service")
+        .order("created_at", { ascending: false })
+        .limit(24);
+      if (error || !Array.isArray(data)) return [];
+      return data.map((row) => ({
+        ...row,
+        source: "post" as const,
+        like_count: 0,
+        comment_count: 0,
+        liked_by_me: false,
+      })) as unknown as Extract<FeedPost, { source: "post" }>[];
+    },
+  });
+
+  const { data: fetchedHelperCarouselProfiles = [] } = useQuery({
+    queryKey: ["feed-helper-carousel-profiles"],
+    enabled: globalFeedLayout && !isolateFocusedPost,
+    staleTime: 5 * 60 * 1000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("id, full_name, photo_url, city, categories, average_rating, total_ratings")
+        .not("full_name", "is", null)
+        .not("categories", "is", null)
+        .order("updated_at", { ascending: false, nullsFirst: false })
+        .limit(24);
+      if (error || !Array.isArray(data)) return [];
+      return (data as FeedCarouselHelperProfile[]).filter(
+        (p) =>
+          Boolean(p.full_name?.trim()) &&
+          Array.isArray(p.categories) &&
+          p.categories.length > 0,
+      );
+    },
+  });
+
   const fetchPosts = useCallback(async (): Promise<FeedPost[]> => {
     try {
       const currentUserId = user?.id ?? null;
@@ -10021,7 +10099,7 @@ export function ProfilePostsFeed({
       feedHasFocusId: posts.some((p) => p.id === normalizedFocusPostId),
     });
 
-    if (isPending) {
+  if (isPending) {
       debugProfilePostDeepLink("deepLink effect: wait — feed loading");
       return;
     }
@@ -10293,6 +10371,21 @@ export function ProfilePostsFeed({
     [user?.id, queryClient, qk],
   );
 
+  const inlineOfferCarouselPosts = useMemo(
+    () =>
+      globalFeedLayout && !isolateFocusedPost
+        ? displayPosts.filter(
+            (item): item is Extract<FeedPost, { source: "post" }> =>
+              item.source === "post" && item.post_type_id === "offer_service",
+          )
+        : [],
+    [displayPosts, globalFeedLayout, isolateFocusedPost],
+  );
+  const offerCarouselPosts =
+    inlineOfferCarouselPosts.length >= 2
+      ? inlineOfferCarouselPosts
+      : fetchedOfferCarouselPosts;
+
   if (isPending) {
     const skeletonCount = isolateFocusedPost ? 1 : globalFeedLayout ? FEED_PAGE_SIZE : 2;
     return (
@@ -10419,7 +10512,26 @@ export function ProfilePostsFeed({
                   "md:ms-0 md:me-auto md:max-w-[42rem] lg:max-w-[46rem] xl:max-w-[50rem] 2xl:max-w-[54rem]",
               )}
             >
-            {renderedPosts.map((post, index) => (
+            {renderedPosts.map((post, index) => {
+              const showOfferCarouselAfter =
+                globalFeedLayout &&
+                !isolateFocusedPost &&
+                offerCarouselPosts.length >= 2 &&
+                (index === 1 ||
+                  index === 5 ||
+                  index === 10 ||
+                  index === 16 ||
+                  (index > 16 && index % 7 === 3));
+              const showHelpersCarouselAfter =
+                globalFeedLayout &&
+                !isolateFocusedPost &&
+                fetchedHelperCarouselProfiles.length >= 2 &&
+                (index === 3 ||
+                  index === 8 ||
+                  index === 13 ||
+                  index === 19 ||
+                  (index > 19 && index % 7 === 5));
+              return (
               <Fragment key={post.id}>
                 {pagedFeed && index === visibleCount ? (
                   <FeedLoadMoreSentinel
@@ -10448,8 +10560,15 @@ export function ProfilePostsFeed({
                   isolateFocusedPost={isolateFocusedPost}
                   priority={index < 2 || index >= visibleCount}
                 />
+                {showOfferCarouselAfter ? (
+                  <FeedOfferMediaCarousel offers={offerCarouselPosts} offset={index} />
+                ) : null}
+                {showHelpersCarouselAfter ? (
+                  <FeedHelpersCarousel helpers={fetchedHelperCarouselProfiles} offset={index} />
+                ) : null}
               </Fragment>
-            ))}
+              );
+            })}
             {pagedFeed && visibleCount >= renderedPosts.length ? (
               <FeedLoadMoreSentinel
                 disabled={!canLoadMore || (feedFetching && visibleCount >= displayPosts.length)}
@@ -10494,6 +10613,25 @@ export function ProfilePostsFeed({
               />
             ) : null;
 
+          const showOfferCarouselAfter =
+            globalFeedLayout &&
+            !isolateFocusedPost &&
+            offerCarouselPosts.length >= 2 &&
+            (index === 1 ||
+              index === 5 ||
+              index === 10 ||
+              index === 16 ||
+              (index > 16 && index % 7 === 3));
+          const showHelpersCarouselAfter =
+            globalFeedLayout &&
+            !isolateFocusedPost &&
+            fetchedHelperCarouselProfiles.length >= 2 &&
+            (index === 3 ||
+              index === 8 ||
+              index === 13 ||
+              index === 19 ||
+              (index > 19 && index % 7 === 5));
+
           if (!shouldShowComments) {
             return (
               <Fragment key={post.id}>
@@ -10519,6 +10657,9 @@ export function ProfilePostsFeed({
                 isolateFocusedPost={isolateFocusedPost}
                 priority={index < 2 || index >= visibleCount}
               />
+              {showOfferCarouselAfter ? (
+                <FeedOfferMediaCarousel offers={offerCarouselPosts} offset={index} />
+              ) : null}
               </Fragment>
             );
           }
@@ -10580,6 +10721,12 @@ export function ProfilePostsFeed({
                 />
               )}
             </div>
+            {showOfferCarouselAfter ? (
+              <FeedOfferMediaCarousel offers={offerCarouselPosts} offset={index} />
+            ) : null}
+            {showHelpersCarouselAfter ? (
+              <FeedHelpersCarousel helpers={fetchedHelperCarouselProfiles} offset={index} />
+            ) : null}
             </Fragment>
           );
         })}

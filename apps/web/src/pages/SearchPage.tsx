@@ -12,12 +12,20 @@ import { CLIENT_HELPERS_PAGE_PATH } from "@/lib/clientAppPaths";
 import { discoverCategoryBrowsePath } from "@/lib/discoverHomeCategoryFilter";
 import type { DiscoverHomeCategoryFilter } from "@/lib/discoverHomeCategoryFilter";
 import type { ViewerLocation } from "@/lib/globalFeedPostUi";
+import { usePageSeo } from "@/lib/seo";
 
 /** Public search: the Get help search field, then every category carousel of offers. */
 export default function SearchPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { profile } = useAuth();
+
+  usePageSeo({
+    title: "Browse Local Help Offers Near You",
+    description:
+      "Browse local service offers from trusted helpers near you on Tebnu — cleaning, cooking, babysitting, home repairs, pickup & delivery, and more.",
+    path: "/searchpage",
+  });
   const viewerLocation = useMemo<ViewerLocation | null>(() => {
     if (!profile) return null;
     return {
@@ -36,11 +44,11 @@ export default function SearchPage() {
     <PageFrame
       variant="fullBleed"
       frameName="isolated-feed-post"
-      className="flex flex-col bg-white dark:bg-[#09090b] max-md:min-h-[100dvh]"
+      className="flex flex-col bg-background max-md:min-h-[100dvh]"
     >
-      <div className="flex w-full flex-1 bg-white dark:bg-[#09090b]">
-        <main className="w-full min-w-0 flex-1 bg-white dark:bg-[#09090b]">
-          <div className="mx-auto flex w-full max-w-6xl flex-col bg-white px-4 pb-12 pt-4 dark:bg-[#09090b] md:px-6 md:pt-6">
+      <div className="flex w-full flex-1 bg-background">
+        <main className="w-full min-w-0 flex-1 bg-background">
+          <div className="mx-auto flex w-full max-w-6xl flex-col bg-background px-4 pb-12 pt-4 md:px-6 md:pt-6">
             <UserSearch
               size="lg"
               autoFocus

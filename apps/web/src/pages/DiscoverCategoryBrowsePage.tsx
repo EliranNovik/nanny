@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, PanelRightOpen, Plus, Search } from "lucide-react";
@@ -82,11 +82,26 @@ export default function DiscoverCategoryBrowsePage() {
       : null;
   const valid = isServiceCategoryId(categoryId);
   const title = feedCategoryLabel(t, categoryId, otherSub);
+  const headingTitle = seoCityLabel ? `${title} · ${seoCityLabel}` : title;
   const isHire = mode === "hire";
   const [searchQuery, setSearchQuery] = useState("");
-  const [listingSort, setListingSort] = useState<DiscoverHomeListingSort>("newest");
+  const [listingSort, setListingSort] = useState<DiscoverHomeListingSort>(() =>
+    seoCity ? "nearest" : "newest",
+  );
   const [listingFilters, setListingFilters] =
-    useState<DiscoverHomeListingFilters>(EMPTY_LISTING_FILTERS);
+    useState<DiscoverHomeListingFilters>(() =>
+      seoCity
+        ? { ...EMPTY_LISTING_FILTERS, distanceMaxKm: "20" }
+        : EMPTY_LISTING_FILTERS,
+    );
+
+  useEffect(() => {
+    setListingSort(seoCity ? "nearest" : "newest");
+    setListingFilters((current) => ({
+      ...current,
+      distanceMaxKm: seoCity ? "20" : "",
+    }));
+  }, [seoCity]);
 
   const viewerLocation = useMemo<ViewerLocation | null>(() => {
     if (seoCity) {
@@ -136,10 +151,10 @@ export default function DiscoverCategoryBrowsePage() {
     <PageFrame
       variant="fullBleed"
       frameName="isolated-feed-post"
-      className="flex flex-col bg-white dark:bg-[#101214] max-md:min-h-[100dvh]"
+      className="flex flex-col bg-background max-md:min-h-[100dvh]"
     >
-    <div className="flex w-full flex-1 flex-col bg-white dark:bg-[#101214] md:flex-row">
-    <main className="w-full min-w-0 flex-1 bg-white dark:bg-[#101214]">
+    <div className="flex w-full flex-1 flex-col bg-background md:flex-row">
+    <main className="w-full min-w-0 flex-1 bg-background">
     <div className="flex min-h-full w-full flex-col px-4 pb-10 pt-4 md:px-5 md:pt-6">
       <div className="flex items-center gap-3">
         <img
@@ -152,7 +167,7 @@ export default function DiscoverCategoryBrowsePage() {
             {isHire ? t("categoryBrowse.offers") : t("categoryBrowse.helpRequests")}
           </p>
           <h1 className="truncate text-[2rem] font-black tracking-tight text-zinc-900 dark:text-white">
-            {title}
+            {headingTitle}
           </h1>
         </div>
       </div>
@@ -216,7 +231,7 @@ export default function DiscoverCategoryBrowsePage() {
       <div className="mt-5">
         <CategoryTopProfiles categoryId={categoryId} otherSub={otherSub} />
         <h2 className="mb-3 text-[22px] font-black tracking-tight text-zinc-900 dark:text-white">
-          {title}
+          {headingTitle}
         </h2>
         {isHire ? (
           <DiscoverHomeOffersForYou

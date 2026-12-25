@@ -56,12 +56,14 @@ export function applyPageSeo({
   path,
   image,
   noindex,
+  type = "website",
 }: {
   title: string;
   description?: string;
   path: string;
   image?: string;
   noindex?: boolean;
+  type?: "website" | "article" | "profile";
 }) {
   const nextTitle = formatPageTitle(title);
   const nextDescription = description?.trim() || DEFAULT_DESCRIPTION;
@@ -73,7 +75,7 @@ export function applyPageSeo({
   setMetaByProperty("og:title", nextTitle);
   setMetaByProperty("og:description", nextDescription);
   setMetaByProperty("og:url", url);
-  setMetaByProperty("og:type", "article");
+  setMetaByProperty("og:type", type);
   setMetaByName("twitter:title", nextTitle);
   setMetaByName("twitter:description", nextDescription);
   if (image?.trim()) {

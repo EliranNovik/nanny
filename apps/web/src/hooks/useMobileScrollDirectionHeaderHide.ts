@@ -3,8 +3,9 @@ import { useDiscoverHomeScrollHeader } from "@/context/DiscoverHomeScrollHeaderC
 import { subscribeCommunityFeedOverlay } from "@/lib/communityFeedOverlayState";
 import { MOBILE_SHELL_COLLAPSE_PROGRESS_VAR } from "@/hooks/useMobileShellScrollCollapse";
 
-const SCROLL_DELTA_THRESHOLD = 6;
+const SCROLL_DELTA_THRESHOLD = 10;
 const TOP_ALWAYS_SHOW_PX = 12;
+const BOTTOM_GUARD_PX = 24;
 
 /**
  * Mobile global feed: hide the fixed app header while scrolling down, show again on scroll up.
@@ -45,6 +46,15 @@ export function useMobileScrollDirectionHeaderHide(enabled: boolean) {
       const y = window.scrollY ?? document.documentElement.scrollTop;
       if (y <= TOP_ALWAYS_SHOW_PX) {
         setHidden(false);
+        lastScrollYRef.current = y;
+        return;
+      }
+
+      const maxScrollY = Math.max(
+        0,
+        document.documentElement.scrollHeight - window.innerHeight,
+      );
+      if (maxScrollY > 0 && y >= maxScrollY - BOTTOM_GUARD_PX) {
         lastScrollYRef.current = y;
         return;
       }

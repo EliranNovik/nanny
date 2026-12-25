@@ -14,6 +14,8 @@ import {
   Loader2,
   MapPin,
   MessageCircle,
+  Play,
+  Plus,
   Star,
 } from "lucide-react";
 import { AvailabilityCard } from "@/components/profile/PublicProfileAppFeatures";
@@ -28,7 +30,8 @@ import { cn } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
 import { openCommunityContact } from "@/lib/communityContact";
 import { isolatedOfferPostPath } from "@/lib/profilePostShare";
-import { publicProfileMediaPublicUrl } from "@/lib/publicProfileMedia";
+import { publicProfileMediaPublicUrl, publicProfileMediaUrl } from "@/lib/publicProfileMedia";
+import { PosterVideo } from "@/lib/videoPoster";
 import {
   AVAILABILITY_DAYS,
   hasAnyAvailableDay,
@@ -303,12 +306,18 @@ export function HelperDesktopTabRail({
   onShowOnMap: () => void;
 }) {
   const { t, i18n } = useTranslation();
-  const [openSection, setOpenSection] = useState<
-    "categories" | "availability" | "reviews" | "area" | null
-  >(null);
+  type FilterSectionKey = "categories" | "availability" | "reviews" | "area";
+  const [openSections, setOpenSections] = useState<Set<FilterSectionKey>>(
+    () => new Set<FilterSectionKey>(["categories", "availability", "reviews", "area"]),
+  );
   const showClear = desktopFiltersAreActive(filters, selectedCategories.size);
-  const toggleSection = (section: NonNullable<typeof openSection>) => {
-    setOpenSection((current) => (current === section ? null : section));
+  const toggleSection = (section: FilterSectionKey) => {
+    setOpenSections((current) => {
+      const next = new Set(current);
+      if (next.has(section)) next.delete(section);
+      else next.add(section);
+      return next;
+    });
   };
   const dayLabel = (index: number) =>
     new Intl.DateTimeFormat(i18n.language, { weekday: "narrow" }).format(
@@ -326,12 +335,12 @@ export function HelperDesktopTabRail({
 
       <section>
         <FilterTabButton
-          open={openSection === "categories"}
+          open={openSections.has("categories")}
           icon={LayoutGrid}
           label={t("findHelpersPage.filterCategories")}
           onClick={() => toggleSection("categories")}
         />
-        {openSection === "categories" ? (
+        {openSections.has("categories") ? (
           <div className="mt-3 px-1 pb-1">
             <div className="flex flex-wrap gap-1.5">
               {SERVICE_CATEGORIES.map((cat) => {
@@ -343,13 +352,23 @@ export function HelperDesktopTabRail({
                     aria-pressed={on}
                     onClick={() => onToggleCategory(cat.id)}
                     className={cn(
-                      "rounded-full px-2.5 py-1 text-[12px] font-bold",
+                      "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-bold",
                       on
                         ? "bg-orange-500 text-white"
                         : "bg-white text-zinc-700 dark:bg-zinc-800 dark:text-zinc-100",
                     )}
                   >
                     {t(`feed.categories.${cat.id}`, { defaultValue: cat.label })}
+                    {cat.id === "other_help" ? (
+                      <Plus
+                        className={cn(
+                          "h-3.5 w-3.5 shrink-0 transition-transform",
+                          on && "rotate-45",
+                        )}
+                        strokeWidth={2.5}
+                        aria-hidden
+                      />
+                    ) : null}
                   </button>
                 );
               })}
@@ -385,12 +404,12 @@ export function HelperDesktopTabRail({
 
       <section>
         <FilterTabButton
-          open={openSection === "availability"}
+          open={openSections.has("availability")}
           icon={Clock3}
           label={t("findHelpersPage.tabs.availability")}
           onClick={() => toggleSection("availability")}
         />
-        {openSection === "availability" ? (
+        {openSections.has("availability") ? (
           <div className="mt-3">
             <div className="grid grid-cols-7 gap-1 px-1">
               {AVAILABILITY_DAYS.map((day, index) => {
@@ -467,12 +486,12 @@ export function HelperDesktopTabRail({
 
       <section>
         <FilterTabButton
-          open={openSection === "reviews"}
+          open={openSections.has("reviews")}
           icon={Star}
           label={t("findHelpersPage.tabs.reviews")}
           onClick={() => toggleSection("reviews")}
         />
-        {openSection === "reviews" ? (
+        {openSections.has("reviews") ? (
           <div className="mt-3 px-1 pb-1">
             <FilterRangeBar
               min={0}
@@ -542,12 +561,12 @@ export function HelperDesktopTabRail({
 
       <section>
         <FilterTabButton
-          open={openSection === "area"}
+          open={openSections.has("area")}
           icon={MapPin}
           label={t("findHelpersPage.tabs.area")}
           onClick={() => toggleSection("area")}
         />
-        {openSection === "area" ? (
+        {openSections.has("area") ? (
           <div className="mt-3 px-1 pb-1">
             <FilterRangeBar
               min={1}
@@ -718,9 +737,31 @@ function MediaCarousel({
             className="relative aspect-square w-[31%] min-w-[9.5rem] shrink-0 snap-start overflow-hidden rounded-2xl bg-zinc-100 dark:bg-zinc-800"
           >
             {slide.kind === "video" ? (
-              <video src={slide.src} className="h-full w-full object-cover" muted playsInline preload="metadata" />
+              <>
+                <PosterVideo
+                  src={slide.src}
+                  className="h-full w-full object-cover"
+                  muted
+                  playsInline
+                  preload="metadata"
+                />
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 flex items-center justify-center"
+                >
+                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-black/55 text-white shadow-md ring-1 ring-white/25 backdrop-blur-md">
+                    <Play className="ms-0.5 h-5 w-5 fill-white" />
+                  </span>
+                </span>
+              </>
             ) : (
-              <img src={slide.src} alt="" className="h-full w-full object-cover" />
+              <img
+                src={slide.src}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                className="h-full w-full object-cover"
+              />
             )}
           </div>
         ))}
@@ -802,10 +843,18 @@ export function HelperDesktopProfileRow({
     for (const row of [...gallery].sort(
       (a, b) => a.sort_order - b.sort_order || new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
     )) {
+      const kind = row.media_type === "video" ? "video" : "image";
       slides.push({
         key: row.id,
-        kind: row.media_type === "video" ? "video" : "image",
-        src: publicProfileMediaPublicUrl(row.storage_path),
+        kind,
+        src:
+          kind === "video"
+            ? publicProfileMediaPublicUrl(row.storage_path)
+            : publicProfileMediaUrl(row.storage_path, {
+                width: 480,
+                quality: 75,
+                resize: "cover",
+              }),
       });
     }
     return slides;
@@ -958,7 +1007,7 @@ export function HelperDesktopProfileRow({
             className="h-[5.25rem] w-[5.25rem] shrink-0 overflow-hidden rounded-full bg-orange-100 ring-2 ring-orange-200 ring-offset-2 ring-offset-white dark:bg-zinc-800 dark:ring-orange-500/40 dark:ring-offset-[#16181d]"
           >
             {h.photo_url?.trim() ? (
-              <img src={h.photo_url} alt="" className="h-full w-full object-cover" />
+              <img src={h.photo_url} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
             ) : (
               <span className="flex h-full w-full items-center justify-center text-xl font-black text-orange-700">
                 {initials(h.full_name)}
@@ -1096,6 +1145,8 @@ export function HelperDesktopProfileRow({
                     <img
                       src={offer.imageUrl}
                       alt=""
+                      loading="lazy"
+                      decoding="async"
                       className={cn("h-full w-full", offer.photo ? "object-cover" : "object-contain p-1")}
                     />
                   </span>

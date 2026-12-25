@@ -1,14 +1,13 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ProfilePostsFeed, ComposeModal, type ProfileSnippet } from "@/components/profile/ProfilePostsFeed";
 import { PageFrame } from "@/components/page-frame";
 import { useAuth } from "@/context/AuthContext";
 import { useGuestAuthPrompt } from "@/context/GuestAuthPromptContext";
-import { useScrollToTopOnPathnameChange } from "@/hooks/useScrollToTopOnPathnameChange";
 import { useMobileScrollDirectionHeaderHide } from "@/hooks/useMobileScrollDirectionHeaderHide";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
-import { usePageSeo } from "@/lib/seo";
+import { applyPageSeo } from "@/lib/seo";
 import { PanelRightClose, PanelRightOpen, Search, SlidersHorizontal, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { debugProfilePostDeepLink } from "@/lib/profilePostDeepLinkDebug";
@@ -39,8 +38,9 @@ import {
   parseCommunityFeedCategory,
   parseCommunityFeedTypeFilter,
 } from "@/lib/communityFeedNav";
-import { globalFeedMobileFeedAreaClass } from "@/lib/globalFeedPostUi";
+import { feedCategoryLabel, globalFeedMobileFeedAreaClass } from "@/lib/globalFeedPostUi";
 import type { ViewerLocation } from "@/lib/globalFeedPostUi";
+import { readCachedBrowserLocation } from "@/lib/location";
 import { queryKeys } from "@/hooks/data/keys";
 import {
   ALL_HELP_CATEGORY_ID,
@@ -302,43 +302,43 @@ function FeedMainContent({
             </div>
           </div>
 
-        {guestDesktopLightLayout ? (
-          <GuestFixedInsightsColumn>
-            <FavoritesPostsSidePanel
-              embedded
-              flushWithPage
-              postTypeIds={["community", "event"]}
-              onPostOpen={onSidePanelPostOpen}
-            />
-          </GuestFixedInsightsColumn>
-        ) : insightsPanelOpen ? (
-          <div
-            className={cn(
-              "relative hidden min-h-0 shrink-0 flex-col self-start overflow-hidden bg-transparent md:sticky md:top-[5.5rem] md:z-30 md:flex md:max-h-[calc(100dvh-5.5rem)]",
-              FAVORITES_SIDE_PANEL_WIDTH_CLASS,
-            )}
-          >
-            {!insightsPanelLocked ? (
-              <button
-                type="button"
-                onClick={() => onInsightsPanelOpenChange?.(false)}
-                className="absolute end-2 top-2 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-white/70 bg-white/80 text-zinc-700 shadow-sm backdrop-blur-xl transition-colors hover:bg-white dark:border-white/10 dark:bg-zinc-900/80 dark:text-zinc-100"
-                aria-label={t("feed.sidePanel.close", {
-                  defaultValue: "Hide insights",
-                })}
-              >
-                <PanelRightClose className="h-5 w-5" strokeWidth={2.25} />
-              </button>
-            ) : null}
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <FavoritesPostsSidePanel
-              embedded
-              postTypeIds={user ? null : ["community", "event"]}
-              onPostOpen={onSidePanelPostOpen}
-            />
+          {guestDesktopLightLayout ? (
+            <GuestFixedInsightsColumn>
+              <FavoritesPostsSidePanel
+                embedded
+                flushWithPage
+                postTypeIds={["community", "event"]}
+                onPostOpen={onSidePanelPostOpen}
+              />
+            </GuestFixedInsightsColumn>
+          ) : insightsPanelOpen ? (
+            <div
+              className={cn(
+                "relative hidden min-h-0 shrink-0 flex-col self-start overflow-hidden bg-transparent md:sticky md:top-[5.5rem] md:z-30 md:flex md:max-h-[calc(100dvh-5.5rem)]",
+                FAVORITES_SIDE_PANEL_WIDTH_CLASS,
+              )}
+            >
+              {!insightsPanelLocked ? (
+                <button
+                  type="button"
+                  onClick={() => onInsightsPanelOpenChange?.(false)}
+                  className="absolute end-2 top-2 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-white/70 bg-white/80 text-zinc-700 shadow-sm backdrop-blur-xl transition-colors hover:bg-white dark:border-white/10 dark:bg-zinc-900/80 dark:text-zinc-100"
+                  aria-label={t("feed.sidePanel.close", {
+                    defaultValue: "Hide insights",
+                  })}
+                >
+                  <PanelRightClose className="h-5 w-5" strokeWidth={2.25} />
+                </button>
+              ) : null}
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                <FavoritesPostsSidePanel
+                  embedded
+                  postTypeIds={user ? null : ["community", "event"]}
+                  onPostOpen={onSidePanelPostOpen}
+                />
+              </div>
             </div>
-          </div>
-        ) : null}
+          ) : null}
 
           {!guestDesktopLightLayout && tabletLayout && !insightsPanelOpen ? (
             <button
@@ -359,17 +359,58 @@ function FeedMainContent({
 }
 
 export default function GlobalPostsPage() {
-  usePageSeo({
-    title: "Community Feed · Local Offers & Help Requests",
-    description:
-      "Explore local help offers and open requests from neighbors on Tebnu — cooking, cleaning, babysitting, home repairs, errands, and more.",
-    path: "/community/feed",
-  });
+  const { t } = useTranslation();
   const { user, profile } = useAuth();
-  useScrollToTopOnPathnameChange();
+  const location = useLocation();
+  const isFeedRouteActive = location.pathname === "/community/feed";
+  const savedScrollYRef = useRef(0);
+  const wasFeedActiveRef = useRef(true);
+  const restoringScrollRef = useRef(false);
+
+  useLayoutEffect(() => {
+    if (!isFeedRouteActive) {
+      wasFeedActiveRef.current = false;
+      return;
+    }
+    const previousRestoration = window.history.scrollRestoration;
+    window.history.scrollRestoration = "manual";
+
+    if (!wasFeedActiveRef.current) {
+      wasFeedActiveRef.current = true;
+      const targetY = savedScrollYRef.current;
+      if (targetY > 0) {
+        restoringScrollRef.current = true;
+        window.scrollTo({ top: targetY, left: 0, behavior: "auto" });
+        const raf = requestAnimationFrame(() => {
+          window.scrollTo({ top: targetY, left: 0, behavior: "auto" });
+          restoringScrollRef.current = false;
+        });
+        const onScroll = () => {
+          if (restoringScrollRef.current || window.location.pathname !== "/community/feed") return;
+          savedScrollYRef.current = window.scrollY;
+        };
+        window.addEventListener("scroll", onScroll, { passive: true });
+        return () => {
+          cancelAnimationFrame(raf);
+          restoringScrollRef.current = false;
+          window.removeEventListener("scroll", onScroll);
+          window.history.scrollRestoration = previousRestoration;
+        };
+      }
+    }
+    const onScroll = () => {
+      if (restoringScrollRef.current || window.location.pathname !== "/community/feed") return;
+      savedScrollYRef.current = window.scrollY;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.history.scrollRestoration = previousRestoration;
+    };
+  }, [isFeedRouteActive]);
+
   useMobileScrollDirectionHeaderHide(!!user);
   const { openGuestAuthPrompt } = useGuestAuthPrompt();
-  const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -450,13 +491,61 @@ export default function GlobalPostsPage() {
   const [otherSubFilter, setOtherSubFilter] = useState<string | null>(null);
 
   const viewerLocation = useMemo<ViewerLocation | null>(() => {
-    if (!profile) return null;
-    return {
-      city: profile.city ?? null,
-      lat: profile.location_lat ?? null,
-      lng: profile.location_lng ?? null,
-    };
+    if (profile && (profile.city || (profile.location_lat != null && profile.location_lng != null))) {
+      return {
+        city: profile.city ?? null,
+        lat: profile.location_lat ?? null,
+        lng: profile.location_lng ?? null,
+      };
+    }
+    const cached = readCachedBrowserLocation();
+    if (cached) {
+      return {
+        city: null,
+        lat: cached.lat,
+        lng: cached.lng,
+      };
+    }
+    return null;
   }, [profile]);
+
+  const feedSeo = useMemo(() => {
+    const hasCategory = categoryFilter && categoryFilter !== ALL_HELP_CATEGORY_ID;
+    const catLabel = hasCategory ? feedCategoryLabel(t, categoryFilter, otherSubFilter) : "";
+    const typeLabel =
+      postTypeFilter === "offer_service"
+        ? t("feed.filters.offers", { defaultValue: "Offers" })
+        : postTypeFilter === "request_help"
+          ? t("feed.filters.requests", { defaultValue: "Requests" })
+          : postTypeFilter === "community"
+            ? t("feed.filters.community", { defaultValue: "Community" })
+            : postTypeFilter === "event"
+              ? t("feed.filters.events", { defaultValue: "Events" })
+              : "";
+    const parts = [catLabel, typeLabel].filter(Boolean);
+    const title =
+      parts.length > 0
+        ? `${parts.join(" · ")} · Community Feed`
+        : "Community Feed · Local Offers & Help Requests";
+    const description = hasCategory
+      ? `Explore ${catLabel.toLowerCase()} offers and open help requests from neighbors on Tebnu.`
+      : "Explore local help offers and open requests from neighbors on Tebnu — cooking, cleaning, babysitting, home repairs, errands, and more.";
+    const qp = new URLSearchParams();
+    if (hasCategory) qp.set("category", categoryFilter);
+    if (otherSubFilter) qp.set("sub", otherSubFilter);
+    if (postTypeFilter !== "all") qp.set("type", postTypeFilter);
+    const qs = qp.toString();
+    return {
+      title,
+      description,
+      path: qs ? `/community/feed?${qs}` : "/community/feed",
+    };
+  }, [categoryFilter, otherSubFilter, postTypeFilter, t]);
+
+  useEffect(() => {
+    if (!isFeedRouteActive) return;
+    applyPageSeo(feedSeo);
+  }, [feedSeo, isFeedRouteActive]);
 
   const setInsightsPanelOpen = useCallback((open: boolean) => {
     setStoredInsightsPanelOpen(open);
@@ -482,16 +571,6 @@ export default function GlobalPostsPage() {
       navigate(`/requests/${encodeURIComponent(parsedReq)}`, { replace: true });
     }
   }, [navigate, rawPostParam, rawRequestParam]);
-
-  useEffect(() => {
-    if (focusPostId || focusRequestId) return;
-    const resetScroll = () => {
-      window.scrollTo({ top: 0, left: 0, behavior: "auto" });
-    };
-    resetScroll();
-    const t = window.setTimeout(resetScroll, 120);
-    return () => window.clearTimeout(t);
-  }, [focusPostId, focusRequestId, location.pathname]);
 
   useEffect(() => {
     const state = location.state as CommunityFeedLocationState | null;
@@ -629,7 +708,7 @@ export default function GlobalPostsPage() {
     <PageFrame
       variant="fullBleed"
       className={cn(
-        "bg-white dark:bg-[#101214]",
+        "bg-background",
       )}
       frameName="isolated-feed-post"
     >
@@ -698,19 +777,26 @@ export default function GlobalPostsPage() {
           />
           <aside className="absolute inset-y-0 end-0 w-[min(88vw,360px)] bg-white p-6 shadow-2xl dark:bg-zinc-950">
             <div className="flex items-center justify-between">
-              <h2 className="text-xl font-black">Sort posts</h2>
-              <button type="button" onClick={() => setSortDrawerOpen(false)} className="flex h-10 w-10 items-center justify-center rounded-full bg-muted">
+              <h2 className="text-xl font-black">
+                {t("communityFeed.sortTitle", { defaultValue: "Sort posts" })}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setSortDrawerOpen(false)}
+                aria-label={t("common.close", { defaultValue: "Close" })}
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-muted"
+              >
                 <X className="h-5 w-5" />
               </button>
             </div>
             <div className="mt-8 space-y-3">
               {([
-                ["newest", "Newest first"],
-                ["oldest", "Oldest first"],
-                ["most_liked", "Most liked"],
-                ["most_commented", "Most commented"],
-                ["most_shared", "Most shared"],
-                ["near_me", "Near me"],
+                ["newest", t("communityFeed.sort.newest", { defaultValue: "Newest first" })],
+                ["oldest", t("communityFeed.sort.oldest", { defaultValue: "Oldest first" })],
+                ["most_liked", t("communityFeed.sort.mostLiked", { defaultValue: "Most liked" })],
+                ["most_commented", t("communityFeed.sort.mostCommented", { defaultValue: "Most commented" })],
+                ["most_shared", t("communityFeed.sort.mostShared", { defaultValue: "Most shared" })],
+                ["near_me", t("communityFeed.sort.nearMe", { defaultValue: "Near me" })],
               ] as const).map(([value, label]) => (
                 <button
                   key={value}
@@ -741,38 +827,48 @@ export default function GlobalPostsPage() {
           expanded={aboutOpen}
           onExpandedChange={setAboutOpen}
           onDismiss={() => setAboutOpen(false)}
-          ariaLabel="What is tebnu?"
+          ariaLabel={t("communityFeed.aboutSheetTitle", { defaultValue: "What is tebnu?" })}
           collapsed={
             <div className="px-5 pt-3 pb-4">
               <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-muted-foreground/25" />
               <div className="text-center text-sm font-black tracking-tight text-foreground">
-                What is tebnu?
+                {t("communityFeed.aboutSheetTitle", { defaultValue: "What is tebnu?" })}
               </div>
             </div>
           }
         >
           <div className="px-5 pb-6">
             <p className="text-sm leading-relaxed text-muted-foreground">
-              tebnu is a community for getting help and offering help — for any
-              need, big or small.
+              {t("communityFeed.aboutSheetBody", {
+                defaultValue:
+                  "tebnu is a community for getting help and offering help — for any need, big or small.",
+              })}
             </p>
 
             <ul className="mt-4 space-y-2 text-sm text-foreground/90">
               <li className="flex gap-2">
                 <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
-                Find help near you (services, one-time tasks, ongoing support).
+                {t("communityFeed.aboutPoint1", {
+                  defaultValue: "Find help near you (services, one-time tasks, ongoing support).",
+                })}
               </li>
               <li className="flex gap-2">
                 <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
-                Offer your skills and connect with people who need them.
+                {t("communityFeed.aboutPoint2", {
+                  defaultValue: "Offer your skills and connect with people who need them.",
+                })}
               </li>
               <li className="flex gap-2">
                 <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
-                Share updates, reviews, and availability on the public board.
+                {t("communityFeed.aboutPoint3", {
+                  defaultValue: "Share updates, reviews, and availability on the public board.",
+                })}
               </li>
               <li className="flex gap-2">
                 <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
-                Message securely and build trust through community activity.
+                {t("communityFeed.aboutPoint4", {
+                  defaultValue: "Message securely and build trust through community activity.",
+                })}
               </li>
             </ul>
 

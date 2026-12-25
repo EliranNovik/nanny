@@ -6,6 +6,17 @@ const MAIN_CATEGORIES = [
   "pickup_delivery",
   "nanny",
   "home_maintenance",
+  "beauty_personal_care",
+  "heavy_lifting_moving",
+  "coaching_lessons",
+  "shopping_errands",
+  "pet_help",
+  "elderly_help",
+  "paperwork_bureaucracy",
+  "event_help",
+  "technical_help",
+  "digital_creative",
+  "religious_community",
   "other_help",
 ];
 
@@ -46,6 +57,7 @@ const STATIC_URLS = [
   { path: "/public/posts", changefreq: "daily", priority: "0.9", lastmod: "2026-12-20", hreflang: true },
   { path: "/searchpage", changefreq: "daily", priority: "0.9", lastmod: "2026-12-20", hreflang: true },
   { path: "/browse-requests", changefreq: "daily", priority: "0.9", lastmod: "2026-12-20", hreflang: true },
+  { path: "/client/helpers", changefreq: "daily", priority: "0.9", lastmod: "2026-12-20", hreflang: true },
   { path: "/community/feed", changefreq: "daily", priority: "0.9", lastmod: "2026-12-20", hreflang: true },
   { path: "/stories", changefreq: "weekly", priority: "0.8", lastmod: "2026-12-20", hreflang: true },
   { path: "/register", changefreq: "monthly", priority: "0.8", lastmod: "2026-12-20", hreflang: true },
@@ -131,29 +143,47 @@ export default async function handler(_req, res) {
   const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_ANON_KEY;
 
+  let latestFeedDate = new Date().toISOString().slice(0, 10);
+  let hasDynamicRows = false;
   if (supabaseUrl && key) {
     const [posts, requests, profiles] = await Promise.all([
       fetchRows(
         supabaseUrl,
         key,
-        "profile_posts?select=id,updated_at,created_at&order=created_at.desc&limit=500",
+        "profile_posts?select=id,updated_at,created_at&order=created_at.desc&limit=2500",
       ),
       fetchRows(
         supabaseUrl,
         key,
-        "job_requests?status=eq.open&select=id,updated_at,created_at&order=created_at.desc&limit=500",
+        "job_requests?status=eq.open&select=id,updated_at,created_at&order=created_at.desc&limit=2500",
       ),
       fetchRows(
         supabaseUrl,
         key,
-        "profiles?full_name=not.is.null&select=id,updated_at,created_at&order=updated_at.desc.nullslast&limit=500",
+        "profiles?full_name=not.is.null&select=id,updated_at,created_at&order=updated_at.desc.nullslast&limit=2500",
       ),
     ]);
+    hasDynamicRows = posts.length > 0 || requests.length > 0 || profiles.length > 0;
+
+    const newestTs = formatLastmod(
+      posts[0]?.updated_at || posts[0]?.created_at || requests[0]?.updated_at || requests[0]?.created_at,
+    );
+    if (newestTs) latestFeedDate = newestTs;
+    for (const entry of entries) {
+      if (
+        entry.loc.endsWith("/community/feed") ||
+        entry.loc.endsWith("/public/posts") ||
+        entry.loc.endsWith("/searchpage") ||
+        entry.loc.endsWith("/browse-requests")
+      ) {
+        entry.lastmod = latestFeedDate;
+      }
+    }
 
     for (const post of posts) {
       if (!post?.id) continue;
       entries.push({
-        loc: `${SITE_ORIGIN}/posts/${encodeURIComponent(post.id)}`,
+        loc: `${SITE_ORIGIN}/offers/${encodeURIComponent(post.id)}`,
         lastmod: formatLastmod(post.updated_at || post.created_at),
         changefreq: "weekly",
         priority: "0.7",
@@ -189,6 +219,11 @@ export default async function handler(_req, res) {
   ].join("\n");
 
   res.setHeader("Content-Type", "application/xml; charset=utf-8");
-  res.setHeader("Cache-Control", "public, max-age=300, s-maxage=1800, stale-while-revalidate=86400");
+  res.setHeader(
+    "Cache-Control",
+    hasDynamicRows
+      ? "public, max-age=300, s-maxage=1800, stale-while-revalidate=86400"
+      : "public, max-age=30, s-maxage=60",
+  );
   res.status(200).send(xml);
 }

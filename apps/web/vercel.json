@@ -38,7 +38,7 @@
       "destination": "/api/page-preview?path=/browse/:categoryId"
     },
     {
-      "source": "/:page(register|searchpage|browse-requests|about|contact|stories|public/posts|community/feed|terms|privacy|disclaimer)",
+      "source": "/:page(register|searchpage|browse-requests|about|contact|stories|public/posts|community/feed|client/helpers|terms|privacy|disclaimer)",
       "has": [
         {
           "type": "header",
@@ -83,6 +83,13 @@
     },
     {
       "source": "/requests/:id",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(WhatsApp|whatsapp|facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|TelegramBot|Discordbot|Applebot|Applebot-Extended|Pinterest|Googlebot|Google-Extended|bingbot|Embedly|Iframely|redditbot|Google-InspectionTool|Google-PageRenderer|GPTBot|ChatGPT-User|OAI-SearchBot|ClaudeBot|Claude-Web|anthropic-ai|PerplexityBot|DuckAssistBot|Bytespider).*"
+        }
+      ],
       "destination": "/api/post-preview?kind=request&id=:id"
     },
     {

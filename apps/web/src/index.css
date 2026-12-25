@@ -116,9 +116,12 @@
       background: #ffffff;
     }
 
-    .dark .app-main-card:has([data-discover-home-page]),
-    .dark .app-main-card:has([data-page-frame="isolated-feed-post"]) {
+    .dark .app-main-card:has([data-discover-home-page]) {
       background: #09090b;
+    }
+
+    .dark .app-main-card:has([data-page-frame="isolated-feed-post"]) {
+      background: hsl(var(--background));
     }
 
     /* Home, explore, and post detail: the panel runs off the bottom of the screen.
@@ -188,6 +191,11 @@
       display: flex;
       flex-direction: column;
       height: 100%;
+    }
+
+    .app-main-card:has(> div:not([aria-hidden="true"]) > [data-find-helpers-page]) .app-main-card-corner-tl,
+    .app-main-card:has(> div:not([aria-hidden="true"]) > [data-find-helpers-page]) .app-main-card-corner-tr {
+      display: none;
     }
 
     .app-main-card > div:not([aria-hidden="true"]):has(> [data-find-helpers-page]) {
@@ -1288,10 +1296,7 @@
     }
 
     html:has([data-community-feed-page]) .app-content-below-fixed-header {
-      transition: padding-top 0.22s cubic-bezier(0.4, 0, 0.2, 1);
-      padding-top: calc(
-        var(--app-safe-top) + 4rem * (1 - var(--mobile-shell-collapse-progress, 0))
-      );
+      padding-top: calc(var(--app-safe-top) + 4rem);
     }
 
     /**

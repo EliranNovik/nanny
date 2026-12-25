@@ -344,9 +344,8 @@ export function globalFeedCardSurfaceForMedia(hasMedia: boolean): string {
     return "bg-white shadow-none dark:bg-transparent dark:shadow-none dark:ring-0";
   }
   return cn(
-    "bg-white shadow-none md:shadow-none md:ring-0",
-    "max-md:shadow-[0_8px_28px_-12px_rgba(15,23,42,0.18)] max-md:ring-1 max-md:ring-black/[0.04]",
-    "dark:bg-transparent dark:shadow-none dark:ring-0",
+    "bg-zinc-50 shadow-none ring-0",
+    "dark:bg-[#16181d] dark:shadow-[0_14px_34px_-18px_rgba(0,0,0,0.75)] dark:ring-1 dark:ring-white/[0.08]",
   );
 }
 
@@ -839,8 +838,8 @@ export function globalFeedMobileCardClassForMedia(hasMedia: boolean): string {
   }
   return cn(
     "max-md:mb-4 max-md:w-full max-md:overflow-hidden max-md:rounded-2xl",
-    "max-md:bg-white max-md:shadow-[0_8px_24px_-10px_rgba(15,23,42,0.16)] max-md:ring-1 max-md:ring-black/[0.04]",
-    "dark:max-md:bg-transparent dark:max-md:shadow-none dark:max-md:ring-0",
+    "max-md:bg-zinc-50 max-md:shadow-none max-md:ring-0",
+    "dark:max-md:bg-[#16181d] dark:max-md:shadow-[0_14px_34px_-18px_rgba(0,0,0,0.75)] dark:max-md:ring-1 dark:max-md:ring-white/[0.08]",
   );
 }
 

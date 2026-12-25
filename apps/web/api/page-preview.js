@@ -213,6 +213,36 @@ const PAGES = {
     heading: "Tebnu Community Feed",
     body: "Discover live offers and open help requests in your neighborhood. Connect directly with helpers or respond to someone who needs a hand today.",
   },
+  "/client/helpers": {
+    en: {
+      title: "Find Trusted Local Helpers Near You in Israel · Tebnu",
+      description:
+        "Search and filter verified local helpers near you in Israel for cleaning, cooking, babysitting, home repairs, and delivery on Tebnu.",
+      heading: "Find Helpers Near You",
+      body: "Discover trusted helpers nearby by category, city, rating, and availability on Tebnu.",
+    },
+    he: {
+      title: "מצאו עוזרים אמינים לידכם בישראל · Tebnu",
+      description:
+        "חפשו וסננו עוזרים מקומיים אמינים בישראל לניקיון, בישול, בייביסיטר, תיקונים ומשלוחים באתר Tebnu.",
+      heading: "מצאו עוזרים קרובים אליכם",
+      body: "גלו עוזרים זמינים לפי קטגוריה, עיר, דירוג וזמינות.",
+    },
+    ru: {
+      title: "Найти надёжных помощников рядом в Израиле · Tebnu",
+      description:
+        "Ищите проверенных помощников рядом в Израиле для уборки, готовки, няни, ремонта и доставки на Tebnu.",
+      heading: "Найти помощников рядом",
+      body: "Проверенные помощники рядом по категориям, городам и отзывам.",
+    },
+    fr: {
+      title: "Trouver des aides locales de confiance en Israël · Tebnu",
+      description:
+        "Recherchez des aides locales vérifiées près de chez vous en Israël sur Tebnu.",
+      heading: "Trouver des aides près de chez vous",
+      body: "Découvrez des aides locales disponibles par catégorie, ville et avis.",
+    },
+  },
   "/terms": {
     title: "Terms of Service · Tebnu",
     description: "Read the Tebnu Terms of Service governing use of the Tebnu platform.",
@@ -317,34 +347,46 @@ function buildCategoryMeta(categoryId, cityObj, lang) {
   };
 }
 
-async function fetchSearchPageSnippets() {
+async function fetchSearchPageSnippets({ includeRequests = false } = {}) {
   const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_ANON_KEY;
-  if (!supabaseUrl || !key) return { posts: [], helpers: [] };
+  if (!supabaseUrl || !key) return { posts: [], requests: [], helpers: [] };
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 3000);
+  const timer = setTimeout(() => controller.abort(), 3500);
   try {
     const base = supabaseUrl.replace(/\/$/, "");
     const headers = { apikey: key, Authorization: `Bearer ${key}` };
-    const [postsRes, helpersRes] = await Promise.all([
+    const postLimit = includeRequests ? 100 : 40;
+    const reqs = [
       fetch(
-        `${base}/rest/v1/profile_posts?select=id,caption,post_type_id&order=created_at.desc&limit=25`,
+        `${base}/rest/v1/profile_posts?select=id,caption,post_type_id,custom_category,post_metadata,ai_generated_copy&order=created_at.desc&limit=${postLimit}`,
         { headers, signal: controller.signal },
       ),
       fetch(
-        `${base}/rest/v1/profiles?full_name=not.is.null&select=id,full_name,city,bio&order=updated_at.desc.nullslast&limit=15`,
+        `${base}/rest/v1/profiles?full_name=not.is.null&select=id,full_name,city,bio&order=updated_at.desc.nullslast&limit=25`,
         { headers, signal: controller.signal },
       ),
-    ]);
+    ];
+    if (includeRequests) {
+      reqs.push(
+        fetch(
+          `${base}/rest/v1/job_requests?status=eq.open&select=id,notes,service_type,location_city,ai_generated_copy&order=created_at.desc&limit=100`,
+          { headers, signal: controller.signal },
+        ),
+      );
+    }
+    const [postsRes, helpersRes, reqRes] = await Promise.all(reqs);
     const posts = postsRes.ok ? await postsRes.json() : [];
     const helpers = helpersRes.ok ? await helpersRes.json() : [];
+    const requests = reqRes && reqRes.ok ? await reqRes.json() : [];
     return {
       posts: Array.isArray(posts) ? posts : [],
+      requests: Array.isArray(requests) ? requests : [],
       helpers: Array.isArray(helpers) ? helpers : [],
     };
   } catch {
-    return { posts: [], helpers: [] };
+    return { posts: [], requests: [], helpers: [] };
   } finally {
     clearTimeout(timer);
   }
@@ -385,17 +427,20 @@ async function fetchCategorySnippets(categoryId, cityEn) {
     const safeCat = encodeURIComponent(categoryId);
     const cityFilter = cityEn ? `&city=ilike.*${encodeURIComponent(cityEn)}*` : "";
     const reqCityFilter = cityEn ? `&location_city=ilike.*${encodeURIComponent(cityEn)}*` : "";
+    const postCityFilter = cityEn
+      ? `&or=(post_metadata->>city.ilike.*${encodeURIComponent(cityEn)}*,post_metadata->>location.ilike.*${encodeURIComponent(cityEn)}*,post_metadata->>location_city.ilike.*${encodeURIComponent(cityEn)}*)`
+      : "";
     const [helpersRes, postsRes, reqRes] = await Promise.all([
       fetch(
-        `${base}/rest/v1/profiles?categories=cs.%7B${safeCat}%7D&full_name=not.is.null${cityFilter}&select=id,full_name,bio,city&limit=12`,
+        `${base}/rest/v1/profiles?categories=cs.%7B${safeCat}%7D&full_name=not.is.null${cityFilter}&select=id,full_name,bio,city&limit=20`,
         { headers, signal: controller.signal },
       ),
       fetch(
-        `${base}/rest/v1/profile_posts?or=(post_type_id.eq.${safeCat},custom_category.eq.${safeCat})&select=id,caption&order=created_at.desc&limit=12`,
+        `${base}/rest/v1/profile_posts?or=(post_metadata->>category.eq.${safeCat},custom_category.eq.${safeCat},post_type_id.eq.${safeCat})${postCityFilter}&select=id,caption,post_metadata,ai_generated_copy&order=created_at.desc&limit=40`,
         { headers, signal: controller.signal },
       ),
       fetch(
-        `${base}/rest/v1/job_requests?status=eq.open&service_type=eq.${safeCat}${reqCityFilter}&select=id,notes,location_city&order=created_at.desc&limit=12`,
+        `${base}/rest/v1/job_requests?status=eq.open&service_type=eq.${safeCat}${reqCityFilter}&select=id,notes,location_city,ai_generated_copy&order=created_at.desc&limit=40`,
         { headers, signal: controller.signal },
       ),
     ]);
@@ -461,6 +506,7 @@ export default async function handler(req, res) {
     ["Nanny", "/browse/nanny"],
     ["Home Maintenance", "/browse/home_maintenance"],
     ["Browse Requests", "/browse-requests"],
+    ["Find Helpers", "/client/helpers"],
     ["Community Feed", "/community/feed"],
     ["Local Posts", "/public/posts"],
     ["Stories", "/stories"],
@@ -482,14 +528,18 @@ export default async function handler(req, res) {
     const requestItems = requests
       .filter((r) => r?.id)
       .map((r) => {
-        const label = [r.notes, r.location_city].filter(Boolean).join(" — ") || `${meta.label} request`;
-        return `<li><a href="${SITE_ORIGIN}/requests/${encodeURIComponent(r.id)}">${escapeHtml(String(label).slice(0, 140))}</a></li>`;
+        const ai = r.ai_generated_copy && typeof r.ai_generated_copy === "object" ? r.ai_generated_copy : {};
+        const label = [ai.title, r.notes, r.location_city].filter(Boolean).join(" — ") || `${meta.label} request`;
+        return `<li><a href="${SITE_ORIGIN}/requests/${encodeURIComponent(r.id)}">${escapeHtml(String(label).slice(0, 220))}</a></li>`;
       });
     const postItems = posts
       .filter((p) => p?.id)
       .map((p) => {
-        const label = p.caption || `${meta.label} offer on Tebnu`;
-        return `<li><a href="${SITE_ORIGIN}/posts/${encodeURIComponent(p.id)}">${escapeHtml(String(label).slice(0, 140))}</a></li>`;
+        const pm = p.post_metadata && typeof p.post_metadata === "object" ? p.post_metadata : {};
+        const ai = p.ai_generated_copy && typeof p.ai_generated_copy === "object" ? p.ai_generated_copy : {};
+        const city = pm.city || pm.location_city || pm.location || "";
+        const label = [ai.title || pm.event_name || pm.title, p.caption || ai.short_text, city].filter(Boolean).join(" — ") || `${meta.label} offer on Tebnu`;
+        return `<li><a href="${SITE_ORIGIN}/offers/${encodeURIComponent(p.id)}">${escapeHtml(String(label).slice(0, 220))}</a></li>`;
       });
     const cityLinks = ISRAEL_CITIES.map(
       (c) => `<a href="${SITE_ORIGIN}/browse/${encodeURIComponent(categoryId)}/${c.slug}">${escapeHtml(c[lang] || c.en)}</a>`,
@@ -510,15 +560,30 @@ export default async function handler(req, res) {
   } else if (
     normalizedPath === "/searchpage" ||
     normalizedPath === "/public/posts" ||
-    normalizedPath === "/community/feed"
+    normalizedPath === "/community/feed" ||
+    normalizedPath === "/client/helpers"
   ) {
-    const { posts, helpers } = await fetchSearchPageSnippets();
+    const includeRequests = normalizedPath === "/community/feed" || normalizedPath === "/public/posts";
+    const { posts, requests, helpers } = await fetchSearchPageSnippets({ includeRequests });
     const postItems = posts
       .filter((p) => p?.id)
       .map((p) => {
-        const cat = String(p.post_type_id || "local help").replace(/[_-]+/g, " ");
-        const label = [p.caption, cat].filter(Boolean).join(" — ");
-        return `<li><a href="${SITE_ORIGIN}/posts/${encodeURIComponent(p.id)}">${escapeHtml(String(label).slice(0, 140))}</a></li>`;
+        const pm = p.post_metadata && typeof p.post_metadata === "object" ? p.post_metadata : {};
+        const ai = p.ai_generated_copy && typeof p.ai_generated_copy === "object" ? p.ai_generated_copy : {};
+        const cat = String(pm.category || pm.service_type || p.custom_category || p.post_type_id || "local help").replace(/[_-]+/g, " ");
+        const city = pm.city || pm.location_city || pm.location || "";
+        const headline = ai.title || pm.event_name || pm.title || "";
+        const snippet = p.caption || ai.short_text || ai.feed_preview || "";
+        const label = [headline, snippet, cat, city].filter(Boolean).join(" — ");
+        return `<li><a href="${SITE_ORIGIN}/offers/${encodeURIComponent(p.id)}">${escapeHtml(String(label).slice(0, 220))}</a></li>`;
+      });
+    const requestItems = requests
+      .filter((r) => r?.id)
+      .map((r) => {
+        const ai = r.ai_generated_copy && typeof r.ai_generated_copy === "object" ? r.ai_generated_copy : {};
+        const cat = String(r.service_type || "local help").replace(/[_-]+/g, " ");
+        const label = [ai.title, r.notes, cat, r.location_city].filter(Boolean).join(" — ");
+        return `<li><a href="${SITE_ORIGIN}/requests/${encodeURIComponent(r.id)}">${escapeHtml(String(label).slice(0, 220))}</a></li>`;
       });
     const helperItems = helpers
       .filter((h) => h?.id && h?.full_name)
@@ -535,6 +600,9 @@ export default async function handler(req, res) {
     const sections = [`<section><h2>Browse by Category</h2><p>${catLinks}</p></section>`];
     if (postItems.length > 0) {
       sections.push(`<section><h2>Latest Local Help Offers</h2><ul>${postItems.join("")}</ul></section>`);
+    }
+    if (requestItems.length > 0) {
+      sections.push(`<section><h2>Open Help Requests</h2><ul>${requestItems.join("")}</ul></section>`);
     }
     if (helperItems.length > 0) {
       sections.push(`<section><h2>Featured Helpers in Israel</h2><ul>${helperItems.join("")}</ul></section>`);

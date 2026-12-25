@@ -13,6 +13,7 @@ import {
   MessageCircle,
   MoreHorizontal,
   Share2,
+  Users,
 } from "lucide-react";
 import { CategorySparseActions } from "@/components/discover/CategorySparseActions";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -226,6 +227,7 @@ export function DiscoverNearbyRequestCard({
   carouselCard = false,
   preview = false,
   stackOnMobile = false,
+  acceptedCount = 0,
 }: {
   row: DiscoverOpenHelpRequestRow;
   onOpen?: () => void;
@@ -243,6 +245,7 @@ export function DiscoverNearbyRequestCard({
   preview?: boolean;
   /** Category page: row cards in a vertical list on phones, carousel from md up. */
   stackOnMobile?: boolean;
+  acceptedCount?: number;
 }) {
   const { t, i18n } = useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -515,6 +518,12 @@ export function DiscoverNearbyRequestCard({
         <span className="hidden min-w-0 flex-1 truncate text-[12px] font-medium leading-none text-zinc-500 dark:text-zinc-400 md:inline md:text-[13px]">
           {[locationLine, timeAgo].filter(Boolean).join(" · ")}
         </span>
+        {acceptedCount > 0 ? (
+          <span className="hidden shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-1 text-[11px] font-bold leading-none text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300 md:inline-flex">
+            <Users className="h-3 w-3 shrink-0" aria-hidden />
+            {acceptedCount} {t("browseRequests.acceptedCount", { defaultValue: "accepted" })}
+          </span>
+        ) : null}
         <button
           type="button"
           onClick={(event) => {
@@ -778,6 +787,44 @@ export function DiscoverHomePostedHelpRequests({
     }
     return [...byId.values()];
   }, [excludeOwn, openRequests, ownOpenRequests, user?.id]);
+
+  const requestIdsKey = useMemo(
+    () => mergedOpenRequests.map((r) => r.id).join(","),
+    [mergedOpenRequests],
+  );
+  const { data: acceptedCountsByJobId = {} } = useQuery({
+    queryKey: ["discoverOpenHelpAcceptedCounts", requestIdsKey],
+    enabled: Boolean(enabled && mergedOpenRequests.length > 0),
+    staleTime: 60 * 1000,
+    queryFn: async (): Promise<Record<string, number>> => {
+      const ids = mergedOpenRequests.map((r) => r.id);
+      const { data: rpcData, error: rpcError } = await supabase.rpc(
+        "get_open_request_accepted_counts",
+        { p_job_ids: ids },
+      );
+      if (!rpcError && Array.isArray(rpcData)) {
+        const counts: Record<string, number> = {};
+        for (const row of rpcData as { job_id?: string | null; accepted_count?: number | null }[]) {
+          if (row.job_id && Number(row.accepted_count) > 0) {
+            counts[row.job_id] = Number(row.accepted_count);
+          }
+        }
+        return counts;
+      }
+      const { data, error } = await supabase
+        .from("job_confirmations")
+        .select("job_id")
+        .in("job_id", ids)
+        .eq("status", "available");
+      if (error) return {};
+      const counts: Record<string, number> = {};
+      for (const row of data ?? []) {
+        const jid = row.job_id as string | null;
+        if (jid) counts[jid] = (counts[jid] ?? 0) + 1;
+      }
+      return counts;
+    },
+  });
 
   const undismissedRequests = useMemo(
     () =>
@@ -1259,6 +1306,7 @@ export function DiscoverHomePostedHelpRequests({
                     saveBusy={savingJobId === rowItem.id}
                     onToggleSave={() => void handleToggleSave(rowItem.id)}
                     carouselCard
+                    acceptedCount={acceptedCountsByJobId[rowItem.id] ?? 0}
                   />
                 ))}
                 {row.rows.length < 4 ? (
@@ -1300,6 +1348,7 @@ export function DiscoverHomePostedHelpRequests({
                 onToggleSave={() => void handleToggleSave(row.id)}
                 carouselCard={layout === "carousel"}
                 stackOnMobile={stackOnMobile}
+                acceptedCount={acceptedCountsByJobId[row.id] ?? 0}
               />
             ))}
             {layout === "carousel" && carouselEndSlot && sortedRequests.length <= 2

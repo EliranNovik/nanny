@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import {
   BrowserRouter,
   Routes,
@@ -15,6 +15,7 @@ import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { DiscoverHomeScrollHeaderProvider } from "@/context/DiscoverHomeScrollHeaderContext";
 import {
   DesktopSidePanelProvider,
+  useDesktopSidePanel,
 } from "@/context/DesktopSidePanelContext";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { ReportIssueProvider } from "@/context/ReportIssueContext";
@@ -282,8 +283,30 @@ const KEEP_ALIVE_ROUTES = [
 function KeepAlivePages() {
   const { pathname } = useLocation();
   const { user } = useAuth();
-  const onGuestHelpers = !user && pathname === "/client/helpers";
-  const routes = user ? KEEP_ALIVE_ROUTES : onGuestHelpers ? ["/client/helpers"] : [];
+  const [feedKeepAliveMounted, setFeedKeepAliveMounted] = useState(
+    () => pathname === "/community/feed",
+  );
+  const [helpersKeepAliveMounted, setHelpersKeepAliveMounted] = useState(
+    () => pathname === "/client/helpers",
+  );
+
+  useEffect(() => {
+    if (pathname === "/community/feed") {
+      setFeedKeepAliveMounted(true);
+    }
+    if (pathname === "/client/helpers") {
+      setHelpersKeepAliveMounted(true);
+    }
+  }, [pathname]);
+
+  const baseRoutes = user
+    ? KEEP_ALIVE_ROUTES.filter((r) => r !== "/client/helpers" || helpersKeepAliveMounted)
+    : helpersKeepAliveMounted
+      ? ["/client/helpers"]
+      : [];
+  const routes = feedKeepAliveMounted
+    ? [...baseRoutes, "/community/feed"]
+    : baseRoutes;
   if (routes.length === 0) return null;
 
   return (
@@ -307,6 +330,7 @@ function KeepAlivePages() {
             {route === "/client/helpers" && <HelpersPage />}
             {route === "/freelancer/jobs/match" && <FreelancerJobsMatchPage />}
             {route === "/messages" && <MessagesPage />}
+            {route === "/community/feed" && <GlobalPostsPage />}
           </div>
         );
       })}
@@ -321,6 +345,7 @@ function KeepAlivePages() {
 function PageLayoutWithHeader() {
   const { pathname, search } = useLocation();
   const { user } = useAuth();
+  const { collapsed: desktopSidePanelCollapsed } = useDesktopSidePanel();
   const isAdminPath = pathname === "/admin" || pathname.startsWith("/admin/");
   useEffect(() => {
     if (!user?.id || isAdminPath) return;
@@ -333,6 +358,7 @@ function PageLayoutWithHeader() {
   });
   const isMessagesPath =
     pathname === "/messages" || pathname.startsWith("/messages/");
+  const railNarrow = desktopSidePanelCollapsed && !isMessagesPath;
   // Sidebar "Explore" opens /community/feed (dedicated /explore routes also count).
   const isExplorePath =
     pathname === "/community/feed" ||
@@ -412,7 +438,7 @@ function PageLayoutWithHeader() {
   const shouldShowMobileFooter = isProfileSettingsPath;
 
   // When on a keep-alive route, render the persistent page instead of the Outlet
-  const isKeepAliveRoute = (user ? KEEP_ALIVE_ROUTES : ["/client/helpers"]).some(
+  const isKeepAliveRoute = (user ? [...KEEP_ALIVE_ROUTES, "/community/feed"] : ["/client/helpers", "/community/feed"]).some(
     (r) => pathname === r ||
       pathname.startsWith(r + "?") ||
       (r === "/messages" && pathname.startsWith("/messages/")),
@@ -436,6 +462,13 @@ function PageLayoutWithHeader() {
           className={cn(
             "min-w-0 app-mobile-scroll-top-clearance",
             isAdminPath && "md:h-full md:min-h-0 md:overflow-hidden",
+            !isAdminPath && showRail && !guestPostDetail && !!user
+              ? railNarrow
+                ? "app-tablet-rail-offset"
+                : "app-side-panel-offset"
+              : isAdminPath
+                ? "app-side-panel-offset"
+                : "",
             isAdminPath ? "app-side-panel-offset" : "",
           )}
         >
@@ -480,536 +513,536 @@ function AppRoutes() {
   return (
     <Suspense fallback={<AppBootSplash />}>
       <Routes>
-      {/* Landing & marketing — landing-style header, no app layout padding */}
-      <Route path="/" element={<RootRoute />} />
-      <Route path="/about" element={<AboutPage />} />
-      <Route path="/contact" element={<ContactPage />} />
-      <Route path="/unsubscribe" element={<UnsubscribePage />} />
-      <Route path="/stories" element={<StoriesLibraryPage />} />
-      <Route path="/stories/:slug" element={<StoryDetailPage />} />
-      <Route path="/watch" element={<WatchRedirectPage />} />
-      <Route path="/terms" element={<LegalPage />} />
-      <Route path="/disclaimer" element={<LegalPage />} />
-      <Route path="/privacy" element={<LegalPage />} />
-      <Route path="/cookies" element={<LegalPage />} />
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/register" element={<OnboardingPage />} />
-      <Route path="/signup" element={<Navigate to="/register" replace />} />
-      <Route path="/auth/callback" element={<LoginPage oauthCallback />} />
-      <Route path="/onboarding" element={<OnboardingPage />} />
-      <Route
-        path="/onboarding/verify"
-        element={
-          <ProtectedRoute skipKycGate>
-            <KycVerificationPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/client/profile/account/verify"
-        element={
-          <ProtectedRoute skipKycGate>
-            <KycVerificationPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/freelancer/profile/account/verify"
-        element={
-          <ProtectedRoute skipKycGate>
-            <KycVerificationPage />
-          </ProtectedRoute>
-        }
-      />
+        {/* Landing & marketing — landing-style header, no app layout padding */}
+        <Route path="/" element={<RootRoute />} />
+        <Route path="/about" element={<AboutPage />} />
+        <Route path="/contact" element={<ContactPage />} />
+        <Route path="/unsubscribe" element={<UnsubscribePage />} />
+        <Route path="/stories" element={<StoriesLibraryPage />} />
+        <Route path="/stories/:slug" element={<StoryDetailPage />} />
+        <Route path="/watch" element={<WatchRedirectPage />} />
+        <Route path="/terms" element={<LegalPage />} />
+        <Route path="/disclaimer" element={<LegalPage />} />
+        <Route path="/privacy" element={<LegalPage />} />
+        <Route path="/cookies" element={<LegalPage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<OnboardingPage />} />
+        <Route path="/signup" element={<Navigate to="/register" replace />} />
+        <Route path="/auth/callback" element={<LoginPage oauthCallback />} />
+        <Route path="/onboarding" element={<OnboardingPage />} />
+        <Route
+          path="/onboarding/verify"
+          element={
+            <ProtectedRoute skipKycGate>
+              <KycVerificationPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/client/profile/account/verify"
+          element={
+            <ProtectedRoute skipKycGate>
+              <KycVerificationPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/freelancer/profile/account/verify"
+          element={
+            <ProtectedRoute skipKycGate>
+              <KycVerificationPage />
+            </ProtectedRoute>
+          }
+        />
 
-      {/* All other routes: layout adds top padding for fixed header */}
-      <Route element={<PageLayoutWithHeader />}>
-        <Route
-          path="/messages"
-          element={
-            <ProtectedRoute>
-              <MessagesPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/messages/:conversationId"
-          element={
-            <ProtectedRoute>
-              <MessagesPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route path="/public/posts" element={<PublicCommunityPostsPage />} />
-        <Route path="/community/feed" element={<GlobalPostsPage />} />
-        <Route path="/offers/:id" element={<IsolatedFeedPostPage kind="offer" />} />
-        <Route path="/open-requests/:id" element={<RedirectOpenRequestToCanonical />} />
-        <Route
-          path="/posts/:id/edit"
-          element={
-            <ProtectedRoute>
-              <EditFeedPostPage kind="post" />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/open-requests/:id/edit"
-          element={<RedirectOpenRequestEditToCanonical />}
-        />
-        <Route
-          path="/requests/:id/edit"
-          element={
-            <ProtectedRoute>
-              <EditFeedPostPage kind="request" />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/requests/:jobId/live"
-          element={
-            <ProtectedRoute>
-              <ConfirmedListPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route path="/posts/:id" element={<LegacySharedPostRedirect />} />
-        <Route path="/requests/:id" element={<IsolatedFeedPostPage kind="request" />} />
-        <Route path="/groups/:id/invite" element={<GroupInviteLandingPage />} />
-        <Route path="/groups/:id" element={<GroupInviteLandingPage />} />
-        <Route path="/p/:id" element={<LegacySharedPostRedirect />} />
-        <Route path="/r/:id" element={<LegacySharedRequestRedirect />} />
-        {/* Client routes */}
-        <Route
-          path="/client/home"
-          element={
-            <ProtectedRoute>
-              <ClientHomePage />
-            </ProtectedRoute>
-          }
-        />
-        <Route path="/browse/:categoryId" element={<DiscoverCategoryBrowsePage />} />
-        <Route path="/browse/:categoryId/:citySlug" element={<DiscoverCategoryBrowsePage />} />
-        <Route path="/searchpage" element={<SearchPage />} />
-        <Route path="/browse-requests" element={<BrowseRequestsPage />} />
-        <Route
-          path="/dashboard"
-          element={
-            <ProtectedRoute>
-              <DashboardPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/recent-activity"
-          element={
-            <ProtectedRoute>
-              <RecentActivityPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/my-requests"
-          element={
-            <ProtectedRoute>
-              <MyRequestsPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/my-offers"
-          element={
-            <ProtectedRoute>
-              <MyOffersPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route path="/client/helpers" element={<HelpersPage />} />
-        <Route
-          path="/client/helpers/match"
-          element={
-            <ProtectedRoute>
-              <HelpersMatchPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/client/explore"
-          element={
-            <ProtectedRoute>
-              <ExplorePage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/freelancer/explore"
-          element={
-            <ProtectedRoute>
-              <ExplorePage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/freelancer/jobs/match"
-          element={
-            <ProtectedRoute>
-              <FreelancerJobsMatchPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/client/create"
-          element={
-            <ProtectedRoute>
-              <CreateJobPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/posts"
-          element={
-            <ProtectedRoute>
-              <CommunityPostsPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/availability/post-now"
-          element={
-            <ProtectedRoute>
-              <KycRestrictedRoute action="go_live">
-                <PostAvailabilityNowPage />
-              </KycRestrictedRoute>
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/availability"
-          element={
-            <ProtectedRoute>
-              <CommunityPostsPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/availability/post/:postId/hires"
-          element={
-            <ProtectedRoute>
-              <CommunityPostHireInterestsPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/liked"
-          element={
-            <ProtectedRoute>
-              <LikedRedirectPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/client/jobs/:jobId/live"
-          element={
-            <ProtectedRoute>
-              <RedirectClientJobLiveToRequest />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/client/jobs/:jobId/confirmed"
-          element={
-            <ProtectedRoute>
-              <RedirectJobConfirmedToLive />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/client/profile"
-          element={
-            <ProtectedRoute>
-              <ClientProfileLayout />
-            </ProtectedRoute>
-          }
-        >
-          <Route index element={<ClientProfileHub />} />
-          <Route path="saved" element={<ClientProfileSavedPage />} />
-          <Route path="events" element={<ClientProfileEventsPage />} />
-          <Route path="gallery" element={<PublicProfileMediaManagePage />} />
-          <Route path="personal" element={<ClientProfilePersonalPage />} />
-          <Route path="services" element={<ClientProfileServicesPage />} />
-          <Route path="appearance" element={<ClientProfileAppearancePage />} />
-          <Route path="account" element={<ProfileAccountPage />} />
-          <Route path="language" element={<ProfileAppLanguagePage />} />
+        {/* All other routes: layout adds top padding for fixed header */}
+        <Route element={<PageLayoutWithHeader />}>
+          <Route
+            path="/messages"
+            element={
+              <ProtectedRoute>
+                <MessagesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/messages/:conversationId"
+            element={
+              <ProtectedRoute>
+                <MessagesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/public/posts" element={<PublicCommunityPostsPage />} />
+          <Route path="/community/feed" element={<GlobalPostsPage />} />
+          <Route path="/offers/:id" element={<IsolatedFeedPostPage kind="offer" />} />
+          <Route path="/open-requests/:id" element={<RedirectOpenRequestToCanonical />} />
+          <Route
+            path="/posts/:id/edit"
+            element={
+              <ProtectedRoute>
+                <EditFeedPostPage kind="post" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/open-requests/:id/edit"
+            element={<RedirectOpenRequestEditToCanonical />}
+          />
+          <Route
+            path="/requests/:id/edit"
+            element={
+              <ProtectedRoute>
+                <EditFeedPostPage kind="request" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/requests/:jobId/live"
+            element={
+              <ProtectedRoute>
+                <ConfirmedListPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/posts/:id" element={<LegacySharedPostRedirect />} />
+          <Route path="/requests/:id" element={<IsolatedFeedPostPage kind="request" />} />
+          <Route path="/groups/:id/invite" element={<GroupInviteLandingPage />} />
+          <Route path="/groups/:id" element={<GroupInviteLandingPage />} />
+          <Route path="/p/:id" element={<LegacySharedPostRedirect />} />
+          <Route path="/r/:id" element={<LegacySharedRequestRedirect />} />
+          {/* Client routes */}
+          <Route
+            path="/client/home"
+            element={
+              <ProtectedRoute>
+                <ClientHomePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/browse/:categoryId" element={<DiscoverCategoryBrowsePage />} />
+          <Route path="/browse/:categoryId/:citySlug" element={<DiscoverCategoryBrowsePage />} />
+          <Route path="/searchpage" element={<SearchPage />} />
+          <Route path="/browse-requests" element={<BrowseRequestsPage />} />
+          <Route
+            path="/dashboard"
+            element={
+              <ProtectedRoute>
+                <DashboardPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/recent-activity"
+            element={
+              <ProtectedRoute>
+                <RecentActivityPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/my-requests"
+            element={
+              <ProtectedRoute>
+                <MyRequestsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/my-offers"
+            element={
+              <ProtectedRoute>
+                <MyOffersPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/client/helpers" element={<HelpersPage />} />
+          <Route
+            path="/client/helpers/match"
+            element={
+              <ProtectedRoute>
+                <HelpersMatchPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/client/explore"
+            element={
+              <ProtectedRoute>
+                <ExplorePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/freelancer/explore"
+            element={
+              <ProtectedRoute>
+                <ExplorePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/freelancer/jobs/match"
+            element={
+              <ProtectedRoute>
+                <FreelancerJobsMatchPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/client/create"
+            element={
+              <ProtectedRoute>
+                <CreateJobPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/posts"
+            element={
+              <ProtectedRoute>
+                <CommunityPostsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/availability/post-now"
+            element={
+              <ProtectedRoute>
+                <KycRestrictedRoute action="go_live">
+                  <PostAvailabilityNowPage />
+                </KycRestrictedRoute>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/availability"
+            element={
+              <ProtectedRoute>
+                <CommunityPostsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/availability/post/:postId/hires"
+            element={
+              <ProtectedRoute>
+                <CommunityPostHireInterestsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/liked"
+            element={
+              <ProtectedRoute>
+                <LikedRedirectPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/client/jobs/:jobId/live"
+            element={
+              <ProtectedRoute>
+                <RedirectClientJobLiveToRequest />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/client/jobs/:jobId/confirmed"
+            element={
+              <ProtectedRoute>
+                <RedirectJobConfirmedToLive />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/client/profile"
+            element={
+              <ProtectedRoute>
+                <ClientProfileLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route index element={<ClientProfileHub />} />
+            <Route path="saved" element={<ClientProfileSavedPage />} />
+            <Route path="events" element={<ClientProfileEventsPage />} />
+            <Route path="gallery" element={<PublicProfileMediaManagePage />} />
+            <Route path="personal" element={<ClientProfilePersonalPage />} />
+            <Route path="services" element={<ClientProfileServicesPage />} />
+            <Route path="appearance" element={<ClientProfileAppearancePage />} />
+            <Route path="account" element={<ProfileAccountPage />} />
+            <Route path="language" element={<ProfileAppLanguagePage />} />
+          </Route>
+
+          {/* Freelancer routes */}
+          <Route
+            path="/freelancer/home"
+            element={
+              <ProtectedRoute>
+                <FreelancerHomePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/freelancer/availability/:postId/live"
+            element={
+              <ProtectedRoute>
+                <FreelancerAvailabilityLivePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/freelancer/dashboard"
+            element={
+              <ProtectedRoute>
+                <FreelancerDashboardPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/freelancer/profile"
+            element={
+              <ProtectedRoute>
+                <FreelancerProfileLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route index element={<FreelancerProfileHub />} />
+            <Route path="saved" element={<FreelancerProfileSavedPage />} />
+            <Route path="events" element={<FreelancerProfileEventsPage />} />
+            <Route path="gallery" element={<PublicProfileMediaManagePage />} />
+            <Route path="personal" element={<FreelancerProfilePersonalPage />} />
+            <Route
+              path="availability"
+              element={<FreelancerProfileAvailabilityPage />}
+            />
+            <Route path="about" element={<FreelancerProfileAboutPage />} />
+            <Route path="services" element={<FreelancerProfileServicesPage />} />
+            <Route
+              path="languages"
+              element={<FreelancerProfileLanguagesPage />}
+            />
+            <Route
+              path="experience"
+              element={<FreelancerProfileExperiencePage />}
+            />
+            <Route path="rates" element={<FreelancerProfileRatesPage />} />
+            <Route
+              path="appearance"
+              element={<FreelancerProfileAppearancePage />}
+            />
+            <Route path="account" element={<ProfileAccountPage />} />
+            <Route path="language" element={<ProfileAppLanguagePage />} />
+          </Route>
+          <Route
+            path="/freelancer/profile/edit"
+            element={<Navigate to="/freelancer/profile" replace />}
+          />
+
+          <Route
+            path="/profile/:userId"
+            element={<PublicProfilePage />}
+          />
+
+          {/* Shared routes */}
+          <Route
+            path="/jobs"
+            element={
+              <ProtectedRoute>
+                <UnifiedJobsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/jobs/:jobId/open" element={<RedirectJobOpenToRequest />} />
+          <Route
+            path="/jobs/:jobId/details"
+            element={
+              <ProtectedRoute>
+                <PastJobDetailsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/client/active-jobs"
+            element={<Navigate to="/jobs" replace />}
+          />
+          <Route
+            path="/freelancer/active-jobs"
+            element={<Navigate to="/jobs" replace />}
+          />
+          <Route
+            path="/freelancer/notifications"
+            element={<Navigate to="/jobs" replace />}
+          />
+          <Route
+            path="/calendar"
+            element={
+              <ProtectedRoute>
+                <CalendarPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/payments"
+            element={
+              <ProtectedRoute>
+                <PaymentsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/chat/:conversationId"
+            element={
+              <ProtectedRoute>
+                <ChatPage />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Admin routes */}
+          <Route
+            path="/admin"
+            element={
+              <ProtectedAdminRoute>
+                <AdminPage />
+              </ProtectedAdminRoute>
+            }
+          />
+          <Route
+            path="/admin/jobs/active"
+            element={
+              <ProtectedAdminRoute>
+                <AdminActiveJobsPage />
+              </ProtectedAdminRoute>
+            }
+          />
+          <Route
+            path="/admin/jobs/requested"
+            element={
+              <ProtectedAdminRoute>
+                <AdminRequestedJobsPage />
+              </ProtectedAdminRoute>
+            }
+          />
+          <Route
+            path="/admin/jobs/completed"
+            element={
+              <ProtectedAdminRoute>
+                <AdminCompletedJobsPage />
+              </ProtectedAdminRoute>
+            }
+          />
+          <Route
+            path="/admin/users"
+            element={
+              <ProtectedAdminRoute>
+                <AdminUsersPage />
+              </ProtectedAdminRoute>
+            }
+          />
+          <Route
+            path="/admin/members/:userId/flags"
+            element={
+              <ProtectedAdminRoute>
+                <AdminMemberFlagsPage />
+              </ProtectedAdminRoute>
+            }
+          />
+          <Route
+            path="/admin/members/:userId/jobs/:side"
+            element={
+              <ProtectedAdminRoute>
+                <AdminMemberJobsPage />
+              </ProtectedAdminRoute>
+            }
+          />
+          <Route
+            path="/admin/members/:userId/:rubric"
+            element={
+              <ProtectedAdminRoute>
+                <AdminMemberPage />
+              </ProtectedAdminRoute>
+            }
+          />
+          <Route
+            path="/admin/members/:userId"
+            element={
+              <ProtectedAdminRoute>
+                <AdminMemberPage />
+              </ProtectedAdminRoute>
+            }
+          />
+          <Route
+            path="/admin/statistics"
+            element={
+              <ProtectedAdminRoute>
+                <AdminStatisticsPage />
+              </ProtectedAdminRoute>
+            }
+          />
+          <Route
+            path="/admin/posts"
+            element={
+              <ProtectedAdminRoute>
+                <AdminPostsPage />
+              </ProtectedAdminRoute>
+            }
+          />
+          <Route
+            path="/admin/ai-bot"
+            element={
+              <ProtectedAdminRoute>
+                <AdminAiBotPage />
+              </ProtectedAdminRoute>
+            }
+          />
+          <Route
+            path="/admin/flagged"
+            element={
+              <ProtectedAdminRoute>
+                <AdminFlaggedPostsPage />
+              </ProtectedAdminRoute>
+            }
+          />
+          <Route
+            path="/admin/engagement"
+            element={
+              <ProtectedAdminRoute>
+                <AdminEngagementPage />
+              </ProtectedAdminRoute>
+            }
+          />
+          <Route
+            path="/admin/engagement/journeys/:id"
+            element={
+              <ProtectedAdminRoute>
+                <AdminEngagementJourneyPage />
+              </ProtectedAdminRoute>
+            }
+          />
+          <Route
+            path="/admin/engagement/users/:userId"
+            element={
+              <ProtectedAdminRoute>
+                <AdminEngagementUserPage />
+              </ProtectedAdminRoute>
+            }
+          />
+
+          {/* Default redirect for authenticated users */}
+          <Route
+            path="/home"
+            element={
+              <ProtectedRoute>
+                <RoleRedirect />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Catch all */}
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
-
-        {/* Freelancer routes */}
-        <Route
-          path="/freelancer/home"
-          element={
-            <ProtectedRoute>
-              <FreelancerHomePage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/freelancer/availability/:postId/live"
-          element={
-            <ProtectedRoute>
-              <FreelancerAvailabilityLivePage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/freelancer/dashboard"
-          element={
-            <ProtectedRoute>
-              <FreelancerDashboardPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/freelancer/profile"
-          element={
-            <ProtectedRoute>
-              <FreelancerProfileLayout />
-            </ProtectedRoute>
-          }
-        >
-          <Route index element={<FreelancerProfileHub />} />
-          <Route path="saved" element={<FreelancerProfileSavedPage />} />
-          <Route path="events" element={<FreelancerProfileEventsPage />} />
-          <Route path="gallery" element={<PublicProfileMediaManagePage />} />
-          <Route path="personal" element={<FreelancerProfilePersonalPage />} />
-          <Route
-            path="availability"
-            element={<FreelancerProfileAvailabilityPage />}
-          />
-          <Route path="about" element={<FreelancerProfileAboutPage />} />
-          <Route path="services" element={<FreelancerProfileServicesPage />} />
-          <Route
-            path="languages"
-            element={<FreelancerProfileLanguagesPage />}
-          />
-          <Route
-            path="experience"
-            element={<FreelancerProfileExperiencePage />}
-          />
-          <Route path="rates" element={<FreelancerProfileRatesPage />} />
-          <Route
-            path="appearance"
-            element={<FreelancerProfileAppearancePage />}
-          />
-          <Route path="account" element={<ProfileAccountPage />} />
-          <Route path="language" element={<ProfileAppLanguagePage />} />
-        </Route>
-        <Route
-          path="/freelancer/profile/edit"
-          element={<Navigate to="/freelancer/profile" replace />}
-        />
-
-        <Route
-          path="/profile/:userId"
-          element={<PublicProfilePage />}
-        />
-
-        {/* Shared routes */}
-        <Route
-          path="/jobs"
-          element={
-            <ProtectedRoute>
-              <UnifiedJobsPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route path="/jobs/:jobId/open" element={<RedirectJobOpenToRequest />} />
-        <Route
-          path="/jobs/:jobId/details"
-          element={
-            <ProtectedRoute>
-              <PastJobDetailsPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/client/active-jobs"
-          element={<Navigate to="/jobs" replace />}
-        />
-        <Route
-          path="/freelancer/active-jobs"
-          element={<Navigate to="/jobs" replace />}
-        />
-        <Route
-          path="/freelancer/notifications"
-          element={<Navigate to="/jobs" replace />}
-        />
-        <Route
-          path="/calendar"
-          element={
-            <ProtectedRoute>
-              <CalendarPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/payments"
-          element={
-            <ProtectedRoute>
-              <PaymentsPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/chat/:conversationId"
-          element={
-            <ProtectedRoute>
-              <ChatPage />
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Admin routes */}
-        <Route
-          path="/admin"
-          element={
-            <ProtectedAdminRoute>
-              <AdminPage />
-            </ProtectedAdminRoute>
-          }
-        />
-        <Route
-          path="/admin/jobs/active"
-          element={
-            <ProtectedAdminRoute>
-              <AdminActiveJobsPage />
-            </ProtectedAdminRoute>
-          }
-        />
-        <Route
-          path="/admin/jobs/requested"
-          element={
-            <ProtectedAdminRoute>
-              <AdminRequestedJobsPage />
-            </ProtectedAdminRoute>
-          }
-        />
-        <Route
-          path="/admin/jobs/completed"
-          element={
-            <ProtectedAdminRoute>
-              <AdminCompletedJobsPage />
-            </ProtectedAdminRoute>
-          }
-        />
-        <Route
-          path="/admin/users"
-          element={
-            <ProtectedAdminRoute>
-              <AdminUsersPage />
-            </ProtectedAdminRoute>
-          }
-        />
-        <Route
-          path="/admin/members/:userId/flags"
-          element={
-            <ProtectedAdminRoute>
-              <AdminMemberFlagsPage />
-            </ProtectedAdminRoute>
-          }
-        />
-        <Route
-          path="/admin/members/:userId/jobs/:side"
-          element={
-            <ProtectedAdminRoute>
-              <AdminMemberJobsPage />
-            </ProtectedAdminRoute>
-          }
-        />
-        <Route
-          path="/admin/members/:userId/:rubric"
-          element={
-            <ProtectedAdminRoute>
-              <AdminMemberPage />
-            </ProtectedAdminRoute>
-          }
-        />
-        <Route
-          path="/admin/members/:userId"
-          element={
-            <ProtectedAdminRoute>
-              <AdminMemberPage />
-            </ProtectedAdminRoute>
-          }
-        />
-        <Route
-          path="/admin/statistics"
-          element={
-            <ProtectedAdminRoute>
-              <AdminStatisticsPage />
-            </ProtectedAdminRoute>
-          }
-        />
-        <Route
-          path="/admin/posts"
-          element={
-            <ProtectedAdminRoute>
-              <AdminPostsPage />
-            </ProtectedAdminRoute>
-          }
-        />
-        <Route
-          path="/admin/ai-bot"
-          element={
-            <ProtectedAdminRoute>
-              <AdminAiBotPage />
-            </ProtectedAdminRoute>
-          }
-        />
-        <Route
-          path="/admin/flagged"
-          element={
-            <ProtectedAdminRoute>
-              <AdminFlaggedPostsPage />
-            </ProtectedAdminRoute>
-          }
-        />
-        <Route
-          path="/admin/engagement"
-          element={
-            <ProtectedAdminRoute>
-              <AdminEngagementPage />
-            </ProtectedAdminRoute>
-          }
-        />
-        <Route
-          path="/admin/engagement/journeys/:id"
-          element={
-            <ProtectedAdminRoute>
-              <AdminEngagementJourneyPage />
-            </ProtectedAdminRoute>
-          }
-        />
-        <Route
-          path="/admin/engagement/users/:userId"
-          element={
-            <ProtectedAdminRoute>
-              <AdminEngagementUserPage />
-            </ProtectedAdminRoute>
-          }
-        />
-
-        {/* Default redirect for authenticated users */}
-        <Route
-          path="/home"
-          element={
-            <ProtectedRoute>
-              <RoleRedirect />
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Catch all */}
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Route>
-    </Routes>
+      </Routes>
     </Suspense>
   );
 }
@@ -1032,28 +1065,28 @@ export default function App() {
             <ToastProvider>
               <AuthProvider>
                 <BanGate>
-                <GuestAuthPromptProvider>
-                <KycGateProvider>
-                  <SessionAnalyticsInit />
-                  <DiscoverHomeScrollHeaderProvider>
-                    <DesktopSidePanelProvider>
-                    <ReportIssueProvider>
-                      <NotificationListener />
-                      <IncomingRequestToastListener />
-                      <AppRoutes />
-                      {/* Global so admin hamburger works on marketing pages like /stories */}
-                      <DesktopSidePanel />
-                      <BottomNav />
-                      <ReportIssueModal />
-                      <CommunitySpotlightGuide />
-                      <NewUserFirstPostPopup />
-                      <MagicLinkPasswordPrompt />
-                      <AiFeaturesPopup />
-                    </ReportIssueProvider>
-                    </DesktopSidePanelProvider>
-                  </DiscoverHomeScrollHeaderProvider>
-                </KycGateProvider>
-                </GuestAuthPromptProvider>
+                  <GuestAuthPromptProvider>
+                    <KycGateProvider>
+                      <SessionAnalyticsInit />
+                      <DiscoverHomeScrollHeaderProvider>
+                        <DesktopSidePanelProvider>
+                          <ReportIssueProvider>
+                            <NotificationListener />
+                            <IncomingRequestToastListener />
+                            <AppRoutes />
+                            {/* Global so admin hamburger works on marketing pages like /stories */}
+                            <DesktopSidePanel />
+                            <BottomNav />
+                            <ReportIssueModal />
+                            <CommunitySpotlightGuide />
+                            <NewUserFirstPostPopup />
+                            <MagicLinkPasswordPrompt />
+                            <AiFeaturesPopup />
+                          </ReportIssueProvider>
+                        </DesktopSidePanelProvider>
+                      </DiscoverHomeScrollHeaderProvider>
+                    </KycGateProvider>
+                  </GuestAuthPromptProvider>
                 </BanGate>
               </AuthProvider>
             </ToastProvider>
