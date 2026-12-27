@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import {
   REQUEST_HELP_FOLLOW_UP_LABELS,
   REQUEST_HELP_OPTION_LABELS,
@@ -63,21 +64,38 @@ function humanize(value: string): string {
 function labelForSlug(slug: string): string {
   const key = slug.trim();
   if (!key) return "";
-  return (
-    REQUEST_HELP_TASK_LABELS[key] ||
-    REQUEST_HELP_OPTION_LABELS[key] ||
-    REQUEST_HELP_FOLLOW_UP_LABELS[key] ||
-    humanize(key)
-  );
+  if (REQUEST_HELP_TASK_LABELS[key]) {
+    return i18n.t(`requestHelpSuggestions.tasks.${key}`, {
+      defaultValue: REQUEST_HELP_TASK_LABELS[key],
+    });
+  }
+  if (REQUEST_HELP_OPTION_LABELS[key]) {
+    return i18n.t(`requestHelpSuggestions.options.${key}`, {
+      defaultValue: REQUEST_HELP_OPTION_LABELS[key],
+    });
+  }
+  if (REQUEST_HELP_FOLLOW_UP_LABELS[key]) {
+    return i18n.t(`requestHelpSuggestions.followUp.${key}`, {
+      defaultValue: REQUEST_HELP_FOLLOW_UP_LABELS[key],
+    });
+  }
+  return humanize(key);
 }
 
 function optionLabel(slug: string): string {
   const key = slug.trim();
   if (!key) return "";
   if (key === SOMETHING_ELSE_SLUG) {
-    return REQUEST_HELP_OPTION_LABELS.something_else || "Something else";
+    return i18n.t("requestHelpSuggestions.options.something_else", {
+      defaultValue: REQUEST_HELP_OPTION_LABELS.something_else || "Something else",
+    });
   }
-  return REQUEST_HELP_OPTION_LABELS[key] || humanize(key);
+  if (REQUEST_HELP_OPTION_LABELS[key]) {
+    return i18n.t(`requestHelpSuggestions.options.${key}`, {
+      defaultValue: REQUEST_HELP_OPTION_LABELS[key],
+    });
+  }
+  return humanize(key);
 }
 
 export function readSuggestionSlugs(

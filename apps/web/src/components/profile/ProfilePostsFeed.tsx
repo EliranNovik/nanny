@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/hooks/data/keys";
+import { enqueuePostEmbedding } from "@/lib/postRecommendations";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { FeedOfferMediaCarousel } from "@/components/community/FeedOfferMediaCarousel";
 import {
@@ -1192,11 +1193,11 @@ function CommentsSidePanel({
   const [count, setCount] = useState<number | null>(
     typeof initialCount === "number" ? initialCount : null,
   );
-  const [visibleCount, setVisibleCount] = useState(6);
+  const [visibleCount, setVisibleCount] = useState(2);
   const dateLocale = dateFnsLocaleFor(i18n.language);
 
   useEffect(() => {
-    setVisibleCount(6);
+    setVisibleCount(2);
   }, [postId]);
 
   const fetchCount = useCallback(async () => {
@@ -1451,7 +1452,7 @@ function CommentsSidePanel({
                   );
                 })}
               </div>
-              {comments.length > 6 ? (
+              {comments.length > 2 ? (
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   {comments.length > visibleCount ? (
                     <button
@@ -1465,10 +1466,10 @@ function CommentsSidePanel({
                       })}
                     </button>
                   ) : null}
-                  {visibleCount > 6 ? (
+                  {visibleCount > 2 ? (
                     <button
                       type="button"
-                      onClick={() => setVisibleCount(6)}
+                      onClick={() => setVisibleCount(2)}
                       className="inline-flex h-9 items-center justify-center rounded-full border border-zinc-200/90 bg-transparent px-4 text-xs font-bold text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-800 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
                     >
                       {t("feed.showLessComments", { defaultValue: "Collapse" })}
@@ -2310,6 +2311,9 @@ export function ComposeModal({
       }
 
       if (insertedProfilePostId) {
+        if (selectedPostTypeId === "offer_service") {
+          enqueuePostEmbedding("profile_post", insertedProfilePostId);
+        }
         const reviewImages = uploadedMedia
           .filter((item) => item.media_type === "image")
           .slice(0, 3)
@@ -5597,15 +5601,52 @@ function PostCard({
     return text ? bidirectionalTextProps(text) : null;
   }, [postDescription, postTitle, effectiveCaption]);
 
+  const pickupRoute = useMemo(() => feedPostPickupRoute(post), [post]);
+
+  const isolatedDetails = useMemo(() => {
+    if (!isolateFocusedPost) return [];
+    const meta =
+      post.source === "availability" ? null : (post.post_metadata ?? null);
+    return isolatedFeedDetailRows({
+      source: post.source,
+      postTypeId,
+      metadata: meta,
+      caption: effectiveCaption || post.caption,
+      row: post.source === "job_request" ? post.row : undefined,
+      locationLine: postLocationLine,
+      whenLabel,
+      pickupRoute,
+      rateTypeLabel: feedRateTypeLabel(
+        t,
+        typeof meta?.rate_type === "string" ? meta.rate_type : null,
+      ),
+    });
+  }, [
+    isolateFocusedPost,
+    post,
+    postTypeId,
+    postLocationLine,
+    whenLabel,
+    pickupRoute,
+    t,
+    effectiveCaption,
+  ]);
+
+  const isolatedTaskText = isGeneratedListing
+    ? isolatedDetails.find((d) => d.kind === "task")?.value ?? null
+    : null;
+
   const translateContentKind =
     post.source === "job_request" ? "job_request" : "profile_post";
   const postTranslation = useContentTranslation({
     contentKind: translateContentKind,
     contentId: post.id,
-    title: isGeneratedListing ? null : postTitle,
+    title: isGeneratedListing ? isolatedTaskText : postTitle,
     body: effectiveCaption || null,
     enabled: post.source === "post" || post.source === "job_request",
-    autoTranslate: Boolean(isGeneratedListing && effectiveCaption.trim()),
+    autoTranslate: Boolean(
+      isGeneratedListing && (effectiveCaption.trim() || isolatedTaskText),
+    ),
     precomputed:
       post.source === "post" && (!isGeneratedListing || Boolean(effectiveCaption.trim()))
         ? precomputedFromProfilePostOverlay(post.translation_overlay)
@@ -5715,37 +5756,6 @@ function PostCard({
     ],
   );
 
-  const pickupRoute = useMemo(() => feedPostPickupRoute(post), [post]);
-
-  const isolatedDetails = useMemo(() => {
-    if (!isolateFocusedPost) return [];
-    const meta =
-      post.source === "availability" ? null : (post.post_metadata ?? null);
-    return isolatedFeedDetailRows({
-      source: post.source,
-      postTypeId,
-      metadata: meta,
-      caption: effectiveCaption || post.caption,
-      row: post.source === "job_request" ? post.row : undefined,
-      locationLine: postLocationLine,
-      whenLabel,
-      pickupRoute,
-      rateTypeLabel: feedRateTypeLabel(
-        t,
-        typeof meta?.rate_type === "string" ? meta.rate_type : null,
-      ),
-    });
-  }, [
-    isolateFocusedPost,
-    post,
-    postTypeId,
-    postLocationLine,
-    whenLabel,
-    pickupRoute,
-    t,
-    effectiveCaption,
-  ]);
-
   const isGlobalTextOnlyCard =
     isGlobalFeed &&
     !hasMedia &&
@@ -5777,7 +5787,11 @@ function PostCard({
   };
 
   function isolatedDetailLabel(kind: string, key: string): string {
-    if (ISOLATED_DETAIL_LABELS[kind]) return ISOLATED_DETAIL_LABELS[kind];
+    if (ISOLATED_DETAIL_LABELS[kind]) {
+      return t(`postDetail.labels.${kind}`, {
+        defaultValue: ISOLATED_DETAIL_LABELS[kind],
+      });
+    }
     return key.replace(/[_-]+/g, " ").replace(/^\w/, (c) => c.toUpperCase());
   }
 
@@ -5855,7 +5869,10 @@ function PostCard({
               </span>
               {item.kind === "task" ? (
                 <div className="flex min-w-0 flex-wrap gap-1.5">
-                  {item.value
+                  {(isGeneratedListing
+                    ? postTranslation.displayTitle ?? item.value
+                    : item.value
+                  )
                     .split(/[,\u2022·]+/)
                     .map((part) => part.trim())
                     .filter(Boolean)
@@ -5894,7 +5911,9 @@ function PostCard({
                 >
                   {item.kind === "notes"
                     ? postTranslation.displayBody ?? item.value
-                    : item.value}
+                    : item.kind === "when" && item.value.trim().toLowerCase() === "now"
+                      ? t("postDetail.whenNow", { defaultValue: "Now" })
+                      : item.value}
                 </span>
               )}
             </div>
@@ -8057,13 +8076,12 @@ function PostCard({
               </div>
                 <div
                   className={cn(
-                    "grid grid-cols-2 gap-x-4 gap-y-4 text-[14px] font-medium text-foreground/85",
+                    "grid grid-cols-2 gap-x-4 gap-y-4 text-start text-[14px] font-medium text-foreground/85",
                     !focusedContactBox &&
                       "mt-6 border-t border-zinc-200/75 px-4 pt-5 dark:border-zinc-800",
                     focusedContactBox && "px-1 pt-1",
-                    globalFeedContentLayout?.className,
                   )}
-                  dir={globalFeedContentLayout?.dir}
+                  dir={i18n.dir(i18n.language)}
                 >
                   {renderGlobalMetadataLines(true)}
                 </div>
@@ -9050,8 +9068,29 @@ export function ProfilePostsFeed({
         .order("created_at", { ascending: false })
         .limit(24);
       if (error || !Array.isArray(data)) return [];
+      const authorIds = [
+        ...new Set(data.map((r) => r.author_id).filter(Boolean)),
+      ] as string[];
+      const ratingByAuthor = new Map<
+        string,
+        { average_rating?: number | null; total_ratings?: number | null }
+      >();
+      if (authorIds.length > 0) {
+        const { data: authors } = await supabase
+          .from("profiles")
+          .select("id, average_rating, total_ratings")
+          .in("id", authorIds);
+        for (const a of (authors ?? []) as Array<{
+          id: string;
+          average_rating?: number | null;
+          total_ratings?: number | null;
+        }>) {
+          ratingByAuthor.set(a.id, a);
+        }
+      }
       return data.map((row) => ({
         ...row,
+        author: row.author_id ? ratingByAuthor.get(row.author_id) ?? null : null,
         source: "post" as const,
         like_count: 0,
         comment_count: 0,
@@ -9068,6 +9107,7 @@ export function ProfilePostsFeed({
       const { data, error } = await supabase
         .from("profiles")
         .select("id, full_name, photo_url, city, categories, average_rating, total_ratings")
+        .or("is_admin.is.null,is_admin.eq.false")
         .not("full_name", "is", null)
         .not("categories", "is", null)
         .order("updated_at", { ascending: false, nullsFirst: false })

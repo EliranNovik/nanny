@@ -154,7 +154,12 @@ export default function DiscoverCategoryBrowsePage() {
       className="flex flex-col bg-background max-md:min-h-[100dvh]"
     >
     <div className="flex w-full flex-1 flex-col bg-background md:flex-row">
-    <main className="w-full min-w-0 flex-1 bg-background">
+    <main
+      className={cn(
+        "w-full min-w-0 flex-1 bg-background",
+        isTablet && sidePanelOpen && valid && "md:pe-[236px] lg:pe-[272px] xl:pe-[312px]",
+      )}
+    >
     <div className="flex min-h-full w-full flex-col px-4 pb-10 pt-4 md:px-5 md:pt-6">
       <div className="flex items-center gap-3">
         <img

@@ -419,6 +419,7 @@ export function DiscoverHomeOffersForYou({
   showSortButton = true,
   layout = "grid",
   hideHeading = false,
+  headingText,
   variant = "default",
   showCarouselNav = true,
   hideWhenEmpty = false,
@@ -444,6 +445,7 @@ export function DiscoverHomeOffersForYou({
   showSortButton?: boolean;
   layout?: "grid" | "carousel";
   hideHeading?: boolean;
+  headingText?: string;
   variant?: "default" | "landing";
   showCarouselNav?: boolean;
   hideWhenEmpty?: boolean;
@@ -862,7 +864,7 @@ export function DiscoverHomeOffersForYou({
       ) : (
       <div className="mb-5 flex items-center justify-between gap-3">
         <h2 className="min-w-0 text-[24px] font-black tracking-tight text-orange-700 dark:text-orange-400 sm:text-2xl">
-          {t("discover.offersForYou")}
+          {headingText || t("discover.offersForYou")}
         </h2>
         <div className="flex items-center gap-2">
           {carouselArrows}
@@ -897,7 +899,7 @@ export function DiscoverHomeOffersForYou({
             <div key={row.id}>
               <div className="mb-3 flex items-center justify-between gap-3">
                 <h3 className="min-w-0 truncate text-[22px] font-black tracking-tight text-zinc-900 dark:text-white">
-                  {row.label}
+                  {feedCategoryLabel(t, row.browseCategoryId, row.browseSub) || row.label}
                 </h3>
                 <div className="flex shrink-0 items-center gap-1.5">
                   <button
@@ -909,7 +911,7 @@ export function DiscoverHomeOffersForYou({
                     }
                     className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-orange-50 px-3 py-1.5 text-sm font-bold text-orange-700 transition hover:bg-orange-100 active:scale-[0.98] dark:bg-orange-500/15 dark:text-orange-300"
                   >
-                    Show more
+                    {t("discoverHome.showMore", { defaultValue: "Show more" })}
                     <ChevronRight className="h-4 w-4 rtl-flip-icon" aria-hidden />
                   </button>
                   <button

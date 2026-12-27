@@ -905,7 +905,7 @@ function OwnProfileBioActions({
         className="rounded-full"
         onClick={() => navigate(profileEditPath)}
       >
-        Edit profile
+        {t("publicProfile.editProfile", { defaultValue: "Edit profile" })}
       </Button>
       {availabilityPath ? (
         <Button
@@ -949,6 +949,7 @@ function ProfileBioHeader({
   profileEditPath?: string | null;
   hydrating?: boolean;
 }) {
+  const { t } = useTranslation();
   const isDesktop = variant === "desktop";
   const isPanel = variant === "panel";
   const hasBio = Boolean(profile.bio?.trim());
@@ -1063,7 +1064,7 @@ function ProfileBioHeader({
             <OwnProfileBioActions
               onEditBio={() => setEditingBio(true)}
               profileEditPath={profileEditPath}
-              editBioLabel="Edit bio"
+              editBioLabel={t("publicProfile.editBio", { defaultValue: "Edit bio" })}
               availabilityPath={availabilityPath}
               className="mt-1"
             />
@@ -1100,7 +1101,7 @@ function ProfileBioHeader({
           <OwnProfileBioActions
             onEditBio={() => setEditingBio(true)}
             profileEditPath={profileEditPath}
-            editBioLabel="Edit bio"
+            editBioLabel={t("publicProfile.editBio", { defaultValue: "Edit bio" })}
             availabilityPath={availabilityPath}
             className="mt-1.5"
           />
@@ -2237,11 +2238,11 @@ export default function PublicProfilePage() {
   ) : null;
 
   const desktopTabs = [
-    { id: "posts" as const, label: "Social Feed", Icon: LayoutGrid },
-    { id: "images" as const, label: "Photos", Icon: ImageIcon },
-    { id: "videos" as const, label: "Videos", Icon: Video },
+    { id: "posts" as const, label: t("publicProfile.tabs.socialFeed", { defaultValue: "Social Feed" }), Icon: LayoutGrid },
+    { id: "images" as const, label: t("publicProfile.tabs.photos", { defaultValue: "Photos" }), Icon: ImageIcon },
+    { id: "videos" as const, label: t("publicProfile.tabs.videos", { defaultValue: "Videos" }), Icon: Video },
     ...(!effectiveProfilePanelOpen
-      ? [{ id: "about" as const, label: "About", Icon: UserCircle }]
+      ? [{ id: "about" as const, label: t("publicProfile.tabs.about", { defaultValue: "About" }), Icon: UserCircle }]
       : []),
   ];
 
@@ -2617,7 +2618,9 @@ export default function PublicProfilePage() {
             {reviews.length > 0 && (
               <div className="flex items-baseline gap-1.5">
                 <span className="text-xl font-black text-slate-900 dark:text-white">{reviews.length}</span>
-                <span className="text-sm font-medium text-muted-foreground">reviews</span>
+                <span className="text-sm font-medium text-muted-foreground">
+                  {t("publicProfile.reviews", { defaultValue: "reviews" })}
+                </span>
               </div>
             )}
           </div>
@@ -2647,8 +2650,8 @@ export default function PublicProfilePage() {
             >
               {(
                 [
-                  { id: "listings", label: "Offers & requests" },
-                  { id: "posts", label: "Events & community" },
+                  { id: "listings", label: t("publicProfile.tabs.offersAndRequests", { defaultValue: "Offers & requests" }) },
+                  { id: "posts", label: t("publicProfile.tabs.eventsAndCommunity", { defaultValue: "Events & community" }) },
                 ] as const
               ).map((tab) => {
                 const active =
@@ -3022,7 +3025,9 @@ export default function PublicProfilePage() {
             <AvailabilityCard value={publicAvailability} />
             <HourlyRateCard rate={publicRate} />
             <section className={profileSidebarPanelClass}>
-              <h2 className="text-[10px] font-black uppercase tracking-[.25em] text-slate-400 mb-4 ml-0.5">About Me</h2>
+              <h2 className="text-[10px] font-black uppercase tracking-[.25em] text-slate-400 mb-4 ml-0.5">
+                {t("publicProfile.aboutMe", { defaultValue: "About Me" })}
+              </h2>
               <ProfileBioHeader
                 profile={profile}
                 isOwnProfile={isOwnProfile}

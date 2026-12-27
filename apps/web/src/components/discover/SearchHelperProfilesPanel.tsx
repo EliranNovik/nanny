@@ -83,7 +83,13 @@ const helperRowClass =
 const helperThumbClass =
   "relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-zinc-200 ring-1 ring-black/[0.05] dark:bg-zinc-800";
 
-export function SearchHelperProfilesPanel({ searchQuery = "" }: { searchQuery?: string }) {
+export function SearchHelperProfilesPanel({
+  searchQuery = "",
+  className,
+}: {
+  searchQuery?: string;
+  className?: string;
+}) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { user, profile: me } = useAuth();
@@ -210,7 +216,7 @@ export function SearchHelperProfilesPanel({ searchQuery = "" }: { searchQuery?: 
         for (const row of presenceRes.data ?? []) {
           if (!row.user_id) continue;
           const liveUntil = row.live_until ? new Date(row.live_until).getTime() : 0;
-          const online = row.available_now === true || liveUntil > Date.now();
+          const online = liveUntil > Date.now();
           presenceById.set(row.user_id, online ? "online" : "offline");
           const min = row.hourly_rate_min == null ? null : Number(row.hourly_rate_min);
           const max = row.hourly_rate_max == null ? null : Number(row.hourly_rate_max);
@@ -326,7 +332,10 @@ export function SearchHelperProfilesPanel({ searchQuery = "" }: { searchQuery?: 
   return (
     <>
       <aside
-        className="hidden min-h-0 w-[22rem] shrink-0 flex-col self-start overflow-hidden border-s border-zinc-200/80 bg-transparent dark:border-white/10 lg:sticky lg:top-[5.5rem] lg:flex lg:max-h-[calc(100dvh-5.5rem)] xl:w-[24rem]"
+        className={cn(
+          "hidden min-h-0 w-[22rem] shrink-0 flex-col self-start overflow-hidden border-s border-zinc-200/80 bg-transparent dark:border-white/10 lg:sticky lg:top-[5.5rem] lg:flex lg:max-h-[calc(100dvh-5.5rem)] xl:w-[24rem]",
+          className,
+        )}
         aria-label={t("categoryBrowse.helpers")}
       >
         <div className="relative z-20 flex items-center justify-between gap-2 px-3.5 pb-2 pt-5">
@@ -473,6 +482,17 @@ export function SearchHelperProfilesPanel({ searchQuery = "" }: { searchQuery?: 
                         {t("feed.global.verified")}
                       </span>
                     ) : null}
+                    {profile.presence === "online" ? (
+                      <span
+                        className="pointer-events-none absolute bottom-3.5 end-3.5 z-10 flex h-3.5 w-3.5 items-center justify-center"
+                        role="status"
+                        aria-label={t("categoryBrowse.online")}
+                      >
+                        <span className="absolute -inset-1 rounded-full bg-emerald-400/35 blur-[3px]" />
+                        <span className="absolute inset-[-3px] animate-ping rounded-full bg-emerald-400/45 motion-reduce:animate-none" />
+                        <span className="relative h-2.5 w-2.5 rounded-full border-[1.5px] border-white bg-emerald-500 shadow-[0_0_8px_2px_rgba(16,185,129,0.85)] dark:border-zinc-950" />
+                      </span>
+                    ) : null}
                     <span className="flex w-full items-center gap-3">
                       <span className={helperThumbClass}>
                         {photo ? (
@@ -493,17 +513,6 @@ export function SearchHelperProfilesPanel({ searchQuery = "" }: { searchQuery?: 
                             {personInitials(profile.fullName)}
                           </span>
                         )}
-                        {profile.presence === "online" ? (
-                          <span
-                            className="pointer-events-none absolute bottom-1.5 end-1.5 z-10 flex h-3.5 w-3.5 items-center justify-center"
-                            role="status"
-                            aria-label={t("categoryBrowse.online")}
-                          >
-                            <span className="absolute -inset-1 rounded-full bg-emerald-400/35 blur-[3px]" />
-                            <span className="absolute inset-[-3px] animate-ping rounded-full bg-emerald-400/45 motion-reduce:animate-none" />
-                            <span className="relative h-2.5 w-2.5 rounded-full border-[1.5px] border-white bg-emerald-500 shadow-[0_0_8px_2px_rgba(16,185,129,0.85)] dark:border-zinc-950" />
-                          </span>
-                        ) : null}
                       </span>
                       <span className="min-w-0 flex-1 space-y-0.5 text-left">
                         <span className={cn("flex items-center gap-1", profile.verified && "pe-20")}>

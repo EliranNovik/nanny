@@ -71,17 +71,57 @@ function resolveProfilePostFields(row: {
   return fields;
 }
 
+function extractListingTaskText(
+  details: Record<string, unknown> | null | undefined,
+): string | null {
+  if (!details) return null;
+  const parts: string[] = [];
+  const push = (val: string) => {
+    const clean = val.trim().replace(/_/g, " ");
+    if (clean && !parts.some((p) => p.toLowerCase() === clean.toLowerCase())) {
+      parts.push(clean);
+    }
+  };
+  if (Array.isArray(details.suggestion_slugs)) {
+    for (const s of details.suggestion_slugs) {
+      if (typeof s === "string" && s.trim() && s !== "describe_my_task" && s !== "something_else") {
+        push(s);
+      }
+    }
+  }
+  const followUp = details.follow_up;
+  if (followUp && typeof followUp === "object" && !Array.isArray(followUp)) {
+    const more = (followUp as Record<string, unknown>).moreSpecifically;
+    if (Array.isArray(more)) {
+      for (const m of more) {
+        if (typeof m === "string" && m.trim() && m !== "something_else") push(m);
+      }
+    } else if (typeof more === "string" && more.trim() && more !== "something_else") {
+      push(more);
+    }
+  }
+  if (typeof details.task_summary === "string" && details.task_summary.trim()) {
+    push(details.task_summary);
+  }
+  return parts.length > 0 ? parts.join(" · ") : null;
+}
+
 function resolveJobRequestFields(row: {
   notes: string | null;
   ai_generated_copy: GeneratedCopy | null;
   service_type: string | null;
   care_type: string | null;
+  service_details: Record<string, unknown> | null;
 }): Partial<Record<TranslateField, string>> {
-  const notes = row.notes?.trim() ?? "";
-  if (!notes || isGeneratedCopyText(notes, row.ai_generated_copy)) {
-    return {};
-  }
-  return { body: notes };
+  const fields: Partial<Record<TranslateField, string>> = {};
+  const body =
+    row.notes?.trim() ||
+    row.ai_generated_copy?.short_text?.trim() ||
+    "";
+  if (body) fields.body = body;
+  const taskTitle = extractListingTaskText(row.service_details);
+  if (taskTitle) fields.title = taskTitle;
+  return fields;
 }
 
 async function verifyChatAccess(
@@ -149,7 +189,7 @@ export async function resolveContentForTranslation(
     case "job_request": {
       const { data, error } = await supabaseAdmin
         .from("job_requests")
-        .select("notes, ai_generated_copy, service_type, care_type")
+        .select("notes, ai_generated_copy, service_type, care_type, service_details")
         .eq("id", contentId)
         .maybeSingle();
       if (error || !data) {

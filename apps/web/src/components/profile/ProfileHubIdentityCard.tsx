@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { StarRating } from "@/components/StarRating";
 import { cn } from "@/lib/utils";
@@ -26,6 +27,7 @@ export function ProfileHubIdentityCard({
   cityPlaceholder = "Complete your details",
   className,
 }: ProfileHubIdentityCardProps) {
+  const { t } = useTranslation();
   const displayName = fullName.trim() || "Your profile";
 
   return (
@@ -62,7 +64,9 @@ export function ProfileHubIdentityCard({
             numberClassName="text-sm font-bold text-foreground/80"
           />
           {totalRatings ? (
-            <span className="text-sm text-muted-foreground">{totalRatings} reviews</span>
+            <span className="text-sm text-muted-foreground">
+              {totalRatings} {t("publicProfile.reviews", { defaultValue: "reviews" })}
+            </span>
           ) : null}
         </div>
       </div>

@@ -106,12 +106,14 @@
 
     /* Let the rounded main card sit clear of the frosted header so its top corners stay visible. */
     .app-content-below-fixed-header:has([data-discover-home-page]),
-    .app-content-below-fixed-header:has([data-page-frame="isolated-feed-post"]) {
+    .app-content-below-fixed-header:has([data-page-frame="isolated-feed-post"]),
+    .app-content-below-fixed-header:has([data-confirmed-live-request-page]) {
       padding-top: 5.5rem;
     }
 
     .app-main-card:has([data-discover-home-page]),
-    .app-main-card:has([data-page-frame="isolated-feed-post"]) {
+    .app-main-card:has([data-page-frame="isolated-feed-post"]),
+    .app-main-card:has([data-confirmed-live-request-page]) {
       margin-top: 0;
       background: #ffffff;
     }
@@ -120,7 +122,8 @@
       background: #09090b;
     }
 
-    .dark .app-main-card:has([data-page-frame="isolated-feed-post"]) {
+    .dark .app-main-card:has([data-page-frame="isolated-feed-post"]),
+    .dark .app-main-card:has([data-confirmed-live-request-page]) {
       background: hsl(var(--background));
     }
 
@@ -285,7 +288,7 @@
   }
 
   .app-tablet-rail-offset {
-    padding-inline-start: 108px;
+    padding-inline-start: 0;
   }
 
   /* Messages: no app header — rail runs full height. */

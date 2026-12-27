@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
 import {
@@ -68,7 +70,7 @@ interface NotificationsModalProps {
   onOpenChange: (open: boolean) => void;
 }
 
-function formatAlertTime(dateStr: string | undefined): string {
+function formatAlertTime(dateStr: string | undefined, t: TFunction): string {
   if (!dateStr) return "";
   const date = new Date(dateStr);
   const now = new Date();
@@ -77,10 +79,10 @@ function formatAlertTime(dateStr: string | undefined): string {
   const hours = Math.floor(minutes / 60);
   const days = Math.floor(hours / 24);
 
-  if (minutes < 1) return "Now";
-  if (minutes < 60) return `${minutes}m`;
-  if (hours < 24) return `${hours}h`;
-  if (days < 7) return `${days}d`;
+  if (minutes < 1) return t("notificationsModal.time.now", { defaultValue: "Now" });
+  if (minutes < 60) return t("notificationsModal.time.minutes", { count: minutes, defaultValue: `${minutes}m` });
+  if (hours < 24) return t("notificationsModal.time.hours", { count: hours, defaultValue: `${hours}h` });
+  if (days < 7) return t("notificationsModal.time.days", { count: days, defaultValue: `${days}d` });
   return date.toLocaleDateString(undefined, {
     month: "short",
     day: "numeric",
@@ -127,6 +129,7 @@ function welcomeAlertForUser(params: {
   userId: string;
   role?: string | null;
   createdAt?: string | null;
+  t: TFunction;
 }): NotificationAlert {
   const link =
     params.role === "freelancer"
@@ -138,8 +141,10 @@ function welcomeAlertForUser(params: {
   return {
     id: `welcome-tebnu-${params.userId}`,
     type: "welcome",
-    title: "Welcome to Tebnu",
-    description: "We’re happy you’re here. Start by exploring posts or sharing your first one.",
+    title: params.t("notificationsModal.welcomeTitle", { defaultValue: "Welcome to Tebnu" }),
+    description: params.t("notificationsModal.welcomeDesc", {
+      defaultValue: "We’re happy you’re here. Start by exploring posts or sharing your first one.",
+    }),
     link,
     created_at: params.createdAt ?? new Date().toISOString(),
     sender_name: "Tebnu",
@@ -162,8 +167,9 @@ function NotificationListRow({
   onOpen: (alert: NotificationAlert) => void;
   onToggle: (alert: NotificationAlert) => void;
 }) {
+  const { t } = useTranslation();
   const Icon = alertIcon(alert.type);
-  const timeLabel = formatAlertTime(alert.created_at);
+  const timeLabel = formatAlertTime(alert.created_at, t);
 
   return (
     <button
@@ -247,19 +253,24 @@ function AiFeaturesAnnouncement({
   onTryWriter: () => void;
   onTrySupport: () => void;
 }) {
+  const { t } = useTranslation();
   const features = [
     {
       icon: PenLine,
-      title: "Write with AI",
-      body: "Tell it what you want to share. It writes the title and post for you.",
-      cta: "Try it",
+      title: t("notificationsModal.aiWriterTitle", { defaultValue: "Write with AI" }),
+      body: t("notificationsModal.aiWriterBody", {
+        defaultValue: "Tell it what you want to share. It writes the title and post for you.",
+      }),
+      cta: t("notificationsModal.aiWriterCta", { defaultValue: "Try it" }),
       onClick: onTryWriter,
     },
     {
       icon: MessageSquare,
-      title: "AI support chat",
-      body: "Ask anything about Tebnu and get an answer in seconds, day or night.",
-      cta: "Open chat",
+      title: t("notificationsModal.aiSupportTitle", { defaultValue: "AI support chat" }),
+      body: t("notificationsModal.aiSupportBody", {
+        defaultValue: "Ask anything about Tebnu and get an answer in seconds, day or night.",
+      }),
+      cta: t("notificationsModal.aiSupportCta", { defaultValue: "Open chat" }),
       onClick: onTrySupport,
     },
   ];
@@ -270,19 +281,19 @@ function AiFeaturesAnnouncement({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close announcement"
-          className="absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground dark:hover:bg-white/10"
+          aria-label={t("notificationsModal.closeAnnouncement", { defaultValue: "Close announcement" })}
+          className="absolute end-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground dark:hover:bg-white/10"
         >
           <X className="h-4 w-4" />
         </button>
-        <div className="flex items-center gap-3 pr-8">
+        <div className="flex items-center gap-3 pe-8">
           <AiIcon className="h-11 w-11 shadow-sm" />
           <div className="min-w-0">
             <span className="inline-flex rounded-full bg-orange-500 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-white">
-              Beta
+              {t("notificationsModal.beta", { defaultValue: "Beta" })}
             </span>
             <p className="mt-1 text-[17px] font-bold leading-tight text-foreground">
-              Meet your AI helpers
+              {t("notificationsModal.meetAiHelpers", { defaultValue: "Meet your AI helpers" })}
             </p>
           </div>
         </div>
@@ -365,6 +376,7 @@ function NotificationsPanel({
   listClassName?: string;
   footerClassName?: string;
 }) {
+  const { t } = useTranslation();
   const selectedCount = selectedIds.size;
 
   return (
@@ -378,7 +390,7 @@ function NotificationsPanel({
         <div className="flex min-w-0 items-center gap-2.5">
           <Bell className="h-5 w-5 shrink-0 text-orange-500" strokeWidth={2.25} />
           <h2 className="text-base font-bold tracking-tight text-foreground">
-            Notifications
+            {t("notificationsModal.title", { defaultValue: "Notifications" })}
           </h2>
           {alerts.length > 0 ? (
             <span className="inline-flex h-6 min-w-[1.5rem] items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-bold tabular-nums text-primary-foreground">
@@ -394,7 +406,7 @@ function NotificationsPanel({
                 onClick={onCancelSelect}
                 className="text-sm font-semibold text-muted-foreground transition-opacity hover:opacity-80"
               >
-                Cancel
+                {t("common.cancel", { defaultValue: "Cancel" })}
               </button>
               <button
                 type="button"
@@ -402,7 +414,8 @@ function NotificationsPanel({
                 disabled={selectedCount === 0}
                 className="text-sm font-bold text-orange-600 transition-opacity hover:opacity-80 disabled:opacity-40 dark:text-orange-400"
               >
-                Mark as read{selectedCount > 0 ? ` (${selectedCount})` : ""}
+                {t("notificationsModal.markAsRead", { defaultValue: "Mark as read" })}
+                {selectedCount > 0 ? ` (${selectedCount})` : ""}
               </button>
             </div>
           ) : (
@@ -411,7 +424,7 @@ function NotificationsPanel({
               onClick={onStartSelect}
               className="shrink-0 text-sm font-bold text-orange-600 transition-opacity hover:opacity-80 dark:text-orange-400"
             >
-              Read all
+              {t("notificationsModal.readAll", { defaultValue: "Read all" })}
             </button>
           )
         ) : null}
@@ -440,9 +453,13 @@ function NotificationsPanel({
             <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-muted/50">
               <Sparkles className="h-7 w-7 text-muted-foreground/70" />
             </div>
-            <h3 className="text-lg font-semibold text-foreground">All caught up</h3>
+            <h3 className="text-lg font-semibold text-foreground">
+              {t("notificationsModal.allCaughtUp", { defaultValue: "All caught up" })}
+            </h3>
             <p className="mt-1.5 max-w-[240px] text-sm leading-relaxed text-muted-foreground">
-              New messages and job updates will show up here.
+              {t("notificationsModal.emptyDesc", {
+                defaultValue: "New messages and job updates will show up here.",
+              })}
             </p>
           </div>
         ) : (
@@ -469,14 +486,21 @@ function NotificationsPanel({
           footerClassName,
         )}
       >
-        <span>{alerts.length > 0 ? `${alerts.length} updates` : "Up to date"}</span>
+        <span>
+          {alerts.length > 0
+            ? t("notificationsModal.updatesCount", {
+                count: alerts.length,
+                defaultValue: `${alerts.length} updates`,
+              })
+            : t("notificationsModal.upToDate", { defaultValue: "Up to date" })}
+        </span>
         {alerts.length > 0 && !selecting ? (
           <button
             type="button"
             onClick={onClearAll}
             className="text-orange-600 transition-opacity hover:opacity-80 active:opacity-60 dark:text-orange-400"
           >
-            Clear all
+            {t("notificationsModal.clearAll", { defaultValue: "Clear all" })}
           </button>
         ) : null}
       </div>
@@ -488,6 +512,7 @@ export function NotificationsModal({
   open,
   onOpenChange,
 }: NotificationsModalProps) {
+  const { t } = useTranslation();
   const { user, profile } = useAuth();
   const navigate = useNavigate();
   const isMobile = useIsMobileViewport();
@@ -521,6 +546,7 @@ export function NotificationsModal({
           userId: user.id,
           role: profile.role,
           createdAt: user.created_at,
+          t,
         });
         const dismissed = loadDismissedActivityIds(user.id);
         setAlerts(dismissed.has(welcome.id) ? allAlerts : [welcome, ...allAlerts]);
@@ -715,7 +741,7 @@ export function NotificationsModal({
         >
           <div className="flex h-full min-h-0 flex-col bg-background text-foreground">
             <p id="notifications-sheet-title" className="sr-only">
-              Notifications
+              {t("notificationsModal.title", { defaultValue: "Notifications" })}
             </p>
             {panel}
           </div>
@@ -733,7 +759,9 @@ export function NotificationsModal({
         className={desktopNotificationsPanelClass}
       >
         <DialogHeader className="sr-only">
-          <DialogTitle>Notifications</DialogTitle>
+          <DialogTitle>
+            {t("notificationsModal.title", { defaultValue: "Notifications" })}
+          </DialogTitle>
         </DialogHeader>
         {panel}
       </DialogContent>

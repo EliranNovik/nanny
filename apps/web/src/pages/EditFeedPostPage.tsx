@@ -33,6 +33,7 @@ import { parseProfilePostShareId } from "@/lib/profilePostShare";
 import { supabase } from "@/lib/supabase";
 import { QualityBlockNotice } from "@/components/quality/QualityBlockNotice";
 import { reviewImages, saveQualityFlag, screenPost } from "@/lib/qualityReview";
+import { enqueuePostEmbedding } from "@/lib/postRecommendations";
 import {
   bidirectionalInputProps,
 } from "@/lib/textDirection";
@@ -653,6 +654,10 @@ export default function EditFeedPostPage({ kind }: { kind: EditKind }) {
           .eq("author_id", user.id);
         if (error) throw error;
 
+        if (postTypeId === "offer_service" && postId) {
+          enqueuePostEmbedding("profile_post", postId);
+        }
+
         if (screen.reviewId) {
           await saveQualityFlag(screen.reviewId, { profilePostId: postId });
         }
@@ -779,6 +784,10 @@ export default function EditFeedPostPage({ kind }: { kind: EditKind }) {
           .eq("id", requestId)
           .eq("client_id", user.id);
         if (error) throw error;
+
+        if (requestId) {
+          enqueuePostEmbedding("job_request", requestId);
+        }
         addToast({ title: "Request updated", variant: "success" });
         navigate(-1);
       }

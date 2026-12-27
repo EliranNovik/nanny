@@ -1,5 +1,6 @@
 import type { TFunction } from "i18next";
 import { format, parseISO } from "date-fns";
+import i18n, { normalizeAppLocale } from "@/i18n";
 import en from "@/i18n/locales/en.json";
 import fr from "@/i18n/locales/fr.json";
 import he from "@/i18n/locales/he.json";
@@ -290,10 +291,13 @@ export function feedPostTitle(
       post.source === "job_request"
         ? post.row?.service_details
         : post.post_metadata;
-    const chipLabel = requestHelpSuggestionTitle(
-      feedPostServiceCategoryMeta(t, post)?.id,
-      details,
-    );
+    const isEnglish = normalizeAppLocale(i18n.language) === "en";
+    const chipLabel = isEnglish
+      ? requestHelpSuggestionTitle(
+          feedPostServiceCategoryMeta(t, post)?.id,
+          details,
+        )
+      : null;
     const rebuilt = localizedListingTitle(t, {
       kind: isOffer ? "offer" : "request",
       categoryLabel: chipLabel || trimmedCategory,

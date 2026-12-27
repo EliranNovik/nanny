@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { Banknote, ChevronDown, Clock3, Eye, Globe, PanelRightClose, PlayCircle } from "lucide-react";
+import { useContentTranslation } from "@/hooks/useContentTranslation";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { FeedPost } from "@/components/profile/ProfilePostsFeed";
 import type {
@@ -373,7 +374,7 @@ export function AuthorPostsSidePanel({
   selectedKey?: string | null;
   onCollapse?: () => void;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const authorId = post.author_id;
   const authorName = post.author?.full_name?.trim() || t("common.member", { defaultValue: "Member" });
@@ -587,50 +588,79 @@ export function AuthorPostsSidePanel({
         defaultValue: `More by ${firstName(authorName)}`,
       });
 
+function AuthorSidebarPostRow({
+  item,
+  selected,
+  onSelect,
+}: {
+  item: PanelItem;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const translation = useContentTranslation({
+    contentKind: item.source === "job_request" ? "job_request" : "profile_post",
+    contentId: item.id,
+    title: item.title,
+    body: null,
+    enabled: Boolean(item.id && item.title),
+    autoTranslate: true,
+  });
+  const displayTitle = translation.displayTitle ?? item.title;
+
+  return (
+    <button
+      type="button"
+      disabled={selected}
+      onClick={onSelect}
+      className={cn(
+        "group flex w-full items-start gap-2.5 rounded-xl bg-zinc-50/70 p-2.5 text-start transition hover:bg-zinc-100/90 dark:bg-zinc-800/70 dark:hover:bg-zinc-800",
+        selected && "bg-orange-50/90 ring-1 ring-orange-500/30 dark:bg-orange-500/10",
+      )}
+    >
+      <PanelThumb item={item} selected={selected} />
+      <span className="min-w-0 flex-1 pt-0.5">
+        <span className="flex items-center gap-1.5">
+          <span className="truncate text-[10px] font-bold uppercase tracking-[0.08em] text-zinc-400">
+            {t(`feed.postType.${item.postTypeId}`, {
+              defaultValue: item.postTypeId,
+            })}
+          </span>
+          {selected ? (
+            <span className="inline-flex shrink-0 items-center gap-0.5 text-[10px] font-bold text-orange-600">
+              <Eye className="h-3 w-3" />
+              {t("postDetailPanel.viewing", { defaultValue: "Viewing" })}
+            </span>
+          ) : null}
+          <span className="ms-auto inline-flex shrink-0 items-center rounded-full bg-zinc-200/70 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-zinc-600 dark:bg-white/[0.08] dark:text-zinc-300">
+            {relativeDate(item.createdAt, i18n.language)}
+          </span>
+        </span>
+        <span className="mt-1 line-clamp-2 text-[12.5px] font-semibold leading-snug text-zinc-800 dark:text-zinc-100">
+          {displayTitle}
+        </span>
+      </span>
+    </button>
+  );
+}
+
   const postsList = (
     <div className="space-y-2">
       {otherItems.map((item) => {
         const selected = currentKey === `${item.source}:${item.id}`;
         return (
-          <button
+          <AuthorSidebarPostRow
             key={`${item.source}:${item.id}`}
-            type="button"
-            disabled={selected}
-            onClick={() =>
+            item={item}
+            selected={selected}
+            onSelect={() =>
               navigate(
                 item.source === "job_request"
                   ? isolatedOpenRequestPath(item.id)
                   : `/offers/${item.id}`,
               )
             }
-            className={cn(
-              "group flex w-full items-start gap-2.5 rounded-xl bg-zinc-50/70 p-2.5 text-start transition hover:bg-zinc-100/90 dark:bg-zinc-800/70 dark:hover:bg-zinc-800",
-              selected && "bg-orange-50/90 ring-1 ring-orange-500/30 dark:bg-orange-500/10",
-            )}
-          >
-            <PanelThumb item={item} selected={selected} />
-            <span className="min-w-0 flex-1 pt-0.5">
-              <span className="flex items-center gap-1.5">
-                <span className="truncate text-[10px] font-bold uppercase tracking-[0.08em] text-zinc-400">
-                  {t(`feed.postType.${item.postTypeId}`, {
-                    defaultValue: item.postTypeId,
-                  })}
-                </span>
-                {selected ? (
-                  <span className="inline-flex shrink-0 items-center gap-0.5 text-[10px] font-bold text-orange-600">
-                    <Eye className="h-3 w-3" />
-                    {t("postDetailPanel.viewing", { defaultValue: "Viewing" })}
-                  </span>
-                ) : null}
-                <span className="ms-auto inline-flex shrink-0 items-center rounded-full bg-zinc-200/70 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-zinc-600 dark:bg-white/[0.08] dark:text-zinc-300">
-                  {relativeDate(item.createdAt, i18n.language)}
-                </span>
-              </span>
-              <span className="mt-1 line-clamp-2 text-[12.5px] font-semibold leading-snug text-zinc-800 dark:text-zinc-100">
-                {item.title}
-              </span>
-            </span>
-          </button>
+          />
         );
       })}
     </div>
@@ -685,7 +715,9 @@ export function AuthorPostsSidePanel({
                         key={lang}
                         className="inline-flex items-center rounded-md border border-zinc-200/80 bg-white px-2 py-0.5 text-[11.5px] font-medium text-zinc-700 dark:border-white/10 dark:bg-zinc-800/80 dark:text-zinc-200"
                       >
-                        {lang}
+                        {t(`languages.${lang.trim().toLowerCase()}`, {
+                          defaultValue: lang,
+                        })}
                       </span>
                     ))}
                   </div>

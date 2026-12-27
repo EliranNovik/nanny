@@ -1,5 +1,6 @@
 import { useRef, useState, type ChangeEvent } from "react";
 import { useOutletContext } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,6 +29,7 @@ type Snapshot = {
 };
 
 export default function ClientProfilePersonalPage() {
+  const { t } = useTranslation();
   const ctx = useOutletContext<ClientProfileFormContext>();
   const [editing, setEditing] = useState(false);
   const [cropFile, setCropFile] = useState<File | null>(null);
@@ -82,8 +84,10 @@ export default function ClientProfilePersonalPage() {
 
   return (
     <ProfileSubpageLayout
-      title="Personal & contact"
-      description="How you appear and how others can reach you"
+      title={t("profilePersonal.title", { defaultValue: "Personal & contact" })}
+      description={t("profilePersonal.description", {
+        defaultValue: "How you appear and how others can reach you",
+      })}
     >
       <div className="space-y-8">
         <div className="flex justify-end">
@@ -96,7 +100,7 @@ export default function ClientProfilePersonalPage() {
               onClick={beginEdit}
             >
               <Pencil className="h-3.5 w-3.5" />
-              Edit
+              {t("common.edit", { defaultValue: "Edit" })}
             </Button>
           ) : (
             <div className="flex gap-2">
@@ -108,7 +112,7 @@ export default function ClientProfilePersonalPage() {
                 onClick={cancelEdit}
                 disabled={ctx.saving}
               >
-                Cancel
+                {t("common.cancel", { defaultValue: "Cancel" })}
               </Button>
               <Button
                 type="button"
@@ -122,7 +126,7 @@ export default function ClientProfilePersonalPage() {
                 ) : (
                   <Save className="h-4 w-4" />
                 )}
-                Save
+                {t("common.save", { defaultValue: "Save" })}
               </Button>
             </div>
           )}
@@ -168,7 +172,9 @@ export default function ClientProfilePersonalPage() {
               ) : (
                 <Camera className="mr-2 h-4 w-4" />
               )}
-              {ctx.photoUrl ? "Change photo" : "Upload photo"}
+              {ctx.photoUrl
+                ? t("profilePersonal.changePhoto", { defaultValue: "Change photo" })
+                : t("profilePersonal.uploadPhoto", { defaultValue: "Upload photo" })}
             </Button>
           )}
         </div>
@@ -181,7 +187,7 @@ export default function ClientProfilePersonalPage() {
           )}
         >
           <ViewEditFieldRow
-            label="Full name"
+            label={t("profilePersonal.fullName", { defaultValue: "Full name" })}
             editing={editing}
             viewContent={dash(ctx.fullName)}
             editContent={
@@ -190,13 +196,13 @@ export default function ClientProfilePersonalPage() {
                   htmlFor="fullName"
                   className="text-[13px] font-medium text-muted-foreground"
                 >
-                  Full name
+                  {t("profilePersonal.fullName", { defaultValue: "Full name" })}
                 </Label>
                 <Input
                   id="fullName"
                   value={ctx.fullName}
                   onChange={(e) => ctx.setFullName(e.target.value)}
-                  placeholder="Your name"
+                  placeholder={t("profilePersonal.yourName", { defaultValue: "Your name" })}
                   className={inputEdit}
                 />
               </>
@@ -204,7 +210,7 @@ export default function ClientProfilePersonalPage() {
           />
 
           <ViewEditFieldRow
-            label="City"
+            label={t("profilePersonal.city", { defaultValue: "City" })}
             editing={editing}
             viewContent={dash(ctx.city)}
             editContent={
@@ -213,7 +219,7 @@ export default function ClientProfilePersonalPage() {
                   htmlFor="city"
                   className="text-[13px] font-medium text-muted-foreground"
                 >
-                  City
+                  {t("profilePersonal.city", { defaultValue: "City" })}
                 </Label>
                 <CreateJobCityAutocomplete
                   confirmedCity={ctx.city}
@@ -243,11 +249,13 @@ export default function ClientProfilePersonalPage() {
           />
 
           <ViewEditFieldRow
-            label="Phone"
+            label={t("profilePersonal.phone", { defaultValue: "Phone" })}
             editing={editing}
             viewContent={
               <span className="text-muted-foreground">
-                {ctx.phone.trim() ? ctx.phone : "Not added"}
+                {ctx.phone.trim()
+                  ? ctx.phone
+                  : t("profilePersonal.notAdded", { defaultValue: "Not added" })}
               </span>
             }
             editContent={
@@ -256,7 +264,7 @@ export default function ClientProfilePersonalPage() {
                   htmlFor="phone"
                   className="text-[13px] font-medium text-muted-foreground"
                 >
-                  Phone (optional)
+                  {t("profilePersonal.phoneOptional", { defaultValue: "Phone (optional)" })}
                 </Label>
                 <Input
                   id="phone"
@@ -279,15 +287,20 @@ export default function ClientProfilePersonalPage() {
           )}
         >
           <ViewEditFieldRow
-            label="WhatsApp"
+            label={t("profilePersonal.whatsapp", { defaultValue: "WhatsApp" })}
             editing={editing}
             viewContent={
               <div>
                 <p>{dash(ctx.whatsappNumber)}</p>
                 <p className="mt-2 text-[13px] text-muted-foreground">
-                  Share with matched users:{" "}
+                  {t("profilePersonal.shareWithMatched", {
+                    defaultValue: "Share with matched users",
+                  })}
+                  :{" "}
                   <span className="text-foreground/80">
-                    {ctx.shareWhatsapp ? "On" : "Off"}
+                    {ctx.shareWhatsapp
+                      ? t("common.on", { defaultValue: "On" })
+                      : t("common.off", { defaultValue: "Off" })}
                   </span>
                 </p>
               </div>
@@ -298,7 +311,9 @@ export default function ClientProfilePersonalPage() {
                   htmlFor="whatsapp"
                   className="text-[13px] font-medium text-muted-foreground"
                 >
-                  WhatsApp (optional)
+                  {t("profilePersonal.whatsappOptional", {
+                    defaultValue: "WhatsApp (optional)",
+                  })}
                 </Label>
                 <Input
                   id="whatsapp"
@@ -313,7 +328,9 @@ export default function ClientProfilePersonalPage() {
                     htmlFor="share-whatsapp"
                     className="text-sm font-normal"
                   >
-                    Share with matched users
+                    {t("profilePersonal.shareWithMatched", {
+                      defaultValue: "Share with matched users",
+                    })}
                   </Label>
                   <Switch
                     id="share-whatsapp"
@@ -327,7 +344,7 @@ export default function ClientProfilePersonalPage() {
           />
 
           <ViewEditFieldRow
-            label="Telegram"
+            label={t("profilePersonal.telegram", { defaultValue: "Telegram" })}
             editing={editing}
             viewContent={
               <div>
@@ -337,9 +354,14 @@ export default function ClientProfilePersonalPage() {
                     : "—"}
                 </p>
                 <p className="mt-2 text-[13px] text-muted-foreground">
-                  Share with matched users:{" "}
+                  {t("profilePersonal.shareWithMatched", {
+                    defaultValue: "Share with matched users",
+                  })}
+                  :{" "}
                   <span className="text-foreground/80">
-                    {ctx.shareTelegram ? "On" : "Off"}
+                    {ctx.shareTelegram
+                      ? t("common.on", { defaultValue: "On" })
+                      : t("common.off", { defaultValue: "Off" })}
                   </span>
                 </p>
               </div>
@@ -350,13 +372,17 @@ export default function ClientProfilePersonalPage() {
                   htmlFor="telegram"
                   className="text-[13px] font-medium text-muted-foreground"
                 >
-                  Telegram (optional)
+                  {t("profilePersonal.telegramOptional", {
+                    defaultValue: "Telegram (optional)",
+                  })}
                 </Label>
                 <Input
                   id="telegram"
                   value={ctx.telegramUsername}
                   onChange={(e) => ctx.setTelegramUsername(e.target.value)}
-                  placeholder="username"
+                  placeholder={t("profilePersonal.usernamePlaceholder", {
+                    defaultValue: "username",
+                  })}
                   className={inputEdit}
                 />
                 <div className="flex items-center justify-between pt-2">
@@ -364,7 +390,9 @@ export default function ClientProfilePersonalPage() {
                     htmlFor="share-telegram"
                     className="text-sm font-normal"
                   >
-                    Share with matched users
+                    {t("profilePersonal.shareWithMatched", {
+                      defaultValue: "Share with matched users",
+                    })}
                   </Label>
                   <Switch
                     id="share-telegram"
@@ -380,7 +408,9 @@ export default function ClientProfilePersonalPage() {
 
         {!editing && (
           <p className="text-center text-[13px] text-muted-foreground">
-            Tap Edit to update your details
+            {t("profilePersonal.tapEditHint", {
+              defaultValue: "Tap Edit to update your details",
+            })}
           </p>
         )}
       </div>

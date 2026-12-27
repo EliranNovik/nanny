@@ -2,6 +2,10 @@ import { Router, Request, Response } from "express";
 import { z } from "zod";
 import { supabaseAdmin } from "../supabase";
 import { findCandidates } from "../logic/match";
+import {
+  buildJobRequestEmbeddingText,
+  enqueueEmbeddingJob,
+} from "../logic/embeddings";
 import { AuthenticatedRequest } from "../middleware/auth";
 import {
   buildPostTextInputFromJob,
@@ -450,6 +454,12 @@ jobsRouter.post("/", async (req: Request, res: Response): Promise<void> => {
 
   // Return before candidate matching so create/post UX is not blocked on the query.
   res.json({ job_id: j.id, confirm_ends_at: ends.toISOString() });
+
+  void enqueueEmbeddingJob({
+    entityType: "job_request",
+    entityId: j.id,
+    sourceText: buildJobRequestEmbeddingText(j),
+  });
 
   void (async () => {
     try {

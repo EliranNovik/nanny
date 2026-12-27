@@ -15,7 +15,6 @@ import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { DiscoverHomeScrollHeaderProvider } from "@/context/DiscoverHomeScrollHeaderContext";
 import {
   DesktopSidePanelProvider,
-  useDesktopSidePanel,
 } from "@/context/DesktopSidePanelContext";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { ReportIssueProvider } from "@/context/ReportIssueContext";
@@ -345,7 +344,6 @@ function KeepAlivePages() {
 function PageLayoutWithHeader() {
   const { pathname, search } = useLocation();
   const { user } = useAuth();
-  const { collapsed: desktopSidePanelCollapsed } = useDesktopSidePanel();
   const isAdminPath = pathname === "/admin" || pathname.startsWith("/admin/");
   useEffect(() => {
     if (!user?.id || isAdminPath) return;
@@ -358,7 +356,6 @@ function PageLayoutWithHeader() {
   });
   const isMessagesPath =
     pathname === "/messages" || pathname.startsWith("/messages/");
-  const railNarrow = desktopSidePanelCollapsed && !isMessagesPath;
   // Sidebar "Explore" opens /community/feed (dedicated /explore routes also count).
   const isExplorePath =
     pathname === "/community/feed" ||
@@ -462,13 +459,6 @@ function PageLayoutWithHeader() {
           className={cn(
             "min-w-0 app-mobile-scroll-top-clearance",
             isAdminPath && "md:h-full md:min-h-0 md:overflow-hidden",
-            !isAdminPath && showRail && !guestPostDetail && !!user
-              ? railNarrow
-                ? "app-tablet-rail-offset"
-                : "app-side-panel-offset"
-              : isAdminPath
-                ? "app-side-panel-offset"
-                : "",
             isAdminPath ? "app-side-panel-offset" : "",
           )}
         >

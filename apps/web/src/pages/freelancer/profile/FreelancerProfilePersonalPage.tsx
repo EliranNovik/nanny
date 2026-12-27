@@ -1,5 +1,6 @@
 import { useRef, useState, type ChangeEvent } from "react";
 import { useOutletContext } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,6 +29,7 @@ type Snapshot = {
 };
 
 export default function FreelancerProfilePersonalPage() {
+  const { t } = useTranslation();
   const ctx = useOutletContext<FreelancerProfileFormContext>();
   const [editing, setEditing] = useState(false);
   const [cropFile, setCropFile] = useState<File | null>(null);
@@ -84,8 +86,10 @@ export default function FreelancerProfilePersonalPage() {
 
   return (
     <ProfileSubpageLayout
-      title="Personal & contact"
-      description="How you appear and how others can reach you"
+      title={t("profilePersonal.title", { defaultValue: "Personal & contact" })}
+      description={t("profilePersonal.description", {
+        defaultValue: "How you appear and how others can reach you",
+      })}
     >
       <div className="space-y-8">
         <div className="flex justify-end">
@@ -98,7 +102,7 @@ export default function FreelancerProfilePersonalPage() {
               onClick={beginEdit}
             >
               <Pencil className="h-3.5 w-3.5" />
-              Edit
+              {t("common.edit", { defaultValue: "Edit" })}
             </Button>
           ) : (
             <div className="flex gap-2">
@@ -110,7 +114,7 @@ export default function FreelancerProfilePersonalPage() {
                 onClick={cancelEdit}
                 disabled={ctx.saving}
               >
-                Cancel
+                {t("common.cancel", { defaultValue: "Cancel" })}
               </Button>
               <Button
                 type="button"
@@ -292,9 +296,14 @@ export default function FreelancerProfilePersonalPage() {
               <div>
                 <p>{dash(ctx.whatsappNumber)}</p>
                 <p className="mt-2 text-[13px] text-muted-foreground">
-                  Share with matched users:{" "}
+                  {t("profilePersonal.shareWithMatched", {
+                    defaultValue: "Share with matched users",
+                  })}
+                  :{" "}
                   <span className="text-foreground/80">
-                    {ctx.shareWhatsapp ? "On" : "Off"}
+                    {ctx.shareWhatsapp
+                      ? t("common.on", { defaultValue: "On" })
+                      : t("common.off", { defaultValue: "Off" })}
                   </span>
                 </p>
               </div>
@@ -352,9 +361,14 @@ export default function FreelancerProfilePersonalPage() {
                     : "—"}
                 </p>
                 <p className="mt-2 text-[13px] text-muted-foreground">
-                  Share with matched users:{" "}
+                  {t("profilePersonal.shareWithMatched", {
+                    defaultValue: "Share with matched users",
+                  })}
+                  :{" "}
                   <span className="text-foreground/80">
-                    {ctx.shareTelegram ? "On" : "Off"}
+                    {ctx.shareTelegram
+                      ? t("common.on", { defaultValue: "On" })
+                      : t("common.off", { defaultValue: "Off" })}
                   </span>
                 </p>
               </div>

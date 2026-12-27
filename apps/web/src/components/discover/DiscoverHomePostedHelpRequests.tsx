@@ -60,6 +60,7 @@ import {
   type ViewerLocation,
 } from "@/lib/globalFeedPostUi";
 import { useContentTranslation } from "@/hooks/useContentTranslation";
+import { normalizeAppLocale } from "@/i18n";
 import {
   listingCityPart,
   listingUserNotes,
@@ -167,7 +168,7 @@ function canActAsHelper(
 }
 
 const HOME_LISTING_GRID_CLASS =
-  "grid grid-cols-1 items-stretch gap-4 md:grid-cols-3 xl:grid-cols-4 md:gap-x-4 md:gap-y-5";
+  "grid grid-cols-1 items-stretch gap-4 md:grid-cols-3 2xl:grid-cols-4 md:gap-x-4 md:gap-y-5";
 
 function RequestCardSkeleton({
   stackOnMobile = false,
@@ -181,9 +182,9 @@ function RequestCardSkeleton({
       className={cn(
         "flex overflow-hidden rounded-[20px] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.06),0_12px_28px_-8px_rgba(15,23,42,0.18)] dark:bg-[#1d1f21] dark:shadow-none",
         carousel && stackOnMobile
-          ? "h-[10rem] w-full flex-row gap-2.5 pe-2 md:h-auto md:w-[calc((100%-2rem)/3)] xl:w-[calc((100%-3rem)/4)] md:shrink-0 md:snap-start md:flex-col md:gap-0 md:pe-0"
+          ? "h-[10rem] w-full flex-row gap-2.5 pe-2 md:h-auto md:w-[calc((100%-2rem)/3)] 2xl:w-[calc((100%-3rem)/4)] md:shrink-0 md:snap-start md:flex-col md:gap-0 md:pe-0"
           : carousel
-            ? "h-auto w-[19rem] shrink-0 snap-start flex-col md:w-[calc((100%-2rem)/3)] xl:w-[calc((100%-3rem)/4)]"
+            ? "h-auto w-[19rem] shrink-0 snap-start flex-col md:w-[calc((100%-2rem)/3)] 2xl:w-[calc((100%-3rem)/4)]"
             : "h-[10rem] w-full flex-row gap-2.5 pe-2 md:h-full md:flex-col md:gap-0 md:pe-0",
       )}
     >
@@ -304,11 +305,14 @@ export function DiscoverNearbyRequestCard({
     generatedCopy?.title,
     row.notes,
   ).replace(/\s+/g, " ").trim();
+  const isEnglish = normalizeAppLocale(i18n.language) === "en";
+  const suggestionTitle = isEnglish
+    ? requestHelpSuggestionTitle(categoryId, row.service_details)
+    : null;
   const listingTitle = (
     localizedListingTitle(t, {
       kind: "request",
-      categoryLabel:
-        requestHelpSuggestionTitle(categoryId, row.service_details) || category,
+      categoryLabel: suggestionTitle || category,
       when: listingWhenLabel(t, row.when_timeframe, row.custom_when_at),
       location: feedLocationDisplayLabel(t, listingCityPart(row.location_city)),
     }) || openHelpRequestTitle(row, t)
@@ -1245,7 +1249,7 @@ export function DiscoverHomePostedHelpRequests({
             <div key={row.id}>
               <div className="mb-3 flex items-center justify-between gap-3">
                 <h3 className="min-w-0 truncate text-[22px] font-black tracking-tight text-zinc-900 dark:text-white">
-                  {row.label}
+                  {feedCategoryLabel(t, row.browseCategoryId, row.browseSub) || row.label}
                 </h3>
                 <div className="flex shrink-0 items-center gap-1.5">
                   <button
@@ -1257,7 +1261,7 @@ export function DiscoverHomePostedHelpRequests({
                     }
                     className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-emerald-50 px-3 py-1.5 text-sm font-bold text-emerald-800 transition hover:bg-emerald-100 active:scale-[0.98] dark:bg-emerald-500/15 dark:text-emerald-300"
                   >
-                    Show more
+                    {t("discoverHome.showMore", { defaultValue: "Show more" })}
                     <ChevronRight className="h-4 w-4 rtl-flip-icon" aria-hidden />
                   </button>
                   <button
@@ -1289,7 +1293,7 @@ export function DiscoverHomePostedHelpRequests({
                   if (node) categoryRowRefs.current.set(row.id, node);
                   else categoryRowRefs.current.delete(row.id);
                 }}
-                className="flex items-stretch gap-4 overflow-x-auto pb-1 scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:w-[19rem] [&>*]:shrink-0 [&>*]:snap-start md:[&>*]:w-[calc((100%-2rem)/3)] xl:[&>*]:w-[calc((100%-3rem)/4)]"
+                className="flex items-stretch gap-4 overflow-x-auto pb-1 scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:w-[19rem] [&>*]:shrink-0 [&>*]:snap-start md:[&>*]:w-[calc((100%-2rem)/3)] 2xl:[&>*]:w-[calc((100%-3rem)/4)]"
               >
                 {row.rows.map((rowItem) => (
                   <DiscoverNearbyRequestCard
@@ -1327,8 +1331,8 @@ export function DiscoverHomePostedHelpRequests({
             className={
               layout === "carousel"
                 ? stackOnMobile
-                  ? "flex flex-col gap-4 md:flex-row md:items-stretch md:overflow-x-auto md:pb-2 md:scroll-smooth md:snap-x md:snap-mandatory md:[scrollbar-width:none] md:[&::-webkit-scrollbar]:hidden md:[&>*]:w-[calc((100%-2rem)/3)] xl:[&>*]:w-[calc((100%-3rem)/4)] md:[&>*]:shrink-0 md:[&>*]:snap-start"
-                  : "flex items-stretch gap-4 overflow-x-auto pb-2 scroll-smooth snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:w-[19rem] [&>*]:shrink-0 [&>*]:snap-start md:[&>*]:w-[calc((100%-2rem)/3)] xl:[&>*]:w-[calc((100%-3rem)/4)]"
+                  ? "flex flex-col gap-4 md:flex-row md:items-stretch md:overflow-x-auto md:pb-2 md:scroll-smooth md:snap-x md:snap-mandatory md:[scrollbar-width:none] md:[&::-webkit-scrollbar]:hidden md:[&>*]:w-[calc((100%-2rem)/3)] 2xl:[&>*]:w-[calc((100%-3rem)/4)] md:[&>*]:shrink-0 md:[&>*]:snap-start"
+                  : "flex items-stretch gap-4 overflow-x-auto pb-2 scroll-smooth snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:w-[19rem] [&>*]:shrink-0 [&>*]:snap-start md:[&>*]:w-[calc((100%-2rem)/3)] 2xl:[&>*]:w-[calc((100%-3rem)/4)]"
                 : HOME_LISTING_GRID_CLASS
             }
           >

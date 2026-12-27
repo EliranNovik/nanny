@@ -1,18 +1,23 @@
+import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { communityFeedScrollState } from "@/lib/communityFeedNav";
-import { GLOBAL_POSTS_PATH } from "@/lib/profilePostShare";
-import { useQuery } from "@tanstack/react-query";
+import { GLOBAL_POSTS_PATH, isolatedOfferPostPath } from "@/lib/profilePostShare";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
 import { dateFnsLocaleFor } from "@/lib/dateFnsLocale";
 import {
   BadgeCheck,
   Bookmark,
+  Briefcase,
+  CalendarDays,
   Flame,
   Heart,
   MessageCircle,
+  MessageSquareText,
   MessagesSquare,
   PlayCircle,
+  Star,
   UserCircle2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -22,13 +27,18 @@ import { supabase } from "@/lib/supabase";
 import { publicProfileMediaUrl } from "@/lib/publicProfileMedia";
 import { avatarUrl } from "@/lib/imageTransform";
 import { getServiceCategoryImage } from "@/lib/serviceCategories";
+import { categoryIllustrationSrc } from "@/lib/discoverCategoryTileIcons";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useContentTranslation } from "@/hooks/useContentTranslation";
+import { bidirectionalTextProps } from "@/lib/textDirection";
 
 type FavoritePostAuthor = {
   id: string;
   full_name: string | null;
   photo_url: string | null;
   is_verified: boolean | null;
+  average_rating?: number | null;
+  total_ratings?: number | null;
 };
 
 type FavoritePostRow = {
@@ -38,9 +48,12 @@ type FavoritePostRow = {
   media_type: "image" | "video" | null;
   storage_path: string | null;
   post_type_id?: string | null;
+  custom_category?: string | null;
   post_metadata?: {
     category?: string | null;
     service?: string | null;
+    custom_category?: string | null;
+    other_type?: string | null;
   } | null;
   created_at: string;
   like_count?: number;
@@ -86,7 +99,26 @@ function categoryIdFromSidePanelPost(post: FavoritePostRow): string | null {
   return null;
 }
 
-function sidePanelThumbUrl(post: FavoritePostRow): string {
+const TEXT_POST_GRADIENTS = [
+  "from-violet-600 via-purple-600 to-indigo-700",
+  "from-orange-500 via-amber-500 to-rose-500",
+  "from-emerald-500 via-teal-600 to-cyan-700",
+  "from-sky-500 via-blue-600 to-indigo-600",
+  "from-rose-500 via-pink-600 to-fuchsia-700",
+  "from-amber-500 via-orange-600 to-red-600",
+  "from-teal-500 via-emerald-600 to-green-700",
+  "from-indigo-500 via-blue-600 to-violet-700",
+];
+
+function textPostGradientForId(id: string): string {
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) {
+    hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
+  }
+  return TEXT_POST_GRADIENTS[hash % TEXT_POST_GRADIENTS.length]!;
+}
+
+function sidePanelThumbUrl(post: FavoritePostRow): string | null {
   const path = post.storage_path?.trim();
   // Side-panel thumbs are ~190px wide. A small WebP loads far faster than the original file.
   if (path && post.media_type !== "video") {
@@ -97,7 +129,18 @@ function sidePanelThumbUrl(post: FavoritePostRow): string {
       resize: "cover",
     });
   }
-  return getServiceCategoryImage(categoryIdFromSidePanelPost(post));
+  // Community & event text-only posts render a designed gradient + icon instead of a repeated stock photo.
+  if (post.post_type_id === "community" || post.post_type_id === "event") {
+    return null;
+  }
+  const meta = post.post_metadata;
+  const primary = categoryIdFromSidePanelPost(post);
+  const sub =
+    (typeof meta?.custom_category === "string" && meta.custom_category.trim()) ||
+    (typeof meta?.other_type === "string" && meta.other_type.trim()) ||
+    (typeof post.custom_category === "string" && post.custom_category.trim()) ||
+    null;
+  return categoryIllustrationSrc(primary, sub) || getServiceCategoryImage(primary);
 }
 
 async function fetchAuthorMap(
@@ -106,7 +149,7 @@ async function fetchAuthorMap(
   if (authorIds.length === 0) return new Map();
   const { data: profs, error } = await supabase
     .from("profiles")
-    .select("id, full_name, photo_url, is_verified")
+    .select("id, full_name, photo_url, is_verified, average_rating, total_ratings")
     .in("id", authorIds);
   if (error) throw error;
   return new Map<string, FavoritePostAuthor>(
@@ -117,6 +160,10 @@ async function fetchAuthorMap(
         full_name: (p.full_name as string | null) ?? null,
         photo_url: (p.photo_url as string | null) ?? null,
         is_verified: (p.is_verified as boolean | null) ?? null,
+        average_rating:
+          typeof p.average_rating === "number" ? p.average_rating : null,
+        total_ratings:
+          typeof p.total_ratings === "number" ? p.total_ratings : null,
       },
     ]),
   );
@@ -412,7 +459,18 @@ function ThumbCard({
   const hasMedia = Boolean(post.storage_path);
   const thumb = sidePanelThumbUrl(post);
   const isVideo = hasMedia && post.media_type === "video";
-  const caption = post.caption?.trim() || t("feed.sidePanel.viewPost");
+  const rawCaption = post.caption?.trim() || "";
+  const translation = useContentTranslation({
+    contentKind: "profile_post",
+    contentId: post.id,
+    title: null,
+    body: rawCaption || null,
+    enabled: Boolean(rawCaption),
+    autoTranslate: true,
+  });
+  const caption =
+    translation.displayBody?.trim() || rawCaption || t("feed.sidePanel.viewPost");
+  const captionLayout = bidirectionalTextProps(caption);
   const postedAgo = (() => {
     try {
       return formatDistanceToNow(new Date(post.created_at), {
@@ -444,13 +502,40 @@ function ThumbCard({
           SIDE_PANEL_THUMB_CLASS,
         )}
       >
-        <img
-          src={thumb}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
-        />
+        {thumb ? (
+          <img
+            src={thumb}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+          />
+        ) : (
+          <div
+            className={cn(
+              "absolute inset-0 flex items-center justify-center bg-gradient-to-br text-white transition-transform duration-300 group-hover:scale-[1.04]",
+              textPostGradientForId(post.id),
+            )}
+          >
+            <div className="pointer-events-none absolute -end-4 -top-4 h-16 w-16 rounded-full bg-white/15 blur-md" />
+            {post.post_type_id === "event" ? (
+              <CalendarDays className="h-8 w-8 drop-shadow-sm" strokeWidth={2} aria-hidden />
+            ) : (
+              <MessageSquareText className="h-8 w-8 drop-shadow-sm" strokeWidth={2} aria-hidden />
+            )}
+          </div>
+        )}
+        {post.post_type_id === "offer_service" &&
+        typeof author?.average_rating === "number" &&
+        author.average_rating > 0 ? (
+          <span className="pointer-events-none absolute start-1.5 top-1.5 z-[2] inline-flex items-center gap-0.5 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
+            <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" aria-hidden />
+            <span className="tabular-nums">{author.average_rating.toFixed(1)}</span>
+            {typeof author.total_ratings === "number" && author.total_ratings > 0 ? (
+              <span className="text-white/80">({author.total_ratings})</span>
+            ) : null}
+          </span>
+        ) : null}
         {isVideo ? (
           <div className="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center bg-black/15">
             <PlayCircle
@@ -475,7 +560,13 @@ function ThumbCard({
       </div>
 
       <div className="min-w-0 flex-1 py-1">
-        <p className="line-clamp-2 break-words text-[13px] font-bold leading-snug text-zinc-900 dark:text-white lg:text-[14px] xl:text-[16px]">
+        <p
+          dir={captionLayout.dir}
+          className={cn(
+            "line-clamp-2 break-words text-[13px] font-bold leading-snug text-zinc-900 dark:text-white lg:text-[14px] xl:text-[16px]",
+            captionLayout.className,
+          )}
+        >
           {caption}
         </p>
         <div className="mt-1.5 flex items-center gap-1.5 lg:mt-2 lg:gap-2">
@@ -591,6 +682,66 @@ export function FavoritesPostsSidePanel({
     user?.id,
     postTypeIds,
   );
+  const offerLoadMoreRef = useRef<HTMLDivElement | null>(null);
+  const {
+    data: offerPages,
+    isLoading: offersLoading,
+    fetchNextPage: fetchMoreOffers,
+    hasNextPage: hasMoreOffers,
+    isFetchingNextPage: fetchingMoreOffers,
+  } = useInfiniteQuery({
+    queryKey: ["feed-side-panel-offers"],
+    initialPageParam: 0,
+    staleTime: 60_000,
+    queryFn: async ({ pageParam }): Promise<FavoritePostRow[]> => {
+      const pageSize = 12;
+      const from = Number(pageParam) * pageSize;
+      const to = from + pageSize - 1;
+      const { data: rows, error } = await supabase
+        .from("profile_posts")
+        .select(
+          "id, author_id, caption, media_type, storage_path, post_type_id, custom_category, post_metadata, created_at",
+        )
+        .eq("post_type_id", "offer_service")
+        .order("created_at", { ascending: false })
+        .range(from, to);
+      if (error || !rows || rows.length === 0) return [];
+      const authorIds = [...new Set(rows.map((r) => r.author_id).filter(Boolean))];
+      const authorMap = new Map<string, FavoritePostAuthor>();
+      if (authorIds.length > 0) {
+        const { data: authors } = await supabase
+          .from("profiles")
+          .select("id, full_name, photo_url, is_verified, average_rating, total_ratings")
+          .in("id", authorIds);
+        for (const a of (authors ?? []) as FavoritePostAuthor[]) {
+          authorMap.set(a.id, a);
+        }
+      }
+      return rows.map((r) => ({
+        ...(r as Omit<FavoritePostRow, "author">),
+        author: authorMap.get(r.author_id as string) ?? null,
+      }));
+    },
+    getNextPageParam: (lastPage, allPages) =>
+      lastPage.length === 12 ? allPages.length : undefined,
+  });
+
+  useEffect(() => {
+    const el = offerLoadMoreRef.current;
+    if (!el || !hasMoreOffers) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting && hasMoreOffers && !fetchingMoreOffers) {
+          void fetchMoreOffers();
+        }
+      },
+      { rootMargin: "200px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [fetchMoreOffers, fetchingMoreOffers, hasMoreOffers]);
+
+  const offerPosts = offerPages?.pages.flat() ?? [];
 
   const includePersonalSections = Boolean(user?.id);
 
@@ -638,6 +789,11 @@ export function FavoritesPostsSidePanel({
             myPosts,
             myLoading,
             hasMine,
+            offerPosts,
+            offersLoading,
+            fetchingMoreOffers,
+            offerLoadMoreRef,
+            openOffer: (postId: string) => navigate(isolatedOfferPostPath(postId)),
             openPost,
             headerClassName,
             liftOnHover: flushWithPage,
@@ -673,6 +829,11 @@ export function FavoritesPostsSidePanel({
           myPosts,
           myLoading,
           hasMine,
+          offerPosts,
+          offersLoading,
+          fetchingMoreOffers,
+          offerLoadMoreRef,
+          openOffer: (postId: string) => navigate(isolatedOfferPostPath(postId)),
           openPost,
           headerClassName,
           liftOnHover: flushWithPage,
@@ -697,6 +858,11 @@ function renderPanelSections({
   myPosts,
   myLoading,
   hasMine,
+  offerPosts,
+  offersLoading,
+  fetchingMoreOffers,
+  offerLoadMoreRef,
+  openOffer,
   openPost,
   headerClassName = SIDE_PANEL_SECTION_HEADER_CLASS,
   liftOnHover = false,
@@ -715,6 +881,11 @@ function renderPanelSections({
   myPosts: FavoritePostRow[] | undefined;
   myLoading: boolean;
   hasMine: boolean;
+  offerPosts: FavoritePostRow[];
+  offersLoading: boolean;
+  fetchingMoreOffers: boolean;
+  offerLoadMoreRef: React.RefObject<HTMLDivElement>;
+  openOffer: (postId: string) => void;
   openPost: (postId: string) => void;
   headerClassName?: string;
   liftOnHover?: boolean;
@@ -857,6 +1028,40 @@ function renderPanelSections({
                 />
               ))
             )}
+          </div>
+        </section>
+        ) : null}
+
+        {/* Section 5: Offers (infinite scroll) */}
+        {(offersLoading || offerPosts.length > 0) ? (
+        <section className={SIDE_PANEL_SECTION_CLASS}>
+          <div className={headerClassName}>
+            <h3 className={cn("flex min-w-0 items-center gap-1.5 lg:gap-2", SIDE_PANEL_SECTION_TITLE_CLASS)}>
+              <Briefcase
+                className="h-4 w-4 text-orange-500 lg:h-5 lg:w-5"
+                strokeWidth={2.5}
+                aria-hidden
+              />
+              {t("categoryBrowse.offers", { defaultValue: "Offers" })}
+            </h3>
+          </div>
+          <div className={SIDE_PANEL_POSTS_LIST_CLASS}>
+            {offersLoading ? (
+              Array.from({ length: 3 }).map((_, i) => <ThumbSkeletonRow key={i} />)
+            ) : (
+              offerPosts.map((post) => (
+                <ThumbCard
+                  key={`offer:${post.id}`}
+                  post={post}
+                  liftOnHover={liftOnHover}
+                  onOpen={() => openOffer(post.id)}
+                />
+              ))
+            )}
+            {fetchingMoreOffers ? (
+              <ThumbSkeletonRow />
+            ) : null}
+            <div ref={offerLoadMoreRef} className="h-2 w-full" aria-hidden />
           </div>
         </section>
         ) : null}

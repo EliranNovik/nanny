@@ -23,7 +23,7 @@ import { feedCategoryLabel } from "@/lib/globalFeedPostUi";
 import { useTranslation } from "react-i18next";
 
 const asideClass =
-  "flex h-full min-h-0 w-[236px] shrink-0 flex-col self-stretch overflow-hidden border-s border-zinc-200/80 bg-white transition-[width] duration-200 dark:border-white/[0.08] dark:bg-[#101214] lg:w-[272px] xl:w-[312px]";
+  "flex min-h-0 w-[236px] shrink-0 flex-col overflow-hidden border-s border-zinc-200/80 bg-white transition-[width] duration-200 dark:border-white/[0.08] dark:bg-[#101214] md:fixed md:end-0 md:top-[5.5rem] md:z-20 md:h-[calc(100dvh-5.5rem)] lg:w-[272px] xl:w-[312px]";
 
 type PanelItem = {
   id: string;

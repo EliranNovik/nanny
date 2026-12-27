@@ -58,10 +58,10 @@ export function JobRequestCommentsSidePanel({
   const [count, setCount] = useState<number | null>(
     typeof initialCount === "number" ? initialCount : null,
   );
-  const [visibleCount, setVisibleCount] = useState(6);
+  const [visibleCount, setVisibleCount] = useState(2);
 
   useEffect(() => {
-    setVisibleCount(6);
+    setVisibleCount(2);
   }, [jobId]);
 
   const fetchCount = useCallback(async () => {
@@ -309,7 +309,7 @@ export function JobRequestCommentsSidePanel({
                   );
                 })}
               </div>
-              {comments.length > 6 ? (
+              {comments.length > 2 ? (
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   {comments.length > visibleCount ? (
                     <button
@@ -323,10 +323,10 @@ export function JobRequestCommentsSidePanel({
                       })}
                     </button>
                   ) : null}
-                  {visibleCount > 6 ? (
+                  {visibleCount > 2 ? (
                     <button
                       type="button"
-                      onClick={() => setVisibleCount(6)}
+                      onClick={() => setVisibleCount(2)}
                       className="inline-flex h-9 items-center justify-center rounded-full border border-zinc-200/90 bg-transparent px-4 text-xs font-bold text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-800 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
                     >
                       {t("feed.showLessComments", { defaultValue: "Collapse" })}

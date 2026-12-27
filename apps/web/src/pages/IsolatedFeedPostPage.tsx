@@ -26,6 +26,7 @@ import {
 } from "@/lib/profilePostShare";
 import { ShareLinkModal, type ShareLinkModalData } from "@/components/ShareLinkModal";
 import { OfferOwnerNextSteps } from "@/components/compose/OfferOwnerNextSteps";
+import { OfferRecommendedRequests } from "@/components/recommendations/OfferRecommendedRequests";
 import { isIdentityVerified } from "@/lib/kyc";
 import { categoryIllustrationSrc } from "@/lib/discoverCategoryTileIcons";
 import {
@@ -139,6 +140,13 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
       focusedPost.author_id === user.id
       ? focusedPost.id
       : null;
+
+  const isOwnOfferPost = Boolean(
+    user?.id &&
+      focusedPost?.source === "post" &&
+      focusedPost.post_types?.id === "offer_service" &&
+      focusedPost.author_id === user.id,
+  );
 
   useEffect(() => {
     if (!ownRequestId) {
@@ -374,6 +382,14 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
                 onShare={() => void shareOwnOffer()}
               />
             ) : null}
+            {isOwnOffer && focusedPost ? (
+              <div className="px-1.5 md:px-0">
+                <OfferRecommendedRequests
+                  postId={focusedPost.id}
+                  enabled={Boolean(user && isOwnOffer)}
+                />
+              </div>
+            ) : null}
             {user && focusedPost && focusedPost.author_id === user.id && !isOwnOffer ? (
               <div className="mb-4 flex flex-wrap justify-end gap-2 px-1.5 md:px-0">
                 {ownRequestId ? (
@@ -463,6 +479,20 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
                   layout="grid"
                   listingSort="nearest"
                 />
+              ) : isOwnOfferPost ? (
+                <div className="space-y-8">
+                  <OfferRecommendedRequests
+                    postId={focusedPost.id}
+                    enabled
+                    layout="grid"
+                  />
+                  <DiscoverHomePostedHelpRequests
+                    viewerLocation={viewerLocation}
+                    layout="grid"
+                    listingSort="nearest"
+                    excludeOwn
+                  />
+                </div>
               ) : (
                 <DiscoverHomeOffersForYou
                   viewerLocation={viewerLocation}

@@ -1511,7 +1511,7 @@ export function BottomNav() {
                       type="button"
                       onClick={() => {
                         setGuestDesktopMenuOpen(false);
-                        navigate(profile?.role === "freelancer" ? "/freelancer/profile" : "/client/profile");
+                        navigate(`/profile/${user.id}`);
                       }}
                       className="flex w-full items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-start text-[15px] font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-white/10"
                     >

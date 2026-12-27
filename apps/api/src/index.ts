@@ -34,6 +34,8 @@ import { startPushScheduler } from "./lib/push/startPushScheduler";
 import { supportBotConfigured, supportBotModel } from "./lib/supportBot";
 import { startSupportBot } from "./lib/supportBot/supportBotWorker";
 import { startChatQualityScan } from "./lib/qualityManager/scanChats";
+import { recommendationsRouter } from "./routes/recommendations";
+import { startEmbeddingWorker } from "./logic/embeddings";
 
 const app = express();
 
@@ -105,6 +107,7 @@ app.use("/api/freelancer", requireUser, freelancerRouter);
 app.use("/api/dev", requireUser, devRouter);
 app.use("/api/admin", requireUser, adminRouter);
 app.use("/api/ai", requireUser, aiRouter);
+app.use("/api/recommendations", requireUser, recommendationsRouter);
 app.use("/api/quality", requireUser, qualityRouter);
 app.get("/api/link-preview/image", handleLinkPreviewImageGet);
 app.use("/api/link-preview", requireUser, linkPreviewRouter);
@@ -120,4 +123,5 @@ app.listen(port, () => {
   startPushScheduler();
   startSupportBot();
   startChatQualityScan();
+  startEmbeddingWorker();
 });

@@ -2,7 +2,7 @@ import { useMemo, useRef } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { formatDistanceToNow } from "date-fns";
-import { ChevronLeft, ChevronRight, ArrowUpRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, ArrowUpRight, Star } from "lucide-react";
 import { dateFnsLocaleFor } from "@/lib/dateFnsLocale";
 import { cn } from "@/lib/utils";
 import { categoryIllustrationSrc } from "@/lib/discoverCategoryTileIcons";
@@ -78,7 +78,7 @@ export function FeedOfferMediaCarousel({
         defaultValue: "Featured offers",
       })}
       className={cn(
-        "mx-auto w-full max-w-3xl px-3 py-2 md:px-0",
+        "w-full px-3 py-2 md:px-0",
         className,
       )}
     >
@@ -183,6 +183,14 @@ export function FeedOfferMediaCarousel({
               })
             : "";
 
+          const authorMeta = offer.author as {
+            average_rating?: number | null;
+            total_ratings?: number | null;
+          } | null;
+          const hasRating =
+            typeof authorMeta?.average_rating === "number" &&
+            authorMeta.average_rating > 0;
+
           return (
             <Link
               key={offer.id}
@@ -201,10 +209,10 @@ export function FeedOfferMediaCarousel({
                 className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent"
               />
               {(catMeta?.label || cityLabel) ? (
-                <div className="absolute inset-x-2.5 top-2.5 flex items-center gap-1">
+                <div className="absolute inset-x-2.5 top-2.5 flex items-start">
                   <span
                     className={cn(
-                      "truncate rounded-full px-2.5 py-1 text-[10px] font-bold shadow-sm backdrop-blur-md",
+                      "max-w-full truncate rounded-full px-2.5 py-1 text-[10px] font-bold shadow-sm backdrop-blur-md",
                       badgeColorClass,
                     )}
                   >
@@ -213,9 +221,33 @@ export function FeedOfferMediaCarousel({
                 </div>
               ) : null}
               <div className="absolute inset-x-3 bottom-3 flex flex-col items-start gap-1.5">
-                {postedAgo ? (
-                  <span className="inline-flex max-w-full truncate rounded-full bg-black/50 px-2 py-0.5 text-[10px] font-semibold text-white/90 ring-1 ring-white/15 backdrop-blur-md">
-                    {postedAgo}
+                {postedAgo || hasRating ? (
+                  <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-black/55 px-2.5 py-0.5 text-[10px] font-semibold text-white/95 ring-1 ring-white/15 backdrop-blur-md">
+                    {hasRating ? (
+                      <span className="inline-flex shrink-0 items-center gap-0.5 font-bold">
+                        <Star
+                          className="h-2.5 w-2.5 fill-amber-400 text-amber-400"
+                          aria-hidden
+                        />
+                        <span className="tabular-nums">
+                          {authorMeta!.average_rating!.toFixed(1)}
+                        </span>
+                        {typeof authorMeta?.total_ratings === "number" &&
+                        authorMeta.total_ratings > 0 ? (
+                          <span className="font-semibold text-white/75">
+                            ({authorMeta.total_ratings})
+                          </span>
+                        ) : null}
+                      </span>
+                    ) : null}
+                    {hasRating && postedAgo ? (
+                      <span aria-hidden className="shrink-0 text-white/50">
+                        ·
+                      </span>
+                    ) : null}
+                    {postedAgo ? (
+                      <span className="truncate">{postedAgo}</span>
+                    ) : null}
                   </span>
                 ) : null}
                 <p className="line-clamp-2 text-[13px] font-bold leading-snug text-white drop-shadow-sm sm:text-[14px]">

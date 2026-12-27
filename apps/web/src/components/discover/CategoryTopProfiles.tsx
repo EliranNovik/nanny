@@ -325,7 +325,7 @@ export function CategoryTopProfiles({
                     {profile.languages.slice(0, 3).join(" · ")}
                   </p>
                   {user?.id === profile.id ? null : (
-                    <div className="mt-auto pt-3">
+                    <div className="mt-auto flex items-center gap-2 pt-3">
                     <button
                       type="button"
                       onClick={(event) => {
@@ -333,7 +333,7 @@ export function CategoryTopProfiles({
                         void openChat(profile.id);
                       }}
                       disabled={openingId === profile.id}
-                      className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-full bg-orange-500 text-[13px] font-bold text-white transition hover:bg-orange-400 active:bg-orange-600 disabled:opacity-60"
+                      className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-orange-500 px-3 text-[13px] font-bold text-white transition hover:bg-orange-400 active:bg-orange-600 disabled:opacity-60"
                     >
                       {openingId === profile.id ? (
                         <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
@@ -341,6 +341,16 @@ export function CategoryTopProfiles({
                         <MessageCircle className="h-4 w-4" strokeWidth={2.25} aria-hidden />
                       )}
                       {t("categoryBrowse.message")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        navigate(`/profile/${profile.id}`);
+                      }}
+                      className="inline-flex h-9 items-center justify-center rounded-full border border-zinc-200 bg-white px-3 text-[13px] font-semibold text-zinc-800 transition hover:bg-zinc-100 dark:border-white/15 dark:bg-white/5 dark:text-zinc-100 dark:hover:bg-white/10"
+                    >
+                      View profile
                     </button>
                     </div>
                   )}

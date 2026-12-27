@@ -231,12 +231,13 @@ function FeedMainContent({
               : "contents",
           )}
         >
+          <div className="min-w-0 w-full md:flex-1">
           <div
             className={cn(
               "min-w-0 w-full",
               guestDesktopLightLayout
                 ? "md:w-[42rem] md:max-w-full md:shrink lg:w-[46rem] xl:w-[50rem] 2xl:w-[54rem]"
-                : "md:flex-1 md:max-w-[42rem] lg:max-w-[46rem] xl:max-w-[50rem] 2xl:max-w-[54rem]",
+                : "md:mx-auto md:max-w-[42rem] lg:max-w-[46rem] xl:max-w-[50rem] 2xl:max-w-[54rem]",
               !guestDesktopLightLayout && globalFeedMobileFeedAreaClass,
             )}
           >
@@ -297,9 +298,10 @@ function FeedMainContent({
               onSidePanelPostOpen={onSidePanelPostOpen}
               guestDesktopLightLayout={guestDesktopLightLayout}
             />
-            <div className="mt-10 hidden overflow-hidden rounded-2xl md:block">
-              <Footer />
-            </div>
+          </div>
+          <div className="mt-10 hidden w-full overflow-hidden rounded-2xl md:block">
+            <Footer />
+          </div>
           </div>
 
           {guestDesktopLightLayout ? (
@@ -314,7 +316,7 @@ function FeedMainContent({
           ) : insightsPanelOpen ? (
             <div
               className={cn(
-                "relative hidden min-h-0 shrink-0 flex-col self-start overflow-hidden bg-transparent md:sticky md:top-[5.5rem] md:z-30 md:flex md:max-h-[calc(100dvh-5.5rem)]",
+                "relative hidden min-h-0 shrink-0 flex-col self-start overflow-hidden bg-transparent md:ms-auto md:sticky md:top-[5.5rem] md:z-30 md:flex md:max-h-[calc(100dvh-5.5rem)]",
                 FAVORITES_SIDE_PANEL_WIDTH_CLASS,
               )}
             >

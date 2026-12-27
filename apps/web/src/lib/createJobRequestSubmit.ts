@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import { apiUrl, PRODUCTION_API_BASE } from "@/lib/api";
 import { jobRequestCoordinates } from "@/lib/createJobFromRequestHelpCompose";
 import { schedulePublishedPostReview } from "@/lib/qualityReview";
@@ -733,15 +734,26 @@ export async function submitCreateJobRequest(params: {
 }
 
 export function followUpPrompt(key: string): string {
-  return REQUEST_HELP_FOLLOW_UP_LABELS[key] ?? key.replace(/_/g, " ");
+  const fallback = REQUEST_HELP_FOLLOW_UP_LABELS[key] ?? key.replace(/_/g, " ");
+  return i18n.t(`requestHelpSuggestions.followUp.${key}`, {
+    defaultValue: fallback,
+  });
 }
 
 export function chipLabel(slug: string): string {
-  return REQUEST_HELP_TASK_LABELS[slug] ?? slug.replace(/_/g, " ");
+  const fallback = REQUEST_HELP_TASK_LABELS[slug] ?? slug.replace(/_/g, " ");
+  return i18n.t(`requestHelpSuggestions.tasks.${slug}`, {
+    defaultValue: fallback,
+  });
 }
 
 export function followUpOptionLabel(id: string): string {
-  return optionLabel(id);
+  const fallback = optionLabel(id);
+  const key = id.trim();
+  if (!key) return fallback;
+  return i18n.t(`requestHelpSuggestions.options.${key}`, {
+    defaultValue: fallback,
+  });
 }
 
 export function formatFollowUpAnswer(value: string | string[]): string {

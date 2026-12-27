@@ -49,6 +49,10 @@ import { parseAvailability } from "@/lib/availability";
 import { bidirectionalTextProps } from "@/lib/textDirection";
 import { useToast } from "@/components/ui/toast";
 import { DiscoverHomeOffersForYou } from "@/components/discover/DiscoverHomeOffersForYou";
+import {
+  RequestRecommendedHelpersSidebar,
+  RequestRecommendedOffers,
+} from "@/components/recommendations/RequestRecommendedMatches";
 import { requestHelpSuggestionTitle } from "@/lib/requestHelpSuggestionDisplay";
 import { ShareLinkModal, type ShareLinkModalData } from "@/components/ShareLinkModal";
 import { buildJobRequestSharePayload, isolatedOpenRequestPath } from "@/lib/jobRequestShare";
@@ -821,71 +825,78 @@ export default function ConfirmedListParity() {
   return (
     <main
       data-confirmed-live-request-page=""
-      className="relative flex min-h-[calc(100dvh-var(--app-mobile-header-stack)-1.5rem)] flex-col bg-zinc-50/80 pb-[calc(88px+env(safe-area-inset-bottom))] dark:bg-black"
+      className="relative flex min-h-[calc(100dvh-var(--app-mobile-header-stack)-1.5rem)] flex-col pb-[calc(88px+env(safe-area-inset-bottom))]"
     >
       <header className="flex min-h-[46px] items-center gap-2 px-2 pb-1 pt-[max(8px,env(safe-area-inset-top))] md:hidden">
         <button onClick={() => navigate(-1)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" aria-label="Back"><ChevronLeft className="h-6 w-6" /></button>
         <h1 className="sr-only">{categoryLabel || "Live request"}</h1>
       </header>
-      <div className="px-4 pt-3 md:px-8 md:pt-5">
-        <div className="overflow-hidden rounded-2xl border border-zinc-200/80 bg-white dark:border-zinc-800 dark:bg-zinc-950">
-          <div className="relative">
-            <StaticMapHero job={job} freelancers={freelancers} categoryImageSrc={categoryImageSrc} />
-            {job ? (
-              <RequestPreviewBox
-                job={job}
-                categoryLabel={categoryLabel}
-                categoryImageSrc={categoryImageSrc}
-                onOpen={() => jobId && navigate(isolatedOpenRequestPath(jobId))}
+      <div className="flex w-full min-h-0 flex-1 flex-col lg:pe-[22rem] xl:pe-[24rem]">
+        <div className="min-w-0 flex flex-1 flex-col px-4 pt-3 md:px-8 md:pt-5">
+          <div className="shrink-0 overflow-hidden rounded-2xl bg-white dark:bg-zinc-950">
+            <div className="relative">
+              <StaticMapHero job={job} freelancers={freelancers} categoryImageSrc={categoryImageSrc} />
+              {job ? (
+                <RequestPreviewBox
+                  job={job}
+                  categoryLabel={categoryLabel}
+                  categoryImageSrc={categoryImageSrc}
+                  onOpen={() => jobId && navigate(isolatedOpenRequestPath(jobId))}
+                />
+              ) : null}
+            </div>
+            {!helpersLoading && !freelancers.length ? (
+              <WaitingForHelpers
+                category={(categoryLabel || "help").toLowerCase()}
+                sharing={sharing}
+                hasPhoto={jobAttachmentImageUrls({ service_details: job?.service_details }).length > 0}
+                onShare={() => void shareRequest()}
+                onAddPhoto={() => jobId && navigate(editOpenRequestPath(jobId))}
+                onViewPosts={() => navigate("/community/feed")}
               />
             ) : null}
           </div>
-          {!helpersLoading && !freelancers.length ? (
-            <WaitingForHelpers
-              category={(categoryLabel || "help").toLowerCase()}
-              sharing={sharing}
-              hasPhoto={jobAttachmentImageUrls({ service_details: job?.service_details }).length > 0}
-              onShare={() => void shareRequest()}
-              onAddPhoto={() => jobId && navigate(editOpenRequestPath(jobId))}
-              onViewPosts={() => navigate("/community/feed")}
-            />
-          ) : null}
+          <div className="flex w-full flex-1 flex-col pb-6 pt-4">
+            {showStatusChips ? (
+              <section className="mb-3 flex flex-wrap items-center gap-2">
+                {freelancers.length ? <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3 text-[12px] font-semibold text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"><Users className="h-3.5 w-3.5" />{freelancers.length} helper{freelancers.length === 1 ? "" : "s"}</span> : null}
+                {onlineCount > 0 ? (
+                  <button onClick={() => navigate(`/client/helpers?category=${encodeURIComponent(job?.service_type || "")}`)} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-emerald-200 bg-white px-3 text-[12px] font-semibold text-emerald-700 dark:border-emerald-800 dark:bg-zinc-900 dark:text-emerald-400"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />{onlineCount} online</button>
+                ) : null}
+                {unreadCount > 0 ? (
+                  <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-900 px-3 text-[12px] font-semibold text-white"><MessageCircle className="h-3.5 w-3.5" />{unreadCount}</span>
+                ) : null}
+              </section>
+            ) : null}
+            {error ? <div className="mb-3 w-full max-w-md rounded-xl bg-red-500/10 p-3 text-center text-sm text-red-600">{error}</div> : null}
+            {helpersLoading || freelancers.length ? (
+              <section className="grid w-full grid-cols-1 gap-2.5 md:grid-cols-2">
+                {helpersLoading ? [0, 1, 2].map((key) => <RowSkeleton key={key} />) : freelancers.map((helper) => {
+                  const stat = replyStats[helper.id];
+                  return <ApplicantRow key={helper.id} helper={helper} gallery={gallery[helper.id] || []} replyLabel={respondsWithinCardLabel(stat?.avg_seconds, stat?.sample_count)} onClick={() => setSelected(helper)} />;
+                })}
+              </section>
+            ) : null}
+          </div>
+          <section className="w-full space-y-6 pb-4 pt-2">
+            <RequestRecommendedOffers jobId={jobId} enabled={Boolean(user)} />
+            {job ? (
+              <DiscoverHomeOffersForYou
+                layout="grid"
+                headingText="More offers"
+                gridClassName="grid grid-cols-1 items-stretch gap-4 md:grid-cols-3 2xl:grid-cols-4 md:gap-x-4 md:gap-y-5"
+                showSortButton={false}
+                hideWhenEmpty
+                listingSort="newest"
+                categoryFilter={offersCategoryFilter}
+                otherSubFilter={offersOtherSubFilter}
+                viewerLocation={offersViewerLocation}
+              />
+            ) : null}
+          </section>
         </div>
+        <RequestRecommendedHelpersSidebar jobId={jobId} enabled={Boolean(user)} />
       </div>
-      <div className="flex w-full flex-1 flex-col px-4 pb-6 pt-4 md:px-8">
-        {showStatusChips ? (
-          <section className="mb-3 flex flex-wrap items-center gap-2">
-            {freelancers.length ? <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3 text-[12px] font-semibold text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"><Users className="h-3.5 w-3.5" />{freelancers.length} helper{freelancers.length === 1 ? "" : "s"}</span> : null}
-            {onlineCount > 0 ? (
-              <button onClick={() => navigate(`/client/helpers?category=${encodeURIComponent(job?.service_type || "")}`)} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-emerald-200 bg-white px-3 text-[12px] font-semibold text-emerald-700 dark:border-emerald-800 dark:bg-zinc-900 dark:text-emerald-400"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />{onlineCount} online</button>
-            ) : null}
-            {unreadCount > 0 ? (
-              <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-900 px-3 text-[12px] font-semibold text-white"><MessageCircle className="h-3.5 w-3.5" />{unreadCount}</span>
-            ) : null}
-          </section>
-        ) : null}
-        {error ? <div className="mb-3 w-full max-w-md rounded-xl bg-red-500/10 p-3 text-center text-sm text-red-600">{error}</div> : null}
-        {helpersLoading || freelancers.length ? (
-          <section className="grid w-full grid-cols-1 gap-2.5 md:grid-cols-2">
-            {helpersLoading ? [0, 1, 2].map((key) => <RowSkeleton key={key} />) : freelancers.map((helper) => {
-              const stat = replyStats[helper.id];
-              return <ApplicantRow key={helper.id} helper={helper} gallery={gallery[helper.id] || []} replyLabel={respondsWithinCardLabel(stat?.avg_seconds, stat?.sample_count)} onClick={() => setSelected(helper)} />;
-            })}
-          </section>
-        ) : null}
-      </div>
-      <section className="mt-auto w-full px-4 pb-2 pt-6 md:px-8">
-        <DiscoverHomeOffersForYou
-          layout="carousel"
-          showSortButton={false}
-          hideWhenEmpty
-          fallbackToAllWhenEmpty
-          listingSort="newest"
-          categoryFilter={offersCategoryFilter}
-          otherSubFilter={offersOtherSubFilter}
-          viewerLocation={offersViewerLocation}
-        />
-      </section>
       <button
         onClick={() => jobId && navigate(isolatedOpenRequestPath(jobId))}
         className="fixed bottom-[max(18px,env(safe-area-inset-bottom))] end-[max(16px,env(safe-area-inset-right))] z-40 inline-flex h-11 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-orange-500 via-orange-500 to-rose-500 px-4 text-[13px] font-semibold text-white shadow-lg shadow-orange-500/25"

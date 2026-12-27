@@ -57,7 +57,7 @@ export function FeedHelpersCarousel({
       aria-label={t("communityFeed.featuredHelpers", {
         defaultValue: "Helpers near you",
       })}
-      className={cn("mx-auto w-full max-w-3xl px-3 py-2 md:px-0", className)}
+      className={cn("w-full px-3 py-2 md:px-0", className)}
     >
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-50/90 via-white to-teal-50/70 p-4 shadow-[0_14px_38px_-18px_rgba(16,185,129,0.22)] dark:bg-gradient-to-br dark:from-[#131b18] dark:via-[#14161b] dark:to-[#121917] dark:shadow-[0_18px_44px_-22px_rgba(0,0,0,0.8)] sm:p-5">
         <div
