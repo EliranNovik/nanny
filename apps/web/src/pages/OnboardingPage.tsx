@@ -141,6 +141,8 @@ export default function OnboardingPage({
   const [needNote, setNeedNote] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [accountMode, setAccountMode] = useState<"signup" | "signin">("signup");
+  const [alreadyRegisteredError, setAlreadyRegisteredError] = useState(false);
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -637,6 +639,7 @@ export default function OnboardingPage({
 
     setLoading(true);
     setError("");
+    setAlreadyRegisteredError(false);
 
     const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
       email: email.trim(),
@@ -650,7 +653,9 @@ export default function OnboardingPage({
 
     if (signUpError) {
       console.error("[OnboardingPage] Sign up error", signUpError);
-      setError(signUpError.message || t("onboarding.errors.signUpFailed"));
+      const msg = signUpError.message || t("onboarding.errors.signUpFailed");
+      setError(msg);
+      setAlreadyRegisteredError(/already\s*registered|already\s*exists/i.test(msg));
       setLoading(false);
       return;
     }
@@ -676,6 +681,50 @@ export default function OnboardingPage({
     markPendingLegalAcceptance();
     justSignedUpRef.current = true;
     setLoading(false);
+    goToRegisterStep(stepAfterAccount());
+  }
+
+  async function handleSignIn() {
+    if (!email.trim() || !password.trim()) {
+      setError(t("onboarding.errors.emailPasswordRequired"));
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+    setAlreadyRegisteredError(false);
+
+    const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
+
+    if (signInError || !signInData.user) {
+      setError(signInError?.message || t("onboarding.errors.signInFailed", { defaultValue: "Could not sign in. Check your email and password." }));
+      setLoading(false);
+      return;
+    }
+
+    const { data: existingProfile } = await supabase
+      .from("profiles")
+      .select("role, kyc_status")
+      .eq("id", signInData.user.id)
+      .maybeSingle();
+
+    await refreshProfile().catch(() => {});
+    setLoading(false);
+
+    if (existingProfile) {
+      if (!(embedded && flush)) {
+        const target = needsKycVerification(existingProfile)
+          ? "/onboarding/verify"
+          : consumePendingGuestPostResume() ?? roleHomePath(existingProfile.role);
+        navigate(target, { replace: true });
+      }
+      return;
+    }
+
+    justSignedUpRef.current = true;
     goToRegisterStep(stepAfterAccount());
   }
 
@@ -1174,8 +1223,23 @@ export default function OnboardingPage({
 
           <div>
             {error && (
-              <div className="p-3 mb-4 rounded-lg bg-destructive/10 text-destructive text-sm">
-                {error}
+              <div className="mb-4 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
+                <p>{error}</p>
+                {alreadyRegisteredError && accountMode === "signup" ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAccountMode("signin");
+                      setError("");
+                      setAlreadyRegisteredError(false);
+                    }}
+                    className="mt-2 inline-flex font-bold text-orange-700 underline underline-offset-2 hover:text-orange-800 dark:text-orange-300"
+                  >
+                    {t("onboarding.signInWithEmailInstead", {
+                      defaultValue: "Sign in with this email instead",
+                    })}
+                  </button>
+                ) : null}
               </div>
             )}
 
@@ -1439,8 +1503,8 @@ export default function OnboardingPage({
                     ref={passwordRef}
                     label={t("onboarding.password")}
                     type={showPassword ? "text" : "password"}
-                    name="new-password"
-                    autoComplete="new-password"
+                    name={accountMode === "signin" ? "current-password" : "new-password"}
+                    autoComplete={accountMode === "signin" ? "current-password" : "new-password"}
                     enterKeyHint="go"
                     className="pe-12"
                     value={password}
@@ -1449,7 +1513,11 @@ export default function OnboardingPage({
                     onKeyDown={(e) => {
                       if (e.key !== "Enter") return;
                       e.preventDefault();
-                      void handleRegister();
+                      if (accountMode === "signin") {
+                        void handleSignIn();
+                      } else {
+                        void handleRegister();
+                      }
                     }}
                   />
                   <button
@@ -1466,6 +1534,7 @@ export default function OnboardingPage({
                   </button>
                 </div>
 
+                {accountMode === "signup" ? (
                 <label className="flex cursor-pointer items-start gap-2 pt-0.5">
                   <input
                     type="checkbox"
@@ -1498,16 +1567,50 @@ export default function OnboardingPage({
                     .
                   </span>
                 </label>
+                ) : null}
 
                 {embedded ? (
-                  <Button
-                    onClick={() => void handleRegister()}
-                    disabled={loading || !email.trim() || !password.trim() || !agreeTerms}
-                    className="mt-1 h-11 w-full rounded-full bg-gradient-to-r from-[#F97316] to-[#EA580C] font-semibold text-white shadow-[0_14px_28px_-12px_rgba(249,115,22,0.8)] transition hover:brightness-105 active:scale-[0.99] disabled:opacity-85 md:mt-2 md:h-12"
-                  >
-                    {loading ? t("onboarding.creatingAccount") : t("onboarding.createAccount")}
-                    <ArrowRight className="ml-2 h-4 w-4" />
-                  </Button>
+                  <>
+                    <Button
+                      onClick={() => void (accountMode === "signin" ? handleSignIn() : handleRegister())}
+                      disabled={
+                        loading ||
+                        !email.trim() ||
+                        !password.trim() ||
+                        (accountMode === "signup" && !agreeTerms)
+                      }
+                      className="mt-1 h-11 w-full rounded-full bg-gradient-to-r from-[#F97316] to-[#EA580C] font-semibold text-white shadow-[0_14px_28px_-12px_rgba(249,115,22,0.8)] transition hover:brightness-105 active:scale-[0.99] disabled:opacity-85 md:mt-2 md:h-12"
+                    >
+                      {accountMode === "signin"
+                        ? loading
+                          ? t("auth.signingIn", { defaultValue: "Signing in..." })
+                          : t("auth.signIn", { defaultValue: "Sign in" })
+                        : loading
+                          ? t("onboarding.creatingAccount")
+                          : t("onboarding.createAccount")}
+                      <ArrowRight className="ml-2 h-4 w-4" />
+                    </Button>
+                    <p className="pt-1 text-center text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                      {accountMode === "signin"
+                        ? t("onboarding.noAccountYet", { defaultValue: "New to Tebnu?" })
+                        : t("onboarding.alreadyHaveAccount", {
+                            defaultValue: "Already have an account?",
+                          })}{" "}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAccountMode((m) => (m === "signin" ? "signup" : "signin"));
+                          setError("");
+                          setAlreadyRegisteredError(false);
+                        }}
+                        className="font-bold text-orange-700 underline underline-offset-2 hover:text-orange-800 dark:text-orange-400"
+                      >
+                        {accountMode === "signin"
+                          ? t("onboarding.createAccountLink", { defaultValue: "Create account" })
+                          : t("auth.signIn", { defaultValue: "Sign in" })}
+                      </button>
+                    </p>
+                  </>
                 ) : null}
               </div>
             )}
@@ -1540,11 +1643,22 @@ export default function OnboardingPage({
                 </Button>
                 )}
                 <Button
-                  onClick={() => void handleRegister()}
-                  disabled={loading || !email.trim() || !password.trim() || !agreeTerms}
+                  onClick={() => void (accountMode === "signin" ? handleSignIn() : handleRegister())}
+                  disabled={
+                    loading ||
+                    !email.trim() ||
+                    !password.trim() ||
+                    (accountMode === "signup" && !agreeTerms)
+                  }
                   className={cn("flex-1", primaryBtnClass)}
                 >
-                  {loading ? t("onboarding.creatingAccount") : t("onboarding.createAccount")}
+                  {accountMode === "signin"
+                    ? loading
+                      ? t("auth.signingIn", { defaultValue: "Signing in..." })
+                      : t("auth.signIn", { defaultValue: "Sign in" })
+                    : loading
+                      ? t("onboarding.creatingAccount")
+                      : t("onboarding.createAccount")}
                   <ArrowRight className="ml-2 w-4 h-4" />
                 </Button>
               </>

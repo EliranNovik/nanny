@@ -126,7 +126,7 @@ export function OfferOwnerNextSteps({
             {t("offerPost.checklistTitle", { defaultValue: "Make it stronger" })}
           </p>
           <ul className="mt-2.5 space-y-2">
-            {checklist.map((item) => (
+            {remaining.map((item) => (
               <li key={item.id}>
                 <button
                   type="button"

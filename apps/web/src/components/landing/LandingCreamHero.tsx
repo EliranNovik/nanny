@@ -1,7 +1,7 @@
 import { useRef, type Ref } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ArrowUpRight, Plus, Star } from "lucide-react";
+import { Plus, Star } from "lucide-react";
 import { BRAND_LOGO_SRC } from "@/lib/brandLogo";
 import { openOfferComposeModal } from "@/lib/offerComposeBridge";
 import { GLOBAL_POSTS_PATH } from "@/lib/profilePostShare";
@@ -233,7 +233,7 @@ function StoryPersonCard({
   );
 }
 
-export function LandingCreamHero({ onFindHelp, onOfferHelp, ctaRef, className, showSignupForm = true }: Props) {
+export function LandingCreamHero({ ctaRef, className, showSignupForm = true }: Props) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const registerFormRef = useRef<HTMLDivElement>(null);
@@ -284,7 +284,7 @@ export function LandingCreamHero({ onFindHelp, onOfferHelp, ctaRef, className, s
                   </button>
                 ))}
               </div>
-              <div className="pointer-events-auto mt-2 flex flex-wrap items-center gap-3">
+              <div ref={ctaRef} className="pointer-events-auto mt-2 flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   onClick={() => navigate("/client/create?postType=request_help")}
@@ -316,23 +316,6 @@ export function LandingCreamHero({ onFindHelp, onOfferHelp, ctaRef, className, s
                       defaultValue: "Post an offer now",
                     })}
                   </span>
-                </button>
-              </div>
-              <div ref={ctaRef} className="pointer-events-auto mt-1 flex flex-wrap items-center gap-4 md:hidden">
-                <button
-                  type="button"
-                  onClick={onFindHelp}
-                  className="inline-flex h-11 items-center gap-2 rounded-full bg-orange-700 px-6 text-[14.5px] font-semibold text-white transition hover:-translate-y-0.5 hover:bg-orange-800 active:scale-[0.98]"
-                >
-                  {t("landing.creamHero.findHelp")}
-                  <ArrowUpRight className="h-4 w-4 rtl:-scale-x-100" strokeWidth={2.25} />
-                </button>
-                <button
-                  type="button"
-                  onClick={onOfferHelp}
-                  className="text-[14.5px] font-semibold text-zinc-950 underline decoration-zinc-950 decoration-[1.5px] underline-offset-[7px] transition hover:text-orange-600 hover:decoration-orange-600 dark:text-zinc-100 dark:decoration-zinc-100"
-                >
-                  {t("landing.creamHero.offerHelp")}
                 </button>
               </div>
             </div>

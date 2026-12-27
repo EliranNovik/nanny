@@ -1687,6 +1687,7 @@ export function ComposeModal({
   const [submitting, setSubmitting] = useState(false);
   const [registerModalOpen, setRegisterModalOpen] = useState(false);
   const autoSubmittedOfferRef = useRef(false);
+  const hydratedOfferDraftRef = useRef(false);
   const [submitPhase, setSubmitPhase] = useState<"idle" | "uploading" | "posting">("idle");
   const [postTypes, setPostTypes] = useState<{ id: string; name: string; emoji: string; color: string }[]>([]);
   const [selectedPostTypeId, setSelectedPostTypeId] = useState<string | null>(null);
@@ -1841,6 +1842,11 @@ export function ComposeModal({
         .order("created_at", { ascending: true });
       if (data) setPostTypes(data);
     }
+    if (!open) {
+      hydratedOfferDraftRef.current = false;
+      autoSubmittedOfferRef.current = false;
+      return;
+    }
     if (open) {
       void loadPostTypes();
       if (initialPostTypeId === "request_help") {
@@ -1862,6 +1868,9 @@ export function ComposeModal({
           setOfferFollowUp(savedOffer.offerFollowUp || {});
           setOfferRate(savedOffer.offerRate || "");
           setOfferRateType(savedOffer.offerRateType || "per_hour");
+          if (savedOffer.offerAvailability?.when) {
+            setOfferAvailability({ when: savedOffer.offerAvailability.when });
+          }
           if (savedOffer.postLocation) {
             setPostLocation({
               address: savedOffer.postLocation.address || "",
@@ -1869,9 +1878,11 @@ export function ComposeModal({
               lng: savedOffer.postLocation.lng ?? undefined,
             });
           }
+          hydratedOfferDraftRef.current = true;
           return;
         }
       }
+      hydratedOfferDraftRef.current = true;
       if (initialServiceCategory) {
         const otherSub = OTHER_HELP_SUBCATEGORIES.some((item) => item.id === initialServiceCategory)
           ? initialServiceCategory
@@ -2012,7 +2023,7 @@ export function ComposeModal({
   }, [tagResults.length]);
 
   useEffect(() => {
-    if (!open || selectedPostTypeId !== "offer_service") return;
+    if (!open || selectedPostTypeId !== "offer_service" || !hydratedOfferDraftRef.current) return;
     writeGuestOfferComposeDraft({
       selectedPostTypeId: "offer_service",
       caption,
@@ -2023,6 +2034,7 @@ export function ComposeModal({
       offerFollowUp,
       offerRate,
       offerRateType,
+      offerAvailability,
       postLocation: postLocation.address
         ? {
             address: postLocation.address,
@@ -2042,6 +2054,7 @@ export function ComposeModal({
     offerFollowUp,
     offerRate,
     offerRateType,
+    offerAvailability,
     postLocation,
   ]);
 
@@ -2172,6 +2185,7 @@ export function ComposeModal({
           offerFollowUp,
           offerRate,
           offerRateType,
+          offerAvailability,
           postLocation: postLocation.address
             ? {
                 address: postLocation.address,
@@ -7847,6 +7861,13 @@ function PostCard({
                   .replace(/\s+/g, " ")
                   .trim();
 
+                const isDemoOffer =
+                  postTypeId === "offer_service" &&
+                  !isOwnOfferPost &&
+                  (listingMetadata?.is_demo === true ||
+                    /\b(don['’]?t|do\s+not)\s+(message|book)\b/i.test(effectiveCaption) ||
+                    /\bdemo\b/i.test(postTitle ?? ""));
+
                 return (
                   <>
                   <aside className="mt-6 w-full shrink-0 md:mt-0 md:w-[260px] lg:w-[290px] xl:w-[320px]">
@@ -7871,7 +7892,7 @@ function PostCard({
                         </div>
                       ) : null}
 
-                      {ownerOfferActions || globalFeedCtaButton || waHref || tgHref || callHref || guestContactTeaser ? (
+                      {!isDemoOffer && (ownerOfferActions || globalFeedCtaButton || waHref || tgHref || callHref || guestContactTeaser) ? (
                         <>
                           {postStatusBadgesRow || listingPriceLabel ? (
                             <div className="my-3.5 border-t border-zinc-200/80 dark:border-zinc-700/80" />
@@ -7993,14 +8014,15 @@ function PostCard({
 
                       <div
                         className={cn(
-                          (postStatusBadgesRow ||
-                            listingPriceLabel ||
-                            ownerOfferActions ||
-                            globalFeedCtaButton ||
-                            waHref ||
-                            tgHref ||
-                            callHref ||
-                            guestContactTeaser) &&
+                          !isDemoOffer &&
+                            (postStatusBadgesRow ||
+                              listingPriceLabel ||
+                              ownerOfferActions ||
+                              globalFeedCtaButton ||
+                              waHref ||
+                              tgHref ||
+                              callHref ||
+                              guestContactTeaser) &&
                             "mt-4 border-t border-zinc-200/80 pt-3.5 dark:border-zinc-700/80",
                         )}
                       >

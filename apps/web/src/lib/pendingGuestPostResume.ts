@@ -22,6 +22,7 @@ export type GuestOfferComposeDraft = {
   offerFollowUp: Record<string, string | string[]>;
   offerRate: string;
   offerRateType: "per_hour" | "per_treatment" | "fixed";
+  offerAvailability?: { when: "now" | "flexible" | null } | null;
   postLocation: {
     address: string;
     lat: number | null;
