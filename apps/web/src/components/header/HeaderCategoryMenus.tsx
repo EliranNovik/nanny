@@ -11,6 +11,7 @@ import {
   type ServiceCategoryId,
 } from "@/lib/serviceCategories";
 import { GLOBAL_POSTS_PATH } from "@/lib/profilePostShare";
+import { openOfferComposeModal } from "@/lib/offerComposeBridge";
 import { categoryIllustrationSrc } from "@/lib/discoverCategoryTileIcons";
 import { writeDiscoverHomeIntent } from "@/lib/discoverHomeIntent";
 import { discoverCategoryBrowsePath } from "@/lib/discoverHomeCategoryFilter";
@@ -60,7 +61,8 @@ const ACTIONS: Action[] = [
     key: "post_offer",
     modes: ["work"],
     icon: Megaphone,
-    to: () => `${GLOBAL_POSTS_PATH}?compose=1&postType=offer_service`,
+    to: (id: string, sub?: string | null) =>
+      `${GLOBAL_POSTS_PATH}?compose=1&postType=offer_service&service=${encodeURIComponent(id)}${subQuery(sub ?? null)}`,
   },
 ];
 
@@ -124,8 +126,8 @@ export function HeaderCategoryMenus({
   const guest = !user;
   const actions = guest
     ? GUEST_ACTION_KEYS.map((key) => ACTIONS.find((action) => action.key === key)).filter(
-        (action): action is Action => Boolean(action),
-      )
+      (action): action is Action => Boolean(action),
+    )
     : ACTIONS.filter((a) => a.modes.includes(mode));
   const [openId, setOpenId] = useState<string | null>(null);
   const [otherSub, setOtherSub] = useState<string | null>(null);
@@ -227,13 +229,13 @@ export function HeaderCategoryMenus({
 
   const otherSubItems: MenuItemEntry[] = vertical
     ? OTHER_HELP_SUBCATEGORIES.map((sub) => ({
-        key: sub.id,
-        id: "other_help" as ServiceCategoryId,
-        subId: sub.id as string | null,
-        imageId: sub.id,
-        label: t(`otherHelpSubcategories.${sub.id}`, { defaultValue: sub.label }),
-        headerTitle: t(`otherHelpSubcategories.${sub.id}`, { defaultValue: sub.label }),
-      }))
+      key: sub.id,
+      id: "other_help" as ServiceCategoryId,
+      subId: sub.id as string | null,
+      imageId: sub.id,
+      label: t(`otherHelpSubcategories.${sub.id}`, { defaultValue: sub.label }),
+      headerTitle: t(`otherHelpSubcategories.${sub.id}`, { defaultValue: sub.label }),
+    }))
     : [];
 
   const renderMenuItem = (item: MenuItemEntry) => {
@@ -272,8 +274,8 @@ export function HeaderCategoryMenus({
             open && mode === "work"
               ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400"
               : open
-              ? "bg-orange-50 text-orange-600 dark:bg-orange-500/15 dark:text-orange-400"
-              : "text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white",
+                ? "bg-orange-50 text-orange-600 dark:bg-orange-500/15 dark:text-orange-400"
+                : "text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white",
           )}
         >
           {vertical ? (
@@ -306,89 +308,89 @@ export function HeaderCategoryMenus({
         </button>
         {open ? (() => {
           const menuNode = (
-          <div
-            ref={portalSideMenu ? portalMenuRef : undefined}
-            data-header-category-portal-menu={portalSideMenu ? "" : undefined}
-            role="menu"
-            style={portalSideMenu && flyoutStyle ? flyoutStyle : undefined}
-            onMouseEnter={portalSideMenu ? cancelClose : undefined}
-            onMouseLeave={portalSideMenu ? closeSoon : undefined}
-            className={cn(
-              inlineSubmenu
-                ? "mt-1 w-full rounded-xl border border-border/40 bg-zinc-50/90 p-1.5 dark:bg-white/[0.04]"
-                : portalSideMenu
-                  ? cn(
+            <div
+              ref={portalSideMenu ? portalMenuRef : undefined}
+              data-header-category-portal-menu={portalSideMenu ? "" : undefined}
+              role="menu"
+              style={portalSideMenu && flyoutStyle ? flyoutStyle : undefined}
+              onMouseEnter={portalSideMenu ? cancelClose : undefined}
+              onMouseLeave={portalSideMenu ? closeSoon : undefined}
+              className={cn(
+                inlineSubmenu
+                  ? "mt-1 w-full rounded-xl border border-border/40 bg-zinc-50/90 p-1.5 dark:bg-white/[0.04]"
+                  : portalSideMenu
+                    ? cn(
                       "fixed z-[260] max-h-[min(32rem,calc(100dvh-2rem))] overflow-y-auto rounded-2xl p-1.5",
                       id === "other_help" && !subId ? "w-[25rem]" : "w-[17.5rem]",
                       "border border-zinc-200/90 bg-white shadow-2xl dark:border-white/10 dark:bg-zinc-900",
                     )
-                : vertical
-                  ? cn(
-                      "absolute start-full z-[220] ms-1.5 max-h-[min(32rem,calc(100dvh-6rem))] overflow-y-auto rounded-2xl p-1.5",
-                      id === "other_help" || id === "home_maintenance" ? "bottom-0" : "top-0",
-                      id === "other_help" && !subId ? "w-[25rem]" : "w-[17.5rem]",
-                      "border border-border/40 bg-background/95 shadow-xl backdrop-blur-xl animate-in fade-in zoom-in-95 duration-150",
-                    )
-                  : cn(
-                      "absolute start-0 top-[calc(100%+10px)] z-[220] overflow-hidden rounded-2xl p-1.5",
-                      id === "other_help" ? "w-[25rem]" : "w-[17.5rem]",
-                      "border border-border/40 bg-background/95 shadow-xl backdrop-blur-xl animate-in fade-in zoom-in-95 duration-150",
-                    ),
-            )}
-          >
-            <div className="flex items-center gap-2.5 px-2.5 pb-2 pt-1.5">
-              <img
-                src={categoryIllustrationSrc(imageId)}
-                alt=""
-                className="h-8 w-8 rounded-full object-cover"
-                loading="lazy"
-                decoding="async"
-              />
-              <span className="text-[15px] font-bold text-foreground">
-                {headerTitle}
-              </span>
-            </div>
-            {id === "other_help" && !subId ? (
-              <div className="mb-1.5 border-b border-border/50 px-1.5 pb-2.5">
-                <p className="mb-1.5 px-1 text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
-                  {t("discoverHome.headerMenu.pickType")}
-                </p>
-                <div className={cn("grid max-h-[15rem] gap-1 overflow-y-auto", inlineSubmenu ? "grid-cols-1" : "grid-cols-2")}>
-                  {[{ id: null as string | null }, ...OTHER_HELP_SUBCATEGORIES].map((sub) => {
-                    const selected = otherSub === sub.id;
-                    return (
-                      <button
-                        key={sub.id ?? "all"}
-                        type="button"
-                        onClick={() => setOtherSub(sub.id)}
-                        aria-pressed={selected}
-                        className={cn(
-                          "flex min-w-0 items-center gap-2 rounded-xl px-2 py-1.5 text-left text-[13px] font-semibold transition-colors",
-                          selected
-                            ? mode === "work"
-                              ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/30"
-                              : "bg-orange-50 text-orange-700 ring-1 ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/30"
-                            : "text-foreground hover:bg-zinc-100 dark:hover:bg-zinc-800",
-                        )}
-                      >
-                        <img
-                          src={categoryIllustrationSrc(sub.id ?? "other_help")}
-                          alt=""
-                          className="h-6 w-6 shrink-0 rounded-full object-cover"
-                          loading="lazy"
-                          decoding="async"
-                        />
-                        <span className="truncate">
-                          {sub.id
-                            ? t(`otherHelpSubcategories.${sub.id}`)
-                            : t("discoverHome.filters.allOther", { defaultValue: "All other" })}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+                    : vertical
+                      ? cn(
+                        "absolute start-full z-[220] ms-1.5 max-h-[min(32rem,calc(100dvh-6rem))] overflow-y-auto rounded-2xl p-1.5",
+                        id === "other_help" || id === "home_maintenance" ? "bottom-0" : "top-0",
+                        id === "other_help" && !subId ? "w-[25rem]" : "w-[17.5rem]",
+                        "border border-border/40 bg-background/95 shadow-xl backdrop-blur-xl animate-in fade-in zoom-in-95 duration-150",
+                      )
+                      : cn(
+                        "absolute start-0 top-[calc(100%+10px)] z-[220] overflow-hidden rounded-2xl p-1.5",
+                        id === "other_help" ? "w-[25rem]" : "w-[17.5rem]",
+                        "border border-border/40 bg-background/95 shadow-xl backdrop-blur-xl animate-in fade-in zoom-in-95 duration-150",
+                      ),
+              )}
+            >
+              <div className="flex items-center gap-2.5 px-2.5 pb-2 pt-1.5">
+                <img
+                  src={categoryIllustrationSrc(imageId)}
+                  alt=""
+                  className="h-8 w-8 rounded-full object-cover"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span className="text-[15px] font-bold text-foreground">
+                  {headerTitle}
+                </span>
               </div>
-            ) : null}
+              {id === "other_help" && !subId ? (
+                <div className="mb-1.5 border-b border-border/50 px-1.5 pb-2.5">
+                  <p className="mb-1.5 px-1 text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
+                    {t("discoverHome.headerMenu.pickType")}
+                  </p>
+                  <div className={cn("grid max-h-[15rem] gap-1 overflow-y-auto", inlineSubmenu ? "grid-cols-1" : "grid-cols-2")}>
+                    {[{ id: null as string | null }, ...OTHER_HELP_SUBCATEGORIES].map((sub) => {
+                      const selected = otherSub === sub.id;
+                      return (
+                        <button
+                          key={sub.id ?? "all"}
+                          type="button"
+                          onClick={() => setOtherSub(sub.id)}
+                          aria-pressed={selected}
+                          className={cn(
+                            "flex min-w-0 items-center gap-2 rounded-xl px-2 py-1.5 text-left text-[13px] font-semibold transition-colors",
+                            selected
+                              ? mode === "work"
+                                ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/30"
+                                : "bg-orange-50 text-orange-700 ring-1 ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/30"
+                              : "text-foreground hover:bg-zinc-100 dark:hover:bg-zinc-800",
+                          )}
+                        >
+                          <img
+                            src={categoryIllustrationSrc(sub.id ?? "other_help")}
+                            alt=""
+                            className="h-6 w-6 shrink-0 rounded-full object-cover"
+                            loading="lazy"
+                            decoding="async"
+                          />
+                          <span className="truncate">
+                            {sub.id
+                              ? t(`otherHelpSubcategories.${sub.id}`)
+                              : t("discoverHome.filters.allOther", { defaultValue: "All other" })}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
             {actions.map(({ key, icon: Icon, to }) => {
               const copy = ACTION_COPY[key];
               const labelKey =
@@ -407,19 +409,6 @@ export function HeaderCategoryMenus({
                 onClick={() => {
                   setOpenId(null);
                   const sub = subId ?? (id === "other_help" ? otherSub : null);
-                  if (guest && (key === "post_offer" || key === "post_request")) {
-                    const categoryLabel =
-                      id === "other_help" && sub
-                        ? t(`otherHelpSubcategories.${sub}`)
-                        : headerTitle;
-                    setCompose({
-                      kind: key === "post_offer" ? "offer" : "request",
-                      categoryId: id,
-                      imageCategoryId: sub || id,
-                      categoryLabel,
-                    });
-                    return;
-                  }
                   if (key === "find_helpers") {
                     onActionDone?.();
                     navigate(to(id, sub));
@@ -435,6 +424,13 @@ export function HeaderCategoryMenus({
                     writeDiscoverHomeIntent("work");
                     onActionDone?.();
                     navigate(discoverHomeCategoryPath("work", id, sub, profile?.role));
+                    return;
+                  }
+                  if (key === "post_offer") {
+                    onActionDone?.();
+                    if (!openOfferComposeModal({ category: sub || id })) {
+                      navigate(to(id, sub));
+                    }
                     return;
                   }
                   onActionDone?.();
@@ -458,31 +454,31 @@ export function HeaderCategoryMenus({
                   strokeWidth={2}
                 />
                 <span className="min-w-0 flex-1">
-                  <span
-                    className={cn(
-                      "block text-[14px] font-semibold leading-tight text-foreground transition-colors",
-                      mode === "work"
-                        ? "group-hover:text-emerald-800 dark:group-hover:text-emerald-300"
-                        : "group-hover:text-orange-700 dark:group-hover:text-orange-300",
-                    )}
-                  >
-                    {t(labelKey)}
-                  </span>
-                  <span className="block truncate text-[12px] text-muted-foreground">
-                    {t(hintKey)}
-                  </span>
-                </span>
-                <ChevronRight
-                  className={cn(
-                    "h-4 w-4 shrink-0 -translate-x-1 opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100 rtl-flip-icon",
-                    mode === "work" ? "text-emerald-700 dark:text-emerald-400" : "text-orange-500 dark:text-orange-400",
-                  )}
-                  strokeWidth={2.5}
-                />
-              </button>
-              );
-            })}
-          </div>
+                      <span
+                        className={cn(
+                          "block text-[14px] font-semibold leading-tight text-foreground transition-colors",
+                          mode === "work"
+                            ? "group-hover:text-emerald-800 dark:group-hover:text-emerald-300"
+                            : "group-hover:text-orange-700 dark:group-hover:text-orange-300",
+                        )}
+                      >
+                        {t(labelKey)}
+                      </span>
+                      <span className="block truncate text-[12px] text-muted-foreground">
+                        {t(hintKey)}
+                      </span>
+                    </span>
+                    <ChevronRight
+                      className={cn(
+                        "h-4 w-4 shrink-0 -translate-x-1 opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100 rtl-flip-icon",
+                        mode === "work" ? "text-emerald-700 dark:text-emerald-400" : "text-orange-500 dark:text-orange-400",
+                      )}
+                      strokeWidth={2.5}
+                    />
+                  </button>
+                );
+              })}
+            </div>
           );
           return portalSideMenu && typeof document !== "undefined"
             ? createPortal(menuNode, document.body)

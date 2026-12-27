@@ -301,10 +301,6 @@ export function SearchHelperProfilesPanel({
   };
 
   const openHire = () => {
-    if (!user || !me) {
-      setSignupOpen(true);
-      return;
-    }
     navigate("/client/create?postType=request_help");
   };
 

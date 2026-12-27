@@ -1350,7 +1350,9 @@
       "catRepairs": "Home repairs",
       "catDelivery": "Pickup & delivery",
       "registerCta": "Register now",
-      "scanToDownload": "Scan to get the app"
+      "scanToDownload": "Scan to get the app",
+      "postRequestNow": "Post a request now",
+      "postOfferNow": "Post an offer now"
     },
     "verifiedUsers": "Verified users",
     "localHelpers": "Local helpers",
@@ -2399,5 +2401,11 @@
       "light_fixture": "Light or electrical",
       "appliance": "Appliance"
     }
+  },
+  "guestPostRegister": {
+    "badge": "Almost done",
+    "requestTitle": "Sign up to post your request",
+    "offerTitle": "Sign up to post your offer",
+    "subtitle": "Complete these quick steps to register — your post is saved and will be ready to publish right away."
   }
 }

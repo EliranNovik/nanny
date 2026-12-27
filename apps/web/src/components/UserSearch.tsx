@@ -295,8 +295,7 @@ export function UserSearch({
       icon: PenSquare,
       label: t("discoverHome.search.postRequest"),
       hint: t("discoverHome.search.postRequestHint"),
-      onClick: () =>
-        goShortcut(user ? "/client/create?postType=request_help" : "/onboarding"),
+      onClick: () => goShortcut("/client/create?postType=request_help"),
     },
     {
       key: "offers",

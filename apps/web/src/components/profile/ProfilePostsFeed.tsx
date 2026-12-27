@@ -13,6 +13,14 @@ import {
 } from "@/components/community/FeedHelpersCarousel";
 import { GuestAwareProfileLink } from "@/components/GuestAwareProfileLink";
 import { GuestCategoryComposeDialog, type GuestComposeKind } from "@/components/header/GuestCategoryComposeDialog";
+import {
+  clearGuestOfferComposeDraft,
+  consumePendingGuestPostResume,
+  readGuestOfferComposeDraft,
+  writeGuestOfferComposeDraft,
+  writePendingGuestPostResume,
+} from "@/lib/pendingGuestPostResume";
+import { GuestPostRegisterModal } from "@/components/auth/GuestPostRegisterModal";
 import { LandingSignupDialog } from "@/components/landing/LandingSignupPopup";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDistanceToNow, format, parseISO } from "date-fns";
@@ -80,6 +88,7 @@ import { useIsMobileViewport } from "@/lib/discoverSheetDialog";
 import { useCommunityFeedOverlayLock } from "@/hooks/useCommunityFeedOverlayLock";
 import { MobileSnapBottomSheet } from "@/components/ui/MobileSnapBottomSheet";
 import { useGooglePlacesPacModalSupport } from "@/lib/googlePlacesPacModal";
+import { openOfferComposeModal } from "@/lib/offerComposeBridge";
 import {
   bidirectionalInputProps,
   bidirectionalTextProps,
@@ -846,7 +855,7 @@ function CommentsDialog({
   overlayClassName?: string;
 }) {
   const { t, i18n } = useTranslation();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const { openGuestAuthPrompt } = useGuestAuthPrompt();
   const { addToast } = useToast();
   const [comments, setComments] = useState<PostComment[]>([]);
@@ -927,7 +936,7 @@ function CommentsDialog({
   async function submitComment() {
     const body = draft.trim();
     if (!body) return;
-    if (!user?.id) {
+    if (!user?.id || !profile?.id) {
       openGuestAuthPrompt({ variant: "engage" });
       return;
     }
@@ -1183,7 +1192,7 @@ function CommentsSidePanel({
   className?: string;
 }) {
   const { t, i18n } = useTranslation();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const { openGuestAuthPrompt } = useGuestAuthPrompt();
   const { addToast } = useToast();
   const [comments, setComments] = useState<PostComment[]>([]);
@@ -1255,7 +1264,7 @@ function CommentsSidePanel({
   async function submitComment() {
     const body = draft.trim();
     if (!body) return;
-    if (!user?.id) {
+    if (!user?.id || !profile?.id) {
       openGuestAuthPrompt({ variant: "engage" });
       return;
     }
@@ -1667,7 +1676,7 @@ export function ComposeModal({
   initialServiceCategory?: string | null;
 }) {
   const { t, i18n } = useTranslation();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const { addToast } = useToast();
   const navigate = useNavigate();
   const [caption, setCaption] = useState("");
@@ -1676,9 +1685,40 @@ export function ComposeModal({
   const [tagResults, setTagResults] = useState<ProfileSnippet[]>([]);
   const [taggedUsers, setTaggedUsers] = useState<ProfileSnippet[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [registerModalOpen, setRegisterModalOpen] = useState(false);
+  const autoSubmittedOfferRef = useRef(false);
   const [submitPhase, setSubmitPhase] = useState<"idle" | "uploading" | "posting">("idle");
   const [postTypes, setPostTypes] = useState<{ id: string; name: string; emoji: string; color: string }[]>([]);
   const [selectedPostTypeId, setSelectedPostTypeId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (registerModalOpen && user?.id && profile?.id) {
+      if (autoSubmittedOfferRef.current) return;
+      autoSubmittedOfferRef.current = true;
+      setRegisterModalOpen(false);
+      consumePendingGuestPostResume();
+      void handleSubmit();
+    }
+  }, [registerModalOpen, user?.id, profile?.id]);
+
+  useEffect(() => {
+    if (
+      autoSubmittedOfferRef.current ||
+      registerModalOpen ||
+      !open ||
+      selectedPostTypeId !== "offer_service" ||
+      !user?.id ||
+      !profile?.id
+    ) {
+      return;
+    }
+    const saved = readGuestOfferComposeDraft();
+    if (saved?.step === "review") {
+      autoSubmittedOfferRef.current = true;
+      consumePendingGuestPostResume();
+      void handleSubmit();
+    }
+  }, [open, registerModalOpen, selectedPostTypeId, user?.id, profile?.id]);
 
   // Post Details / Metadata States
   const [requestHelpCategory, setRequestHelpCategory] = useState("");
@@ -1810,6 +1850,27 @@ export function ComposeModal({
       }
       if (initialPostTypeId) {
         setSelectedPostTypeId(initialPostTypeId);
+      }
+      if (initialPostTypeId === "offer_service") {
+        const savedOffer = readGuestOfferComposeDraft();
+        if (savedOffer) {
+          setCaption(savedOffer.caption || "");
+          setOfferServiceCategory(savedOffer.offerServiceCategory || "");
+          setCustomCategory(savedOffer.offerCustomCategory || "");
+          setCustomCategoryText(savedOffer.offerSubcategories?.[0] || "");
+          setOfferSuggestionSlugs(savedOffer.offerSuggestionSlugs || []);
+          setOfferFollowUp(savedOffer.offerFollowUp || {});
+          setOfferRate(savedOffer.offerRate || "");
+          setOfferRateType(savedOffer.offerRateType || "per_hour");
+          if (savedOffer.postLocation) {
+            setPostLocation({
+              address: savedOffer.postLocation.address || "",
+              lat: savedOffer.postLocation.lat ?? undefined,
+              lng: savedOffer.postLocation.lng ?? undefined,
+            });
+          }
+          return;
+        }
       }
       if (initialServiceCategory) {
         const otherSub = OTHER_HELP_SUBCATEGORIES.some((item) => item.id === initialServiceCategory)
@@ -1950,8 +2011,41 @@ export function ComposeModal({
     };
   }, [tagResults.length]);
 
+  useEffect(() => {
+    if (!open || selectedPostTypeId !== "offer_service") return;
+    writeGuestOfferComposeDraft({
+      selectedPostTypeId: "offer_service",
+      caption,
+      offerServiceCategory,
+      offerCustomCategory: customCategory,
+      offerSubcategories: customCategoryText ? [customCategoryText] : [],
+      offerSuggestionSlugs,
+      offerFollowUp,
+      offerRate,
+      offerRateType,
+      postLocation: postLocation.address
+        ? {
+            address: postLocation.address,
+            lat: postLocation.lat ?? null,
+            lng: postLocation.lng ?? null,
+          }
+        : null,
+    });
+  }, [
+    open,
+    selectedPostTypeId,
+    caption,
+    offerServiceCategory,
+    customCategory,
+    customCategoryText,
+    offerSuggestionSlugs,
+    offerFollowUp,
+    offerRate,
+    offerRateType,
+    postLocation,
+  ]);
+
   async function handleSubmit() {
-    if (!user?.id) return;
     if (!selectedPostTypeId) {
       addToast({ title: t("composePost.validation.choosePostType"), variant: "warning" });
       return;
@@ -2061,8 +2155,39 @@ export function ComposeModal({
       addToast({ title: t("composePost.validation.enterTitle"), variant: "warning" });
       return;
     }
-    if (!caption.trim() && composeMedia.length === 0) {
+    if (selectedPostTypeId !== "offer_service" && !caption.trim() && composeMedia.length === 0) {
       addToast({ title: t("composePost.validation.addCaptionOrMedia"), variant: "warning" });
+      return;
+    }
+    if (!user?.id || !profile?.id) {
+      if (selectedPostTypeId === "offer_service") {
+        writeGuestOfferComposeDraft({
+          selectedPostTypeId: "offer_service",
+          step: "review",
+          caption,
+          offerServiceCategory,
+          offerCustomCategory: customCategory,
+          offerSubcategories: customCategoryText ? [customCategoryText] : [],
+          offerSuggestionSlugs,
+          offerFollowUp,
+          offerRate,
+          offerRateType,
+          postLocation: postLocation.address
+            ? {
+                address: postLocation.address,
+                lat: postLocation.lat ?? null,
+                lng: postLocation.lng ?? null,
+              }
+            : null,
+        });
+        writePendingGuestPostResume(
+          "offer",
+          `${GLOBAL_POSTS_PATH}?compose=1&postType=offer_service&resume=1`,
+        );
+        setRegisterModalOpen(true);
+      } else {
+        setRegisterModalOpen(true);
+      }
       return;
     }
     setSubmitting(true);
@@ -2338,6 +2463,7 @@ export function ComposeModal({
       }
 
       const postedType = selectedPostTypeId;
+      clearGuestOfferComposeDraft();
       reset();
       onPosted(insertedProfilePostId ?? undefined, postedType ?? undefined);
       onClose();
@@ -3236,7 +3362,7 @@ export function ComposeModal({
                   </>
                 )}
 
-                {selectedPostTypeId === "request_help" ? (
+                {user && profile?.id && selectedPostTypeId === "request_help" ? (
                   <DescribeHelpFromPhotoButton
                     category={requestHelpCategory}
                     disabled={submitting}
@@ -3248,7 +3374,7 @@ export function ComposeModal({
                   />
                 ) : null}
 
-                {aiPostType ? (
+                {user && profile?.id && aiPostType ? (
                   <AiWriteButton
                     onClick={() => setAiWriterOpen(true)}
                     disabled={submitting}
@@ -3560,11 +3686,12 @@ export function ComposeModal({
 
   const offerCategoryMissing =
     selectedPostTypeId === "offer_service" && !offerServiceCategory.trim();
+  const isOfferService = selectedPostTypeId === "offer_service";
   const postActionDisabled =
     submitting ||
     !selectedPostTypeId ||
-    (!caption.trim() && composeMedia.length === 0) ||
-    offerCategoryMissing;
+    offerCategoryMissing ||
+    (!isOfferService && !caption.trim() && composeMedia.length === 0);
 
   return (
     <>
@@ -3735,6 +3862,11 @@ export function ComposeModal({
       </DialogContent>
     </Dialog>
       ) : null}
+      <GuestPostRegisterModal
+        open={registerModalOpen}
+        kind="offer"
+        onOpenChange={setRegisterModalOpen}
+      />
     </>
   );
 }
@@ -4367,7 +4499,12 @@ function PostDetailPromoCarousel({
           icon: HelpCircle,
           title: t("discoverHome.headerMenu.guest.requestTitle"),
           subtitle: t("discoverHome.headerMenu.guest.startRequestHint"),
-          onClick: () => setComposeKind("request"),
+          onClick: () =>
+            navigate(
+              categoryId
+                ? `/client/create?postType=request_help&service=${encodeURIComponent(categoryId)}`
+                : "/client/create?postType=request_help",
+            ),
         },
         {
           key: "offer",
@@ -4377,7 +4514,15 @@ function PostDetailPromoCarousel({
           icon: Plus,
           title: t("discoverHome.headerMenu.guest.offerTitle"),
           subtitle: t("discoverHome.headerMenu.postOfferHint"),
-          onClick: () => setComposeKind("offer"),
+          onClick: () => {
+            if (!openOfferComposeModal({ category: categoryId })) {
+              navigate(
+                categoryId
+                  ? `${GLOBAL_POSTS_PATH}?compose=1&postType=offer_service&service=${encodeURIComponent(categoryId)}`
+                  : `${GLOBAL_POSTS_PATH}?compose=1&postType=offer_service`,
+              );
+            }
+          },
         },
       ]
     : [

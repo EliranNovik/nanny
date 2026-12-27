@@ -71,6 +71,11 @@ import {
   peekCreateJobUrlPreset,
   saveCreateJobFormDraft,
 } from "@/lib/createJobFormDraft";
+import {
+  consumePendingGuestPostResume,
+  writePendingGuestPostResume,
+} from "@/lib/pendingGuestPostResume";
+import { GuestPostRegisterModal } from "@/components/auth/GuestPostRegisterModal";
 import { EmailVerifyDialog } from "@/components/EmailVerifyDialog";
 import { isUserEmailConfirmed } from "@/lib/emailVerified";
 import { clearOnboardingNeed, readOnboardingNeed } from "@/lib/onboardingNeed";
@@ -261,7 +266,13 @@ function initialCreateJobState(): { step: number; jobData: JobData } {
     };
   }
   const active = loadActiveCreateJobFormDraft();
-  if (active) return storedDraftToState(active);
+  if (active) {
+    const restored = storedDraftToState(active);
+    const isResume =
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("resume") === "1";
+    return isResume ? { ...restored, step: TOTAL_STEPS } : restored;
+  }
   return { step: 1, jobData: emptyJobData() };
 }
 
@@ -289,6 +300,37 @@ export default function CreateJobPage() {
   const [composeMedia, setComposeMedia] = useState<CreateJobMediaDraft[]>([]);
   const [aiWriterOpen, setAiWriterOpen] = useState(false);
   const [verifyEmailOpen, setVerifyEmailOpen] = useState(false);
+  const [registerModalOpen, setRegisterModalOpen] = useState(false);
+  const autoSubmittedResumeRef = useRef(false);
+
+  useEffect(() => {
+    if (registerModalOpen && user?.id && profile?.id) {
+      if (autoSubmittedResumeRef.current) return;
+      autoSubmittedResumeRef.current = true;
+      setRegisterModalOpen(false);
+      consumePendingGuestPostResume();
+      if (canProceed()) {
+        void handleSubmit();
+      }
+    }
+  }, [registerModalOpen, user?.id, profile?.id]);
+
+  useEffect(() => {
+    if (
+      autoSubmittedResumeRef.current ||
+      registerModalOpen ||
+      searchParams.get("resume") !== "1" ||
+      !user?.id ||
+      !profile?.id ||
+      step !== TOTAL_STEPS ||
+      !canProceed()
+    ) {
+      return;
+    }
+    autoSubmittedResumeRef.current = true;
+    consumePendingGuestPostResume();
+    void handleSubmit();
+  }, [registerModalOpen, searchParams, user?.id, profile?.id, step]);
   const [editingReview, setEditingReview] = useState<string | null>(null);
   const mediaInputRef = useRef<HTMLInputElement>(null);
   const descriptionTextareaRef = useRef<HTMLTextAreaElement>(null);
@@ -672,8 +714,17 @@ export default function CreateJobPage() {
 
   async function handleSubmit() {
     if (submittingRef.current || loading) return;
-    if (!user?.id) {
-      setError(t("createJob.errors.signIn"));
+    if (!user?.id || !profile?.id) {
+      const key = createJobFormDraftKey(
+        jobData.service_type,
+        jobData.service_details.other_type,
+      );
+      saveCreateJobFormDraft(key, TOTAL_STEPS, { ...jobData });
+      writePendingGuestPostResume(
+        "request",
+        "/client/create?postType=request_help&resume=1",
+      );
+      setRegisterModalOpen(true);
       return;
     }
     if (!isUserEmailConfirmed(user)) {
@@ -1142,15 +1193,15 @@ export default function CreateJobPage() {
         )}
       />
     );
-    const aiWrite = (
+    const aiWrite = user && profile?.id ? (
       <AiWriteButton
         onClick={() => setAiWriterOpen(true)}
         hint={t("aiWriter.ctaHintRequest", {
           defaultValue: "Get a clear description helpers can act on",
         })}
       />
-    );
-    const photoDescribe = (
+    ) : null;
+    const photoDescribe = user && profile?.id ? (
       <DescribeHelpFromPhotoButton
         category={jobData.service_type}
         variant="inline"
@@ -1158,7 +1209,7 @@ export default function CreateJobPage() {
         onPhotoFile={(file) => handleMediaPick([file])}
         onDescription={(description) => updateField("additional_notes", description)}
       />
-    );
+    ) : null;
     return (
       <div className="space-y-3">
         {compact ? null : (
@@ -1671,7 +1722,10 @@ export default function CreateJobPage() {
             type="button"
             className={cn(wizardNavBtnClass, "flex-1")}
             onClick={step === TOTAL_STEPS ? handleSubmit : () => setStep((s) => s + 1)}
-            disabled={loading || !canProceed()}
+            disabled={
+              loading ||
+              (!(step === TOTAL_STEPS && (!user?.id || !profile?.id)) && !canProceed())
+            }
           >
             <span className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/25 via-transparent to-black/10" />
             <span className="relative z-10 inline-flex items-center">
@@ -1700,6 +1754,11 @@ export default function CreateJobPage() {
         open={verifyEmailOpen}
         email={user?.email}
         onOpenChange={setVerifyEmailOpen}
+      />
+      <GuestPostRegisterModal
+        open={registerModalOpen}
+        kind="request"
+        onOpenChange={setRegisterModalOpen}
       />
     </div>
   );

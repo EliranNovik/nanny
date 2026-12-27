@@ -10,6 +10,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useGuestAuthPrompt } from "@/context/GuestAuthPromptContext";
 import { CLIENT_HELPERS_PAGE_PATH } from "@/lib/clientAppPaths";
 import { GLOBAL_POSTS_PATH } from "@/lib/profilePostShare";
+import { openOfferComposeModal } from "@/lib/offerComposeBridge";
 import { discoverCategoryBrowsePath } from "@/lib/discoverHomeCategoryFilter";
 import type { DiscoverHomeCategoryFilter } from "@/lib/discoverHomeCategoryFilter";
 import type { ViewerLocation } from "@/lib/globalFeedPostUi";
@@ -127,10 +128,12 @@ export default function BrowseRequestsPage() {
               <button
                 type="button"
                 onClick={() => {
-                  if (user) {
-                    navigate(`${GLOBAL_POSTS_PATH}?compose=1&postType=offer_service`);
-                  } else {
-                    openGuestAuthPrompt({ variant: "engage" });
+                  if (!openOfferComposeModal()) {
+                    if (user) {
+                      navigate(`${GLOBAL_POSTS_PATH}?compose=1&postType=offer_service`);
+                    } else {
+                      openGuestAuthPrompt({ variant: "engage" });
+                    }
                   }
                 }}
                 className="mt-3 inline-flex h-9 w-full items-center justify-center rounded-full bg-emerald-600 px-4 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 active:scale-[0.98] dark:bg-emerald-400 dark:text-emerald-950 dark:hover:bg-emerald-300"

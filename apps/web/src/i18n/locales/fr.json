@@ -1330,7 +1330,9 @@
       "downloadTitle": "Téléchargez l’application Tebnu",
       "downloadSubtitle": "De l’aide, où que vous soyez",
       "downloadPlatforms": "Disponible sur iOS et Android",
-      "scanToDownload": "Scannez pour télécharger"
+      "scanToDownload": "Scannez pour télécharger",
+      "postRequestNow": "Publier une demande",
+      "postOfferNow": "Publier une offre"
     },
     "verifiedUsers": "Membres vérifiés",
     "localHelpers": "Aidants locaux",
@@ -2380,5 +2382,11 @@
       "light_fixture": "Luminaire ou électrique",
       "appliance": "Appareil"
     }
+  },
+  "guestPostRegister": {
+    "badge": "Presque terminé",
+    "requestTitle": "Inscrivez-vous pour publier votre demande",
+    "offerTitle": "Inscrivez-vous pour publier votre offre",
+    "subtitle": "Complétez ces quelques étapes rapides pour vous inscrire — votre publication est enregistrée et prête à être publiée."
   }
 }

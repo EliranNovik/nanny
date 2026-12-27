@@ -1,6 +1,8 @@
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ArrowUpRight, GalleryHorizontal, Home, MessageCircle, Users } from "lucide-react";
+import { GalleryHorizontal, Home, MessageCircle, Plus, Users } from "lucide-react";
+import { openOfferComposeModal } from "@/lib/offerComposeBridge";
+import { GLOBAL_POSTS_PATH } from "@/lib/profilePostShare";
 import { cn } from "@/lib/utils";
 
 const GUEST_NAV = [
@@ -42,6 +44,7 @@ export function GuestCommunityFeedAside({
   onOfferHelp?: () => void;
 }) {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const { t } = useTranslation();
   const widthClass = expanded
     ? GUEST_ASIDE_EXPANDED_WIDTH_CLASS
@@ -100,21 +103,46 @@ export function GuestCommunityFeedAside({
 
         <div className="mt-auto flex min-h-0 w-full flex-col items-center overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {onFindHelp && onOfferHelp ? (
-          <div className="flex w-full flex-col items-center gap-3 pb-1 pt-3">
+          <div className="flex w-full flex-col items-center gap-2.5 pb-1 pt-3">
             <button
               type="button"
-              onClick={onFindHelp}
-              className="inline-flex w-[88%] items-center justify-center gap-2 rounded-full bg-[#F97316] px-4 py-3 text-sm font-semibold text-white shadow-[0_14px_30px_-14px_rgba(249,115,22,0.9)] transition hover:bg-orange-600 active:scale-[0.98]"
+              onClick={() => navigate("/client/create?postType=request_help")}
+              title={t("nav.postRequest", { defaultValue: "Post a request" })}
+              className={cn(
+                "group inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-orange-600 to-orange-500 text-[13px] font-bold tracking-tight text-white shadow-[0_12px_24px_-10px_rgba(234,88,12,0.65)] ring-1 ring-orange-400/30 transition-all duration-200 hover:-translate-y-0.5 hover:from-orange-500 hover:to-orange-600 active:scale-[0.98]",
+                expanded ? "h-11 w-[90%] px-3" : "h-11 w-11",
+              )}
             >
-              {expanded ? <span>Find help</span> : null}
-              <ArrowUpRight className="h-4 w-4 rtl:-scale-x-100" strokeWidth={2.25} aria-hidden />
+              <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/20 ring-1 ring-white/25 transition-transform duration-200 group-hover:scale-105">
+                <Plus className="h-4 w-4 shrink-0" strokeWidth={2.75} aria-hidden />
+              </span>
+              {expanded ? (
+                <span className="truncate">
+                  {t("nav.postRequest", { defaultValue: "Post a request" })}
+                </span>
+              ) : null}
             </button>
             <button
               type="button"
-              onClick={onOfferHelp}
-              className="text-sm font-medium text-zinc-900 underline decoration-zinc-900 decoration-[1.5px] underline-offset-[6px] transition hover:text-orange-600 hover:decoration-orange-600 dark:text-zinc-100"
+              onClick={() => {
+                if (!openOfferComposeModal()) {
+                  navigate(`${GLOBAL_POSTS_PATH}?compose=1&postType=offer_service`);
+                }
+              }}
+              title={t("nav.postOffer", { defaultValue: "Post an offer" })}
+              className={cn(
+                "group inline-flex items-center justify-center gap-2 rounded-full bg-white text-[13px] font-bold tracking-tight text-zinc-900 shadow-[0_8px_20px_-8px_rgba(28,25,23,0.18)] ring-1 ring-zinc-900/15 transition-all duration-200 hover:-translate-y-0.5 hover:bg-zinc-50 active:scale-[0.98] dark:bg-white dark:text-zinc-900 dark:ring-white/25 dark:hover:bg-zinc-100",
+                expanded ? "h-11 w-[90%] px-3" : "h-11 w-11",
+              )}
             >
-              {expanded ? <span>Offer help</span> : null}
+              <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-zinc-900/[0.06] text-zinc-900 ring-1 ring-zinc-900/10 transition-transform duration-200 group-hover:scale-105">
+                <Plus className="h-4 w-4 shrink-0" strokeWidth={2.75} aria-hidden />
+              </span>
+              {expanded ? (
+                <span className="truncate">
+                  {t("nav.postOffer", { defaultValue: "Post an offer" })}
+                </span>
+              ) : null}
             </button>
           </div>
         ) : null}

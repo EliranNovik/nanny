@@ -40,6 +40,7 @@ import {
   closeCommunityWelcome,
 } from "@/lib/featureAnnouncements";
 import { saveOnboardingNeed } from "@/lib/onboardingNeed";
+import { consumePendingGuestPostResume } from "@/lib/pendingGuestPostResume";
 import { isOtherRequestSubcategory } from "@/lib/requestHelpSuggestionCatalog";
 import {
   hasPendingLegalAcceptance,
@@ -54,6 +55,8 @@ type FlowStep = "account" | "role" | "categories" | "details" | "need";
 function homeAfterOnboarding(role: string | null | undefined): string {
   const isHelper = role === "freelancer";
   writeDiscoverHomeIntent(isHelper ? "work" : "hire");
+  const resumeTarget = consumePendingGuestPostResume();
+  if (resumeTarget) return resumeTarget;
   return isHelper ? "/freelancer/home?home=work" : "/client/home?home=hire";
 }
 
@@ -282,7 +285,7 @@ export default function OnboardingPage({
 
           const target = needsKycVerification(existingProfile)
             ? "/onboarding/verify"
-            : roleHomePath(existingProfile.role);
+            : consumePendingGuestPostResume() ?? roleHomePath(existingProfile.role);
           navigate(target, { replace: true });
 
           refreshProfile().catch(() => {});
@@ -875,8 +878,10 @@ export default function OnboardingPage({
       ...profileData[0],
       ...(acceptLegal ? legalAcceptanceWriteFields() : {}),
     });
-    const createdTarget = destinationAfterProfile(profileData[0]);
-    navigate(createdTarget, { replace: true });
+    if (!(embedded && flush)) {
+      const createdTarget = destinationAfterProfile(profileData[0]);
+      navigate(createdTarget, { replace: true });
+    }
     void refreshProfile();
   }
 
@@ -957,10 +962,28 @@ export default function OnboardingPage({
       )}
 
       {/* RIGHT COLUMN - Auth Form */}
-      <div className={cn("relative flex min-h-0 min-w-0 flex-col overflow-hidden", embedded ? "w-full flex-none self-start" : "h-full flex-1")}>
+      <div
+        className={cn(
+          "relative flex min-h-0 min-w-0 flex-col",
+          embedded
+            ? flush
+              ? "w-full flex-none overflow-visible self-start"
+              : "w-full flex-none overflow-hidden self-start"
+            : "h-full flex-1 overflow-hidden",
+        )}
+      >
         {embedded ? null : <OnboardingTopBar />}
         {embedded && step === "account" ? null : (
-        <div className={cn("shrink-0 px-6 pb-3 md:px-10 lg:px-12", embedded ? "bg-transparent px-5 pt-28" : "bg-white pt-4 dark:bg-background")}>
+        <div
+          className={cn(
+            "shrink-0 pb-3",
+            embedded
+              ? flush
+                ? "bg-transparent px-1 pt-2"
+                : "bg-transparent px-5 pt-28 md:px-10 lg:px-12"
+              : "bg-white px-6 pt-4 dark:bg-background md:px-10 lg:px-12",
+          )}
+        >
           <div className="mx-auto w-full max-w-[460px]">
             <div className="flex items-center">
               {Array.from({ length: totalSteps }, (_, i) => i + 1).map((s) => (
@@ -1009,7 +1032,20 @@ export default function OnboardingPage({
         </div>
         )}
 
-        <main className={cn("min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain", embedded ? (hideAppPreview || flush ? "bg-transparent px-0 pb-0 pt-0" : "bg-transparent px-5 pb-6") : "px-6 pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] md:px-10 md:pt-6", embedded && !hideAppPreview && !flush && step === "account" && "pt-[5.25rem]")}>
+        <main
+          className={cn(
+            "min-h-0 flex-1",
+            embedded && flush
+              ? "overflow-visible bg-transparent px-0 pb-2 pt-0"
+              : embedded
+                ? cn(
+                    "overflow-y-auto overflow-x-hidden overscroll-contain bg-transparent",
+                    hideAppPreview ? "px-0 pb-0 pt-0" : "px-5 pb-6",
+                    !hideAppPreview && step === "account" && "pt-[5.25rem]",
+                  )
+                : "overflow-y-auto overflow-x-hidden overscroll-contain px-6 pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] md:px-10 md:pt-6",
+          )}
+        >
           <div
             className={cn(
               "mx-auto w-full animate-fade-in",
@@ -1484,7 +1520,9 @@ export default function OnboardingPage({
         <div
           className={cn(
             embedded
-              ? "shrink-0 bg-[#FAF6EF] p-4 dark:bg-[#09090b]"
+              ? flush
+                ? "sticky bottom-0 z-20 -mx-5 mt-4 bg-white px-5 pb-5 pt-3 dark:bg-zinc-900 sm:-mx-7 sm:px-7"
+                : "sticky bottom-0 z-20 shrink-0 bg-transparent p-4"
               : "fixed inset-x-0 bottom-0 z-50 bg-background p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] lg:left-[45%]",
           )}
         >

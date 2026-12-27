@@ -99,6 +99,7 @@ import {
 import { subscribeMatchSearchChromeVisible } from "@/lib/matchSearchHeaderState";
 import { subscribeDiscoverHomeOverlay } from "@/lib/discoverHomeOverlayState";
 import { registerMobileSmartSearchOpener } from "@/lib/mobileSmartSearchBridge";
+import { registerOfferComposeOpener } from "@/lib/offerComposeBridge";
 import { subscribeCommunityFeedOverlay } from "@/lib/communityFeedOverlayState";
 import {
   publicProfileHeaderGlassIconBtnClass,
@@ -253,6 +254,7 @@ export function BottomNav() {
   const [guestSignupOpen, setGuestSignupOpen] = useState(false);
   const [composeOpen, setComposeOpen] = useState(false);
   const [composeInitialPostTypeId, setComposeInitialPostTypeId] = useState<string | null>(null);
+  const [composeInitialCategory, setComposeInitialCategory] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const [desktopSearchOpen, setDesktopSearchOpen] = useState(false);
   const [adminAccountMenuOpen, setAdminAccountMenuOpen] = useState(false);
@@ -428,13 +430,17 @@ export function BottomNav() {
     navigate(headerBackHomeFallback);
   };
 
-  const composeAuthorProfile: ProfileSnippet | null = user
+  const composeAuthorProfile: ProfileSnippet = user
     ? {
       id: user.id,
       full_name: profile?.full_name ?? null,
       photo_url: profile?.photo_url ?? null,
     }
-    : null;
+    : {
+      id: "guest",
+      full_name: t("auth.guestName", "Guest"),
+      photo_url: null,
+    };
 
   const openSharePostCompose = () => {
     setPlusMenuOpen(false);
@@ -447,8 +453,14 @@ export function BottomNav() {
 
   const openStartOfferCompose = () => {
     setPlusMenuOpen(false);
-    if (!user) return;
+    if (!user) {
+      setComposeInitialCategory(null);
+      setComposeInitialPostTypeId("offer_service");
+      setComposeOpen(true);
+      return;
+    }
     guardKycAction("share_post", () => {
+      setComposeInitialCategory(null);
       setComposeInitialPostTypeId("offer_service");
       setComposeOpen(true);
     });
@@ -461,6 +473,7 @@ export function BottomNav() {
   const handleSharePostPosted = (postId?: string, postTypeId?: string) => {
     setComposeOpen(false);
     setComposeInitialPostTypeId(null);
+    setComposeInitialCategory(null);
     void queryClient.invalidateQueries({
       queryKey: queryKeys.community,
       refetchType: "active",
@@ -482,23 +495,28 @@ export function BottomNav() {
     navigate(postId ? globalProfilePostFeedPath(postId) : GLOBAL_POSTS_PATH);
   };
 
-  const SharePostComposeModal = composeAuthorProfile ? (
+  const SharePostComposeModal = (
     <ComposeModal
-      key={composeInitialPostTypeId ?? "community"}
+      key={`${composeInitialPostTypeId ?? "community"}:${composeInitialCategory ?? ""}`}
       open={composeOpen}
       onClose={() => {
         setComposeOpen(false);
         setComposeInitialPostTypeId(null);
+        setComposeInitialCategory(null);
       }}
       onPosted={handleSharePostPosted}
       authorProfile={composeAuthorProfile}
       initialPostTypeId={composeInitialPostTypeId}
+      initialServiceCategory={composeInitialCategory}
     />
-  ) : null;
+  );
 
   useEffect(() => {
     if (previousPathnameRef.current !== location.pathname) {
       setPlusMenuOpen(false);
+      setComposeOpen(false);
+      setComposeInitialPostTypeId(null);
+      setComposeInitialCategory(null);
       previousPathnameRef.current = location.pathname;
     }
   }, [location.pathname]);
@@ -511,6 +529,24 @@ export function BottomNav() {
     registerMobileSmartSearchOpener(() => setMobileSearchOpen(true));
     return () => registerMobileSmartSearchOpener(null);
   }, []);
+
+  useEffect(() => {
+    registerOfferComposeOpener((opts) => {
+      setPlusMenuOpen(false);
+      if (!user) {
+        setComposeInitialCategory(opts?.category ?? null);
+        setComposeInitialPostTypeId("offer_service");
+        setComposeOpen(true);
+        return;
+      }
+      guardKycAction("share_post", () => {
+        setComposeInitialCategory(opts?.category ?? null);
+        setComposeInitialPostTypeId("offer_service");
+        setComposeOpen(true);
+      });
+    });
+    return () => registerOfferComposeOpener(null);
+  }, [user, guardKycAction]);
 
   useEffect(() => {
     if (isDiscoverHome) {
@@ -665,7 +701,7 @@ export function BottomNav() {
     path.startsWith("/onboarding/") ||
     path.startsWith("/chat/")
   ) {
-    return null;
+    return composeOpen ? SharePostComposeModal : null;
   }
 
   /** Bell: same list as News & Activity. Don't count banners or schedule pings that aren't in the modal. */
@@ -2043,6 +2079,7 @@ export function BottomNav() {
           open={notificationsOpen}
           onOpenChange={setNotificationsOpen}
         />
+        {SharePostComposeModal}
       </>
     );
   }
@@ -2064,17 +2101,18 @@ export function BottomNav() {
           onOpenChange={setGuestSignupOpen}
           idPrefix="guest-browse-header-"
         />
+        {SharePostComposeModal}
       </>
     );
   }
 
   if (loading && !user) {
-    return null;
+    return composeOpen ? SharePostComposeModal : null;
   }
 
   // If no user at all, don't show nav (except onboarding)
   if (!user && location.pathname !== "/onboarding") {
-    return null;
+    return composeOpen ? SharePostComposeModal : null;
   }
 
   // If we have user but no profile, show nav only on specific pages
@@ -2107,7 +2145,7 @@ export function BottomNav() {
       "/calendar",
     ];
     if (!allowedPaths.some((path) => location.pathname.startsWith(path))) {
-      return null;
+      return composeOpen ? SharePostComposeModal : null;
     }
   }
 
@@ -2444,5 +2482,5 @@ export function BottomNav() {
     );
   }
 
-  return null;
+  return composeOpen ? SharePostComposeModal : null;
 }

@@ -382,14 +382,6 @@ export default function IsolatedFeedPostPage({ kind }: { kind: IsolatedKind }) {
                 onShare={() => void shareOwnOffer()}
               />
             ) : null}
-            {isOwnOffer && focusedPost ? (
-              <div className="px-1.5 md:px-0">
-                <OfferRecommendedRequests
-                  postId={focusedPost.id}
-                  enabled={Boolean(user && isOwnOffer)}
-                />
-              </div>
-            ) : null}
             {user && focusedPost && focusedPost.author_id === user.id && !isOwnOffer ? (
               <div className="mb-4 flex flex-wrap justify-end gap-2 px-1.5 md:px-0">
                 {ownRequestId ? (

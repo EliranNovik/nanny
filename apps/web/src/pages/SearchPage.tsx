@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Plus } from "lucide-react";
 import { PageFrame } from "@/components/page-frame";
 import { UserSearch } from "@/components/UserSearch";
 import { DiscoverHomeCategoryFilterRow } from "@/components/discover/DiscoverHomeCategoryFilterRow";
@@ -12,6 +12,8 @@ import { CLIENT_HELPERS_PAGE_PATH } from "@/lib/clientAppPaths";
 import { discoverCategoryBrowsePath } from "@/lib/discoverHomeCategoryFilter";
 import type { DiscoverHomeCategoryFilter } from "@/lib/discoverHomeCategoryFilter";
 import type { ViewerLocation } from "@/lib/globalFeedPostUi";
+import { openOfferComposeModal } from "@/lib/offerComposeBridge";
+import { GLOBAL_POSTS_PATH } from "@/lib/profilePostShare";
 import { usePageSeo } from "@/lib/seo";
 
 /** Public search: the Get help search field, then every category carousel of offers. */
@@ -84,6 +86,38 @@ export default function SearchPage() {
               }}
               defaultMoreOpen={false}
               className="pt-5"
+              afterMore={
+                <div className="ms-auto flex shrink-0 flex-wrap items-center justify-end gap-2.5 self-center">
+                  <button
+                    type="button"
+                    onClick={() => navigate("/client/create?postType=request_help")}
+                    className="group inline-flex h-11 items-center gap-2 rounded-full bg-gradient-to-r from-orange-600 to-orange-500 pe-4 ps-2 text-[13.5px] font-bold tracking-tight text-white shadow-[0_12px_24px_-10px_rgba(234,88,12,0.65)] ring-1 ring-orange-400/30 transition-all duration-200 hover:-translate-y-0.5 hover:from-orange-500 hover:to-orange-600 active:scale-[0.98]"
+                  >
+                    <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/20 ring-1 ring-white/25 transition-transform duration-200 group-hover:scale-105">
+                      <Plus className="h-4 w-4 shrink-0" strokeWidth={2.75} aria-hidden />
+                    </span>
+                    <span>
+                      {t("nav.postRequest", { defaultValue: "Post a request" })}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!openOfferComposeModal()) {
+                        navigate(`${GLOBAL_POSTS_PATH}?compose=1&postType=offer_service`);
+                      }
+                    }}
+                    className="group inline-flex h-11 items-center gap-2 rounded-full bg-white pe-4 ps-2 text-[13.5px] font-bold tracking-tight text-zinc-900 shadow-[0_8px_20px_-8px_rgba(28,25,23,0.18)] ring-1 ring-zinc-900/15 transition-all duration-200 hover:-translate-y-0.5 hover:bg-zinc-50 active:scale-[0.98] dark:bg-white dark:text-zinc-900 dark:ring-white/25 dark:hover:bg-zinc-100"
+                  >
+                    <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-zinc-900/[0.06] text-zinc-900 ring-1 ring-zinc-900/10 transition-transform duration-200 group-hover:scale-105">
+                      <Plus className="h-4 w-4 shrink-0" strokeWidth={2.75} aria-hidden />
+                    </span>
+                    <span>
+                      {t("nav.postOffer", { defaultValue: "Post an offer" })}
+                    </span>
+                  </button>
+                </div>
+              }
             />
 
             <div className="pt-6">

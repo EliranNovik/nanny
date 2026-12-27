@@ -17,6 +17,7 @@ import {
   readPendingProfile,
 } from "@/lib/pendingProfile";
 import { needsKycVerification, roleHomePath } from "@/lib/kyc";
+import { consumePendingGuestPostResume } from "@/lib/pendingGuestPostResume";
 import {
   hasPendingLegalAcceptance,
   markPendingLegalAcceptance,
@@ -134,9 +135,8 @@ export default function LoginPage({ oauthCallback = false }: { oauthCallback?: b
       if (pendingProfileCommitted) {
         const afterSignup = needsKycVerification(profile)
           ? "/onboarding/verify"
-          : profile
-            ? roleHomePath(profile.role)
-            : "/client/home";
+          : consumePendingGuestPostResume() ??
+            (profile ? roleHomePath(profile.role) : "/client/home");
         console.log("[LoginPage] Redirecting after pending profile commit", afterSignup);
         navigate(afterSignup, { replace: true });
         return;
@@ -152,6 +152,11 @@ export default function LoginPage({ oauthCallback = false }: { oauthCallback?: b
         console.log("[LoginPage] Redirecting to", redirectUrl);
         navigate(redirectUrl, { replace: true });
         } else if (profile) {
+          const resumeTarget = consumePendingGuestPostResume();
+          if (resumeTarget) {
+            navigate(resumeTarget, { replace: true });
+            return;
+          }
           if (profile.role === "client") {
             console.log("[LoginPage] Redirecting to /client/home (client)");
             navigate("/client/home", { replace: true });

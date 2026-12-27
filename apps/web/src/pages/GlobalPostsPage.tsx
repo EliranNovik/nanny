@@ -666,15 +666,20 @@ export default function GlobalPostsPage() {
   }, [focusPostId, rawPostParam, searchParams, setSearchParams]);
 
   useEffect(() => {
-    if (searchParams.get("compose") !== "1" || !user) return;
+    if (searchParams.get("compose") !== "1") return;
     const next = new URLSearchParams(searchParams);
     const postType = next.get("postType");
-    const category = next.get("category");
+    if (!user && postType !== "offer_service" && postType !== "request_help") {
+      return;
+    }
+    const category = next.get("category") ?? next.get("service");
     const sub = next.get("sub");
     next.delete("compose");
     next.delete("postType");
     next.delete("category");
+    next.delete("service");
     next.delete("sub");
+    next.delete("resume");
     setSearchParams(next, { replace: true });
     if (postType === "request_help") {
       navigate(createRequestHref({ category, sub }));
@@ -1012,7 +1017,7 @@ export default function GlobalPostsPage() {
         </Dialog>
       ) : null}
 
-      {authorProfile && (
+      {(authorProfile || composeOpen) && (
         <ComposeModal
           open={composeOpen}
           onClose={() => {
@@ -1047,7 +1052,13 @@ export default function GlobalPostsPage() {
             if (postId) next.set("post", postId);
             setSearchParams(next, { replace: true });
           }}
-          authorProfile={authorProfile}
+          authorProfile={
+            authorProfile ?? {
+              id: "guest",
+              full_name: t("common.guest", { defaultValue: "Guest" }),
+              photo_url: null,
+            }
+          }
           initialPostTypeId={composeInitialPostTypeId}
           initialServiceCategory={composeInitialCategory}
         />

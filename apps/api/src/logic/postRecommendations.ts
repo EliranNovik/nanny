@@ -363,12 +363,15 @@ export function scoreHybridCandidate(input: {
 }): { eligible: boolean; matchSource: MatchSource; score: number } {
   const sem = input.semanticSimilarity;
   const lex = input.lexicalOverlap ?? 0;
-  // Require higher semantic similarity when candidate has a different explicit category.
-  const semanticThreshold = input.conflictingCategory ? 0.54 : 0.36;
+  // When both sides have explicit, non-matching categories (conflictingCategory),
+  // require both very high semantic similarity and shared lexical topic tokens
+  // so unrelated categories (e.g. beauty vs babysitting/cooking/cleaning) never leak in as "AI match".
   const hasStrongSemantic =
-    sem !== null && sem >= semanticThreshold && !input.intentConflict;
+    sem !== null &&
+    !input.intentConflict &&
+    (input.conflictingCategory ? sem >= 0.72 && lex > 0 : sem >= 0.42);
   const hasSupportingSemantic =
-    sem !== null && sem >= 0.32 && !input.intentConflict;
+    sem !== null && sem >= 0.34 && !input.intentConflict;
 
   // If the request targets a specific subcategory (e.g. computer_skills) and the candidate
   // only matched a broader sibling/parent without matching that subcategory — OR if both

@@ -33,6 +33,7 @@ import { SessionAnalyticsInit } from "@/components/SessionAnalyticsInit";
 import { AppBootSplash } from "@/components/AppBootSplash";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { DocumentLocaleSync } from "@/components/i18n/DocumentLocaleSync";
+import { readPendingGuestPostResume } from "@/lib/pendingGuestPostResume";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -258,7 +259,7 @@ function RootRoute() {
 
   // Paint the landing page immediately. Signed-in visitors are sent home only
   // after the session is known, so guests are not held on the boot splash.
-  if (!loading && user && navigationType !== "PUSH") {
+  if (!loading && user && navigationType !== "PUSH" && !readPendingGuestPostResume()) {
     return (
       <ProtectedRoute>
         <RoleRedirect />
@@ -681,11 +682,7 @@ function AppRoutes() {
           />
           <Route
             path="/client/create"
-            element={
-              <ProtectedRoute>
-                <CreateJobPage />
-              </ProtectedRoute>
-            }
+            element={<CreateJobPage />}
           />
           <Route
             path="/posts"

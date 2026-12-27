@@ -1327,7 +1327,9 @@
       "downloadTitle": "הורידו את אפליקציית טבנו",
       "downloadSubtitle": "קבלו עזרה בדרכים",
       "downloadPlatforms": "זמין ב-iOS וב-Android",
-      "scanToDownload": "סרקו להורדת האפליקציה"
+      "scanToDownload": "סרקו להורדת האפליקציה",
+      "postRequestNow": "פרסמו בקשה עכשיו",
+      "postOfferNow": "פרסמו הצעה עכשיו"
     },
     "verifiedUsers": "משתמשים מאומתים",
     "localHelpers": "עוזרים מקומיים",
@@ -2376,5 +2378,11 @@
       "light_fixture": "גוף תאורה",
       "appliance": "מכשיר"
     }
+  },
+  "guestPostRegister": {
+    "badge": "כמעט סיימנו",
+    "requestTitle": "הירשמו כדי לפרסם את הבקשה",
+    "offerTitle": "הירשמו כדי לפרסם את ההצעה",
+    "subtitle": "השלימו את השלבים הקצרים להרשמה — הפוסט שלכם שמור ויהיה מוכן לפרסום מיד בסיום."
   }
 }

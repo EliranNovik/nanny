@@ -7,6 +7,7 @@ import { createRequestHref } from "@/lib/createJobRequestSubmit";
 import { feedCategoryLabel } from "@/lib/globalFeedPostUi";
 import { isIdentityVerified, roleAccountVerifyPath } from "@/lib/kyc";
 import { GLOBAL_POSTS_PATH } from "@/lib/profilePostShare";
+import { openOfferComposeModal } from "@/lib/offerComposeBridge";
 import { cn } from "@/lib/utils";
 
 export type CategorySparseAction = "request" | "offer" | "verify";
@@ -49,10 +50,14 @@ export function CategorySparseActions({
     guardKycAction("start_request", () =>
       navigate(createRequestHref({ service: categoryId, sub: otherSub })),
     );
-  const openOffer = () =>
-    guardKycAction("share_post", () =>
-      navigate(`${GLOBAL_POSTS_PATH}?compose=1&postType=offer_service`),
-    );
+  const openOffer = () => {
+    const cat = otherSub || categoryId;
+    if (!openOfferComposeModal({ category: cat })) {
+      guardKycAction("share_post", () =>
+        navigate(`${GLOBAL_POSTS_PATH}?compose=1&postType=offer_service`),
+      );
+    }
+  };
 
   return (
     <div className={cn("contents", className)}>

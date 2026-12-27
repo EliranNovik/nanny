@@ -1,8 +1,10 @@
 import { useRef, type Ref } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ArrowUpRight, Star } from "lucide-react";
+import { ArrowUpRight, Plus, Star } from "lucide-react";
 import { BRAND_LOGO_SRC } from "@/lib/brandLogo";
+import { openOfferComposeModal } from "@/lib/offerComposeBridge";
+import { GLOBAL_POSTS_PATH } from "@/lib/profilePostShare";
 import { cn } from "@/lib/utils";
 import { discoverCategoryBrowsePath } from "@/lib/discoverHomeCategoryFilter";
 import { SERVICE_CATEGORIES } from "@/lib/serviceCategories";
@@ -281,6 +283,40 @@ export function LandingCreamHero({ onFindHelp, onOfferHelp, ctaRef, className, s
                     {t(`feed.categories.${category.id}`)}
                   </button>
                 ))}
+              </div>
+              <div className="pointer-events-auto mt-2 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => navigate("/client/create?postType=request_help")}
+                  className="group inline-flex h-12 items-center gap-2.5 rounded-full bg-gradient-to-r from-orange-600 to-orange-500 pe-5 ps-2.5 text-[15px] font-bold tracking-tight text-white shadow-[0_12px_28px_-10px_rgba(234,88,12,0.7)] ring-1 ring-orange-400/30 transition-all duration-200 hover:-translate-y-0.5 hover:from-orange-500 hover:to-orange-600 hover:shadow-[0_16px_32px_-10px_rgba(234,88,12,0.8)] active:scale-[0.98]"
+                >
+                  <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/20 ring-1 ring-white/25 transition-transform duration-200 group-hover:scale-105">
+                    <Plus className="h-5 w-5 shrink-0" strokeWidth={2.75} aria-hidden />
+                  </span>
+                  <span>
+                    {t("landing.creamHero.postRequestNow", {
+                      defaultValue: "Post a request now",
+                    })}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!openOfferComposeModal()) {
+                      navigate(`${GLOBAL_POSTS_PATH}?compose=1&postType=offer_service`);
+                    }
+                  }}
+                  className="group inline-flex h-12 items-center gap-2.5 rounded-full bg-white pe-5 ps-2.5 text-[15px] font-bold tracking-tight text-zinc-900 shadow-[0_10px_24px_-10px_rgba(28,25,23,0.18)] ring-1 ring-amber-950/15 transition-all duration-200 hover:-translate-y-0.5 hover:bg-zinc-50 hover:shadow-[0_14px_28px_-10px_rgba(28,25,23,0.24)] active:scale-[0.98] dark:bg-white dark:text-zinc-900 dark:ring-white/25 dark:hover:bg-zinc-100"
+                >
+                  <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-zinc-900/[0.06] text-zinc-900 ring-1 ring-zinc-900/10 transition-transform duration-200 group-hover:scale-105">
+                    <Plus className="h-5 w-5 shrink-0" strokeWidth={2.75} aria-hidden />
+                  </span>
+                  <span>
+                    {t("landing.creamHero.postOfferNow", {
+                      defaultValue: "Post an offer now",
+                    })}
+                  </span>
+                </button>
               </div>
               <div ref={ctaRef} className="pointer-events-auto mt-1 flex flex-wrap items-center gap-4 md:hidden">
                 <button
